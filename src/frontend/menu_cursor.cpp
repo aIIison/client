@@ -10,6 +10,7 @@
 #include "linux_build.h"
 #include "raw_input.h"
 #include "vgui/surface.h"
+#include "window.h"
 
 #include <cstddef>
 #include <cstdio>
@@ -42,9 +43,16 @@ namespace p2sr {
 		return true;
 	}
 
+	void MenuCursor::keep_cursor( ) noexcept {
+		auto* const input = frontend::find_interface< sdk::IInputSystem >( sdk::input_system( ) );
+		if( input )
+			os::keep_window_cursor( &reinterpret_cast< sdk::CInputSystem* >( input )->m_hCursor );
+	}
+
 	void MenuCursor::remove( ) {
 		// the client shuts down as the process exits, when the input system may be gone, so it isn't called
 		// here.
+		os::keep_window_cursor( nullptr );
 		if( m_events )
 			m_events->remove_listeners( this );
 
@@ -67,6 +75,8 @@ namespace p2sr {
 			if( !connect_launcher( ) )
 				return false;
 		}
+		else
+			keep_cursor( );
 
 		m_input_context = m_input_stack->PushInputContext( );
 		if( !m_input_context ) {
@@ -124,7 +134,7 @@ namespace p2sr {
 			return "menu cursor: not installed";
 
 		return std::string{ "menu cursor: " } + ( m_shown ? "shown for a client screen" : "the game's" ) +
-		       os::sdl_cursor_state( );
+		       os::cursor_state( );
 	}
 
 	void MenuCursor::on_frame( const frame_event_t& ) {

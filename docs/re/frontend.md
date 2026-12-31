@@ -13,7 +13,8 @@ Task 2.6 (#16) and the menu cursor (#177). Format: [README](README.md).
 | Windows | `bin/inputsystem.dll` | `8ee9c170e64a240f020b44c00072de7879b18913bbaae259574c0b9d9a79d69b` | menu cursor (#177) |
 | Linux | `bin/linux32/engine.so` | `3bdd4bf75ed7e03e` (first 16) | |
 | Linux | `bin/linux32/vgui2.so` | `24eeefe0a1c954d2` (first 16) | stripped |
-| Windows | `bin/engine.dll` | `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f` | build 27196539; a workshop map's end (#1904) |
+| Windows | `bin/engine.dll` | `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f` | build 27196539; a workshop map's end (#1904), Windows' loading cursor (#2337) |
+| Windows | `bin/inputsystem.dll` | `1f7315aadc1d198ca5b5d8d142aaa130cbda6ba0d7c55a4557bc7a264e18f77c` | build 27196539; Windows' loading cursor (#2337) |
 | Windows | `portal2/bin/client.dll` | `643505815f0d6da5cf560cf1e623c42b8f02023f040a232f7d300abcfa7d8a8f` | the same |
 | Windows | `portal2/bin/server.dll` | `012cfbc85e21797237a585d5e89050bf63f45a2cfee499587d3ce678266c84ad` | the same |
 | Linux | `bin/linux32/engine.so` | `1825b391ab3ac1c91f7e88d85c1c4c89ba86673a853ebe5d51db69bba75f79f8` | the same |
@@ -315,9 +316,30 @@ test run; hiding its parent covers it whenever it opens.
   (`tests/game/menu_cursor_view.cfg`) logs equal angles around the trigger editor; its test
   mode sets `cl_mouseenable 0`, so the snap itself needs a hand test.
 
+#### Windows' own loading cursor (#2337)
+
+- **Problem:** the cursor could show over the startup film, and in the menu it could stay the loading cursor for good.
+- **The film shares the game's cursor.** Its window belongs to the game's, and Windows joins the input of a window and its
+  owner, also across processes: they have one cursor and one `ShowCursor` count. The game sets its arrow while it starts, so
+  a film without a cursor of its own had the game's. `ShowCursor( FALSE )` in the film hides it whatever is set. The count
+  is back at 0 for the game when they part. The engine's own `ShowCursor` calls (`engine.dll` `0x101fe420`, the start-up
+  videos) are a 0 and a 1, so they don't undo it.
+- **When two inputs part, Windows gives each the loading cursor.** That happens when the film ends, and whenever another
+  program (an overlay, a launcher) attached to the game's input for a moment (`AttachThreadInput`). Tried with two small
+  programs, without the game.
+- **Why it stayed:** Windows asks a window for its cursor whenever the mouse moves over it (`WM_SETCURSOR`), and takes the
+  window class's when the window doesn't answer. The game's class (`Valve001`, registered in `engine.dll` `0x101fe0b0`) has
+  none. The input system calls `SetCursor` in one place (`inputsystem.dll` `0x100019f0`, the vtable entry at `0x10018444`),
+  which stores the cursor in `m_hCursor` (`+0x3e60`) and runs only when the input context stack changes.
+- **Fix:** the game's window answers `WM_SETCURSOR` over its client area with the input system's `m_hCursor`
+  (`os::keep_window_cursor`, from the first client screen on), so the game's own cursor is back with the next move of the
+  mouse, and null still hides it in a level. When the film ends, it sends the game's window that message itself.
+- **Check:** `tests/game/startup_cursor.ps1`. `p2sr_status` says which cursor Windows has for the game ("Windows: arrow"). It
+  can't be read from outside: a program that attaches to the window to look takes the cursor away by that.
+
 #### The menu cursor on Linux (#2010)
 
-Read in `inputsystem.so` (`68637105…`), `launcher.so` (`279807f4…`) and `vguimatsurface.so` (`b1eee93d…`), and
+Read in `inputsystem.so` (`68637105â€¦`), `launcher.so` (`279807f4â€¦`) and `vguimatsurface.so` (`b1eee93dâ€¦`), and
 logged in the running game.
 
 - **The stack reaches nothing there.** Its recompute (`inputsystem.so` `0xffe0`) calls the input system's slots 44

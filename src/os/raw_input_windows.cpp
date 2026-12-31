@@ -556,7 +556,14 @@ namespace p2sr::os {
 		return nullptr;
 	}
 
-	const char* sdl_cursor_state( ) noexcept {
-		return "";
+	const char* cursor_state( ) noexcept {
+		const HCURSOR cursor = GetCursor( );
+		if( !cursor )
+			return ", Windows: none";
+
+		if( cursor == LoadCursorA( nullptr, IDC_ARROW ) )
+			return ", Windows: arrow";
+
+		return cursor == LoadCursorA( nullptr, IDC_WAIT ) ? ", Windows: loading" : ", Windows: another";
 	}
 }

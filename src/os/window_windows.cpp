@@ -16,6 +16,9 @@ namespace p2sr::os {
 		std::atomic< void* >      g_context{ };
 		bool                      g_suspended{ };  // out of the chain until resume
 
+		// where the game has the cursor it wants (keep_window_cursor).
+		std::atomic< void* const* > g_cursor{ };
+
 		std::uint32_t modifiers( ) noexcept {
 			std::uint32_t bits{ };
 
@@ -255,6 +258,13 @@ namespace p2sr::os {
 		}
 
 		LRESULT CALLBACK window_procedure( HWND window, UINT message, WPARAM wparam, LPARAM lparam ) {
+			// Windows asks for a cursor: the game's (keep_window_cursor).
+			void* const* const cursor = g_cursor.load( std::memory_order_relaxed );
+			if( message == WM_SETCURSOR && LOWORD( lparam ) == HTCLIENT && cursor ) {
+				SetCursor( static_cast< HCURSOR >( *cursor ) );
+				return TRUE;
+			}
+
 			// what the listener takes stops here, but for the few the game always gets.
 			const input_fn_t listener = g_listener.load( std::memory_order_acquire );
 			input_event_t    event;
@@ -378,6 +388,10 @@ namespace p2sr::os {
 
 		g_window    = nullptr;
 		g_suspended = false;
+	}
+
+	void keep_window_cursor( void* const* cursor ) noexcept {
+		g_cursor.store( cursor, std::memory_order_relaxed );
 	}
 
 	void suspend_window_input( ) noexcept {

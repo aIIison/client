@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · No cursor over the startup film, and no loading cursor left in the menu
+**Decision:** the cursor stays hidden while the startup film plays, and the menu never keeps Windows' loading cursor.
+**Means:** [#2337](https://github.com/aIIison/client/issues/2337): the film hides the cursor it shares with the game, and the
+game's window gives Windows the game's own cursor whenever it is asked. [re/frontend.md](re/frontend.md), "Windows' own
+loading cursor".
+
 ### 2026-12-31 · maintainer · Out of challenge mode the Practice screen's partner plays the full game route
 **Decision:** a coop chamber started from the Practice screen without challenge mode gets the recorded partner of the All
 Main Courses run instead of none. Select chamber opens the Practice screen in a full run with a recorded partner, too.
