@@ -31,6 +31,12 @@ start goes on with it, also with one the player started from Settings.
 in since then aren't asked for again, for 7 days at most. Scores and changelogs are, so no new run is missed. Nothing is
 written to the store before everything is in, as before (#2393).
 
+### 2026-12-31 · maintainer · What doesn't count shows as not legal
+**Decision:** runs with a native mod that isn't the client's own, or with another server plugin, still don't count, and
+the badge says so: not legal instead of unverified.
+**Means:** the same for game settings the client can't read. "Unverified" is left for what counts: a content mod or a
+modpack that isn't approved, and a pending fix (#2395).
+
 ### 2026-12-31 · maintainer · Downloaded demos are in cache/demos
 **Decision:** the demos the client downloads from the boards belong with its other caches.
 **Means:** `<user data>/cache/demos` instead of `<user data>/demo_cache`. The next start moves what the old folder has and removes

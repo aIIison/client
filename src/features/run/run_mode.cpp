@@ -43,12 +43,8 @@ namespace p2sr::run_mode {
 			switch( reasons ) {
 			case reason_bit( reason_t::fixes ):
 				return "Fixes not verified";
-			case reason_bit( reason_t::mods ):
 			case reason_bit( reason_t::content_mods ):
-			case reason_bit( reason_t::mods ) | reason_bit( reason_t::content_mods ):
 				return "Unverified mods";
-			case reason_bit( reason_t::plugins ):
-				return "Unverified plugins";
 			case reason_bit( reason_t::modpacks ):
 				return "Unverified modpack";
 			default:
@@ -56,14 +52,15 @@ namespace p2sr::run_mode {
 			}
 		}
 
-		// what changes gameplay or can't be vouched for: the game's settings, on now or earlier in the run, Practice
-		// earlier in it, a test run, development commands and settings outside the rules. a content mod or modpack that
-		// isn't approved only makes the run unverified.
+		// what changes gameplay or can't be vouched for: the game's settings, on now or earlier in the run or unreadable,
+		// Practice earlier in it, a test run, development commands, settings outside the rules, and code that isn't ours: a
+		// server plugin or a native mod. a content mod or modpack that isn't approved only makes the run unverified.
 		constexpr std::uint32_t not_legal_reasons =
 		    reason_bit( reason_t::cheats ) | reason_bit( reason_t::timescale ) | reason_bit( reason_t::cheats_earlier ) |
 		    reason_bit( reason_t::timescale_earlier ) | reason_bit( reason_t::practice_earlier ) | reason_bit( reason_t::test_mode ) |
 		    reason_bit( reason_t::development ) | reason_bit( reason_t::rules ) | reason_bit( reason_t::development_build ) |
-		    reason_bit( reason_t::instant_savestates );
+		    reason_bit( reason_t::instant_savestates ) | reason_bit( reason_t::game_unknown ) | reason_bit( reason_t::plugins ) |
+		    reason_bit( reason_t::mods );
 	}
 
 	bool same_badge( const badge_t& left, const badge_t& right ) noexcept {

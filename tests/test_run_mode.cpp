@@ -67,14 +67,14 @@ namespace p2sr::tests {
 			                                              { true, false, false, false } );
 
 			// a plugin alone, and cheats with a plugin and a mod.
-			if( !shows( plugins, badge_level_t::unverified, "Unverified plugins" ) ||
+			if( !shows_not_legal( plugins ) || !plugins.has( reason_t::plugins ) ||
 			    !shows_not_legal( cheats ) || !cheats.has( reason_t::cheats ) || !cheats.has( reason_t::plugins ) ||
 			    !cheats.has( reason_t::mods ) )
 				return false;
 
 			// timescale, and settings that can't be read.
 			if( !shows_not_legal( timescale ) || !timescale.has( reason_t::timescale ) ||
-			    !shows( unknown, badge_level_t::unverified, "Run is unverified" ) ||
+			    !shows_not_legal( unknown ) ||
 			    !unknown.has( reason_t::game_unknown ) )
 				return false;
 
@@ -118,7 +118,7 @@ namespace p2sr::tests {
 
 			// legal, with mods and in practice.
 			if( !shows_legal( legal ) || legal.m_reasons != 0 ||
-			    !shows( mods, badge_level_t::unverified, "Unverified mods" ) ||
+			    !shows_not_legal( mods ) ||
 			    !mods.has( reason_t::mods ) || mods.has( reason_t::fixes ) ||
 			    !shows( practice, badge_level_t::practice, "Practice" ) || !practice.has( reason_t::practice ) ||
 			    !practice.has( reason_t::mods ) )
@@ -214,7 +214,7 @@ namespace p2sr::tests {
 			// with a native mod: both reasons; only the mod stops an attempt counting.
 			const badge_t both = make_badge( run_mode_t::run, values, available, true, true, clean );
 
-			if( !shows( both, badge_level_t::unverified, "Run is unverified" ) || !both.has( reason_t::mods ) ||
+			if( !shows_not_legal( both ) || !both.has( reason_t::mods ) ||
 			    !both.has( reason_t::modpacks ) ||
 			    counting_reasons( both.m_reasons ) != reason_bit( reason_t::mods ) )
 				return false;
@@ -375,7 +375,7 @@ namespace p2sr::tests {
 			// a plugin.
 			rig.m_run_mode.set_plugins( true );
 
-			if( !shows( rig.m_run_mode.badge( ), badge_level_t::unverified, "Unverified plugins" ) )
+			if( !shows_not_legal( rig.m_run_mode.badge( ) ) )
 				return false;
 
 			rig.m_run_mode.set_plugins( false );

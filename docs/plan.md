@@ -345,8 +345,8 @@ however its author likes, never merged into the client.
   isn't loaded and shows why. A mod's failures never disable client features.
 - **Safe mode:** launch with `-p2sr_safe` to start with every mod disabled.
 - **Run legality:** a content mod whose files aren't on the approved list marks the run unverified
-  (#1758). While a native mod is loaded no attempt counts, and the badge says "Unverified
-  mods", unless it's first-party or on a verifier-approved list (a later decision). A mod that
+  (#1758). While a native mod is loaded no attempt counts, and the badge says "Run isn't
+  legal", unless it's first-party or on a verifier-approved list (a later decision). A mod that
   declares itself `practice_only` gets no events or commands in Run mode.
 - **Distribution is the author's business:** a mod is a folder or a zip. A mod index or browser
   is a possible later feature, not part of this plan.

@@ -25,8 +25,8 @@ namespace p2sr::run_mode {
 	// how legal the setup is.
 	enum class badge_level_t : std::uint8_t {
 		legal,
-		unverified,  // nothing changes gameplay, but not everything is approved
-		not_legal,   // the game's own settings change gameplay
+		unverified,  // nothing changes gameplay, but not everything is approved. the run counts
+		not_legal,   // something changes gameplay, or nobody can vouch that nothing does
 		practice,    // practice mode is never legal
 	};
 

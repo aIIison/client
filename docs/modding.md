@@ -59,7 +59,7 @@ loader hashes each native mod's library once, before it is switched on or loaded
 whose hash is on the list for its id is first-party. Any other native mod, including a changed
 copy of a first-party one or a library dropped into the client's own `mods/` folder, is
 unverified: the Mods & modpacks page labels it **Unverified** and the Run-mode badge reads
-"Run · unverified mods". The loader also lists each loaded native mod's id and hash
+"Run isn't legal". The loader also lists each loaded native mod's id and hash
 (`ModLoader::native_mods`) for the demo stamp.
 
 A content mod is checked the same way, wherever it sits (#1758). As it loads, the client reads
@@ -451,7 +451,7 @@ Runs have to be verifiable, so the client tells the player, and verifiers, what 
   reads "Run · unverified mods" from the start and after a switch from Practice. It is never blocked
   or unloaded, and times still count. The log's `loaded` line gives the hash an entry needs; every
   release of your mod needs a new one.
-- **A native mod** can run any code, so while one is loaded the badge reads "Run · unverified mods"
+- **A native mod** can run any code, so while one is loaded the badge reads "Run isn't legal"
   and no attempt counts, unless it is one of the client's first-party mods, checked by the hash of
   its library (see [Where mods live](#where-mods-live)), or on the list of mods verifiers have
   approved (to be set up by the verifiers later).

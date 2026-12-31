@@ -100,7 +100,7 @@ client blocks the game's upload of it. Some reasons only show (`counting_reasons
 | `sv_cheats` on, `host_timescale` not 1 or a setting outside the rules, now or earlier in the run | Run · not legal | no |
 | a development command used in Run mode, or on when it began | Run · not legal | no |
 | a game started with instant savestates, which replace its memory allocator until it closes | Run · not legal | no |
-| another server plugin, a native mod other than the client's own, or `sv_cheats` or `host_timescale` that can't be read | Run · unverified, with what it is | no |
+| another server plugin, a native mod other than the client's own, or `sv_cheats` or `host_timescale` that can't be read | Run · not legal | no |
 | a content mod or a modpack that isn't approved, or a row still **pending** | Run · unverified, with what it is | yes |
 | a development build, whose demos carry the development key | Run · not legal | yes |
 | a scripted test (`-p2sr_test`) | Run · not legal | saved, never uploaded |
