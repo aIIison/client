@@ -152,11 +152,27 @@ namespace p2sr {
 			m_latch.read( m_launcher->m_nMouseX, m_launcher->m_nMouseY );
 	}
 
+	// empties every sum the game's next read is made of.
+	void RawMouse::drop_moves( ) noexcept {
+		m_latch = { };
+
+		if( m_input )
+			m_input->m_nRawMouseX = m_input->m_nRawMouseY = 0;
+
+		if( m_launcher )
+			m_launcher->m_nMouseX = m_launcher->m_nMouseY = 0;
+	}
+
 	void RawMouse::PollInputState( sdk::IInputSystem* input ) {
 		m_PollInputState.original( input );
 
-		if( m_instance )
-			m_instance->after_poll( );
+		if( !m_instance )
+			return;
+
+		m_instance->after_poll( );
+
+		if( m_instance->m_load_moves.drops_poll( ) )
+			m_instance->drop_moves( );
 	}
 
 	void RawMouse::after_poll( ) {

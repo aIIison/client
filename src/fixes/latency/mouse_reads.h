@@ -19,6 +19,7 @@ namespace p2sr {
 		std::string status( ) const override;  // the count divider's
 
 		void on_map_loaded( const map_loaded_event_t& event );
+		void on_level_start( const level_start_event_t& event );
 
 		RawMouse& mouse( ) noexcept {
 			return m_mouse;

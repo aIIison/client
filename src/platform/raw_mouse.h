@@ -6,6 +6,7 @@
 #include "typed_hook.h"
 
 #include <cstdint>
+#include <utility>
 
 namespace p2sr {
 	namespace sdk {
@@ -153,6 +154,32 @@ namespace p2sr {
 			divider.apply( x, y );
 	}
 
+	// a level starts with the view it gives, whatever the hand did under the loading screen: the sums of the polls
+	// meanwhile are dropped, and those of the first poll after the start, which are from before the level's first
+	// picture. game thread only.
+	class LoadMoves {
+	public:
+		void map_loaded( ) noexcept {
+			m_loads = true;
+		}
+
+		// also a start that came back without a load (an instant restart).
+		void level_started( ) noexcept {
+			m_loads   = false;
+			m_started = true;
+		}
+
+		// asked once at each poll: its sums are dropped.
+		bool drops_poll( ) noexcept {
+			const bool first = std::exchange( m_started, false );
+			return first || m_loads;
+		}
+
+	private:
+		bool m_loads{ };
+		bool m_started{ };
+	};
+
 	// the game's reads of the mouse (docs/re/raw_mouse.md): raw_mouse_thread, which takes a 4000 to
 	// 8000 Hz mouse's reports off the game thread and hands it the same counts in the same frames,
 	// and the count divider.
@@ -216,6 +243,11 @@ namespace p2sr {
 		// the map loaded, no frame of it yet: the next read is its first.
 		void map_loaded( ) noexcept {
 			m_map_read = m_reads;
+			m_load_moves.map_loaded( );
+		}
+
+		void level_started( ) noexcept {
+			m_load_moves.level_started( );
 		}
 
 		// reads( ) when the last map loaded.
@@ -244,6 +276,7 @@ namespace p2sr {
 		void  start( void* window );
 		void  stop( );
 		void  latch( ) noexcept;
+		void  drop_moves( ) noexcept;
 		void  after_poll( );
 		void* game_window( bool& holds_mouse ) noexcept;
 
@@ -259,6 +292,7 @@ namespace p2sr {
 		os::RawMouseDeltas m_pending;  // the thread adds, PollInputState takes
 		RawMouseLatch      m_latch;
 		CountDivider       m_divider;
+		LoadMoves          m_load_moves;
 		bool               m_wanted{ };   // the row is on
 		bool               m_running{ };  // the thread holds the mouse
 		bool               m_start_failed{ };
