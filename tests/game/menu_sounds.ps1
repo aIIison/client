@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# The menus' sounds play in the main menu and in the pause menu.
+# The menus' sounds play in the main menu and in the pause menu, and none plays on a restart by key.
 # Runs tests/game/menu_sounds.cfg through scripts/game_test.ps1 with its own
 # throwaway user data, then checks the run's console.log. Exit code 0 when
 # every check passed.
@@ -72,6 +72,14 @@ Test-Check 'no menu sound was held while paused: each played to its end' ($held.
 Test-Check 'the game stayed paused' (
     @($paused | Where-Object { $_ -match '^\[p2sr\] pause menu: .*, game paused' }).Count -ge 1
 ) 'no paused state line'
+
+$restart = Get-LinesFrom '[p2sr test] a restart by key'
+$restartSounds = @($restart | Where-Object { $_ -match '^\[p2sr\] ui sound ' })
+Test-Check 'a restart by key has no sound' (
+    $restart.Count -gt 0 -and $restartSounds.Count -eq 0
+) (
+    $restartSounds -join ' | '
+)
 
 if ($failed) { exit 1 }
 Write-Host 'PASS'

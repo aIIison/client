@@ -59,8 +59,8 @@ namespace p2sr {
 	inline constexpr double hover_interval{ 0.08 };
 
 	// a screen's opening or closing sounds only when a key or button was
-	// pressed this recently: a load's screens and a finished chamber's panel
-	// come and go on their own, silently.
+	// pressed this recently: a finished chamber's panel comes and goes on its
+	// own, silently. a load's screens never sound (UiBackend::show_screen).
 	inline constexpr double screen_input_window{ 0.5 };
 
 	// and not this soon after another sound: the click or Back that opened
