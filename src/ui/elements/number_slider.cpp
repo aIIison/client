@@ -7,10 +7,12 @@
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/ElementInstancer.h>
 #include <RmlUi/Core/Event.h>
+#include <RmlUi/Core/EventListener.h>
 #include <RmlUi/Core/Factory.h>
 #include <RmlUi/Core/Property.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace p2sr {
 	namespace {
@@ -20,12 +22,39 @@ namespace p2sr {
 		// as long as a toggle's knob takes.
 		constexpr double glide_seconds{ 0.12 };
 
-		class NumberSlider final : public Rml::Element {
+		// the mouse's moves and the wheel come as events only: RmlUi has no default action for them.
+		class NumberSlider final : public Rml::Element, private Rml::EventListener {
 		public:
 			explicit NumberSlider( const Rml::String& tag ) : Rml::Element( tag ) {
+				AddEventListener( Rml::EventId::Mousemove, this );
+				AddEventListener( Rml::EventId::Mouseout, this );
+				AddEventListener( Rml::EventId::Mousescroll, this );
 			}
 
 		protected:
+			void ProcessEvent( Rml::Event& event ) override {
+				switch( event.GetId( ) ) {
+				case Rml::EventId::Mousemove:
+					m_pointed = true;
+					break;
+
+				case Rml::EventId::Mouseout:
+					m_pointed = false;
+					m_notches = 0.0f;
+					break;
+
+				case Rml::EventId::Mousescroll:
+					// a page that scrolls under a still mouse scrolls on, whatever slider comes by.
+					if( m_pointed )
+						turn( event );
+
+					break;
+
+				default:
+					break;
+				}
+			}
+
 			void OnAttributeChange( const Rml::ElementAttributes& changed ) override {
 				Rml::Element::OnAttributeChange( changed );
 
@@ -79,6 +108,26 @@ namespace p2sr {
 				DispatchEvent( "slide", { { "place", Rml::Variant( std::clamp( along / width, 0.0f, 1.0f ) ) } } );
 			}
 
+			// a step for each notch, up for away from the player. a fine wheel's parts of a notch add up to one.
+			void turn( Rml::Event& event ) {
+				const float turned = event.GetParameter< float >( "wheel_delta_y", 0.0f );
+				if( turned == 0.0f )
+					return;
+
+				event.StopPropagation( );
+				m_notches -= turned;
+
+				const float whole = std::trunc( m_notches );
+				if( whole == 0.0f )
+					return;
+
+				m_notches -= whole;
+				DispatchEvent( "step",
+				               { { "direction", Rml::Variant( static_cast< int >( whole ) ) },
+				                 { "shift_key", Rml::Variant( event.GetParameter< bool >( "shift_key", false ) ) },
+				                 { "alt_key", Rml::Variant( event.GetParameter< bool >( "alt_key", false ) ) } } );
+			}
+
 			// a slider that just showed is where it belongs at once, and one that is dragged stays under the mouse.
 			void move( float at ) {
 				m_changed = false;
@@ -111,7 +160,9 @@ namespace p2sr {
 			LengthMotion m_at{ glide_seconds };  // the knob's place, 0 to 1
 			bool         m_changed{ };
 			bool         m_dragging{ };
-			bool         m_placed{ };  // it was shown before
+			bool         m_placed{ };   // it was shown before
+			bool         m_pointed{ };  // the mouse moved on it, and hasn't left
+			float        m_notches{ };  // of the wheel, not a whole one yet
 		};
 	}
 

@@ -7,9 +7,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// how every number control steps: its - and + buttons, and Up and Down in its field. by default a step suits the value
-// (0.1s below 1, 1s up to 10, 10s up to 100) and crosses the range in 30 presses at most, else it is fixed or from a
-// list (settings/row_steps.h). Shift and the page keys go ten steps, Alt a tenth of one.
+// how every number control steps: its - and + buttons, Up and Down in its field, the wheel over its slider. by default a
+// step suits the value (0.1s below 1, 1s up to 10, 10s up to 100) and crosses the range in 30 presses at most, else it
+// is fixed or from a list (settings/row_steps.h). Shift and the page keys go ten steps, Alt a tenth of one.
 namespace p2sr {
 	inline constexpr double large_steps{ 10.0 };
 	inline constexpr double fine_steps{ 0.1 };
@@ -35,8 +35,8 @@ namespace p2sr {
 		std::size_t   m_count{ };
 	};
 
-	constexpr step_policy_t scaled_steps( double least = 0.0, double share = 1.0 ) noexcept {
-		return { step_rule_t::scaled, least, share, 0.0, nullptr, 0 };
+	constexpr step_policy_t scaled_steps( double least = 0.0, double share = 1.0, double most = 0.0 ) noexcept {
+		return { step_rule_t::scaled, least, share, most, nullptr, 0 };
 	}
 
 	constexpr step_policy_t fixed_steps( double size ) noexcept {

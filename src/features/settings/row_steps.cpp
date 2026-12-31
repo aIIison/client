@@ -11,6 +11,9 @@ namespace p2sr::settings {
 			step_policy_t m_steps;
 		};
 
+		// how loud something is, in percent: 1s up to 10, where each is heard, then 5s.
+		constexpr step_policy_t loudness_steps{ scaled_steps( 1.0, 0.5, 5.0 ) };
+
 		// every row whose automatic steps don't suit it.
 		constexpr row_policy_t row_policies[]{
 		    // Settings.
@@ -43,11 +46,11 @@ namespace p2sr::settings {
 		    { "fps_max", listed_steps( frame_rates ) },
 		    { "cl_fov", fixed_steps( 1.0 ) },
 		    { "cl_viewmodelfov", fixed_steps( 1.0 ) },
-		    { "volume", fixed_steps( 5.0 ) },
-		    { "snd_musicvolume", fixed_steps( 5.0 ) },
-		    { "startup_film_volume", fixed_steps( 5.0 ) },
-		    { "voice_scale", fixed_steps( 5.0 ) },
-		    { "p2sr_menu_sounds_volume", fixed_steps( 5.0 ) },
+		    { "volume", loudness_steps },
+		    { "snd_musicvolume", loudness_steps },
+		    { "startup_film_volume", loudness_steps },
+		    { "voice_scale", loudness_steps },
+		    { "p2sr_menu_sounds_volume", loudness_steps },
 		    { "sensitivity", scaled_steps( 0.01, 0.1 ) },
 		};
 	}

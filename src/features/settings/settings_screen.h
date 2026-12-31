@@ -377,8 +377,8 @@ namespace p2sr::settings {
 			m_page_press_context = context;
 		}
 
-		// the pointer moves over a row (its document's row_hover) or presses one: that row is picked. the Session
-		// settings panel, while it hears of it here, only says what the row does.
+		// the pointer moves over a row (its document's row_hover) or presses one: that row is picked, and the Session
+		// settings panel hears of it here, to say what the row does.
 		void set_page_hover( page_row_fn_t hover, void* context ) noexcept {
 			m_page_hover         = hover;
 			m_page_hover_context = context;

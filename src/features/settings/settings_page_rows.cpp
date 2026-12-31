@@ -163,10 +163,8 @@ namespace p2sr::settings {
 	}
 
 	void SettingsScreen::hover_row( setting_id_t setting ) {
-		if( m_page_hover ) {
+		if( m_page_hover )
 			m_page_hover( m_page_hover_context, setting );
-			return;
-		}
 
 		// what is open over the rows keeps its row picked.
 		SettingsModel& model = shown_model( );
