@@ -220,6 +220,20 @@ keep global states; that wasn't traced. The next time the hub opens the quick wa
 (3872 to 3968, 3296 to 3552, z 584 to 592), through `coop_man_enter_hub` and `relay_enter_hub`. A restart before that skips
 nothing.
 
+**How a restart skips Rat Maze's taunt.** At every start the level makes both robots taunt together: once both have left
+their tubes (server tick 445), `EarnTaunt(3)` runs `mp_earn_taunt rps`, and each player's game answers with
+`taunt_auto rps`, whether the taunt is new or not. The server (`0x10366450`) ignores that for a robot that is in a taunt
+already, and without it the team taunt never comes about. A taunt of one's own in the tube would do, but the global states
+`no_taunting_blue` and `no_taunting_orange` refuse it: the exit of the level before turns them on, and Rat Maze turns them
+off only when the robots touch the floor under the tubes (tick 468, 1.5 to 1.6 seconds after
+`ss_force_primary_fullscreen`). They outlive a level change, so after a restart from then on they are off in the tubes
+too, and one robot that taunts before it lands gets both past it. `taunt_auto` itself doesn't look at them.
+
+- **How found:** the level's entity lump, the server's code, and seven starts in one evening's demos (2026-12-31). In the
+  one with a taunt at tick 411 the player moved again 1.3 seconds after the forced one; in the two others that went on
+  long enough, after 4.9 seconds.
+- **Confidence:** the code and the ticks are observed. That a taunt in the tube is refused without the restart is inferred.
+
 **A local split-screen hub takes the "all finished" way.** When a level starts with a split-screen player, the
 game rules mark every map as finished. The highest active course is then 7, and from 6 on `OpenHUBAreas( )` sets
 `counter_return_to_hub` to 6. So the game alone plays no reveal in Solo Co-op: seen in game, the counter got 6 at the first
