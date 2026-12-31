@@ -34,7 +34,8 @@ namespace p2sr {
 		// adds the layers' values to the screen's model: "backdrop_front" and the others.
 		bool bind( Ui& ui, ui_model_t model );
 
-		// crossfades to a picture now: a chamber's, by its map, or another by its file or source (ui_image_source). a map without one, or null, shows the game's. true when the model needs publishing.
+		// crossfades to a picture now: a chamber's, by its map, or another by its file or source (ui_image_source). a map
+		// without one, or null, shows the game's. true when the model needs publishing.
 		bool show( const char* picture );
 
 		// the same without a crossfade, for a screen that is about to open and fades in as a whole.

@@ -67,9 +67,9 @@ namespace p2sr {
 	// nothing for any other shape: a picture, text, a round corner or a gradient.
 	std::optional< soft_shape_t > soft_shape( Rml::Span< const Rml::Vertex > vertices, Rml::Span< const int > indices );
 
-	// RmlUi's render interface on a D3D9 device: on DXVK in the game, on the system's D3D9 in ui_sandbox. its few
-	// small shaders are precompiled into ui_shaders.h from shaders/ui.hlsl. buffers and textures live in the managed
-	// pool and survive Reset; only the state block and the large pictures are made again. every call is on the thread that presents.
+	// RmlUi's render interface on a D3D9 device: on DXVK in the game, on the system's D3D9 in ui_sandbox. its few shaders
+	// are precompiled into ui_shaders.h from shaders/ui.hlsl. buffers and textures are managed and survive a Reset; only
+	// the state block and the large pictures are made again. every call is on the thread that presents.
 	class D3d9RenderInterface final : public Rml::RenderInterface {
 	public:
 		~D3d9RenderInterface( ) override;
@@ -289,8 +289,9 @@ namespace p2sr {
 
 		// a picture drawn nearest pixel (ui_images.h) has its handle's lowest bit set, which is free as textures are aligned.
 		static constexpr Rml::TextureHandle nearest_bit{ 1 };
-		static IDirect3DTexture9*           texture_of( Rml::TextureHandle handle ) noexcept {
-            return reinterpret_cast< IDirect3DTexture9* >( handle & ~nearest_bit );
+
+		static IDirect3DTexture9* texture_of( Rml::TextureHandle handle ) noexcept {
+			return reinterpret_cast< IDirect3DTexture9* >( handle & ~nearest_bit );
 		}
 
 		IDirect3DDevice9* m_device{ };
