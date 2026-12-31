@@ -6,6 +6,68 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes have
 it after the install steps, and a tag without a section fails the release.
 
+## 1.0.0-rc.1
+
+**This is a test version of 1.0.0.** It has all the changes since 0.1.0-beta.19, but it doesn't count as approved for runs
+yet: the client still says so before a run, and it doesn't submit any to the boards.
+
+**New**
+- **Practise the full co-op run from any chamber.** With *Challenge mode* off, the Practice screen's recorded partner plays
+  that route with you, on to the end of the course.
+- In practice, *Select chamber* opens the Practice screen in single player and without a recorded partner too.
+- **The client knows the community's verified modpacks**, by the same checksums as in SAR. They no longer make a run
+  unverified; any other modpack still does.
+- The SAR import can bring all your aliases, not only the ones bound to a key.
+- The startup film asks whether you want instant savestates again, when your last game had them. *Start for runs* is
+  picked first.
+- A run's demo that lacks some of its verification data says so, and its card in *Demos* has a *Data* row.
+
+**Changed**
+- **Linux: far more frames per second**, 57% more in our test. Systems with an older C library gain less.
+- **Low latency does far more.** With vsync at 60 Hz the input delay goes from 51 to 5 ms, and it also helps when the
+  graphics card is the limit.
+- NVIDIA Reflex and AMD Anti-Lag 2 work together with Low latency, and also with it off.
+- The HUD's input delay counts from your key press, so the number changes with your FPS cap.
+- **Fewer slow frames in a run:** at the first portal, at splits, and in the first lap after a load.
+- Split screen and the partner's view run more evenly.
+- The menus no longer hitch when you drag a slider, change chamber or tab, or open a page. The Workshop no longer stalls
+  while it loads names.
+- The SAR import's list no longer lags.
+- *Select chamber* in the pause menu shows only the chambers of the game you are playing, single player or co-op.
+- Practice that you start from *Full game* ends when you go back out: you are in Run mode again.
+- *Settings* opened from the pause menu shows your game behind it.
+- **Click a setting, then change it with the mouse wheel or the arrow keys**, sliders included. Scrolling through a page
+  changes nothing. The volumes go in 1% steps up to 10%.
+- With another plugin or a native mod that isn't the client's own, the run badge says *Run isn't legal* instead of
+  *unverified*. Such runs never counted.
+- When a HUD number gets shorter or longer, everything around it moves smoothly at once.
+- HUD panels have the same space at both sides.
+- While your times come in from the boards, every menu shows how far that is. Quit in the middle, and the next start goes
+  on where it stopped.
+- A restart no longer makes a menu sound.
+- The game starts about a second earlier.
+- **The recorded partner gets through the whole co-op run**, also after you fall, die or come late.
+- **The menus' backgrounds are sharp and have new colours.** The chambers' pictures have the new colours too.
+- The *Full game* screen's background changes by itself and fits the category. The *Moving background* setting is gone.
+- A workshop map with a large picture has a sharp background. One with only a small picture has a soft one.
+- A full game run always has the game's portal funneling on, also when your own setting is off.
+- **Linked your boards account before? Link it again.** It takes a key from board.portal2.sr now.
+- The message after an instant save says how long it took.
+- Linux: the first instant save takes a third of the time.
+
+**Fixed**
+- **Restart on a mouse button works at every press.** Now and then it needed a second one after a load, and so did any
+  other action on a mouse button.
+- A mouse move under the loading screen no longer turns the view at the level's start.
+- Slanted text and boxes in the menus are sharp.
+- The startup film is sharp on screens larger than 1080p.
+- A selected row stays readable under the mouse, and *Settings*, *Demos* and *Full game* open without their last picture
+  showing through.
+- A long name on the HUD's timer no longer cuts off the "(WR)" after it.
+- No cursor shows over the startup film, and the loading cursor no longer stays in the menu.
+- With instant savestates the game drew on one processor thread only, which cost frame rate.
+- The game no longer freezes for a moment now and then while the client writes its log.
+
 ## 0.1.0-beta.19
 
 **New**
