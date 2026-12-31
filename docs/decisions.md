@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · Practice and pause stay with the session they belong to
+**Decision:** Practice pressed in Full game ends when the player goes back out: the client is in Run mode again. Select
+chamber lists only the chambers of the game being played, single player or coop. Settings opened from the pause menu shows
+the paused game behind it, not a menu picture.
+**Means:** `RunMode::practise_until_menu` turns Practice on for one start, and leaves Practice alone that was on already.
+The Practice and Workshop pickers follow the session's kind, and offer both only from the main menu.
+[#2375](https://github.com/aIIison/client/issues/2375).
+
 ### 2026-12-31 · maintainer · The menu pictures keep their texture and their text
 **Decision:** the first upscaled pictures looked too smooth and garbled the text in them, so a better upscaler makes them.
 **Means:** `scripts/menu_pictures.py` uses Kandinsky ImageSR 2.0 Flash instead of Real-ESRGAN, and gives it all 1024 lines
