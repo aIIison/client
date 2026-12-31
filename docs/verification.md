@@ -903,7 +903,7 @@ asked.
 | `button_stick` | R-cmd (`ent_fire`) | presses and releases a floor button for the player in split screen | `test_button_stick.cpp`, `tests/game/button_stick.cfg` | off in Run mode | practice |
 | `takeover` | R-script, R-cmd | plays a run's demo as the player, then hands over its place, speed and portals | `test_takeover.cpp`, `tests/game/takeover.ps1`, `tests/game/takeover_retry.ps1`, `tests/game/takeover_coop.ps1`, `tests/game/takeover_menu.ps1` | off in Run mode | practice |
 | `recorded_partner` | R-script | drives the other robot from a demo, places it and keeps it from being hurt | `test_partner_*.cpp`, `tests/game/partner_full_runs.ps1` | off in Run mode | practice |
-| `funnel_into_portals` | R-cmd (`sv_player_funnel_into_portals`) | off changes how the player enters a portal | `test_game_options.cpp` ("funnel in challenge mode runs"): the row's lock, the badge and the stamp ("0 off allowed" in a challenge mode run) | on and locked in a fullgame run; a challenge mode run may switch it off (maintainer, #1212) | practice, allowed off in CM runs |
+| `funnel_into_portals` | R-cmd (`sv_player_funnel_into_portals`) | off changes how the player enters a portal | `test_game_options.cpp` ("funnel in challenge mode runs"): the row's lock, the badge and the stamp ("0 off allowed" in a challenge mode run) | on and locked in a fullgame run, also for a player whose own value is 0 (#2362); a challenge mode run may switch it off (maintainer, #1212) | practice, allowed off in CM runs |
 
 ### Performance
 
@@ -993,7 +993,7 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | Field | Name | Record | Example |
 |---|---|---|---|
 | F1 | `cm_timer` | `0x24`, `0x23 cm_timer` | `start …`, `finish …` |
-| F2 | `autosplitter` | `0x37 autosplitter` | `timing category=sp start=vault splits=chapters host_run=off` |
+| F2 | `autosplitter` | `0x37 autosplitter` | `timing category=sp start=vault began=save splits=chapters host_run=off`: the start the player chose, then how the level that the run began in really did, `new_level`, `save` or `transition` (`unknown` for a guest) |
 | F3 | `load_removal` | `0x37 load_removal` | `unknown clock_owner=host` |
 | F4 | `triggers` | `0x37 triggers` | `matching set=user digest=7c4f0a9be2d51386` |
 | F5 | `auto_demos` | `0x23 auto_demos`, `0x2D`, `0x34`, `0x35` | `1 active allowed`; `level over` |
@@ -1036,7 +1036,7 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F59 | `custom_crosshair` | `0x37 custom_crosshair`, `0x37 crosshair_pixels`, `0x27`, `0x28` | `custom picture=off scale=1 shown=on`; `resized pixels=24 reference_height=1080 brackets=on` |
 | F60 | `custom_quickhud` | `0x37 custom_quickhud`, `0x27`, `0x28` | `hidden pictures=off` |
 | F61 | `recorded_partner` | `0x37 recorded_partner` | `controlling robot=orange full_run=off run_over=off` |
-| F63 | `funnel_into_portals` | `0x37 funnel_into_portals` | `forced_off` |
+| F63 | `funnel_into_portals` | `0x37 funnel_into_portals` | `kept_on game=1`: what the client asks for (`untouched` is the player's own value), then what the game has, `unknown` for a coop guest |
 | F64 | `dialogue_mute` | `0x23 dialogue_mute` | `1 active allowed` |
 | F65 | `raw_mouse_thread` | `0x37 raw_mouse_thread` | `running` |
 | F67 | `viewsnaps` | `0x37 viewsnaps` | `ready route=Crazy_Box digest=51d0c7e4a9b36f28 steps=3 loads_arm=on last_load=no_key`; the player's own route is `own` |
@@ -1084,7 +1084,7 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F124 | `hud_jump_stats` | `0x37 hud_jump_stats` | `hidden` |
 | F125 | `hud_strafe_sync` | `0x37 hud_strafe_sync` | `hidden` |
 | F126 | `hud_coop_connection` | `0x37 hud_coop_connection` | `hidden` |
-| F127 | `instant_savestate_support` | `0x37 instant_savestate_support` | `installed threads_off=off` |
+| F127 | `instant_savestate_support` | `0x37 instant_savestate_support` | `installed threads_off=off mat_queue_mode=2 host_thread_mode=0 snd_mix_async=0 net_queued_packet_thread=1`: whether a savestate that waits asks for the game's threads to be off, then what the engine reads; `missing` for a variable that the client didn't find |
 | F130 | `recorded_partner_timing` | `0x37 recorded_partner_timing` | `on blue=off orange=adaptive` |
 | F132 | `server_plugin_block` | `0x37 server_plugin_block`, `0x00` | `installed blocked=1`: no plugin loads from here on, and how many tried. `unavailable`: they load as in the stock game. `unknown`: the engine wasn't seen; every server plugin that is loaded |
 | F134 | `cvar_access_overrides` | `0x37 cvar_access_overrides`, `0x37 cvar_access_fixes` (loading), `0x37 cvar_access_display` | `changed cl_forwardspeed=16384 …`: the engine flags that the client took off, by who did; also when what they were for couldn't start. `none`: nothing is off. `restored`: all are back. `unavailable`: it never reached the console |

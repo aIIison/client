@@ -1092,6 +1092,7 @@ namespace p2sr::tests {
 			expect( list.add_step( beside, { step_kind_t::setting, "test_size", "7" } ) );
 			expect( became_ready( *bench, { } ) );
 			expect( list.add_step( beside, { step_kind_t::setting, "feature_funnel_into_portals", "0" } ) );
+			expect( list.add_step( beside, { step_kind_t::setting, "slow_walk_speed", "30" } ) );
 			expect( list.add_key( beside, key ) && list.set_runs_too( beside, true ) );
 			bench->m_ready.clear( );
 
@@ -1101,7 +1102,7 @@ namespace p2sr::tests {
 			expect( became_ready( *bench, { "2 can run, by key f instead of its bind; hold, only in coop: "
 			                                "key MWHEELUP does +jump" } ) );
 			expect( list.ready( ).back( ).m_text == "can run, by key f beside its other job; press, anywhere: "
-			                                        "feature_funnel_into_portals 0; 1 other step" );
+			                                        "feature_funnel_into_portals 0; slow_walk_speed 30; 1 other step" );
 
 			// ready isn't on.
 			expect( states_of( list )[ "custom_actions" ] == "none count=0 actions=none can_run=3" );
