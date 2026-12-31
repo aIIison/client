@@ -861,6 +861,12 @@ Run mode makes the run unverified; it finishes and submits (#1455).
   or allowed textures only).
   `p2sr_modpacks` prints each mounted pack's manifest hash, and `p2sr_modpacks_manifest <name>`
   prints the entry to paste into the list once the moderators approved it. None is yet.
+- **The community's verified modpacks** (#2404) are a second list in `approved_modpacks.cpp`, by checksum: the
+  moderators name each pack by the CRC-32 of its whole VPK, as SAR writes it into demos and the client's `0x0C`
+  does. Two packs of the list, in a player's `portal2_dlc3`, have exactly those sums. A modpack is approved when
+  every VPK in it is on that list and any loose file beside them is an allowed texture (`verified_pack`). A VPK with
+  numbered archives isn't: the sum covers its directory file only, not the archives. A CRC-32 can be forged; the
+  demo's manifest hash can't, so a verifier who doubts a pack compares that.
 - **Switching to Run mode** (`Modpacks::set_approved_only`) plans the mounts `run_mounts`
   keeps: those of the modpacks Run mode allows (`mount_t::m_run_allowed`). A change that only
   takes mounts out takes just those out (`removal_only`, `leaving`), so in a loaded map what

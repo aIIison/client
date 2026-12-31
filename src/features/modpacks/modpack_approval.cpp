@@ -94,6 +94,27 @@ namespace p2sr::modpacks {
 		return false;
 	}
 
+	bool verified_pack( const manifest_t& manifest ) noexcept {
+		bool verified{ };
+
+		for( const manifest_file_t& file : manifest ) {
+			const bool loose = file.m_path.find( '/' ) != std::string::npos;
+			if( loose && !allowed_texture( file.m_path ) )
+				return false;
+
+			// anything else at the top, a readme for example, isn't game content.
+			if( loose || !ends_with( file.m_path, ".vpk" ) )
+				continue;
+
+			if( !verified_vpk( file.m_crc ) )
+				return false;
+
+			verified = true;
+		}
+
+		return verified;
+	}
+
 	std::vector< std::string > approved_entry( const std::string& name, const manifest_t& manifest ) {
 		const std::string          array = identifier( name ) + "_files";
 		std::vector< std::string > lines;

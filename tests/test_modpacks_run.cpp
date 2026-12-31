@@ -7,6 +7,7 @@
 #include "assets/asset_mounts.h"
 #include "config.h"
 #include "events.h"
+#include "files.h"
 #include "modpacks/modpack_approval.h"
 #include "modpacks/modpack_files.h"
 #include "modpacks/modpack_scan.h"
@@ -46,6 +47,8 @@ namespace p2sr::tests {
 		using modpacks::same_mount;
 		using modpacks::scan;
 		using modpacks::scan_job_t;
+		using modpacks::verified_pack;
+		using modpacks::verified_vpk;
 		using modpacks::wait_t;
 		using modpacks::write_vpk_directory;
 
@@ -413,6 +416,56 @@ namespace p2sr::tests {
 			return same && unknown && edited && more && missing && unreadable && hashed && pasted && shipped;
 		}
 
+		// a modpack of the community's verified VPKs is approved, alone, with others of them or with a readme and
+		// allowed textures; not when one is another VPK, or with any other loose file.
+		bool test_verified_packs( ) {
+			const manifest_file_t taunts{ "pak01_dir.vpk", "11", 0xc44679dc };
+			const manifest_file_t maps{ "pak02_dir.vpk", "22", 0x166b721c };
+			const manifest_file_t other{ "pak03_dir.vpk", "33", 0x12345678 };
+			const manifest_file_t archive{ "pak01_000.vpk", "44", 0x12345678 };
+			const manifest_file_t readme{ "readme.txt", "55" };
+			const manifest_file_t allowed{ "materials/models/props/metal_box.vtf", "66" };
+			const manifest_file_t wall{ "materials/other/wall.vtf", "77" };
+
+			const bool verified = verified_pack( { taunts } ) && verified_pack( { taunts, maps } ) &&
+			                      verified_pack( { allowed, taunts, readme } );
+			const bool refused = !verified_pack( { other } ) && !verified_pack( { taunts, other } ) &&
+			                     !verified_pack( { archive, taunts } ) && !verified_pack( { wall, taunts } );
+
+			return verified && refused && !verified_pack( { readme } ) && !verified_pack( { } ) && !verified_vpk( 0 );
+		}
+
+		// the scan gives a VPK in a manifest the CRC-32 of its bytes, the next scan the kept one; a loose file has none.
+		bool test_scan_vpk_crc( ) {
+			const TempFolder folder{ "modpacks_vpk_crc" };
+			std::string      error;
+			if( !( write_in( folder, "modpacks/alpha/materials/a.vmt", "x" ) &&
+			       build_vpk( folder.file( "modpacks/alpha" ), { { "materials/a.vmt", { "materials/a.vmt", 1, 0 } } },
+			                  folder.file( "modpacks/alpha/pak01" ), error ) ) )
+				return false;
+
+			std::uint32_t crc{ };
+			if( !file_crc32( folder.file( "modpacks/alpha/pak01_dir.vpk" ), crc ) )
+				return false;
+
+			scan_job_t job;
+			job.m_packs_folder         = folder.file( "modpacks" );
+			job.m_cache_folder         = folder.file( "cache" );
+			job.m_order                = parse_order( "alpha:1" );
+			const scan_result_t first  = scan( job );
+			job.m_hashes               = first.m_hashes;
+			const scan_result_t second = scan( job );
+
+			for( const scan_result_t* result : { &first, &second } ) {
+				const manifest_t& manifest = result->m_packs[ 0 ].m_manifest;
+				if( !( manifest.size( ) == 3 && manifest[ 0 ].m_crc == 0 && manifest[ 2 ].m_path == "pak01_dir.vpk" &&
+				       manifest[ 2 ].m_crc == crc && !result->m_packs[ 0 ].m_approved ) )
+					return false;
+			}
+
+			return true;
+		}
+
 		// a change that only takes mounts out takes just those out, in
 		// a map at once for those that don't stream.
 		bool test_removal( ) {
@@ -750,6 +803,8 @@ namespace p2sr::tests {
 		    { "modpacks apply reloads the level once", &test_apply_reloads_level },
 		    { "modpacks watch waits for the next load in a run", &test_watch_waits_for_load },
 		    { "modpacks approval", &test_approval },
+		    { "modpacks verified by the community", &test_verified_packs },
+		    { "modpacks scan VPK checksum", &test_scan_vpk_crc },
 		    { "modpacks manifest blake3", &test_manifest_blake3 },
 		    { "modpacks removal", &test_removal },
 		    { "modpacks scan approval", &test_scan_approval },

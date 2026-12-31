@@ -1,19 +1,21 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
-// which modpacks Run mode mounts: one the speedrun moderators approved, or one that holds only
-// allowed textures. a modpack is approved by its content: its manifest, every file's path and
-// BLAKE3 hash, must be exactly one on the list compiled into the client (approved_modpacks.cpp).
+// which modpacks Run mode mounts: one that holds only allowed textures, or one approved by its content. that is by a list
+// compiled into the client (approved_modpacks.cpp): every file's path and BLAKE3 hash is as listed, or its VPKs are the
+// community's verified ones.
 namespace p2sr::modpacks {
 	// one file of a modpack: its path relative to the modpack's folder as normalize_path spells it (a
 	// VPK that is a modpack of its own: its file name), and the BLAKE3 hash of its bytes as 64
-	// lowercase hex digits; empty when it couldn't be read.
+	// lowercase hex digits; empty when it couldn't be read. m_crc is a VPK's CRC-32, 0 for any other file.
 	struct manifest_file_t {
-		std::string m_path;
-		std::string m_hash;
+		std::string   m_path;
+		std::string   m_hash;
+		std::uint32_t m_crc{ };
 	};
 
 	// a modpack's files, sorted by path.
@@ -44,6 +46,12 @@ namespace p2sr::modpacks {
 	// is): "isn't on the approved list", or for a modpack of an approved one's name, the first file
 	// that differs.
 	bool approved( const approved_pack_t* list, const std::string& name, const manifest_t& manifest, std::string& why );
+
+	// whether a VPK whose bytes have this CRC-32 is one of the community's verified modpacks.
+	bool verified_vpk( std::uint32_t crc ) noexcept;
+
+	// whether a modpack is made of verified_vpk( )s, with nothing loose beside them but allowed textures.
+	bool verified_pack( const manifest_t& manifest ) noexcept;
 
 	// whether a file a modpack supplies, its path as normalize_path spells it, is on the rules' list of
 	// allowed custom textures (allowed_textures.cpp): a modpack of only those needs no approval.
