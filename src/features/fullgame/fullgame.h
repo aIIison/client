@@ -94,6 +94,10 @@ namespace p2sr::fullgame {
 		// setting changed for a moment still marks the run. null: every run counts.
 		std::uint32_t ( *m_not_legal )( void* context ){ };
 		void* m_not_legal_context{ };
+
+		// how the level that runs began (EngineBridge::level_began). null: nobody knows.
+		const char* ( *m_level_began )(void* context){ };
+		void* m_level_context{ };
 	};
 
 	// the autosplitter row.
@@ -559,9 +563,10 @@ namespace p2sr::fullgame {
 		double m_extra_seconds{ };
 		double m_wakeup_paused_seconds{ };
 
-		// the run's visits, and the start it was begun with.
+		// the run's visits, the start it was begun with, and how the level it began in did.
 		run_history_t         m_history;
 		const start_choice_t* m_run_start{ &start_choices[ 0 ] };
+		const char*           m_run_began{ "unknown" };
 
 		// what the run is stored as.
 		bool          m_practice{ };

@@ -323,8 +323,7 @@ namespace p2sr {
 		// it writes into the player's Steam Cloud. set it before install( ).
 		void keep_config_out_of_cloud( ) noexcept;
 
-		// the mod API's console (mods/mod_loader.h): mod commands and cvars, registered once the bridge reached the
-		// console. it lives as long as the bridge.
+		// the mod API's console (mods/mod_loader.h): mod commands and cvars, once the bridge reached the console.
 		mods::ModConsole& mod_console( ) noexcept;
 
 		// moves a player on the server: 0 is the local player (blue), 1 the partner. null
@@ -345,10 +344,11 @@ namespace p2sr {
 		// false for a coop guest or when the state doesn't exist.
 		bool set_server_global( const char* name, std::int32_t counter );
 
-		// whether the level that runs began from a save, such as the one a death loads. true when the server can't be
-		// read, as then nobody knows. a fresh one began by itself: from no save, nor on the way from another level.
-		bool level_from_save( ) const noexcept;
-		bool fresh_level( ) const noexcept;
+		// how the level that runs began: "new_level", "save" (such as the one a death loads), "transition" or "unknown",
+		// when the server can't be read. a fresh level is a new one. level_from_save is also true when nobody knows.
+		const char* level_began( ) const noexcept;
+		bool        level_from_save( ) const noexcept;
+		bool        fresh_level( ) const noexcept;
 
 		// one of the server's entities by its index (its edict), with what its data maps say of its portal, portal gun
 		// or weapon. false for none, or for a coop guest.

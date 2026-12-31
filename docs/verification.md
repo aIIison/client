@@ -993,7 +993,7 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | Field | Name | Record | Example |
 |---|---|---|---|
 | F1 | `cm_timer` | `0x24`, `0x23 cm_timer` | `start …`, `finish …` |
-| F2 | `autosplitter` | `0x37 autosplitter` | `timing category=sp start=vault splits=chapters host_run=off` |
+| F2 | `autosplitter` | `0x37 autosplitter` | `timing category=sp start=vault began=save splits=chapters host_run=off`: the start the player chose, then how the level that the run began in really did, `new_level`, `save` or `transition` (`unknown` for a guest) |
 | F3 | `load_removal` | `0x37 load_removal` | `unknown clock_owner=host` |
 | F4 | `triggers` | `0x37 triggers` | `matching set=user digest=7c4f0a9be2d51386` |
 | F5 | `auto_demos` | `0x23 auto_demos`, `0x2D`, `0x34`, `0x35` | `1 active allowed`; `level over` |
