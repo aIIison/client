@@ -14,9 +14,9 @@
 namespace p2sr {
 	class PictureReader {
 	public:
-		// whether the file's picture is on the graphics card, or can't be; until then it is on its way. two are kept, as
-		// the main menu goes on through its pictures behind a screen that shows a chamber's: asking for a third drops the
-		// oldest. game thread.
+		// whether the picture of a file or a run-time source (ui_images.h) is on the graphics card, or can't be; until then
+		// it is on its way. two are kept, as the main menu goes on through its pictures behind a screen that shows a
+		// chamber's: asking for a third drops the oldest. game thread.
 		bool ready( const std::string& file );
 
 		// the presenting thread's: a picture that is read and not on the graphics card yet, once. false for none, which

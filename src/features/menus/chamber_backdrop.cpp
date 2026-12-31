@@ -166,10 +166,15 @@ namespace p2sr {
 
 	bool ChamberBackdrop::loaded( const char* picture ) const {
 		char source[ 48 ];
-		if( !picture_source( picture, source ) || run_time_source( source ) )
+		if( !picture_source( picture, source ) )
 			return true;
 
-		return held_by_any( source ) || UiBackend::instance( ).picture_ready( source );
+		for( const ChamberBackdrop* backdrop = m_first; backdrop; backdrop = backdrop->m_next ) {
+			if( backdrop->draws( source ) )
+				return true;
+		}
+
+		return UiBackend::instance( ).picture_ready( source );
 	}
 
 	bool ChamberBackdrop::clear( ) {
@@ -188,9 +193,10 @@ namespace p2sr {
 		if( !source[ 0 ] )
 			return false;
 
-		if( m_has_pending && std::strcmp( source, m_pending ) == 0 )
-			return true;
+		return draws( source ) || ( m_has_pending && std::strcmp( source, m_pending ) == 0 );
+	}
 
+	bool ChamberBackdrop::draws( const char* source ) const noexcept {
 		return std::strcmp( source, m_layers[ 0 ].m_picture ) == 0 || std::strcmp( source, m_layers[ 1 ].m_picture ) == 0;
 	}
 

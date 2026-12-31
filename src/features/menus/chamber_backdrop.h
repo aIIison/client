@@ -104,8 +104,11 @@ namespace p2sr {
 		// the selected picture, once it is due and its file is read; false until then.
 		bool show_pending( );
 
-		// whether it shows without a wait: it is made at run time, a layer has it, or its file is read.
+		// whether it shows without a wait: a layer of any backdrop has it, or it is on the graphics card.
 		bool loaded( const char* picture ) const;
+
+		// whether a layer of this one has it.
+		bool draws( const char* source ) const noexcept;
 
 		// every backdrop, each with the next one.
 		static ChamberBackdrop* m_first;

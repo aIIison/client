@@ -26,6 +26,9 @@ namespace p2sr {
 	bool add_ui_image( const char* name, std::int32_t width, std::int32_t height, const std::uint8_t* rgba,
 	                   bool nearest = false );
 
+	// keep a picture of any size that is premultiplied already, without a copy.
+	bool add_ui_image( const char* name, image_t image );
+
 	// drop the picture, and the texture the renderer made of it.
 	void remove_ui_image( const char* name );
 

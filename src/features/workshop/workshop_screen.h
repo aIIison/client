@@ -64,6 +64,9 @@ namespace p2sr::workshop {
 		// shows the folder of a map on this PC in the file manager.
 		bool ( *m_open_folder )( void* context, std::uint64_t id ){ };
 
+		// the client's own workshop folder, where the marked map's saved picture is replaced by a larger one. empty: nowhere.
+		std::string m_own_folder;
+
 		// -- the player's own account --
 
 		// whether the player is subscribed to it, without asking Steam's servers.

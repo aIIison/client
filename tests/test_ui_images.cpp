@@ -561,6 +561,18 @@ namespace p2sr::tests {
 			reader.sent( "there.tga" );
 			check( !reader.ready( "there.tga" ) );
 
+			// one that was made at run time goes the same way.
+			image_t made;
+			made.m_width = made.m_height = 1;
+			made.m_pixels                = { 1, 2, 3, 255 };
+			char source[ 48 ];
+
+			check( add_ui_image( "large", std::move( made ) ) && ui_image_source( "large", source, sizeof( source ) ) );
+			reader.ready( source );
+			reader.stop( );
+			check( reader.next( file, picture ) && file == source && picture.m_pixels[ 2 ] == 3 );
+			remove_ui_image( "large" );
+
 			// the graphics card lost everything.
 			reader.stop( );
 			reader.forget_all( );

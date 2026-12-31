@@ -268,5 +268,5 @@ a screen fades as it opens or closes (a layer composited with a changing opacity
 backdrop crossfades and the main menu drifts slowly. All of these animate opacity, colour, a
 transform or the toggle knob's absolute `left`, never anything that reflows, and run only while something changes, so a still screen costs nothing
 per frame and static content is laid out once. HUD readouts don't transition. What the backdrop's pictures
-need in contrast and colour is worked into them before they show, for the same reason. Nothing is blurred: that would cost a
-full-screen pass every frame. The pause menu stands over the paused game as it is, and the HUD fades out behind it.
+need in contrast, colour and softness is worked into them before they show, for the same reason. Nothing is blurred as it
+is drawn: that would cost a full-screen pass every frame. The pause menu stands over the paused game as it is, and the HUD fades out behind it.

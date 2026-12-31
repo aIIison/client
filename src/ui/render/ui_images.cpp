@@ -110,6 +110,16 @@ namespace p2sr {
 		return true;
 	}
 
+	bool add_ui_image( const char* name, image_t image ) {
+		char source[ 64 ];
+
+		if( image.m_pixels.empty( ) || !ui_image_source( name, source, sizeof( source ) ) )
+			return false;
+
+		keep( source, { std::move( image ), false } );
+		return true;
+	}
+
 	void remove_ui_image( const char* name ) {
 		char source[ 64 ];
 

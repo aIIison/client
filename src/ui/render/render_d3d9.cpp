@@ -696,19 +696,7 @@ namespace p2sr {
 
 	Rml::TextureHandle D3d9RenderInterface::LoadTexture( Rml::Vector2i&     texture_dimensions,
 	                                                     const Rml::String& source ) {
-		// a picture made at run time (ui_images.h).
-		image_t image;
-		bool    nearest{ };
-		if( find_ui_image( source.c_str( ), image, &nearest ) ) {
-			texture_dimensions = { image.m_width, image.m_height };
-
-			const Rml::TextureHandle texture = GenerateTexture( { image.m_pixels.data( ), image.m_pixels.size( ) },
-			                                                    { image.m_width, image.m_height } );
-
-			return texture && nearest ? texture | nearest_bit : texture;
-		}
-
-		// a file of the theme, which may be on the graphics card already.
+		// a large one may be on the graphics card already (picture_upload.h).
 		ComPtr< IDirect3DTexture9 > sent;
 		if( m_upload.take( source, sent ) ) {
 			m_reader.forget( source );
@@ -723,6 +711,19 @@ namespace p2sr {
 			return handle;
 		}
 
+		// a picture made at run time (ui_images.h).
+		image_t image;
+		bool    nearest{ };
+		if( find_ui_image( source.c_str( ), image, &nearest ) ) {
+			texture_dimensions = { image.m_width, image.m_height };
+
+			const Rml::TextureHandle texture = GenerateTexture( { image.m_pixels.data( ), image.m_pixels.size( ) },
+			                                                    { image.m_width, image.m_height } );
+
+			return texture && nearest ? texture | nearest_bit : texture;
+		}
+
+		// a file of the theme.
 		if( !read_image( source, image ) )
 			return 0;
 

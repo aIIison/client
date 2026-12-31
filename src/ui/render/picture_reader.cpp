@@ -1,5 +1,7 @@
 #include "picture_reader.h"
 
+#include "ui_images.h"
+
 #include <RmlUi/Core/Core.h>
 #include <RmlUi/Core/FileInterface.h>
 
@@ -55,7 +57,7 @@ namespace p2sr {
 		}
 
 		image_t    picture;
-		const bool readable = read_picture_file( file, picture );
+		const bool readable = find_ui_image( file.c_str( ), picture ) || read_picture_file( file, picture );
 
 		const std::lock_guard lock{ m_mutex };
 		read_t*               read = find( file );

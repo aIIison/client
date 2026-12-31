@@ -80,18 +80,21 @@ namespace p2sr::tests {
 
 		// -- the pictures --
 
-		// only Steam's own picture servers, over HTTPS, and always the small copy.
+		// only Steam's own picture servers, over HTTPS, and a copy of the size asked for.
 		bool test_picture_addresses( ) {
 			checks_t check;
 
 			check( small_picture( "https://images.steamusercontent.com/ugc/1/A/?imw=5000" ) ==
 			       "https://images.steamusercontent.com/ugc/1/A/"
 			       "?imw=512&imh=512&ima=fit&impolicy=Letterbox&letterbox=false" );
+			check( large_picture( "https://images.steamusercontent.com/ugc/1/A/?imw=512" ) ==
+			       "https://images.steamusercontent.com/ugc/1/A/"
+			       "?imw=1920&imh=1920&ima=fit&impolicy=Letterbox&letterbox=false" );
 			check( !small_picture( "https://steamuserimages-a.akamaihd.net/ugc/1/A/" ).empty( ) );
 
 			// not HTTPS, another server, and ones that only look like Steam's.
 			check( small_picture( "http://images.steamusercontent.com/ugc/1/A/" ).empty( ) );
-			check( small_picture( "https://example.com/a.jpg" ).empty( ) );
+			check( small_picture( "https://example.com/a.jpg" ).empty( ) && large_picture( "https://example.com/a.jpg" ).empty( ) );
 			check( small_picture( "https://images.steamusercontent.com.example.com/a.jpg" ).empty( ) );
 			check( small_picture( "https://images.steamusercontent.com@example.com/a.jpg" ).empty( ) );
 			check( small_picture( "" ).empty( ) );
@@ -125,9 +128,13 @@ namespace p2sr::tests {
 			const std::int32_t side  = picture.m_width;
 			const bool         large = !decodes( progressive, side - 1, picture ) && picture.m_pixels.empty( );
 
+			// one whose last blocks stand right before the end of a scan.
+			const bool whole = decodes( read_text( fixture_path( "fixtures/ui/progressive_end.jpg" ) ), 512, picture ) &&
+			                   picture.m_width == 64 && picture.m_height == 36;
+
 			const bool broken = !decodes( "not a picture", 512, picture ) && !decodes( "", 512, picture );
 
-			return read && large && broken;
+			return read && large && whole && broken;
 		}
 
 		// shrinking takes the mean, and what sticks out at the sides is cut.
@@ -145,9 +152,14 @@ namespace p2sr::tests {
 			const image_t one  = scaled_to_fill( picture, 1, 1 );
 			const bool    mean = one.m_pixels.size( ) == 4 && one.m_pixels[ 0 ] == 128;
 
+			// at its own height only the sides go: two white and two black columns stay.
+			const image_t same = scaled_to_fill( picture, 4, 2 );
+			const bool    kept = same.m_pixels.size( ) == 32 && same.m_pixels[ 4 ] == 255 && same.m_pixels[ 8 ] == 0 &&
+			                  same.m_pixels[ 20 ] == 255 && same.m_pixels[ 24 ] == 0;
+
 			const image_t larger = scaled_to_fill( picture, 60, 20 );
 
-			return ends && mean && larger.m_pixels.size( ) == 60 * 20 * 4 && larger.m_pixels[ 0 ] == 255 &&
+			return ends && mean && kept && larger.m_pixels.size( ) == 60 * 20 * 4 && larger.m_pixels[ 0 ] == 255 &&
 			       scaled_to_fill( { }, 2, 2 ).m_pixels.empty( );
 		}
 

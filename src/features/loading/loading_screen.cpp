@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <utility>
 
 namespace p2sr::loading {
 	namespace {
@@ -347,7 +348,7 @@ namespace p2sr::loading {
 
 			image_t behind;
 			if( number != 0 && m_sources.m_picture && m_sources.m_picture( m_sources.m_context, level, behind ) )
-				workshop::add_picture( behind, m_picture );
+				workshop::add_picture( std::move( behind ), m_picture );
 		}
 
 		if( number == 0 )

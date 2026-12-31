@@ -4,6 +4,7 @@
 #include "console.h"
 #include "files.h"
 #include "local_maps.h"
+#include "map_picture.h"
 #include "text.h"
 
 #include <algorithm>
@@ -393,7 +394,7 @@ namespace p2sr::workshop {
 	}
 
 	void MapDownload::post_picture( ) {
-		const std::string address = small_picture( m_map.m_picture );
+		const std::string address = large_picture( m_map.m_picture );
 
 		// its file is named after the item.
 		if( address.empty( ) || m_map.m_item == 0 )
@@ -406,11 +407,11 @@ namespace p2sr::workshop {
 
 	// on the worker. only what the client can show is kept.
 	void MapDownload::save_picture( const std::string& address, const std::string& file ) const {
-		const std::string text = Pictures::fetch_file( m_transport, m_transport_context, address, m_closing );
+		const std::string text = Pictures::fetch_file( m_transport, m_transport_context, address, max_picture_size, m_closing );
 		const auto*       data = reinterpret_cast< const std::uint8_t* >( text.data( ) );
 
 		image_t picture;
-		if( decode_picture( data, text.size( ), Pictures::max_side, picture ) )
+		if( decode_picture( data, text.size( ), max_picture_side, picture ) )
 			write_file( file, text );
 	}
 
