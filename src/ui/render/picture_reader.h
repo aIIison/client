@@ -3,6 +3,7 @@
 #include "job_queue.h"
 #include "ui_image.h"
 
+#include <array>
 #include <mutex>
 #include <string>
 
@@ -11,8 +12,8 @@
 namespace p2sr {
 	class PictureReader {
 	public:
-		// whether the file is read, or can't be; until then it is on its way. asking for another drops the one before.
-		// game thread.
+		// whether the file is read, or can't be; until then it is on its way. two are kept, as the main menu goes on
+		// through its pictures behind a screen that shows a chamber's: asking for a third drops the oldest. game thread.
 		bool ready( const std::string& file );
 
 		// the renderer takes the picture, once. false when it isn't this file's.
@@ -22,13 +23,20 @@ namespace p2sr {
 		void stop( );
 
 	private:
+		struct read_t {
+			std::string m_file;        // empty for none
+			bool        m_ready{ };    // it was read
+			image_t     m_picture{ };  // what came of it, empty for a file that can't be read
+		};
+
 		// the thread's.
 		void read( const std::string& file );
 
-		std::mutex  m_mutex;
-		std::string m_file;        // the one asked for last
-		bool        m_ready{ };    // it was read
-		image_t     m_picture{ };  // what came of it, empty for a file that can't be read, and once it is taken
+		// the one kept for the file, or null. under the mutex.
+		read_t* find( const std::string& file ) noexcept;
+
+		std::mutex              m_mutex;
+		std::array< read_t, 2 > m_reads;  // the newest first
 
 		// last, so its thread ends before what it writes to.
 		JobQueue m_worker;

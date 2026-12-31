@@ -88,33 +88,6 @@ namespace p2sr {
 			return texture;
 		}
 
-		// a texture of a picture's DXT1 blocks, a row of blocks at a time.
-		IDirect3DTexture9* create_block_texture( IDirect3DDevice9* device, const image_t& picture ) {
-			IDirect3DTexture9* texture{ };
-
-			if( FAILED( device->CreateTexture( static_cast< UINT >( picture.m_width ),
-			                                   static_cast< UINT >( picture.m_height ), 1, 0, D3DFMT_DXT1,
-			                                   D3DPOOL_MANAGED, &texture, nullptr ) ) )
-				return nullptr;
-
-			D3DLOCKED_RECT locked{ };
-			if( FAILED( texture->LockRect( 0, &locked, nullptr, 0 ) ) ) {
-				texture->Release( );
-				return nullptr;
-			}
-
-			const std::size_t rows      = static_cast< std::size_t >( picture.m_height ) / 4;
-			const std::size_t row_bytes = picture.m_pixels.size( ) / rows;
-
-			for( std::size_t row = 0; row < rows; ++row )
-				std::memcpy( static_cast< std::uint8_t* >( locked.pBits ) + row * locked.Pitch,
-				             picture.m_pixels.data( ) + row * row_bytes, row_bytes );
-
-			texture->UnlockRect( 0 );
-
-			return texture;
-		}
-
 		// RmlUi's vertices into a locked buffer, in the device's format.
 		void copy_vertices( Rml::Span< const Rml::Vertex > vertices, ui_vertex_t* target ) noexcept {
 			for( const Rml::Vertex& vertex : vertices ) {
@@ -401,7 +374,6 @@ namespace p2sr {
 		m_saved_depth.reset( );
 		m_vertex_shader.reset( );
 		m_textured_shader.reset( );
-		m_smooth_shader.reset( );
 		m_tilted_shader.reset( );
 		m_colour_shader.reset( );
 		m_hidden_shader.reset( );
@@ -418,7 +390,6 @@ namespace p2sr {
 		const auto tokens = []( const std::uint32_t* code ) { return reinterpret_cast< const DWORD* >( code ); };
 		if( SUCCEEDED( m_device->CreateVertexShader( tokens( ui_vertex_shader ), m_vertex_shader.put( ) ) ) &&
 		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_textured_shader ), m_textured_shader.put( ) ) ) &&
-		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_smooth_shader ), m_smooth_shader.put( ) ) ) &&
 		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_tilted_shader ), m_tilted_shader.put( ) ) ) &&
 		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_colour_shader ), m_colour_shader.put( ) ) ) &&
 		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_hidden_shader ), m_hidden_shader.put( ) ) ) )
@@ -427,7 +398,6 @@ namespace p2sr {
 		// all or none.
 		m_vertex_shader.reset( );
 		m_textured_shader.reset( );
-		m_smooth_shader.reset( );
 		m_tilted_shader.reset( );
 		m_colour_shader.reset( );
 		m_hidden_shader.reset( );
@@ -563,9 +533,6 @@ namespace p2sr {
 		if( texture == 0 )
 			return m_colour_shader.get( );
 
-		if( ( texture & smooth_bit ) != 0 )
-			return m_smooth_shader.get( );
-
 		// text and icons stay sharp in a tilt.
 		const bool nearest = ( texture & nearest_bit ) != 0;
 
@@ -694,8 +661,8 @@ namespace p2sr {
 
 		set_shader( shader_for( texture ) );
 
-		// these two count in the texture's pixels.
-		if( m_shader == m_smooth_shader.get( ) || m_shader == m_tilted_shader.get( ) ) {
+		// this one counts in the texture's pixels.
+		if( m_shader == m_tilted_shader.get( ) ) {
 			D3DSURFACE_DESC picture{ };
 			texture_of( texture )->GetLevelDesc( 0, &picture );
 
@@ -736,12 +703,7 @@ namespace p2sr {
 		image_t image;
 		bool    nearest{ };
 		if( find_ui_image( source.c_str( ), image, &nearest ) ) {
-			texture_dimensions = { image.m_shown_width ? image.m_shown_width : image.m_width, image.m_height };
-
-			if( image.m_dxt1 ) {
-				IDirect3DTexture9* blocks = m_device ? create_block_texture( m_device, image ) : nullptr;
-				return blocks ? reinterpret_cast< Rml::TextureHandle >( blocks ) | smooth_bit : 0;
-			}
+			texture_dimensions = { image.m_width, image.m_height };
 
 			const Rml::TextureHandle texture = GenerateTexture( { image.m_pixels.data( ), image.m_pixels.size( ) },
 			                                                    { image.m_width, image.m_height } );

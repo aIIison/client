@@ -34,8 +34,7 @@ namespace p2sr {
 		// adds the layers' values to the screen's model: "backdrop_front" and the others.
 		bool bind( Ui& ui, ui_model_t model );
 
-		// crossfades to a picture now: a chamber's, by its map, or one made at run time, by its source
-		// (ui_image_source). a map without one, or null, shows the game's. true when the model needs publishing.
+		// crossfades to a picture now: a chamber's, by its map, or another by its file or source (ui_image_source). a map without one, or null, shows the game's. true when the model needs publishing.
 		bool show( const char* picture );
 
 		// the same without a crossfade, for a screen that is about to open and fades in as a whole.
@@ -59,7 +58,7 @@ namespace p2sr {
 		// seconds since the last frame; true when the model needs publishing.
 		bool tick( float seconds );
 
-		// what shows: a chamber's map or a picture's source, empty for none.
+		// what shows: a chamber's map, or a picture's file or source, empty for none.
 		const char* shown( ) const noexcept {
 			return m_shown;
 		}
@@ -98,7 +97,7 @@ namespace p2sr {
 		// it already shows, unless force.
 		bool apply( const char* picture, bool force );
 
-		// has a layer show the picture.
+		// has a layer show the picture, or nothing for an empty one, and frees the one it had.
 		void fill( layer_t& layer, const char* picture );
 
 		// the selected picture, once it is due and its file is read; false until then.

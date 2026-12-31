@@ -278,12 +278,10 @@ namespace p2sr {
 		void draw_scene_triangles( const screen_frame_t& frame, bool tested );
 		void release_scene( ) noexcept;
 
-		// how a texture is drawn, in its handle's lowest bits, which are free as textures are aligned: nearest pixel (a
-		// picture added so, ui_images.h), or smoothed (one of the game's, which are stretched far).
+		// a picture drawn nearest pixel (ui_images.h) has its handle's lowest bit set, which is free as textures are aligned.
 		static constexpr Rml::TextureHandle nearest_bit{ 1 };
-		static constexpr Rml::TextureHandle smooth_bit{ 2 };
 		static IDirect3DTexture9*           texture_of( Rml::TextureHandle handle ) noexcept {
-            return reinterpret_cast< IDirect3DTexture9* >( handle & ~( nearest_bit | smooth_bit ) );
+            return reinterpret_cast< IDirect3DTexture9* >( handle & ~nearest_bit );
 		}
 
 		IDirect3DDevice9* m_device{ };
@@ -296,7 +294,6 @@ namespace p2sr {
 
 		ComPtr< IDirect3DVertexShader9 > m_vertex_shader;
 		ComPtr< IDirect3DPixelShader9 >  m_textured_shader;
-		ComPtr< IDirect3DPixelShader9 >  m_smooth_shader;
 		ComPtr< IDirect3DPixelShader9 >  m_tilted_shader;
 		ComPtr< IDirect3DPixelShader9 >  m_colour_shader;
 		ComPtr< IDirect3DPixelShader9 >  m_hidden_shader;

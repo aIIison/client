@@ -21,15 +21,23 @@ namespace p2sr {
 		return read == bytes.size( ) && decode_image( bytes.data( ), bytes.size( ), picture );
 	}
 
+	PictureReader::read_t* PictureReader::find( const std::string& file ) noexcept {
+		for( read_t& read : m_reads ) {
+			if( read.m_file == file )
+				return &read;
+		}
+
+		return nullptr;
+	}
+
 	bool PictureReader::ready( const std::string& file ) {
 		{
 			const std::lock_guard lock{ m_mutex };
-			if( file == m_file )
-				return m_ready;
+			if( const read_t* read = find( file ) )
+				return read->m_ready;
 
-			m_file    = file;
-			m_ready   = false;
-			m_picture = { };
+			m_reads[ 1 ] = std::move( m_reads[ 0 ] );
+			m_reads[ 0 ] = { file };
 		}
 
 		// without the thread the renderer reads it itself.
@@ -38,11 +46,11 @@ namespace p2sr {
 	}
 
 	void PictureReader::read( const std::string& file ) {
-		const auto wanted = [ this, &file ] { return file == m_file; };
-
+		// dropped meanwhile, or asked for twice.
 		{
 			const std::lock_guard lock{ m_mutex };
-			if( !wanted( ) )
+			const read_t*         read = find( file );
+			if( !read || read->m_ready )
 				return;
 		}
 
@@ -50,23 +58,19 @@ namespace p2sr {
 		read_picture_file( file, picture );
 
 		const std::lock_guard lock{ m_mutex };
-		if( !wanted( ) )
-			return;
-
-		m_picture = std::move( picture );
-		m_ready   = true;
+		if( read_t* read = find( file ) )
+			*read = { file, true, std::move( picture ) };
 	}
 
 	bool PictureReader::take( const std::string& file, image_t& picture ) {
 		const std::lock_guard lock{ m_mutex };
-		if( file != m_file || m_picture.m_pixels.empty( ) )
+		read_t*               read = find( file );
+		if( !read || read->m_picture.m_pixels.empty( ) )
 			return false;
 
 		// the next time it is wanted, it is read again.
-		picture   = std::move( m_picture );
-		m_picture = { };
-		m_file.clear( );
-		m_ready = false;
+		picture = std::move( read->m_picture );
+		*read   = { };
 
 		return true;
 	}

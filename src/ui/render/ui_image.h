@@ -7,13 +7,11 @@
 
 namespace p2sr {
 	// a decoded image: tightly packed 8-bit RGBA rows, top row first, colour premultiplied by alpha (what RmlUi's
-	// render interface expects). a game texture stays in its DXT1 blocks, which the graphics card reads as they are.
+	// render interface expects).
 	struct image_t {
 		std::int32_t                m_width{ };
 		std::int32_t                m_height{ };
 		std::vector< std::uint8_t > m_pixels;
-		bool                        m_dxt1{ };         // m_pixels holds blocks instead of rows
-		std::int32_t                m_shown_width{ };  // when it is drawn in another shape than its pixels'; 0: it isn't
 	};
 
 	// the largest image decoded, per side; larger files are refused.
@@ -41,10 +39,6 @@ namespace p2sr {
 	// apart, as an opaque RGB PNG file (ui_png.cpp): each row filtered and the whole deflated with fixed Huffman
 	// codes. empty for no pixels.
 	std::string encode_png( const std::uint8_t* bgrx, std::int32_t width, std::int32_t height, std::size_t pitch );
-
-	// the full picture of a game texture's file, as its blocks (ui_vtf.cpp). false for one that isn't a still picture in
-	// DXT1; out is then empty.
-	bool decode_vtf( const std::uint8_t* data, std::size_t size, image_t& out );
 
 	// a PNG, JPEG or TGA file, told apart by its first bytes.
 	bool decode_image( const std::uint8_t* data, std::size_t size, image_t& out );

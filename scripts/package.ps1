@@ -14,6 +14,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'lib/dxvk.ps1')
 . (Join-Path $PSScriptRoot 'lib/inno.ps1')
+. (Join-Path $PSScriptRoot 'lib/menu_pictures.ps1')
 . (Join-Path $PSScriptRoot 'lib/run_saves.ps1')
 . (Join-Path $PSScriptRoot 'lib/startup_film.ps1')
 
@@ -61,6 +62,8 @@ foreach ($folder in 'ui', 'triggers', 'mods', 'viewsnaps') {
     if (-not (Test-Path -LiteralPath $source)) { throw "$folder was not found in $BuildDirectory; run scripts/build.ps1 first." }
     Copy-Item -LiteralPath $source -Destination (Join-Path $stage $folder) -Recurse -Force
 }
+# the pictures behind the menus, part of the theme.
+Copy-BundledMenuPictures -Repository $repo -ClientFolder $stage
 # the startup film and its player, on the systems that have one.
 $player = Join-Path $BuildDirectory $splash
 if (Test-Path -LiteralPath $player) {
