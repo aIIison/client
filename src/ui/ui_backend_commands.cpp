@@ -231,6 +231,9 @@ namespace p2sr {
 		case kind_t::toast:
 			show_toast( command.m_text, command.m_value );
 			break;
+		case kind_t::progress:
+			show_progress( command.m_text, command.m_x );
+			break;
 		case kind_t::add_hud:
 			add_hud( command.m_name, command.m_text );
 			break;

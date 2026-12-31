@@ -30,6 +30,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 it when it is empty (`move_old_cache`). Going back to an older client downloads the demos again.
 [#2388](https://github.com/aIIison/client/issues/2388).
 
+### 2026-12-31 · maintainer · The import from the boards shows how far it is
+**Decision:** while the player's times come in from the boards, every menu shows a small progress, and the game never does.
+**Means:** `Ui::progress( text, share )`: a tab at the top edge, in the margin that every screen and the HUD leave free. The toasts'
+corner has a screen's key hints or details, which an import of minutes would cover. The toast at the start of the import is
+gone, the one with its result stays. [#2387](https://github.com/aIIison/client/issues/2387).
+
 ### 2026-12-31 · maintainer · HUD panels have the same space at both sides
 **Decision:** a HUD panel has as much space right of what it shows as left of it.
 **Means:** a number's room is the width of its text in the HUD's font (`hud::text_width`, in em), no longer a digit's width for
