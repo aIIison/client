@@ -867,6 +867,23 @@ namespace p2sr::tests {
 			return loads && waits && idle && back && at_once && on( );
 		}
 
+		void keep_told( void* context, const char*, const char* now ) {
+			*static_cast< std::string* >( context ) = now;
+		}
+
+		// what a demo has of the engine's threads.
+		std::string told( const EngineThreads& threads ) {
+			Report      report;
+			std::string text;
+
+			report.start( &keep_told, &text );
+			report.state( "threads", "now" );
+			threads.report( report );
+			report.finish( );
+
+			return text;
+		}
+
 		// a demo says what the engine reads, not only that the threads were asked to be off. a variable that isn't there is
 		// no 0.
 		bool test_engine_threads_told( ) {
@@ -876,20 +893,6 @@ namespace p2sr::tests {
 			sdk::ConVar            host   = fake_variable( "host_thread_mode", 1.0f, 0 );
 			sdk::ConVar            sound  = fake_variable( "snd_mix_async", 1.0f, 0 );
 			sdk::ConVar            net    = fake_variable( "net_queued_packet_thread", 1.0f, 0 );
-
-			// what a demo has of it.
-			const auto told = []( const EngineThreads& threads ) {
-				Report      report;
-				std::string text;
-
-				report.start( []( void* context, const char*, const char* now ) { *static_cast< std::string* >( context ) = now; },
-				              &text );
-				report.state( "threads", "now" );
-				threads.report( report );
-				report.finish( );
-
-				return text;
-			};
 
 			const std::string stays = "now threads_off=off mat_queue_mode=2 host_thread_mode=1 snd_mix_async=1 "
 			                          "net_queued_packet_thread=1";
