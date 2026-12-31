@@ -15,6 +15,7 @@ since 0.1.0-beta.19.
 - **Practise the full co-op run from any chamber.** With *Challenge mode* off, the Practice screen's recorded partner plays
   that route with you, on to the end of the course.
 - In practice, *Select chamber* opens the Practice screen in single player and without a recorded partner too.
+- The SAR import can bring all your aliases, not only the ones bound to a key.
 - The startup film asks whether you want instant savestates again, when your last game had them. *Start for runs* is
   picked first.
 - A run's demo that lacks some of its verification data says so, and its card in *Demos* has a *Data* row.
@@ -30,6 +31,10 @@ since 0.1.0-beta.19.
 - Split screen and the partner's view run more evenly.
 - The menus no longer hitch when you drag a slider, change chamber or tab, or open a page. The Workshop no longer stalls
   while it loads names.
+- The SAR import's list no longer lags.
+- *Select chamber* in the pause menu shows only the chambers of the game you are playing, single player or co-op.
+- Practice that you start from *Full game* ends when you go back out: you are in Run mode again.
+- *Settings* opened from the pause menu shows your game behind it.
 - The game starts about a second earlier.
 - **The recorded partner gets through the whole co-op run**, also after you fall, die or come late.
 - **The menus' backgrounds are sharp and have new colours.** The chambers' pictures have the new colours too.
