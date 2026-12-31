@@ -24,6 +24,10 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · A load has no menu sound
+**Decision:** a restart, and any other load, opens and closes its loading screen silently, also when a key started it.
+**Means:** issue 2400: `UiBackend::show_screen` and `hide_screen` ask for no sound for a screen that covers a load.
+
 ### 2026-12-31 · maintainer · An import from the boards goes on where it stopped
 **Decision:** quitting the game, or boards that can't be reached, doesn't throw away an import that isn't finished: the next
 start goes on with it, also with one the player started from Settings.

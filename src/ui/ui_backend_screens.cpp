@@ -144,6 +144,10 @@ namespace p2sr {
 		return property;
 	}
 
+	bool UiBackend::covers_load( const screen_t& screen ) const {
+		return screen.m_document->GetAttribute< Rml::String >( "p2sr-open", "" ) == "still";
+	}
+
 	// a screen takes input the moment it opens, even while it fades in, and loses it the moment it closes.
 	void UiBackend::show_screen( screen_t& screen ) {
 		// Show brings the document up to date at once, tens of milliseconds for a big page: the pages it
@@ -152,7 +156,10 @@ namespace p2sr {
 		screen.m_document->Show( );
 		screen.m_open         = true;
 		screen.m_stepped_back = false;
-		m_sounds.request( ui_sound_t::open, ui_clock( ) );
+
+		// a load is silent, also one that a key started.
+		if( !covers_load( screen ) )
+			m_sounds.request( ui_sound_t::open, ui_clock( ) );
 
 		cross_over( screen, before );
 		route_pointer( );
@@ -264,7 +271,10 @@ namespace p2sr {
 
 		// closed from here on, though still drawn.
 		screen.m_open = false;
-		m_sounds.request( ui_sound_t::close, ui_clock( ) );
+
+		if( !covered && !covers_load( screen ) )
+			m_sounds.request( ui_sound_t::close, ui_clock( ) );
+
 		screen.m_document->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Visible ) );
 
 		// visible from now, not from the next update: what a crossing page's shared part does is seen (FoldMotion).
@@ -277,7 +287,7 @@ namespace p2sr {
 			screen.m_fade.settle( 0.0f, m_fade_now );
 	}
 
-	// is a screen that covers a load (p2sr-open="still") in front of it, or one that is just fading out?
+	// is a screen that covers a load in front of it, or one that is just fading out?
 	bool UiBackend::behind_loading( const screen_t& screen ) const {
 		for( int index = m_context->GetNumDocuments( ) - 1; index >= 0; --index ) {
 			const Rml::ElementDocument* document = m_context->GetDocument( index );
@@ -286,7 +296,7 @@ namespace p2sr {
 
 			for( const screen_t& other : m_screens ) {
 				const bool drawn = other.m_document == document && ( other.m_open || other.m_fading );
-				if( drawn && document->GetAttribute< Rml::String >( "p2sr-open", "" ) == "still" )
+				if( drawn && covers_load( other ) )
 					return true;
 			}
 		}
