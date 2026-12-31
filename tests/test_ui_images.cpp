@@ -528,30 +528,43 @@ namespace p2sr::tests {
 			std::size_t                 m_at{ };
 		};
 
-		// a picture's file is read beside the frames: it isn't there when it is asked for, then it is, and it is taken once.
+		// a picture's file is read beside the frames. it is ready once it is on the graphics card, and is read again after a
+		// document took it.
 		bool test_picture_reader( ) {
 			const OnePicture files;
 			PictureReader    reader;
+			std::string      file;
 			image_t          picture;
 			checks_t         check;
 
 			// stop( ) lets it finish what it was asked for.
-			check( !reader.ready( "there.tga" ) );
+			check( !reader.next( file, picture ) && !reader.ready( "there.tga" ) );
 			reader.stop( );
-			check( reader.ready( "there.tga" ) && !reader.take( "other.tga", picture ) );
-			check( reader.take( "there.tga", picture ) && picture.m_width == 1 && picture.m_pixels[ 0 ] == 30 );
-			check( !reader.take( "there.tga", picture ) );
+			check( !reader.ready( "there.tga" ) && reader.next( file, picture ) );
+			check( file == "there.tga" && picture.m_width == 1 && picture.m_pixels[ 0 ] == 30 );
+
+			// it goes to the graphics card once.
+			check( !reader.next( file, picture ) && !reader.ready( "there.tga" ) );
+			reader.sent( "there.tga" );
+			check( reader.ready( "there.tga" ) );
+			reader.forget( "there.tga" );
+			check( !reader.ready( "there.tga" ) );
 
 			// a file that isn't there keeps nobody waiting, nor does it cost the one asked for before it.
-			reader.ready( "there.tga" );
 			reader.ready( "missing.tga" );
 			reader.stop( );
-			check( reader.ready( "missing.tga" ) && !reader.take( "missing.tga", picture ) && reader.ready( "there.tga" ) );
+			check( reader.ready( "missing.tga" ) && reader.next( file, picture ) && file == "there.tga" );
+			check( !reader.next( file, picture ) );
 
 			// a third one does.
 			reader.ready( "other.tga" );
+			reader.sent( "there.tga" );
+			check( !reader.ready( "there.tga" ) );
+
+			// the graphics card lost everything.
 			reader.stop( );
-			check( !reader.take( "there.tga", picture ) );
+			reader.forget_all( );
+			check( !reader.next( file, picture ) && !reader.ready( "missing.tga" ) );
 
 			return check.m_passed;
 		}

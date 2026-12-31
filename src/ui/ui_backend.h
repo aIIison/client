@@ -421,8 +421,8 @@ namespace p2sr {
 		// is passed over.
 		void preload( const char* screen );
 
-		// whether a large picture's file is read, so a document can show it without a frame that waits for it
-		// (picture_reader.h). true too when nothing draws yet.
+		// whether a large picture is on the graphics card, so a document can show it without a frame that waits for it
+		// (picture_reader.h). it gets there while something of the UI is drawn. true too when nothing draws yet.
 		bool picture_ready( const char* file );
 
 		// the centre, in back buffer pixels, of the open screen's nth (from 0) shown element with that click action;

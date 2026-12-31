@@ -34,7 +34,7 @@ namespace p2sr {
 		{
 			const std::lock_guard lock{ m_mutex };
 			if( const read_t* read = find( file ) )
-				return read->m_ready;
+				return read->m_state == state_t::ready;
 
 			m_reads[ 1 ] = std::move( m_reads[ 0 ] );
 			m_reads[ 0 ] = { file };
@@ -50,29 +50,58 @@ namespace p2sr {
 		{
 			const std::lock_guard lock{ m_mutex };
 			const read_t*         read = find( file );
-			if( !read || read->m_ready )
+			if( !read || read->m_state != state_t::asked )
 				return;
 		}
 
-		image_t picture;
-		read_picture_file( file, picture );
+		image_t    picture;
+		const bool readable = read_picture_file( file, picture );
 
-		const std::lock_guard lock{ m_mutex };
-		if( read_t* read = find( file ) )
-			*read = { file, true, std::move( picture ) };
-	}
-
-	bool PictureReader::take( const std::string& file, image_t& picture ) {
 		const std::lock_guard lock{ m_mutex };
 		read_t*               read = find( file );
-		if( !read || read->m_picture.m_pixels.empty( ) )
+		if( !read )
+			return;
+
+		read->m_state   = readable ? state_t::read : state_t::ready;
+		read->m_picture = std::move( picture );
+		m_waiting.store( true, std::memory_order_release );
+	}
+
+	bool PictureReader::next( std::string& file, image_t& picture ) {
+		if( !m_waiting.load( std::memory_order_acquire ) )
 			return false;
 
-		// the next time it is wanted, it is read again.
-		picture = std::move( read->m_picture );
-		*read   = { };
+		const std::lock_guard lock{ m_mutex };
 
-		return true;
+		for( read_t& read : m_reads ) {
+			if( read.m_picture.m_pixels.empty( ) )
+				continue;
+
+			file           = read.m_file;
+			picture        = std::move( read.m_picture );
+			read.m_picture = { };
+			return true;
+		}
+
+		m_waiting.store( false, std::memory_order_release );
+		return false;
+	}
+
+	void PictureReader::sent( const std::string& file ) {
+		const std::lock_guard lock{ m_mutex };
+		if( read_t* read = find( file ) )
+			read->m_state = state_t::ready;
+	}
+
+	void PictureReader::forget( const std::string& file ) {
+		const std::lock_guard lock{ m_mutex };
+		if( read_t* read = find( file ) )
+			*read = { };
+	}
+
+	void PictureReader::forget_all( ) {
+		const std::lock_guard lock{ m_mutex };
+		m_reads = { };
 	}
 
 	void PictureReader::stop( ) {

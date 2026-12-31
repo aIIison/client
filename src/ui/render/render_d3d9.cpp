@@ -68,21 +68,7 @@ namespace p2sr {
 				return nullptr;
 			}
 
-			// red and blue change places, a whole pixel at a time: the compiler does several of those at once.
-			for( std::int32_t y = 0; y < height; ++y ) {
-				const std::uint8_t* source = rgba + static_cast< std::size_t >( y ) * width * 4;
-				auto*               target = static_cast< std::uint8_t* >( locked.pBits ) +
-				               static_cast< std::size_t >( y ) * locked.Pitch;
-
-				for( std::int32_t x = 0; x < width; ++x ) {
-					std::uint32_t pixel;
-					std::memcpy( &pixel, source + x * 4, sizeof( pixel ) );
-
-					pixel = ( pixel & 0xFF00FF00u ) | ( pixel >> 16 & 0xFFu ) | ( pixel & 0xFFu ) << 16;
-					std::memcpy( target + x * 4, &pixel, sizeof( pixel ) );
-				}
-			}
-
+			copy_rows( rgba, width, height, locked );
 			texture->UnlockRect( 0 );
 
 			return texture;
@@ -380,7 +366,18 @@ namespace p2sr {
 		release_still( );
 		release_picture( );
 		release_scene( );
+		release_pictures( );
 		m_in_frame = false;
+	}
+
+	void D3d9RenderInterface::release_pictures( ) {
+		// RmlUi hands each texture back, which takes it off the list (ReleaseTexture), and loads it again when it draws it.
+		const std::vector< loaded_picture_t > lost = m_pictures;
+		for( const loaded_picture_t& picture : lost )
+			Rml::ReleaseTexture( picture.m_file, this );
+
+		m_upload.release( );
+		m_reader.forget_all( );
 	}
 
 	bool D3d9RenderInterface::create_shaders( ) {
@@ -711,8 +708,22 @@ namespace p2sr {
 			return texture && nearest ? texture | nearest_bit : texture;
 		}
 
-		// a file of the theme, which may be read already.
-		if( !m_reader.take( source, image ) && !read_image( source, image ) )
+		// a file of the theme, which may be on the graphics card already.
+		ComPtr< IDirect3DTexture9 > sent;
+		if( m_upload.take( source, sent ) ) {
+			m_reader.forget( source );
+
+			D3DSURFACE_DESC size{ };
+			sent->GetLevelDesc( 0, &size );
+			texture_dimensions = { static_cast< int >( size.Width ), static_cast< int >( size.Height ) };
+
+			// RmlUi's from here on.
+			const auto handle = reinterpret_cast< Rml::TextureHandle >( sent.detach( ) );
+			m_pictures.push_back( { handle, source } );
+			return handle;
+		}
+
+		if( !read_image( source, image ) )
 			return 0;
 
 		texture_dimensions = { image.m_width, image.m_height };
@@ -733,8 +744,15 @@ namespace p2sr {
 	}
 
 	void D3d9RenderInterface::ReleaseTexture( Rml::TextureHandle texture ) {
-		if( texture )
-			texture_of( texture )->Release( );
+		if( !texture )
+			return;
+
+		const auto released = std::find_if( m_pictures.begin( ), m_pictures.end( ),
+		                                    [ texture ]( const loaded_picture_t& picture ) { return picture.m_handle == texture; } );
+		if( released != m_pictures.end( ) )
+			m_pictures.erase( released );
+
+		texture_of( texture )->Release( );
 	}
 
 	// -- what RmlUi sets between draws --

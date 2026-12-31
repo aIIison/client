@@ -2,6 +2,7 @@
 
 #include "d3d9_api.h"
 #include "picture_reader.h"
+#include "picture_upload.h"
 #include "screen_lines.h"
 
 #include <RmlUi/Core/RenderInterface.h>
@@ -10,6 +11,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace p2sr {
@@ -67,7 +69,7 @@ namespace p2sr {
 
 	// RmlUi's render interface on a D3D9 device: on DXVK in the game, on the system's D3D9 in ui_sandbox. its few
 	// small shaders are precompiled into ui_shaders.h from shaders/ui.hlsl. buffers and textures live in the managed
-	// pool and survive Reset; only the state block is recreated. every call is on the thread that presents.
+	// pool and survive Reset; only the state block and the large pictures are made again. every call is on the thread that presents.
 	class D3d9RenderInterface final : public Rml::RenderInterface {
 	public:
 		~D3d9RenderInterface( ) override;
@@ -92,6 +94,12 @@ namespace p2sr {
 		// what reads large pictures before a document shows them.
 		PictureReader& reader( ) noexcept {
 			return m_reader;
+		}
+
+		// before a frame: the next piece of a picture that was read, for the graphics card.
+		void send_picture_piece( ) {
+			if( m_device )
+				m_upload.send_piece( m_device, m_reader );
 		}
 
 		// between begin_frame and end_frame: the screens' dark background over everything drawn so far, this opaque.
@@ -277,6 +285,7 @@ namespace p2sr {
 		void clear_scene( const RECT* inset );
 		void draw_scene_triangles( const screen_frame_t& frame, bool tested );
 		void release_scene( ) noexcept;
+		void release_pictures( );
 
 		// a picture drawn nearest pixel (ui_images.h) has its handle's lowest bit set, which is free as textures are aligned.
 		static constexpr Rml::TextureHandle nearest_bit{ 1 };
@@ -286,6 +295,14 @@ namespace p2sr {
 
 		IDirect3DDevice9* m_device{ };
 		PictureReader     m_reader;
+		PictureUpload     m_upload;
+
+		// the pictures that came through m_upload and RmlUi has now.
+		struct loaded_picture_t {
+			Rml::TextureHandle m_handle;
+			std::string        m_file;
+		};
+		std::vector< loaded_picture_t > m_pictures;
 
 		// the game's state and targets during a frame.
 		ComPtr< IDirect3DStateBlock9 > m_state_block;
