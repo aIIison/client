@@ -35,6 +35,9 @@ since 0.1.0-beta.19.
 - *Select chamber* in the pause menu shows only the chambers of the game you are playing, single player or co-op.
 - Practice that you start from *Full game* ends when you go back out: you are in Run mode again.
 - *Settings* opened from the pause menu shows your game behind it.
+- **The mouse wheel and the arrow keys work on every slider**, *Session settings* included, and the volumes go in 1% steps
+  up to 10%.
+- When a HUD number gets shorter or longer, everything around it moves smoothly at once.
 - The game starts about a second earlier.
 - **The recorded partner gets through the whole co-op run**, also after you fall, die or come late.
 - **The menus' backgrounds are sharp and have new colours.** The chambers' pictures have the new colours too.
@@ -51,6 +54,7 @@ since 0.1.0-beta.19.
 - The startup film is sharp on screens larger than 1080p.
 - A selected row stays readable under the mouse, and *Settings*, *Demos* and *Full game* open without their last picture
   showing through.
+- A long name on the HUD's timer no longer cuts off the "(WR)" after it.
 - No cursor shows over the startup film, and the loading cursor no longer stays in the menu.
 - With instant savestates the game drew on one processor thread only, which cost frame rate.
 - The game no longer freezes for a moment now and then while the client writes its log.

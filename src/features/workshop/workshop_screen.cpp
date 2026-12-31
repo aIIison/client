@@ -72,6 +72,7 @@ namespace p2sr::workshop {
 		bind.also( m_backdrop.bind( ui( ), model( ) ) );
 		bind.value( "list", m_list );
 		bind.value( "players", m_players );
+		bind.value( "over_map", m_over_map );
 		bind.value( "search", m_search );
 		bind.value( "subtitle", m_subtitle );
 		bind.value( "missing", m_missing );
@@ -148,8 +149,15 @@ namespace p2sr::workshop {
 		return show( false, false );
 	}
 
-	bool WorkshopScreen::open_over_map( ) {
-		return show( true, true );
+	bool WorkshopScreen::open_over_map( players_t players ) {
+		// a whole list is filtered here. Steam's own is asked for again, unless it is for as many already.
+		const bool held = players == this->players( ) || whole_list( list( ) );
+		m_players       = static_cast< std::int32_t >( players );
+
+		find( );
+		write_note( nullptr );
+
+		return show( true, held );
 	}
 
 	bool WorkshopScreen::open_after_leaving( ) {

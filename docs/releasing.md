@@ -258,5 +258,20 @@ Without `P2SR_SYSROOT`, `scripts/build.ps1` builds against the system's own libr
 6. Open the draft under *Releases*, download the Windows setup, install it and boot the game once.
    Edit the notes if needed, then *Publish release*.
 
+### Publishing at a set time
+
+The *Publish* workflow ([#2379](https://github.com/aIIison/client/issues/2379)) publishes a draft at a given moment, whether or
+not anybody is at a computer. Start it in the last five hours, once the draft was tried and the maintainer said yes:
+
+```
+gh workflow run publish.yml -f tag=v1.0.0 -f at=2027-01-01T00:00:00Z -f dry_run=false
+```
+
+It checks the draft's files at once, waits, publishes and checks that GitHub names it as the latest release. Cancel the run
+to call it off. Without `dry_run=false` it only checks and waits.
+
+To keep `main` and its README as they are until then, tag the release branch's last commit instead of `main` in step 4,
+and merge the branch once the release is out.
+
 A tag whose build fails makes no release: fix it on `main`, delete the tag
 (`git push origin :refs/tags/v0.2.0`, `git tag -d v0.2.0`) and tag again.

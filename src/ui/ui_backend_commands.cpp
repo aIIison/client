@@ -174,6 +174,8 @@ namespace p2sr {
 
 		for( ui_command_t& command : commands )
 			apply( command );
+
+		step_back( );
 	}
 
 	void UiBackend::apply( ui_command_t& command ) {

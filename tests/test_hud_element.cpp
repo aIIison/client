@@ -40,12 +40,45 @@ namespace p2sr::tests {
 			rig.frame( );
 			const bool still = speed.pushes( ) == shown;
 
-			// falling as fast as it runs: the speed, the vertical one with its width, and the meter.
+			// falling as fast as it runs: the speed, the vertical one with its width and room, and the meter.
 			rig.m_state.m_player.m_velocity = { 300.0f, 0.0f, -300.0f };
 			rig.frame( );
-			const bool moved = speed.pushes( ) == shown + 4;
+			const bool moved = speed.pushes( ) == shown + 5;
 
 			return hidden && shown > 0 && still && moved;
+		}
+
+		// what the document gets in some frames at a speed.
+		std::uint64_t pushes_at( editor_rig_t& rig, float velocity, int frames ) {
+			const auto&         speed  = rig.get< hud::SpeedElement >( );
+			const std::uint64_t before = speed.pushes( );
+
+			rig.m_state.m_player.m_velocity = { velocity, 0.0f, 0.0f };
+
+			for( int frame = 0; frame < frames; ++frame )
+				rig.frame( );
+
+			return speed.pushes( ) - before;
+		}
+
+		// a number's room tweens from the frame its text changes in, a shorter one's as well as a longer one's, and then
+		// stays.
+		bool test_element_widths( ) {
+			constexpr int whole_tween{ 60 };
+			editor_rig_t  rig;
+			if( !show_speed( rig ) )
+				return false;
+
+			pushes_at( rig, 120.0f, whole_tween );
+			const bool same = pushes_at( rig, 110.0f, 1 ) > 0 && pushes_at( rig, 110.0f, whole_tween ) == 0;
+
+			const bool narrower = pushes_at( rig, 95.0f, 1 ) > 0 && pushes_at( rig, 95.0f, 1 ) > 0 &&
+			                      pushes_at( rig, 95.0f, whole_tween ) > 2 && pushes_at( rig, 95.0f, 1 ) == 0;
+
+			const bool wider = pushes_at( rig, 110.0f, 1 ) > 0 && pushes_at( rig, 110.0f, 1 ) > 0 &&
+			                   pushes_at( rig, 110.0f, whole_tween ) > 2 && pushes_at( rig, 110.0f, 1 ) == 0;
+
+			return same && narrower && wider;
 		}
 
 		// an option of the player's reaches the document as one value, at the next frame.
@@ -81,6 +114,7 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "hud element pushes what changed", test_element_pushes },
+		    { "hud element widths", test_element_widths },
 		    { "hud element option", test_element_option },
 		    { "hud element leaves", test_element_leaves },
 		};

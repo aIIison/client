@@ -746,9 +746,10 @@ namespace p2sr::tests {
 			ChamberBackdrop menu;
 			ChamberBackdrop screen;
 
+			// the first slide is these pictures' own, not what another menu left.
 			pictures.start( 3 );
 			menu.start_slideshow( pictures );
-			menu.tick( 0.1f );
+			menu.tick( ChamberBackdrop::slide_seconds );
 
 			// opening takes over the menu's without a crossfade.
 			const std::int32_t opened = screen.front( );

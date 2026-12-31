@@ -220,6 +220,9 @@ namespace p2sr::sar_import {
 		// a part with a place: a custom action that holds it.
 		part_t placed( part_t part, settings::condition_t place ) const;
 
+		// what a key would be bound to, as the custom action that does the same; keep when none can.
+		part_t as_action( const part_t& part ) const;
+
 		// the custom action that does what a setting bind of this kind does.
 		part_t bound_action( settings::bind_kind_t kind, const std::string& setting ) const;
 		part_t srconfigs_part( const srconfigs_alias_t& alias, const std::vector< std::string >& words ) const;
@@ -279,6 +282,13 @@ namespace p2sr::sar_import {
 
 		// one row toggled (or held) between a value and the one it goes back to.
 		part_t one_row( const step_t& step, const std::string& back, bool hold ) const;
+
+		// the aliases and functions no key runs, each a custom action without a key.
+		void plan_unbound( );
+		bool plan_alias( const std::string& name, const definition_t& definition );
+
+		// adds the aliases and functions a line of commands runs, and what they run in turn.
+		void add_run( const std::string& commands, std::set< std::string >& run ) const;
 
 		// -- what each file's lines come to --
 

@@ -101,6 +101,15 @@ namespace p2sr::hud {
 			return m_comparison;
 		}
 
+		// the same as the document shows it: "AngerySnek" and "(WR)".
+		const char* comparison_name( ) const noexcept {
+			return m_comparison_name;
+		}
+
+		const char* comparison_place( ) const noexcept {
+			return m_comparison_place;
+		}
+
 		const char* comparison_time_text( ) const noexcept {
 			return m_comparison_time;
 		}
@@ -145,6 +154,7 @@ namespace p2sr::hud {
 
 		void flash_new_golds( double now );
 		void show_comparison( );
+		void name_comparison( );
 		void show_split_delta( const timer::live_split_t* last );
 		void show_partner_delta( const timer::live_split_t* last );
 		void show_pace( );
@@ -175,6 +185,8 @@ namespace p2sr::hud {
 		bool                  m_delta_ahead{ };
 		bool                  m_delta_behind{ };
 		char                  m_comparison[ 128 ]{ };
+		char                  m_comparison_name[ 128 ]{ };  // the document shows it in two parts: a long name is cut,
+		char                  m_comparison_place[ 16 ]{ };  // its place, "(WR)", never
 		char                  m_comparison_time[ 16 ]{ };
 		char                  m_sum_of_best[ 16 ]{ "\xE2\x80\x94" };
 

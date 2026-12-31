@@ -32,6 +32,36 @@ so players move from the betas to full releases, and the Linux one-step install 
 Submitting runs to the boards stays held back until the maintainer allows that separately.
 [releasing.md](releasing.md), [verification.md](verification.md), [board_submit.md](board_submit.md).
 
+### 2026-12-31 · maintainer · HUD numbers tween their room at once, and a long name keeps its place
+**Decision:** when a HUD number gets shorter or longer, everything around it moves in the same moment, tweened. A long name the
+timer compares against is cut before the place after it: "MilkyFrenchT… (WR)".
+**Means:** the wait of 2 seconds before a shorter number gave its room back is gone, which replaces that part of the entry
+"No HUD element keeps room for a part it doesn't show". A number that flickers between 99 and 100 moves a little each time.
+Each number sends its width and the room it still lacks or has too much (`<name>_width`, `<name>_lead`, `HudElementBase::number`),
+as RmlUi tweens only what a class changes. [#2381](https://github.com/aIIison/client/issues/2381).
+
+### 2026-12-31 · maintainer · The SAR import brings the aliases a key runs, or all of them
+**Decision:** the player chooses whether only aliases bound to a key come over, or every alias. The review may not lag.
+**Means:** "Aliases: Bound to a key / All" beside the search; the first is what it did before. An alias without a key becomes
+a custom action without one, and one that can't come over is under Skipped with its reason. The review is one list, of which
+only the rows in view are in the document. Its rows are equally tall, so a long text is cut there and stands in full under
+the list. [#2376](https://github.com/aIIison/client/issues/2376).
+
+### 2026-12-31 · maintainer · Practice and pause stay with the session they belong to
+**Decision:** Practice pressed in Full game ends when the player goes back out: the client is in Run mode again. Select
+chamber lists only the chambers of the game being played, single player or coop. Settings opened from the pause menu shows
+the paused game behind it, not a menu picture.
+**Means:** `RunMode::practise_until_menu` turns Practice on for one start, and leaves Practice alone that was on already.
+The Practice and Workshop pickers follow the session's kind, and offer both only from the main menu.
+[#2375](https://github.com/aIIison/client/issues/2375).
+
+### 2026-12-31 · maintainer · 1.0.0 comes out at 0:00 UTC on New Year
+**Decision:** 1.0.0 is published on 2027-01-01 at 0:00 UTC, built and tried before. The maintainer says when it is built, as
+small fixes still come in, and tests a build made from the release branch until then, not one of `main`.
+**Means:** the *Publish* workflow waits for the moment and publishes the tried draft
+([releasing.md](releasing.md), "Publishing at a set time"). It runs only after the maintainer's yes to that draft.
+[#2379](https://github.com/aIIison/client/issues/2379).
+
 ### 2026-12-31 · maintainer · The menu pictures keep their texture and their text
 **Decision:** the first upscaled pictures looked too smooth and garbled the text in them, so a better upscaler makes them.
 **Means:** `scripts/menu_pictures.py` uses Kandinsky ImageSR 2.0 Flash instead of Real-ESRGAN, and gives it all 1024 lines

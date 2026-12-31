@@ -202,6 +202,23 @@ namespace p2sr::sar_import {
 		return script;
 	}
 
+	namespace {
+		// "binds.cfg sets", "a.cfg, b.cfg set".
+		std::string files_set( const std::vector< std::string >& names ) {
+			std::string out;
+
+			for( const std::string& name : names )
+				out += ( out.empty( ) ? "" : ", " ) + name;
+
+			return out + ( names.size( ) == 1 ? " sets" : " set" );
+		}
+
+		void add_once( std::vector< std::string >& names, const std::string& name ) {
+			if( std::find( names.begin( ), names.end( ), name ) == names.end( ) )
+				names.push_back( name );
+		}
+	}
+
 	plan_t plan_setup( const std::string& cfg_folder, const std::vector< cfg_file_t >& files,
 	                   const plan_sources_t& sources ) {
 		script_t       script;
@@ -211,9 +228,12 @@ namespace p2sr::sar_import {
 
 		exec_chosen( interpreter, files );
 
-		// a file that binds imported keys again: the client keeps the
-		// import's binds over it (apply's kept binds), so it says so.
-		plan_t plan = make_plan( script, reader, sources );
+		// the files that bind imported keys again: the client keeps the
+		// import's binds over them (apply's kept binds), so it says so.
+		plan_t                     plan = make_plan( script, reader, sources );
+		std::vector< std::string > at_start;
+		std::vector< std::string > by_hand;
+
 		for( const bind_change_t& change : plan.m_binds ) {
 			if( change.m_file.empty( ) )
 				continue;
@@ -221,15 +241,17 @@ namespace p2sr::sar_import {
 			const cfg_file_t* root  = root_of( files, change.m_file );
 			const bool        start = root && equal_without_case( root->m_name, "autoexec.cfg" );
 
-			const char* when = " sets these keys when you run it; the client puts your imported binds back at "
-			                   "the next map load.";
-			if( start )
-				when = " sets these keys at every start; the client keeps your imported binds over it.";
-
-			const std::string note = change.m_file + when;
-			if( std::find( plan.m_notes.begin( ), plan.m_notes.end( ), note ) == plan.m_notes.end( ) )
-				plan.m_notes.push_back( note );
+			add_once( start ? at_start : by_hand, change.m_file );
 		}
+
+		if( !at_start.empty( ) )
+			plan.m_notes.push_back( files_set( at_start ) +
+			                        " these keys at every start; the client keeps your imported binds." );
+
+		if( !by_hand.empty( ) )
+			plan.m_notes.push_back( files_set( by_hand ) + " these keys when you run " +
+			                        ( by_hand.size( ) == 1 ? "it" : "them" ) +
+			                        "; the client puts your imported binds back at the next map load." );
 
 		return plan;
 	}

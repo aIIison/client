@@ -1,8 +1,8 @@
 /* the readouts: position, angles and velocity, an axis a row with
    its label and its value. The options pick the axes, the title, the
    labels and the layout: a column, or one line (.one-line). A column keeps one
-   width while its numbers change; a longer number widens it, and it narrows
-   again a moment after the number got shorter (hud_element.rcss, .fit). */
+   width while its numbers change; a longer number widens it and a shorter
+   one narrows it, at once (hud_element.rcss, .fit). */
 #hud-content {
 	padding: 7.5dp 13.333dp 8.333dp 13.333dp;
 	line-height: 22.5dp;

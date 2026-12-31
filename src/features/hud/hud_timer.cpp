@@ -138,7 +138,8 @@ namespace p2sr::hud {
 		value( "partner_orange", m_partner_orange );
 
 		// what is compared, and the splits.
-		value( "comparison", m_comparison );
+		value( "comparison_name", m_comparison_name );
+		value( "comparison_place", m_comparison_place );
 		value( "comparison_time", m_comparison_time );
 		value( "sum_of_best", m_sum_of_best );
 		value( "partner_column", m_partner_column );
@@ -238,6 +239,8 @@ namespace p2sr::hud {
 
 			if( m_comparison[ 0 ] == '\0' && frame.m_editing )
 				copy_text( m_comparison, "PB" );
+
+			name_comparison( );
 		}
 
 		m_partner_orange = frame.m_state.m_coop_role == coop_role_t::host;
@@ -292,6 +295,21 @@ namespace p2sr::hud {
 
 		trim( m_comparison_time );
 		m_pace = no_time;
+	}
+
+	// "AngerySnek (WR)" in its two parts. a name can have a parenthesis of its own, so the place is the last one, and
+	// what is too long for a place belongs to the name.
+	void TimerElement::name_comparison( ) {
+		const char* place = std::strrchr( m_comparison, '(' );
+		if( !place || place == m_comparison || place[ -1 ] != ' ' || std::strlen( place ) >= sizeof( m_comparison_place ) )
+			place = "";
+
+		copy_text( m_comparison_place, place );
+		copy_text( m_comparison_name, m_comparison );
+
+		// without the space before the place.
+		if( place[ 0 ] )
+			m_comparison_name[ place - m_comparison - 1 ] = '\0';
 	}
 
 	// the pace: a finished attempt's time against the comparison's

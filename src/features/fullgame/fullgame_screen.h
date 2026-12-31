@@ -67,6 +67,9 @@ namespace p2sr::fullgame {
 		// the mode.
 		void ( *m_run_mode )( void* context ){ };
 
+		// a start didn't work: a mode that was switched for it goes back. null: it stays.
+		void ( *m_not_started )( void* context ){ };
+
 		// Continue: load the game's save by name, in the mode the player is in. a run that is going goes on.
 		bool ( *m_continue )( void* context, const char* save ){ };
 	};

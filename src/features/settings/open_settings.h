@@ -32,6 +32,8 @@ namespace p2sr::settings {
 		// nothing opened.
 		bool open_elsewhere( const char* section );
 
+		bool in_map( ) const;
+
 	private:
 		void preload_pages( const frame_event_t& );
 

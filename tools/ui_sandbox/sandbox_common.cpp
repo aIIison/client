@@ -256,11 +256,11 @@ namespace p2sr::sandbox {
 
 		m_device->Clear( 0, nullptr, D3DCLEAR_TARGET, D3DCOLOR_XRGB( 42, 46, 51 ), 1.0f, 0 );
 
-		// --pause and --console: a stand-in for the game's frame, so the game behind the pause menu and behind a
-		// finished attempt's panel, and below the console's bar, can be seen.
+		// --pause, --in-map and --console: a stand-in for the game's frame, so the game behind the pause menu, behind
+		// Settings and a finished attempt's panel, and below the console's bar, can be seen.
 		const bool panels = m_options.m_console || m_options.m_cm_finish || m_options.m_workshop_finish || m_options.m_chat;
 
-		if( m_options.m_pause || panels )
+		if( m_options.m_pause || m_options.m_in_map || panels )
 			paint_game_frame( static_cast< std::int32_t >( parameters.BackBufferWidth ),
 			                  static_cast< std::int32_t >( parameters.BackBufferHeight ) );
 

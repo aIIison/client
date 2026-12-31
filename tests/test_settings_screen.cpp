@@ -1004,6 +1004,24 @@ namespace p2sr::tests {
 			return shown && page && again;
 		}
 
+		// a picture behind it at the main menu; in a map the paused game.
+		bool test_settings_backdrop( ) {
+			Ui                       ui;
+			Config                   config;
+			settings::SettingsScreen screen( config, ui );
+			bool                     in_map = true;
+
+			screen.set_in_map( []( void* flag ) { return *static_cast< const bool* >( flag ); }, &in_map );
+			if( !screen.install( ) || !screen.open( ) )
+				return false;
+
+			const bool game = screen.over_game( );
+			screen.close( );
+			in_map = false;
+
+			return screen.open( ) && game && !screen.over_game( );
+		}
+
 		// the list always has a picked row: its first, then the one the mouse is over or the keys move to.
 		bool test_picked_row( ) {
 			Ui     ui;
@@ -1223,6 +1241,7 @@ namespace p2sr::tests {
 		    { "settings no profiles", test_settings_no_profiles },
 		    { "settings subsections", test_settings_subsections },
 		    { "settings about", test_settings_about },
+		    { "settings backdrop", test_settings_backdrop },
 		    { "settings picked row", test_picked_row },
 		    { "settings row hints", test_row_hints },
 		    { "ui sound picks", test_ui_sound_picks },

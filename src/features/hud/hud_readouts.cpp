@@ -3,7 +3,6 @@
 #include "display_format.h"
 #include "text.h"
 
-#include <algorithm>
 #include <cmath>
 
 namespace p2sr::hud {
@@ -63,45 +62,5 @@ namespace p2sr::hud {
 			++length;
 
 		return length;
-	}
-
-	bool fit_length( fit_t& fit, std::size_t length, double now, bool at_once ) noexcept {
-		const auto shown = static_cast< std::int32_t >( length );
-		fit.m_length     = shown;
-
-		// as long or longer: at once.
-		if( shown >= fit.m_width || at_once ) {
-			const bool changed = shown != fit.m_width;
-			fit.m_width        = shown;
-			fit.m_narrow_at    = 0.0;
-
-			return changed;
-		}
-
-		// shorter: narrow to the longest text seen meanwhile once the hold is over.
-		if( fit.m_narrow_at == 0.0 ) {
-			fit.m_held      = shown;
-			fit.m_narrow_at = now + fit_hold_seconds;
-		}
-		else
-			fit.m_held = std::max< std::int32_t >( fit.m_held, shown );
-
-		return false;
-	}
-
-	bool settle_fit( fit_t& fit, double now ) noexcept {
-		if( fit.m_narrow_at == 0.0 || now < fit.m_narrow_at )
-			return false;
-
-		fit.m_width     = fit.m_held;
-		fit.m_narrow_at = 0.0;
-
-		// a text shorter still holds afresh from now.
-		if( fit.m_length < fit.m_width ) {
-			fit.m_held      = fit.m_length;
-			fit.m_narrow_at = now + fit_hold_seconds;
-		}
-
-		return true;
 	}
 }
