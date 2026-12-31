@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · The menu pictures keep their texture and their text
+**Decision:** the first upscaled pictures looked too smooth and garbled the text in them, so a better upscaler makes them.
+**Means:** `scripts/menu_pictures.py` uses Kandinsky ImageSR 2.0 Flash instead of Real-ESRGAN, and gives it all 1024 lines
+the game has instead of 576. The game's file has the words on one monitor too small for any upscaler, so
+`scripts/lib/sign_text.py` sets them again; its last word, "elevators", is the likeliest reading, not a known one.
+[#2373](https://github.com/aIIison/client/issues/2373).
+
 ### 2026-12-31 · maintainer · Workshop maps' backgrounds are as sharp as their pictures allow
 **Decision:** the picture behind the Workshop page and a workshop map's load may not look low in quality: it comes in a
 better size where there is one, and is blurred where there isn't.
