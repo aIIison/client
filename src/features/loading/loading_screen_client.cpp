@@ -65,6 +65,10 @@ namespace p2sr::loading {
 		sources.m_present       = &present_screen;
 		sources.m_presents_seen = &presents_seen;
 
+		// when the level's first picture shows.
+		sources.m_pictures    = component_callback< &GameDisplay::render, &RenderHook::pictures >;
+		sources.m_shown_since = component_callback< &GameDisplay::render, &RenderHook::shown_since >;
+
 		// the fullgame run's time it shows, and what happens when it closes.
 		sources.m_run_time = component_callback< &LoadingScreen::run_time_text >;
 		sources.m_closed   = component_callback< &LoadingScreen::load_closed >;

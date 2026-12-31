@@ -67,6 +67,17 @@ namespace p2sr {
 			return m_device.load( std::memory_order_acquire );
 		}
 
+		// the game's pictures shown so far. any thread.
+		std::uint32_t pictures( ) const noexcept {
+			return m_pictures.load( std::memory_order_relaxed );
+		}
+
+		// has one shown since there were so many? the next one may have begun before that, so it takes two. true where
+		// nobody counts them.
+		bool shown_since( std::uint32_t before ) const noexcept {
+			return state( ) != render_state_t::drawing || pictures( ) - before >= 2;
+		}
+
 		// draws models partly see-through on that device. it outlives the hook.
 		SceneBackdrop& scene_backdrop( ) noexcept {
 			return m_scene_backdrop;
@@ -156,6 +167,7 @@ namespace p2sr {
 		std::atomic_bool                   m_stop{ };
 		std::atomic< render_state_t >      m_state{ render_state_t::off };
 		std::atomic< std::uint64_t >       m_present_path{ };  // pack_present_path( )
+		std::atomic< std::uint32_t >       m_pictures{ };
 		std::atomic< std::int32_t >        m_width{ };
 		std::atomic< std::int32_t >        m_height{ };
 		std::atomic< IDirect3DDevice9* >   m_device{ };

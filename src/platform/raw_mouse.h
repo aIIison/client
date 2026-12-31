@@ -8,6 +8,8 @@
 #include <cstdint>
 
 namespace p2sr {
+	class RenderHook;
+
 	namespace sdk {
 		class ICvar;
 		class IVEngineClient;
@@ -153,6 +155,35 @@ namespace p2sr {
 			divider.apply( x, y );
 	}
 
+	// a level starts with the view it gives, whatever the hand did under the loading screen: from the map's load on
+	// every poll's sums are dropped, until the level's first picture shows. the level runs for up to 0.3 s before that.
+	// game thread only.
+	class LoadMoves {
+	public:
+		void map_loaded( ) noexcept {
+			m_loads = true;
+		}
+
+		// also a start that came back without a load (an instant restart).
+		void level_started( ) noexcept {
+			m_loads   = false;
+			m_started = true;
+		}
+
+		// asked once at each poll: its sums are dropped. shown: a picture has shown since the start. the sums of the poll
+		// that finds one are from before it.
+		bool drops_poll( bool shown ) noexcept {
+			const bool drops = m_loads || m_started;
+			m_started        = m_started && !shown;
+
+			return drops;
+		}
+
+	private:
+		bool m_loads{ };
+		bool m_started{ };
+	};
+
 	// the game's reads of the mouse (docs/re/raw_mouse.md): raw_mouse_thread, which takes a 4000 to
 	// 8000 Hz mouse's reports off the game thread and hands it the same counts in the same frames,
 	// and the count divider.
@@ -213,10 +244,15 @@ namespace p2sr {
 			return m_divider_read;
 		}
 
-		// the map loaded, no frame of it yet: the next read is its first.
+		// the map loaded, no frame of it yet: the next read is its first, and may come before a poll.
 		void map_loaded( ) noexcept {
 			m_map_read = m_reads;
+			m_load_moves.map_loaded( );
+			drop_moves( );
 		}
+
+		// render counts the pictures, up to the level's first.
+		void level_started( const RenderHook& render ) noexcept;
 
 		// reads( ) when the last map loaded.
 		std::uint64_t map_read( ) const noexcept {
@@ -244,6 +280,7 @@ namespace p2sr {
 		void  start( void* window );
 		void  stop( );
 		void  latch( ) noexcept;
+		void  drop_moves( ) noexcept;
 		void  after_poll( );
 		void* game_window( bool& holds_mouse ) noexcept;
 
@@ -259,8 +296,11 @@ namespace p2sr {
 		os::RawMouseDeltas m_pending;  // the thread adds, PollInputState takes
 		RawMouseLatch      m_latch;
 		CountDivider       m_divider;
-		bool               m_wanted{ };   // the row is on
-		bool               m_running{ };  // the thread holds the mouse
+		LoadMoves          m_load_moves;
+		const RenderHook*  m_render{ };          // null before the first level
+		std::uint32_t      m_start_pictures{ };  // its pictures( ) as the level started
+		bool               m_wanted{ };          // the row is on
+		bool               m_running{ };         // the thread holds the mouse
 		bool               m_start_failed{ };
 
 		// where the client's two dropped reads return to (Windows).

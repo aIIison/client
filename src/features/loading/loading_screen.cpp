@@ -242,13 +242,13 @@ namespace p2sr::loading {
 		m_picture[ 0 ]    = '\0';
 		m_pictured_number = 0;
 
-		m_model         = invalid_model;
-		m_open          = false;
-		m_held          = false;
-		m_can_leave     = false;
-		m_settle_frames = 0;
-		m_installed     = false;
-		m_sources       = { };
+		m_model     = invalid_model;
+		m_open      = false;
+		m_held      = false;
+		m_can_leave = false;
+		m_closing   = false;
+		m_installed = false;
+		m_sources   = { };
 	}
 
 	bool LoadingScreen::begin( const char* level, bool local_server ) {
@@ -306,7 +306,7 @@ namespace p2sr::loading {
 		if( !m_open )
 			return false;
 
-		m_settle_frames = 0;
+		m_closing = false;
 		start_listening( );
 
 		return true;
@@ -517,23 +517,28 @@ namespace p2sr::loading {
 		m_motion.finish( steady_us( ) );
 		m_sources.m_ui->close( screen_id );
 		m_open               = false;
-		m_settle_frames      = settle_frames;
+		m_closing            = true;
+		m_closing_picture    = m_sources.m_pictures ? m_sources.m_pictures( m_sources.m_context ) : 0;
 		m_timing.m_closed_us = steady_us( ) - m_start_us;
 
 		if( m_sources.m_closed )
 			m_sources.m_closed( m_sources.m_context );
 	}
 
-	// while open, settling or filling the bar; a frame presents the bar.
+	bool LoadingScreen::close_shown( ) const {
+		return !m_sources.m_shown_since || m_sources.m_shown_since( m_sources.m_context, m_closing_picture );
+	}
+
+	// while open, closing or filling the bar; a frame presents the bar.
 	void LoadingScreen::on_frame( const frame_event_t& event ) {
 		advance( steady_us( ), uncounted_presents );
 
 		// closed: stop listening once the screen is gone and the bar is full.
 		if( !m_open ) {
-			if( m_settle_frames > 0 )
-				--m_settle_frames;
+			if( m_closing && close_shown( ) )
+				m_closing = false;
 
-			if( m_settle_frames == 0 && m_motion.full( ) )
+			if( !m_closing && m_motion.full( ) )
 				stop_listening( );
 
 			return;

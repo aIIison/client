@@ -276,6 +276,7 @@ namespace p2sr {
 		const HRESULT result = original( device, source, destination, window, dirty );
 		vulkan_layer( ).present_end( );
 		timer.end( );
+		instance->m_pictures.fetch_add( 1, std::memory_order_relaxed );
 
 		if( metrics )
 			metrics->record_present( traced, called, Qpc::now( ) );

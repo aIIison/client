@@ -183,6 +183,26 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// what the hand did in a load is dropped at every poll up to the one that finds the level's first picture, and
+		// nothing after that. an instant restart has a start only.
+		bool test_load_moves( ) {
+			LoadMoves moves;
+			if( moves.drops_poll( false ) || moves.drops_poll( true ) )
+				return false;
+
+			// pictures of the loading screen don't end it.
+			moves.map_loaded( );
+			if( !moves.drops_poll( false ) || !moves.drops_poll( true ) )
+				return false;
+
+			moves.level_started( );
+			if( !moves.drops_poll( false ) || !moves.drops_poll( true ) || moves.drops_poll( true ) )
+				return false;
+
+			moves.level_started( );
+			return moves.drops_poll( true ) && !moves.drops_poll( false );
+		}
+
 		// the counts x, y come out of the divider as want_x, want_y.
 		bool reads_as( CountDivider& divider, int x, int y, int want_x, int want_y ) {
 			divider.apply( x, y );
@@ -573,6 +593,7 @@ namespace p2sr::tests {
 		    { "fixes_raw_mouse_capture", test_raw_mouse_capture },
 		    { "fixes_launcher_place", test_launcher_place },
 		    { "fixes_dropped_mouse_read", test_dropped_mouse_read },
+		    { "fixes_load_moves", test_load_moves },
 		    { "fixes_count_divider", test_count_divider },
 		    { "fixes_raw_mouse_row", test_raw_mouse_row },
 		};

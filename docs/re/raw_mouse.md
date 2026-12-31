@@ -242,6 +242,23 @@ on.
   **Status:** Windows verified in the game (`tests/game/mouse_restart.cfg`, which fails without
   it); Linux not tried in the game.
 
+## A level's start (#2402)
+
+After a load from the menu the game takes the mouse once the level shows, and drops what the hand did until then
+(`mouse_taken`). On a restart from inside a level it keeps the mouse through the load, and drops nothing: the first read
+that turns the view has the whole load in it. In a hidden game with 2,500 counts a second, that was 505 counts (11 degrees)
+before the level's first frame.
+
+The level also runs before anyone sees it: at 300 fps its first picture came 0.27 s after its first frame, at tick 84
+instead of 68, in every restart. The view turned in that time too, by up to 17 degrees at 10,000 counts a second.
+
+So the client drops the sums itself (`LoadMoves`): at `LevelInitPostEntity`, as the next read may come before a poll, and at
+every `PollInputState` from there until one finds that a picture has shown since the level's first frame
+(`RenderHook::shown_since`). It empties the latch, the input system's own sums (`+0x3dbc`, `+0x3dc0`) and, on Linux, the
+launcher's (`+0x24`, `+0x28`), so it works with the thread on or off. An instant restart has only the last part. With the
+same mouse, the view then stays at 0 until the first picture. Only movement is dropped: keys and buttons aren't touched.
+With `m_rawinput` 0 the game turns the view by the cursor instead, which this doesn't change.
+
 ## Linux: the count divider's read (#1289)
 
 The Linux client never asks the input system for raw sums. It reads the mouse from the engine client,

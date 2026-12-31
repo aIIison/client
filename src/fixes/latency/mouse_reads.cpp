@@ -1,6 +1,7 @@
 #include "mouse_reads.h"
 
 #include "fixes.h"
+#include "game_display.h"
 #include "report.h"
 
 #include <cstdio>
@@ -21,6 +22,7 @@ namespace p2sr {
 		m_mouse.install( modules, interfaces.cvar( ) );
 
 		listen< &MouseReads::on_map_loaded >( );
+		listen< &MouseReads::on_level_start >( );
 	}
 
 	void MouseReads::remove( ) {
@@ -29,6 +31,10 @@ namespace p2sr {
 
 	void MouseReads::on_map_loaded( const map_loaded_event_t& ) {
 		m_mouse.map_loaded( );
+	}
+
+	void MouseReads::on_level_start( const level_start_event_t& ) {
+		m_mouse.level_started( get< GameDisplay >( ).render( ) );
 	}
 
 	std::string MouseReads::status( ) const {
