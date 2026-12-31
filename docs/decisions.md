@@ -35,6 +35,12 @@ dark picture stays dark, highlights keep their detail, and only muted colours ge
 picture while it runs. This replaces how the entries of 2026-12-27 and 2026-12-28 got theirs. Back in the main menu, the
 next picture fades in as soon as it is read.
 
+### 2026-12-31 · maintainer · The startup film is sharp on every screen
+**Decision:** the startup film doesn't look blurry on a screen larger than its own 1920 x 1080.
+**Means:** the player draws it at its window's real size with a sharp filter (`sharp_luma` in `src/splash/splash.hlsl`, and
+the same for Linux in `painter_linux.cpp`), where Windows stretched the finished picture before. The film's files stay as they
+are, and at 1920 x 1080 every pixel is the same as before. [#2346](https://github.com/aIIison/client/issues/2346).
+
 ### 2026-12-31 · maintainer · The Full game screen's pictures change by themselves and fit the category
 **Decision:** the picture behind the Full game screen fades to the next one on its own, not when another category is
 selected. Single player categories show only single player pictures, coop ones only coop pictures.

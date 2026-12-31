@@ -65,6 +65,7 @@ namespace p2sr::splash {
 		bool  make_pipeline( );
 		bool  make_target( );
 		void  fit( );
+		void  resize_film( UINT width, UINT height );
 		void  draw( );
 		void  draw_picture( const picture_t& picture, float shown );
 		void  say( const std::string& text );
@@ -108,18 +109,16 @@ namespace p2sr::splash {
 		numbers_t        m_numbers;
 
 		// drawing.
-		ComPtr< ID3D11Device >           m_device;
-		ComPtr< ID3D11DeviceContext >    m_context;
-		ComPtr< ID3D11VertexShader >     m_vertex_shader;
-		ComPtr< ID3D11PixelShader >      m_pixel_shader;
-		ComPtr< ID3D11SamplerState >     m_sampler;
-		ComPtr< ID3D11Buffer >           m_constants;
-		ComPtr< IDXGISwapChain2 >        m_swap_chain;
-		ComPtr< ID3D11RenderTargetView > m_target;
-		ComPtr< IDCompositionDevice >    m_composition;
-		ComPtr< IDCompositionTarget >    m_composition_target;
-		ComPtr< IDCompositionVisual >    m_visual;        // the film's
-		HANDLE                           m_next_draw{ };  // signalled when the next picture can be drawn
+		ComPtr< ID3D11Device >        m_device;
+		ComPtr< ID3D11DeviceContext > m_context;
+		ComPtr< ID3D11VertexShader >  m_vertex_shader;
+		ComPtr< ID3D11PixelShader >   m_pixel_shader;
+		ComPtr< ID3D11SamplerState >  m_sampler;
+		ComPtr< ID3D11Buffer >        m_constants;
+		ComPtr< IDXGISwapChain2 >     m_swap_chain;
+		ComPtr< IDCompositionDevice > m_composition;
+		ComPtr< IDCompositionTarget > m_composition_target;
+		HANDLE                        m_next_draw{ };  // signalled when the next picture can be drawn
 
 		// the text.
 		Layer                  m_caption;
