@@ -24,6 +24,11 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · The repository moves to the p2sr organization
+**Decision:** the repository is to move from the maintainer's account to the `p2sr` organization, once they have access.
+**Means:** #2406: clients take signed updates from `p2sr/client` as well, from 1.0.0 on, so the move breaks nobody's updates.
+The addresses in the code and the docs change after the move. [releasing.md](releasing.md), "Moving the repository".
+
 ### 2026-12-31 · maintainer · The community's verified modpacks are approved
 **Decision:** the maintainer sent the moderators' list of verified modpacks, 52 packs by checksum, for 1.0.0.
 **Means:** #2404: the checksums are SAR's, a CRC-32 over the whole VPK, and are compiled into the client beside its own

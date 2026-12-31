@@ -20,9 +20,11 @@ namespace p2sr::update_check {
 	// button opens), "draft", "prerelease" and "assets" (name, browser_download_url).
 	inline constexpr const char* releases_url{ "https://api.github.com/repos/aIIison/client/releases?per_page=20" };
 
-	// the only place a package is downloaded from: the repo's release assets (os::http_get follows GitHub's
-	// redirect to its asset host).
+	// the only places a package is downloaded from: the repo's release assets (os::http_get follows GitHub's redirect to
+	// its asset host), here and where the repo is going to move. after that GitHub still answers at releases_url, but
+	// names the assets by the new address.
 	inline constexpr const char* assets_prefix{ "https://github.com/aIIison/client/releases/download/" };
+	inline constexpr const char* moved_assets_prefix{ "https://github.com/p2sr/client/releases/download/" };
 
 	// a release's checksums, and their signature: the release key's Ed25519 signature (demos/demo_signature.h)
 	// over signature_prefix followed by the checksums file's SHA-256 as 64 lowercase hex digits, stored as 128
