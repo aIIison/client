@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · HUD panels have the same space at both sides
+**Decision:** a HUD panel has as much space right of what it shows as left of it.
+**Means:** a number's room is the width of its text in the HUD's font (`hud::text_width`, in em), no longer a digit's width for
+each character: a point, a minus or a space is narrower. A unit test compares it with the font. The units (ms, %, u/s) end where
+the panel does. [#2385](https://github.com/aIIison/client/issues/2385).
+
 ### 2026-12-31 · maintainer · A clicked row takes the wheel and the arrow keys
 **Decision:** a slider steps with the mouse wheel and the arrow keys, in the same steps as the number rows, finer where the
 value is small. Both only work on a row that was clicked, so scrolling through a page changes no setting by accident.

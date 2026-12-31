@@ -14,9 +14,9 @@
 		<div class="width-floor"/>
 		<div class="readout-head swap" data-class-hidden="!option_title"><span class="hud-title">Angles</span></div>
 		<div class="readout-axes swap" data-class-hidden="!option_pitch &amp;&amp; !option_yaw &amp;&amp; !option_roll">
-			<div class="readout-axis swap" data-class-hidden="!option_pitch"><span class="readout-label swap" data-class-hidden="!option_labels">Pitch</span><span class="readout-value fit" data-style-width="pitch_width * 0.45 + 'em'" data-style-margin-left="pitch_lead * 0.45 + 'em'">{{ pitch }}</span></div>
-			<div class="readout-axis swap" data-class-hidden="!option_yaw"><span class="readout-label swap" data-class-hidden="!option_labels">Yaw</span><span class="readout-value fit" data-style-width="yaw_width * 0.45 + 'em'" data-style-margin-left="yaw_lead * 0.45 + 'em'">{{ yaw }}</span></div>
-			<div class="readout-axis swap" data-class-hidden="!option_roll"><span class="readout-label swap" data-class-hidden="!option_labels">Roll</span><span class="readout-value fit" data-style-width="roll_width * 0.45 + 'em'" data-style-margin-left="roll_lead * 0.45 + 'em'">{{ roll }}</span></div>
+			<div class="readout-axis swap" data-class-hidden="!option_pitch"><span class="readout-label swap" data-class-hidden="!option_labels">Pitch</span><span class="readout-value fit" data-style-width="pitch_width + 'em'" data-style-margin-left="pitch_lead + 'em'">{{ pitch }}</span></div>
+			<div class="readout-axis swap" data-class-hidden="!option_yaw"><span class="readout-label swap" data-class-hidden="!option_labels">Yaw</span><span class="readout-value fit" data-style-width="yaw_width + 'em'" data-style-margin-left="yaw_lead + 'em'">{{ yaw }}</span></div>
+			<div class="readout-axis swap" data-class-hidden="!option_roll"><span class="readout-label swap" data-class-hidden="!option_labels">Roll</span><span class="readout-value fit" data-style-width="roll_width + 'em'" data-style-margin-left="roll_lead + 'em'">{{ roll }}</span></div>
 		</div>
 	</page-turn>
 </body>

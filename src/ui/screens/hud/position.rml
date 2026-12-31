@@ -14,9 +14,9 @@
 		<div class="width-floor"/>
 		<div class="readout-head swap" data-class-hidden="!option_title"><span class="hud-title">Position</span></div>
 		<div class="readout-axes swap" data-class-hidden="!option_x &amp;&amp; !option_y &amp;&amp; !option_z">
-			<div class="readout-axis swap" data-class-hidden="!option_x"><span class="readout-label swap" data-class-hidden="!option_labels">X</span><span class="readout-value fit" data-style-width="x_width * 0.45 + 'em'" data-style-margin-left="x_lead * 0.45 + 'em'">{{ x }}</span></div>
-			<div class="readout-axis swap" data-class-hidden="!option_y"><span class="readout-label swap" data-class-hidden="!option_labels">Y</span><span class="readout-value fit" data-style-width="y_width * 0.45 + 'em'" data-style-margin-left="y_lead * 0.45 + 'em'">{{ y }}</span></div>
-			<div class="readout-axis swap" data-class-hidden="!option_z"><span class="readout-label swap" data-class-hidden="!option_labels">Z</span><span class="readout-value fit" data-style-width="z_width * 0.45 + 'em'" data-style-margin-left="z_lead * 0.45 + 'em'">{{ z }}</span></div>
+			<div class="readout-axis swap" data-class-hidden="!option_x"><span class="readout-label swap" data-class-hidden="!option_labels">X</span><span class="readout-value fit" data-style-width="x_width + 'em'" data-style-margin-left="x_lead + 'em'">{{ x }}</span></div>
+			<div class="readout-axis swap" data-class-hidden="!option_y"><span class="readout-label swap" data-class-hidden="!option_labels">Y</span><span class="readout-value fit" data-style-width="y_width + 'em'" data-style-margin-left="y_lead + 'em'">{{ y }}</span></div>
+			<div class="readout-axis swap" data-class-hidden="!option_z"><span class="readout-label swap" data-class-hidden="!option_labels">Z</span><span class="readout-value fit" data-style-width="z_width + 'em'" data-style-margin-left="z_lead + 'em'">{{ z }}</span></div>
 		</div>
 	</page-turn>
 </body>

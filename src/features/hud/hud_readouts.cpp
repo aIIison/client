@@ -55,12 +55,36 @@ namespace p2sr::hud {
 		return true;
 	}
 
-	std::size_t text_length( const char* text ) noexcept {
-		std::size_t          length{ };
-		const unsigned char* at = reinterpret_cast< const unsigned char* >( text ? text : "" );
-		while( next_character( at ) != 0 )
-			++length;
+	namespace {
+		// from BarlowCondensed-SemiBold.ttf.
+		float character_width( std::uint32_t character ) noexcept {
+			switch( character ) {
+			case '.':
+				return 0.211f;
+			case '-':
+				return 0.325f;
+			case '+':
+				return 0.439f;
+			case '%':
+				return 0.772f;
+			case '/':
+				return 0.386f;
+			case ' ':
+				return 0.2f;
+			case 0x2014:  // the em dash
+				return 0.593f;
+			default:
+				return digit_width;
+			}
+		}
+	}
 
-		return length;
+	float text_width( const char* text ) noexcept {
+		float                width{ };
+		const unsigned char* at = reinterpret_cast< const unsigned char* >( text ? text : "" );
+		while( const std::uint32_t character = next_character( at ) )
+			width += character_width( character );
+
+		return width;
 	}
 }

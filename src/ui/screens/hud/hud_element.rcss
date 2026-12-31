@@ -146,13 +146,13 @@ body {
 }
 
 .chip-slot.open {
-	width: 91dp;
+	width: 89.333dp;
 }
 
 /* beside a filled chip, or alone, it needs its own room at the left. */
 .not-legal + .chip-slot.open,
 .hidden + .chip-slot.open {
-	width: 102.667dp;
+	width: 101dp;
 }
 
 .not-legal + .chip-slot .tag,
@@ -160,8 +160,7 @@ body {
 	padding-left: 11.667dp;
 }
 
-/* a number as wide as its text: its width, in characters of the
-   digits' one width (0.45em each), comes from the HUD (features/hud,
+/* a number as wide as its text: its width comes from the HUD (features/hud,
    HudElementBase::number), and so does its margin at the left, which tweens
    the room it takes from the moment the text changes: a number that grew
    spills over the gap ahead of it until the room is there.

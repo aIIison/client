@@ -37,8 +37,11 @@ namespace p2sr::hud {
 	// the em dash for no_reading.
 	void format_readout( std::int64_t steps, std::size_t decimals, char* buffer, std::size_t size ) noexcept;
 
-	// the characters of UTF-8 text.
-	std::size_t text_length( const char* text ) noexcept;
+	// how wide a digit is on the HUD, in em: all of them the same.
+	inline constexpr float digit_width{ 0.45f };
+
+	// how wide a number's UTF-8 text is there, in em: digits, and the narrower or wider signs numbers have.
+	float text_width( const char* text ) noexcept;
 
 	// a number as shown: its text, which the document reads, and the steps in it.
 	struct readout_axis_t {
