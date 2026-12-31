@@ -75,7 +75,7 @@ Test-Reading 'its partner plays in Exact' ($timing -eq 'exact') $timing
 
 $partner = (Get-Matches $alone $plays) -join ', '
 Test-Reading 'None starts it without the partner' (-not $partner) $partner
-Test-Reading 'then Select chamber is the menu''s list' ((Get-Matches $alone $closed).Count -eq 1) ''
+Test-Reading 'then Select chamber is still the Practice screen' ((Get-Matches $alone $closed).Count -eq 0) ''
 
 if ($failed) {
     Write-Host "user data kept in $data"

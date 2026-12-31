@@ -22,7 +22,7 @@ namespace p2sr::tests {
 			return state;
 		}
 
-		// only a coop chamber played with a recorded partner, and nobody else, picks the next one on the Practice screen.
+		// in Practice the next chamber is picked on the Practice screen, unless a partner is here.
 		bool test_picker( ) {
 			using pause::picker_for;
 			using pause::picker_t;
@@ -35,15 +35,16 @@ namespace p2sr::tests {
 			game_state_t solo  = host;
 			solo.m_splitscreen = true;
 
-			const bool partner = picker_for( solo, true ) == picker_t::practice;
-			const bool without = picker_for( solo, false ) == picker_t::list &&
-			                     picker_for( single, false ) == picker_t::list;
+			const bool practice = picker_for( solo, true ) == picker_t::practice &&
+			                      picker_for( single, true ) == picker_t::practice;
+			const bool run = picker_for( solo, false ) == picker_t::list &&
+			                 picker_for( single, false ) == picker_t::list;
 			const bool online = picker_for( host, true ) == picker_t::list &&
 			                    picker_for( guest, true ) == picker_t::list;
 			const bool page = picker_for( workshop, false ) == picker_t::workshop &&
 			                  picker_for( workshop, true ) == picker_t::workshop;
 
-			return partner && without && online && page;
+			return practice && run && online && page;
 		}
 
 		// both players have it in every coop map of the game's but the hubs, out of challenge mode.

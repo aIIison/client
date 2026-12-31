@@ -261,24 +261,30 @@ namespace p2sr::practice {
 	}
 
 	bool PracticeScreen::open_at( const char* map ) {
-		return show( map, false );
-	}
-
-	bool PracticeScreen::open_over_map( const char* map ) {
-		return show( map, true );
-	}
-
-	bool PracticeScreen::show( const char* map, bool over_map ) {
 		if( !can_open( ) )
 			return false;
 
-		m_over_map = over_map;
+		m_over_map = false;
 		read_choices( );
 
-		// the map's session has a partner, however it was started.
-		if( m_over_map )
-			m_challenge = m_prefer_partner = true;
+		return show( map );
+	}
 
+	bool PracticeScreen::open_over_map( const char* map, bool challenge, bool partner ) {
+		if( !can_open( ) )
+			return false;
+
+		m_over_map = true;
+		read_choices( );
+
+		// what the session plays, however it was started.
+		m_challenge      = challenge;
+		m_prefer_partner = m_prefer_partner || partner;
+
+		return show( map );
+	}
+
+	bool PracticeScreen::show( const char* map ) {
 		// the map asked for, else the last one started here, so the screen opens
 		// where the player was.
 		const bool   remembered = m_sources.m_config && m_last_map != invalid_setting;
@@ -290,10 +296,6 @@ namespace p2sr::practice {
 			m_chapter  = chapter;
 			m_selected = index;
 		}
-
-		// over a map only the coop courses start.
-		if( !starts_here( m_chapter ) )
-			m_chapter = m_single_player_count;
 
 		build( );
 
@@ -424,18 +426,9 @@ namespace p2sr::practice {
 		m_with_partner = m_partner_usable && m_prefer_partner ? 1 : 0;
 	}
 
-	bool PracticeScreen::starts_here( std::size_t chapter ) const noexcept {
-		return !m_over_map || cm_chapters[ chapter ].m_mode == cm_mode_t::coop;
-	}
-
 	void PracticeScreen::select_chapter( std::size_t chapter ) {
 		if( chapter >= cm::chapter_count || chapter == m_chapter )
 			return;
-
-		if( !starts_here( chapter ) ) {
-			toast( "Single player chambers start from the main menu" );
-			return;
-		}
 
 		m_chapter = chapter;
 		build( );

@@ -44,9 +44,9 @@ namespace p2sr {
 
 		// -- the live readers (the HUD's latency readouts), on the game thread --
 
-		// while on, frames are timed as for a trace, without its buffer. each frame's input to present and input to
-		// display, the same as a trace's, waits for take_latencies, which finds the first live_readings since its last
-		// call.
+		// while on, frames are timed as for a trace, without its buffer. each frame's latencies wait for take_latencies,
+		// which finds the first live_readings since its last call. a trace's count from the frame's input read, these from
+		// halfway to the read before it: what a player does then waits for the next frame too, longer at a lower rate.
 		static constexpr std::size_t live_readings{ 32 };
 
 		void        set_live( bool live ) noexcept;
@@ -163,6 +163,9 @@ namespace p2sr {
 		void attach_presents( bool tracing ) noexcept;
 		void attach( const present_t& present, bool tracing ) noexcept;
 		void attach_live( const present_t& present ) noexcept;
+
+		// when a live reader's frame read its input; 0 when it read none or is no longer kept.
+		Qpc::tick_t live_input( std::uint32_t frame ) const noexcept;
 
 		// the samples, a ring once it is full.
 		mutable std::mutex      m_samples_mutex;

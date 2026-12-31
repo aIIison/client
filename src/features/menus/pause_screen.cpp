@@ -127,14 +127,12 @@ namespace p2sr::pause {
 		return select == chamber_select_t::single_player && !cm::coop_map( map );
 	}
 
-	picker_t picker_for( const game_state_t& state, bool partner ) noexcept {
+	picker_t picker_for( const game_state_t& state, bool practice ) noexcept {
 		if( workshop::map_number( state.m_map ) != 0 )
 			return picker_t::workshop;
 
-		// with a real partner here, none is recorded.
-		const bool alone = state.m_coop_role == coop_role_t::host && state.m_splitscreen;
-
-		return partner && alone ? picker_t::practice : picker_t::list;
+		// the Practice screen is for one player: with a partner online the list loads the next chamber for both.
+		return practice && !state.online_coop( ) ? picker_t::practice : picker_t::list;
 	}
 
 	bool hub_offered( const game_state_t& state ) noexcept {

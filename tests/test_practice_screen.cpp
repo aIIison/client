@@ -680,14 +680,13 @@ namespace p2sr::tests {
 
 			// it opens at the chamber, as it is played, without the takeover chosen at the main menu.
 			const std::int32_t doors  = map_index( "mp_coop_doors" );
-			const bool         opened = screen.open_over_map( "mp_coop_doors" ) && screen.selected( ) == doors &&
+			const bool         opened = screen.open_over_map( "mp_coop_doors", true, true ) && screen.selected( ) == doors &&
 			                    screen.start_with_partner( ) && screen.partner_run( ).m_player == robot_t::orange &&
 			                    !screen.takeover( ).chosen( );
 
-			// single player and a takeover don't start from here.
-			screen.select_chapter( 0 );
+			// a takeover doesn't start from here.
 			screen.key( ui_key::t );
-			const bool refused = screen.selected( ) == doors && !screen.takeover( ).chosen( );
+			const bool refused = !screen.takeover( ).chosen( );
 
 			// other choices, and Escape: nothing changed.
 			screen.key( ui_key::p );
@@ -700,7 +699,7 @@ namespace p2sr::tests {
 			                  text_is( config.text( last ), "sp_a1_intro3" ) && !config.toggle( with_partner );
 
 			// it starts the next chamber as chosen, and then without the partner.
-			screen.open_over_map( "mp_coop_doors" );
+			screen.open_over_map( "mp_coop_doors", true, true );
 			screen.key( ui_key::p );
 			screen.key( ui_key::e );
 			screen.key( ui_key::down );
@@ -712,6 +711,16 @@ namespace p2sr::tests {
 			screen.key( ui_key::tab );
 			screen.key( ui_key::enter );
 			const bool alone = session.m_log == "mp_coop_race_2 alone cm;";
+			session.m_log.clear( );
+
+			// a single player chamber from there, and out of challenge mode from one that is played so.
+			screen.select_chapter( 0 );
+			screen.key( ui_key::enter );
+			screen.key( ui_key::escape );
+			screen.open_over_map( "sp_a1_intro3", false, false );
+			screen.key( ui_key::down );
+			screen.key( ui_key::enter );
+			const bool single = session.m_log == "sp_a1_intro1 alone cm;sp_a1_intro4 alone;";
 
 			// it stays while the map is paused, and goes with the pause.
 			game_state_t state{ };
@@ -722,10 +731,11 @@ namespace p2sr::tests {
 			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
 			const bool goes = !screen.showing( );
 
-			std::printf( "    practice over a map: opened %d refused %d left %d started %d alone %d stays %d goes %d (%s)\n",
-			             opened, refused, left, started, alone, stays, goes, session.m_log.c_str( ) );
+			std::printf( "    practice over a map: opened %d refused %d left %d started %d alone %d single %d stays %d "
+			             "goes %d (%s)\n",
+			             opened, refused, left, started, alone, single, stays, goes, session.m_log.c_str( ) );
 
-			return opened && refused && left && started && alone && stays && goes;
+			return opened && refused && left && started && alone && single && stays && goes;
 		}
 
 		constexpr test_t tests[]{

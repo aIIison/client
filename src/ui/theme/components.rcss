@@ -861,7 +861,8 @@ rank-label img {
 	color: #FFFFFF57;
 }
 
-.bar-action.selected {
+.bar-action.selected,
+.bar-action.selected:hover {
 	background-color: #F2F4F5;
 	color: #0F1316;
 	font-weight: 600;
@@ -2613,6 +2614,13 @@ fold-row {
 
 .text-field:focus {
 	border-bottom-color: #F2F4F5;
+}
+
+/* the text picked in it. colours of its own: RmlUi takes the field's when there are none, and keeps them when the
+   field's change, as they do when its row is left. */
+selection {
+	background-color: #1C86E0;
+	color: #FFFFFF;
 }
 
 .text-field.number {

@@ -506,6 +506,9 @@ costs nothing while neither runs.
 - **Without vsync** the driver's word for a shown frame comes up to 2 ms after the picture went out, in steps. Until #2298 the
   trace and the HUD's input delay used it there, so they showed 1.0 to 1.4 ms too much and hid most of what the latency
   settings gain.
+- **From where:** the trace counts from the frame's input read. That span is as long at 60 fps as at 1000, as the GPU is done
+  long before the next frame. The HUD counts from halfway to the read before it (#2333), since what a player does waits for the
+  next read: half a frame on average, so its number follows the frame rate and its cap.
 
 ### A window follows `mat_vsync` (#1175)
 

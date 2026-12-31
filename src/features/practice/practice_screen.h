@@ -122,9 +122,9 @@ namespace p2sr::practice {
 		// session started here comes back to its chamber list.
 		bool open_at( const char* map );
 
-		// over the pause menu of a coop map with a recorded partner, at that map and with that partner chosen. what is
-		// chosen there counts once a chamber starts, and closing it changes nothing.
-		bool open_over_map( const char* map );
+		// over the pause menu, at the map that is played: in challenge mode or not, and with its recorded partner when it
+		// has one. what is chosen there counts once a chamber starts, and closing it changes nothing.
+		bool open_over_map( const char* map, bool challenge, bool partner );
 
 		void set_badge( const run_mode::badge_t& badge ) override;
 
@@ -208,7 +208,8 @@ namespace p2sr::practice {
 		void bind_values( model_binder_t& bind ) override;
 		void bind_events( model_binder_t& bind );
 
-		bool show( const char* map, bool over_map );
+		// opens at the map, else at the last one started here.
+		bool show( const char* map );
 
 		// the card's choices, from the client and back to it.
 		void read_choices( );
@@ -226,9 +227,6 @@ namespace p2sr::practice {
 
 		// its row; m_row_count when it isn't in the chapter shown.
 		std::size_t selected_row( ) const noexcept;
-
-		// the session of the map it is over goes on, so only the coop courses start there.
-		bool starts_here( std::size_t chapter ) const noexcept;
 
 		void toast( const char* text );
 

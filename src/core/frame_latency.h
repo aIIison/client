@@ -4,9 +4,9 @@
 
 // one frame's latency, as the frame metrics and the GPU timings hand it to the HUD.
 namespace p2sr {
-	// what a frame's latency was measured to: from its last input read to its present returning or to the driver
-	// showing it (the frame trace's input to present and input to display), or from its start to the GPU finishing it
-	// (NVIDIA's latency timings, Reflex).
+	// what a frame's latency was measured to: from the player's input, on average, to its present returning or to the driver
+	// showing it (FrameMetrics' live readers), or from its start to the GPU finishing it (NVIDIA's latency timings,
+	// Reflex).
 	enum class latency_kind_t : std::uint8_t {
 		to_present,
 		to_screen,

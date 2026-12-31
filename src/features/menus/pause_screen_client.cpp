@@ -149,10 +149,10 @@ namespace p2sr::pause {
 
 	picker_t PauseScreen::session_picker( ) const {
 		// a full run's partner goes from level to level by itself.
-		const recorded_partner::RecordedPartner& partner = get< recorded_partner::RecordedPartner >( );
-		const bool                               chosen  = partner.session( ) && !partner.full_run( );
+		const bool full_run = get< recorded_partner::RecordedPartner >( ).full_run( );
+		const bool practice = client( ).mode( ) == run_mode_t::practice && !full_run;
 
-		return picker_for( client( ).game_state( ), chosen );
+		return picker_for( client( ).game_state( ), practice );
 	}
 
 	const char* PauseScreen::picker_name( ) const {
@@ -167,8 +167,12 @@ namespace p2sr::pause {
 	}
 
 	bool PauseScreen::open_picker_screen( ) {
-		if( session_picker( ) == picker_t::practice )
-			return get< practice::PracticeScreen >( ).open_over_map( client( ).game_state( ).m_map );
+		if( session_picker( ) == picker_t::practice ) {
+			const game_state_t& state   = client( ).game_state( );
+			const bool          partner = get< recorded_partner::RecordedPartner >( ).session( );
+
+			return get< practice::PracticeScreen >( ).open_over_map( state.m_map, state.m_challenge_mode, partner );
+		}
 
 		return get< workshop::WorkshopScreen >( ).open_over_map( );
 	}
