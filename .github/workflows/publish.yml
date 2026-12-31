@@ -1,0 +1,71 @@
+name: Publish
+
+# Publishes a release's draft at a set moment (docs/releasing.md, "Publishing at a set time"). It is only ever started by
+# hand, after a maintainer tried the draft and said yes; cancelling the run calls it off. The job itself waits, as GitHub
+# starts its scheduled runs late. A job may last six hours, so it is started in the last five.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The draft to publish, e.g. v1.0.0'
+        required: true
+      at:
+        description: 'When, in UTC, e.g. 2027-01-01T00:00:00Z'
+        required: true
+      dry_run:
+        description: 'Check and wait, but publish nothing'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: p2sr-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+      AT: ${{ inputs.at }}
+      DRY_RUN: ${{ inputs.dry_run }}
+
+    steps:
+      # what can be wrong with the draft or the time shows now, not at the moment itself.
+      - name: Check the draft and the time
+        run: |
+          set -euo pipefail
+          release=$(gh release view "$TAG" --json isDraft,assets)
+          version="${TAG#v}"
+          for file in "p2sr-client-$version-setup.exe" "p2sr-client-$version-win32.zip" \
+                      "p2sr-client-$version-linux-x86.tar.gz" Install-P2SR-Client.desktop SHA256SUMS.txt SHA256SUMS.txt.sig; do
+            jq -e --arg file "$file" 'any(.assets[]; .name == $file)' <<< "$release" > /dev/null || { echo "$file is missing"; exit 1; }
+          done
+          if [ "$DRY_RUN" = false ]; then
+            jq -e .isDraft <<< "$release" > /dev/null || { echo "$TAG is public already"; exit 1; }
+          fi
+          left=$(( $(date -d "$AT" +%s) - $(date +%s) ))
+          echo "$left seconds until $AT"
+          if [ "$left" -lt 0 ] || [ "$left" -gt 18000 ]; then echo "start this at most five hours before"; exit 1; fi
+
+      - name: Wait
+        run: |
+          left=$(( $(date -d "$AT" +%s) - $(date +%s) ))
+          if [ "$left" -gt 0 ]; then sleep "$left"; fi
+          date -u
+
+      # GitHub answers a request with an error now and then: a few tries.
+      - name: Publish
+        if: ${{ !inputs.dry_run }}
+        run: |
+          for try in 1 2 3 4 5; do
+            gh release edit "$TAG" --draft=false --latest && break
+            sleep 5
+          done
+          date -u
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$TAG"

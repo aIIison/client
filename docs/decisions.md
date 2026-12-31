@@ -39,6 +39,13 @@ the paused game behind it, not a menu picture.
 The Practice and Workshop pickers follow the session's kind, and offer both only from the main menu.
 [#2375](https://github.com/aIIison/client/issues/2375).
 
+### 2026-12-31 · maintainer · 1.0.0 comes out at 0:00 UTC on New Year
+**Decision:** 1.0.0 is published on 2027-01-01 at 0:00 UTC, built and tried before. The maintainer says when it is built, as
+small fixes still come in, and tests a build made from the release branch until then, not one of `main`.
+**Means:** the *Publish* workflow waits for the moment and publishes the tried draft
+([releasing.md](releasing.md), "Publishing at a set time"). It runs only after the maintainer's yes to that draft.
+[#2379](https://github.com/aIIison/client/issues/2379).
+
 ### 2026-12-31 · maintainer · The menu pictures keep their texture and their text
 **Decision:** the first upscaled pictures looked too smooth and garbled the text in them, so a better upscaler makes them.
 **Means:** `scripts/menu_pictures.py` uses Kandinsky ImageSR 2.0 Flash instead of Real-ESRGAN, and gives it all 1024 lines
