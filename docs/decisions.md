@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · The startup film is sharp on every screen
+**Decision:** the startup film doesn't look blurry on a screen larger than its own 1920 x 1080.
+**Means:** the player draws it at its window's real size with a sharp filter (`sharp_luma` in `src/splash/splash.hlsl`, and
+the same for Linux in `painter_linux.cpp`), where Windows stretched the finished picture before. The film's files stay as they
+are, and at 1920 x 1080 every pixel is the same as before. [#2346](https://github.com/aIIison/client/issues/2346).
+
 ### 2026-12-31 · maintainer · The Full game screen's pictures change by themselves and fit the category
 **Decision:** the picture behind the Full game screen fades to the next one on its own, not when another category is
 selected. Single player categories show only single player pictures, coop ones only coop pictures.
