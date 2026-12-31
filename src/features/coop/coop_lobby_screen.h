@@ -55,6 +55,9 @@ namespace p2sr::coop_lobby {
 		bool ( *m_command )( void* context, const char* line );
 		bool ( *m_leave_map )( void* context );
 
+		// a full game run starts again for both, with their progress reset; false when it isn't one. null: it never does.
+		bool ( *m_restart_run )( void* context );
+
 		// the server's dialogue flags; null keeps them.
 		bool ( *m_set_global )( void* context, const char* name, std::int32_t counter );
 
@@ -201,8 +204,8 @@ namespace p2sr::coop_lobby {
 			return m_workshop;
 		}
 
-		// Reset progress: the first press only asks (confirming( )), the second runs it, then the lobby
-		// hosts the run again and invites the partner again. true when it started; a notice says why not.
+		// Reset progress: the first press only asks (confirming( )), the second runs it. with a partner the run starts
+		// then; else the lobby hosts it again. true when it started; a notice says why not.
 		bool reset_progress( );
 
 		// Cancel or Escape on the question: nothing is reset.
@@ -254,6 +257,9 @@ namespace p2sr::coop_lobby {
 		// whether this session starts the full game category again. on another map a run goes on, as it does when its
 		// partner comes back.
 		bool begins_run( const lobby_state_t& session ) const;
+
+		// the run this session plays starts again for both, as the Restart key does it: with a reset of both players.
+		bool restart_run( );
 
 		// this player's coop progress in the game's own keeping, for the reset's wait.
 		coop_progress_t saved_progress( ) const;
@@ -392,6 +398,7 @@ namespace p2sr::coop_lobby {
 
 		// the progress reset: coop_lobby_reset.cpp.
 		void on_map_loaded( const map_loaded_event_t& event );
+		void on_both_in( const coop_level_resume_event_t& event );
 		void on_reset_frame( const frame_event_t& event );
 		bool hosting_map( ) const;
 		bool lobby_can_reset( );
@@ -443,7 +450,8 @@ namespace p2sr::coop_lobby {
 		// the progress reset, and the partner it reset with, to invite again.
 		ProgressReset m_reset;
 		char          m_reset_partner[ 64 ]{ };
-		bool          m_reset_local{ };  // a splitscreen game of its own: no partner in it
+		bool          m_reset_local{ };    // a splitscreen game of its own: no partner in it
+		bool          m_reset_both_in{ };  // both players are done loading its map
 
 		// bound values: the session, the course and the chamber picked, the mode.
 		lobby_view_t m_view{ };

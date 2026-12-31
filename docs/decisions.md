@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · The coop reset before a run keeps the session
+**Decision:** the maintainer's coop run ended in the menu on every start, as the lobby's progress reset left the session and
+invited the partner again. That mustn't happen.
+**Means:** #2409: once both players are in the run's first map, the lobby resets their progress the way Restart does, and the
+run starts again in the same session. Alone, or in practice, the lobby still comes back. This replaces the fresh session that
+the lobby's reset had until now. A map that the game's own reset never clears doesn't count as progress.
+
 ### 2026-12-31 · maintainer · The repository moves to the p2sr organization
 **Decision:** the repository is to move from the maintainer's account to the `p2sr` organization, once they have access.
 **Means:** #2406: clients take signed updates from `p2sr/client` as well, from 1.0.0 on, so the move breaks nobody's updates.

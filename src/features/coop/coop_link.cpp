@@ -261,7 +261,7 @@ namespace p2sr::coop {
 		if( bool taken{ }; receive_other( count, arguments, taken ) )
 			return taken;
 
-		if( !linked( coop_role_t::guest ) )
+		if( !connected( coop_role_t::guest ) )
 			return false;
 
 		// an attempt's line, or a progress reset.
@@ -269,11 +269,14 @@ namespace p2sr::coop {
 		if( !parse_sync_line( count, arguments, line ) )
 			return false;
 
-		// a reset belongs to no attempt: it is answered whenever it comes.
+		// a reset belongs to no attempt: it is answered whenever it comes, with the link on or off.
 		if( line.m_kind == sync_kind_t::reset_progress ) {
 			take_reset( line );
 			return true;
 		}
+
+		if( !on( ) )
+			return false;
 
 		// a fullgame run's line or a CM attempt's?
 		if( line.m_kind >= sync_kind_t::fullgame_start )

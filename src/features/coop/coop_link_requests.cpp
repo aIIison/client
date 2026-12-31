@@ -47,7 +47,7 @@ namespace p2sr::coop {
 
 		// is there a guest to ask?
 		follow_role( );
-		if( !request || !linked( coop_role_t::host ) )
+		if( !request || !connected( coop_role_t::host ) )
 			return false;
 
 		// the host sets the same setting first: the engine only reads a guest's setting of a name the host
@@ -66,7 +66,7 @@ namespace p2sr::coop {
 	}
 
 	bool Link::reset_confirmed( std::uint32_t request ) const {
-		if( !request || !linked( coop_role_t::host ) )
+		if( !request || !connected( coop_role_t::host ) )
 			return false;
 
 		// the answer it would give to this request.

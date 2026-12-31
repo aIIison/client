@@ -26,7 +26,7 @@ namespace p2sr::coop_lobby {
 
 	const char* reset_status_text( bool resetting, reset_mark_t you, reset_mark_t partner, bool guest ) noexcept {
 		if( resetting )
-			return "Resetting: the run's first map loads, then the lobby comes back";
+			return "Resetting: the run's first map loads";
 
 		if( you == reset_mark_t::kept )
 			return guest ? "Your progress still shows completed maps. Ask the host to reset again"
@@ -246,6 +246,7 @@ namespace p2sr::coop_lobby {
 		m_failure       = "";
 		m_elapsed       = 0.0f;
 		m_dialogue_kept = false;
+		m_restarts      = false;
 
 		return true;
 	}
@@ -259,6 +260,16 @@ namespace p2sr::coop_lobby {
 			// a partner on another computer is in once its player is there; splitscreen's comes with the map.
 			if( const bool partner_in = frame.m_partner_present || frame.m_partner == coop_partner_t::splitscreen;
 			    frame.m_host_in_map && partner_in ) {
+				// with a partner on another computer the run starts again with a reset of its own, if it can.
+				const bool online = frame.m_partner != coop_partner_t::none &&
+				                    frame.m_partner != coop_partner_t::splitscreen;
+
+				m_restarts = online && m_actions.m_restart_run && m_actions.m_restart_run( m_actions.m_context );
+				if( m_restarts ) {
+					m_phase = reset_phase_t::idle;
+					return true;
+				}
+
 				run( );
 				return m_phase == reset_phase_t::idle;
 			}

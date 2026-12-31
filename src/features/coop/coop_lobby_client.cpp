@@ -12,6 +12,7 @@
 #include "match_lobby.h"
 #include "menus/game_menu.h"
 #include "run/preflight_screen.h"
+#include "run/restart.h"
 #include "workshop/item_query.h"
 #include "workshop/local_maps.h"
 #include "workshop/map_download.h"
@@ -59,11 +60,12 @@ namespace p2sr::coop_lobby {
 		actions.m_invite_overlay = component_callback< &MatchLobby::invite_overlay >;
 
 		// the progress reset, through the game's own commands.
-		actions.m_command    = member_callback< &Client::run_command >;
-		actions.m_leave_map  = component_callback< &menu::GameMenu::leave_map >;
-		actions.m_set_global = engine_callback< &EngineBridge::set_server_global >;
-		actions.m_partner    = engine_callback< &EngineBridge::coop_partner >;
-		actions.m_progress   = component_callback< &CoopLobbyScreen::saved_progress >;
+		actions.m_command     = member_callback< &Client::run_command >;
+		actions.m_leave_map   = component_callback< &menu::GameMenu::leave_map >;
+		actions.m_restart_run = component_callback< &CoopLobbyScreen::restart_run >;
+		actions.m_set_global  = engine_callback< &EngineBridge::set_server_global >;
+		actions.m_partner     = engine_callback< &EngineBridge::coop_partner >;
+		actions.m_progress    = component_callback< &CoopLobbyScreen::saved_progress >;
 
 		actions.m_workshop = workshop_actions( );
 
@@ -142,6 +144,18 @@ namespace p2sr::coop_lobby {
 		const fullgame::category_t& category = get< fullgame::Timer >( ).category( );
 
 		return campaign_session( session ) && std::strcmp( session.m_map, category.m_first_map ) == 0;
+	}
+
+	// only on the map that run starts on: a restart from any other would take both players there.
+	bool CoopLobbyScreen::restart_run( ) {
+		restart::Restart&           restart = get< restart::Restart >( );
+		const restart::reset_plan_t plan    = restart.plan( );
+		const char* const           map     = client( ).game_state( ).m_map;
+
+		if( plan.m_kind != restart::reset_kind_t::coop_map || std::strcmp( plan.m_target, map ) != 0 )
+			return false;
+
+		return restart.request( );
 	}
 
 	// the loading screen hides a host swap, and nothing else may show then.

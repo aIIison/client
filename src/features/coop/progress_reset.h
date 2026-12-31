@@ -7,8 +7,8 @@
 #include <iterator>
 
 // the coop progress reset (docs/re/coop.md, "Coop progress reset"), which the rules want before
-// every online coop run: the host's server runs the game's own commands for both players, then
-// everyone goes back to the menu, as a session keeps the progress it was created with.
+// every online coop run: the host's server runs the game's own commands for both players, then the run
+// starts again for both, or everyone goes back to the menu.
 namespace p2sr {
 	class Report;
 }
@@ -175,13 +175,13 @@ namespace p2sr::coop_lobby {
 		idle,
 		loading,   // waiting for a coop map this game hosts, with its partner in it
 		settling,  // the commands ran: the partner's game gets them, a partner on the client confirms
-		leaving,   // back to the main menu, so the next session starts from the reset progress
+		leaving,   // back to the main menu, for a session of its own
 	};
 
 	// what the pass sees of the game, once per frame.
 	struct reset_frame_t {
 		bool           m_host_in_map;      // a coop map runs on this game's server and finished loading
-		bool           m_partner_present;  // the partner's player is in it
+		bool           m_partner_present;  // the partner is in it, and done loading
 		bool           m_at_menu;          // no map, nothing loading
 		coop_partner_t m_partner;
 		float          m_frame_time;  // seconds
@@ -199,6 +199,10 @@ namespace p2sr::coop_lobby {
 		bool ( *m_command )( void* context, const char* line );  // a console line, as the console runs it
 		bool ( *m_leave_map )( void* context );                  // back to the main menu
 
+		// the Restart key's own reset, which starts the run again for both in this session. false when that key
+		// doesn't start this run; may be null.
+		bool ( *m_restart_run )( void* context );
+
 		// a server global state's counter set; null keeps the dialogue flags.
 		bool ( *m_set_global )( void* context, const char* name, std::int32_t counter );
 
@@ -211,8 +215,8 @@ namespace p2sr::coop_lobby {
 		coop_progress_t ( *m_progress )( void* context ){ };
 	};
 
-	// one pass: wait for a coop map this game hosts, reset there, go back to the menu. it remembers who
-	// is reset until the next run. plain logic, fed with frames by the lobby.
+	// one pass: wait for a coop map this game hosts and restart the run there with its reset, or reset and go back
+	// to the menu. it remembers who is reset until the next run. plain logic, fed with frames by the lobby.
 	class ProgressReset {
 	public:
 		// how long the session may take to load, and the menu to come back.
@@ -227,7 +231,8 @@ namespace p2sr::coop_lobby {
 		// while one runs or without the actions.
 		bool begin( std::uint64_t partner );
 
-		// one frame; true on the frame the pass ended, back at the menu or failed (failure( ) says why).
+		// one frame; true on the frame the pass ended: the run restarts (restarts( )), back at the menu or failed
+		// (failure( ) says why).
 		bool frame( const reset_frame_t& frame );
 
 		// guest: this player is one, so the server is the host's.
@@ -260,6 +265,11 @@ namespace p2sr::coop_lobby {
 			return m_wait.request( );
 		}
 
+		// the last pass ended with the run's restart, which resets both players and says how that went.
+		bool restarts( ) const noexcept {
+			return m_restarts;
+		}
+
 		// why the last pass failed; empty when it didn't.
 		const char* failure( ) const noexcept {
 			return m_failure;
@@ -286,6 +296,7 @@ namespace p2sr::coop_lobby {
 		ResetWait   m_wait{ };
 		float       m_elapsed{ };
 		bool        m_dialogue_kept{ };
+		bool        m_restarts{ };
 		const char* m_failure{ "" };
 
 		// for the demos.

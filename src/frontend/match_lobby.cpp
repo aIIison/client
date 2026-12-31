@@ -27,6 +27,20 @@ namespace p2sr {
 			}
 		}
 
+		// maps that aren't a course's. the game marks one as finished when a player leaves it, and its own progress
+		// reset never clears that again (docs/re/coop.md, "What a reset leaves").
+		constexpr const char* maps_outside_courses[]{ "mp_coop_lobby_2", "mp_coop_lobby_3", "mp_coop_credits",
+		                                              "mp_coop_community_hub" };
+
+		bool outside_courses( const char* map ) noexcept {
+			for( const char* other : maps_outside_courses ) {
+				if( std::strcmp( map, other ) == 0 )
+					return true;
+			}
+
+			return false;
+		}
+
 		// whether game/mode is a coop session's: coop, coop_challenge or coop_community.
 		bool coop_mode_text( const char* mode ) noexcept {
 			return mode && std::strncmp( mode, "coop", 4 ) == 0;
@@ -574,6 +588,9 @@ namespace p2sr {
 
 		for( const sdk::TitleDataFieldsDescription_t* field = fields; field->m_szFieldName; ++field ) {
 			if( std::strncmp( field->m_szFieldName, prefix, sizeof( prefix ) - 1 ) != 0 )
+				continue;
+
+			if( outside_courses( field->m_szFieldName + sizeof( prefix ) - 1 ) )
 				continue;
 
 			// each value is one bit, and its offset counts bits.

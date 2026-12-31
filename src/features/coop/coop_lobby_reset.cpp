@@ -5,7 +5,7 @@
 #include <cstdio>
 #include <cstring>
 
-// the coop lobby's Reset progress: asks, gets a server to reset on, and hosts the run again.
+// the coop lobby's Reset progress: asks, gets a server to reset on, and starts or hosts the run again.
 namespace p2sr::coop_lobby {
 	bool CoopLobbyScreen::hosting_map( ) const {
 		const game_state_t* game = m_sources.m_state;
@@ -77,6 +77,7 @@ namespace p2sr::coop_lobby {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
 		const lobby_state_t*        lobby   = state( );
 		m_reset_local                       = false;
+		m_reset_both_in                     = in_map;
 
 		// in a coop map this game hosts, its partner there: at once, for both.
 		if( in_map ) {
@@ -167,7 +168,7 @@ namespace p2sr::coop_lobby {
 
 		reset_frame_t frame{ };
 		frame.m_host_in_map     = hosting_map( );
-		frame.m_partner_present = game && game->m_partner.m_known;
+		frame.m_partner_present = m_reset_both_in && game && game->m_partner.m_known;
 		frame.m_at_menu         = game && game->m_map[ 0 ] == '\0' && !game->m_loading;
 		frame.m_partner         = actions.m_partner ? actions.m_partner( actions.m_context ) : coop_partner_t::unknown;
 		frame.m_frame_time      = event.m_frame_time;
@@ -186,7 +187,7 @@ namespace p2sr::coop_lobby {
 			refresh( );
 	}
 
-	// the pass ended: say how, then host the run again.
+	// the pass ended: the run starts again, or say how it went and host the run again.
 	void CoopLobbyScreen::finish_reset( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listener< frame_event_t >( member_callback< &CoopLobbyScreen::on_reset_frame >,
@@ -194,6 +195,14 @@ namespace p2sr::coop_lobby {
 
 		if( m_reset.failure( )[ 0 ] ) {
 			notice( m_reset.failure( ) );
+			refresh( );
+
+			return;
+		}
+
+		// the restart says itself what it couldn't confirm.
+		if( m_reset.restarts( ) ) {
+			notice( "Progress is being reset for both of you. The run starts again in a moment" );
 			refresh( );
 
 			return;
@@ -277,5 +286,9 @@ namespace p2sr::coop_lobby {
 
 		m_reset.run_started( partner_id( state( ) ) );
 		build_reset_status( );
+	}
+
+	void CoopLobbyScreen::on_both_in( const coop_level_resume_event_t& ) {
+		m_reset_both_in = true;
 	}
 }
