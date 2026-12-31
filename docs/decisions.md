@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · Submitting runs goes to board.portal2.sr
+**Decision:** an account is linked with board.portal2.sr's key, and runs go there once the client is approved. Boards, times
+and demos are still read from preview.portal2.sr.
+**Means:** `BoardSubmit::base_url` no longer follows the address the boards are read from. A key of preview.portal2.sr doesn't
+count any more, so such an account has to be linked again. No run is submitted before the approval, as before.
+[board_submit.md](board_submit.md), [#2338](https://github.com/aIIison/client/issues/2338).
+
 ### 2026-12-31 · maintainer · No cursor over the startup film, and no loading cursor left in the menu
 **Decision:** the cursor stays hidden while the startup film plays, and the menu never keeps Windows' loading cursor.
 **Means:** [#2337](https://github.com/aIIison/client/issues/2337): the film hides the cursor it shares with the game, and the

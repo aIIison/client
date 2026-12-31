@@ -99,7 +99,7 @@ namespace p2sr::board_submit {
 
 		switch( m_state ) {
 		case link_state_t::waiting:
-			text = "Make a key in your browser, then press Download there";
+			text = "Copy your key in your browser, then press Paste key here";
 			break;
 
 		case link_state_t::checking:

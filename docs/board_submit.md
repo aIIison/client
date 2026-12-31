@@ -26,6 +26,10 @@ Download button, and can remove it or make a new one. **A new key stops the old 
 Copy and Download give the same text, SourceAutoRecord's key file: a host line and a key line per board. The file is
 `autosubmit_beta.key` on preview.portal2.sr and `autosubmit.key` on board.portal2.sr; those are two keys, for two boards.
 
+**The client's is board.portal2.sr's** (#2338), though it reads the times from preview.portal2.sr: that site is read-only for
+now. board.portal2.sr shows the key under Edit profile (`https://board.portal2.sr/editprofile`), to copy, with no Download
+button.
+
 **No hand-back.** Neither site can give a key to an app by itself (preview.portal2.sr's build of 2026-12-13): the
 settings page takes no parameter but `tab`, and there is no redirect or callback, no device code and no URL scheme. The
 key only ever reaches the page that made it. The proposal below is what we'd ask for.

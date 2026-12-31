@@ -29,11 +29,8 @@ namespace p2sr::board_submit {
 	// anything else.
 	std::string host_of( const std::string& url );
 
-	// the boards' page that makes a key; empty without an address.
+	// the boards' page that shows the player's key; empty without an address.
 	std::string key_page_url( const std::string& base );
-
-	// whether an address is the boards' own: https, at portal2.sr or below it. no key goes anywhere else.
-	bool real_board( const std::string& url );
 
 	// whether an address is a test's fake board: plain http with a port, on this computer.
 	bool fake_board( const std::string& url ) noexcept;

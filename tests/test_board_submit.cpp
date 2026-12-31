@@ -390,21 +390,16 @@ namespace p2sr::tests {
 			                   host_of( fake_url ) == fake_host && host_of( "ftp://a.b" ).empty( ) &&
 			                   host_of( "https://user@evil.test/" ).empty( ) && host_of( "https://" ).empty( );
 
-			const bool pages = key_page_url( "https://preview.portal2.sr/" ) ==
-			                       "https://preview.portal2.sr/more/settings?tab=account" &&
+			const bool pages = key_page_url( "https://board.portal2.sr/" ) == "https://board.portal2.sr/editprofile" &&
 			                   key_page_url( "" ).empty( );
 
-			// a key goes to the boards over https, or to a test's own computer.
-			const bool real = real_board( "https://preview.portal2.sr" ) && real_board( "https://portal2.sr/" ) &&
-			                  !real_board( "http://preview.portal2.sr" ) && !real_board( "https://notportal2.sr" ) &&
-			                  !real_board( "https://portal2.sr.evil.test" ) && !real_board( "" );
-
+			// a test's fake board is on its own computer.
 			const bool fake = fake_board( fake_url ) && fake_board( "http://localhost:1" ) &&
 			                  !fake_board( "https://127.0.0.1:8080" ) && !fake_board( "http://127.0.0.1" ) &&
 			                  !fake_board( "http://127.0.0.1:80.evil.test" ) && !fake_board( "http://127.0.0.1:1@evil.test" ) &&
 			                  !fake_board( "http://preview.portal2.sr:80" ) && !fake_board( "" );
 
-			return hosts && pages && real && fake;
+			return hosts && pages && fake;
 		}
 
 		bool test_key_files( ) {
@@ -594,7 +589,7 @@ namespace p2sr::tests {
 			if( !rig.start( ) || !same( rig.m_submit.row( ).label( 0 ), "Link account" ) || !same( rig.m_submit.row( ).label( 1 ), "Paste key" ) )
 				return false;
 
-			if( !rig.press( 0 ) || rig.m_opened != std::vector< std::string >{ "http://127.0.0.1:5000/more/settings?tab=account" } )
+			if( !rig.press( 0 ) || rig.m_opened != std::vector< std::string >{ "http://127.0.0.1:5000/editprofile" } )
 				return false;
 
 			// it waits, and takes no old file.
@@ -746,7 +741,7 @@ namespace p2sr::tests {
 			const std::string queue = write_queue( { due } );
 			put_file( rig.m_folder.file( BoardSubmit::queue_file ), queue );
 			put_file( rig.m_folder.file( BoardSubmit::account_file ),
-			          write_account( { "preview.portal2.sr", fake_key, rig.m_board.m_profile } ) );
+			          write_account( { "board.portal2.sr", fake_key, rig.m_board.m_profile } ) );
 			put_file( rig.m_folder.file( "settings.ini" ),
 			          std::string{ "version = 3\n\n[general]\nboard_submit = on\n\n[other]\nboard_submit.test_url = \"" } +
 			              fake_url + "\"\n" );
@@ -785,15 +780,11 @@ namespace p2sr::tests {
 			if( !rig.restart( ) || rig.m_submit.open( ) != submitting_approved || !rig.press( 0 ) || !rig.m_opened.empty( ) )
 				return false;
 
-			// a player's client opens the boards' own.
-			if( !rig.restart( false ) || !rig.press( 0 ) || rig.m_opened.size( ) != 1 )
-				return false;
-
-			// and no key is made for another site a settings file names.
+			// a player's client opens the boards' own, whatever site a settings file names for reading them.
 			rig.m_config.set_text( rig.m_config.find( "leaderboards.base_url" ), "https://evil.test" );
 
-			return rig.m_opened[ 0 ] == "https://preview.portal2.sr/more/settings?tab=account" && rig.restart( false ) &&
-			       rig.press( 0 ) && rig.m_opened.size( ) == 1 && rig.requests( ) == 0;
+			return rig.restart( false ) && rig.press( 0 ) && rig.requests( ) == 0 &&
+			       rig.m_opened == std::vector< std::string >{ "https://board.portal2.sr/editprofile" };
 		}
 
 		// a run that counts goes to the boards with its demo; one that isn't faster than the time there doesn't.
