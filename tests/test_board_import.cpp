@@ -132,9 +132,11 @@ namespace p2sr::tests {
 				m_leaderboard.set_transport( import_transport, &m_network );
 				m_leaderboard.set_clock( board_clock, nullptr );
 
-				if( !m_leaderboard.install( m_config, m_store, m_folder.path( ) ) )
-					return false;
+				return m_leaderboard.install( m_config, m_store, m_folder.path( ) ) && start_boards( 1 );
+			}
 
+			// interval_ms is the pause between two of the import's requests.
+			bool start_boards( std::int64_t interval_ms ) {
 				boards::boards_sources_t sources{ };
 				sources.m_leaderboard = &m_leaderboard;
 				sources.m_config      = &m_config;
@@ -145,7 +147,7 @@ namespace p2sr::tests {
 				sources.m_progress    = keep_progress;
 
 				sources.m_toast_context      = this;
-				sources.m_import_interval_ms = 1;
+				sources.m_import_interval_ms = interval_ms;
 				sources.m_first_import       = true;
 
 				if( !m_boards.install( sources ) )
@@ -153,6 +155,23 @@ namespace p2sr::tests {
 
 				m_boards.switch_to( true );
 				return true;
+			}
+
+			// the game quits, and starts again some seconds later.
+			bool restart( std::int64_t seconds, std::int64_t interval_ms ) {
+				m_boards.remove( );
+				g_board_now += seconds;
+
+				return start_boards( interval_ms );
+			}
+
+			// how many of the URLs asked for have this in them.
+			std::size_t asked( const char* part ) const {
+				std::size_t count{ };
+				for( std::size_t at = 0; ( at = m_network.m_urls.find( part, at ) ) != std::string::npos; ++at )
+					++count;
+
+				return count;
 			}
 
 			bool import_over( ) const {
@@ -454,6 +473,51 @@ namespace p2sr::tests {
 			return offline && midway && cancelled;
 		}
 
+		// a game that quits in the middle of an import goes on with it at the next start, hours later: the segments aren't
+		// asked for again, and it ends with all of the player's data.
+		bool test_boards_import_goes_on( ) {
+			import_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			const auto ricochet_done = [ & ] { return rig.m_boards.board_import( ).chambers_done( ) == 2; };
+			const auto begun         = [ & ] {
+                return std::string{ rig.m_config.text( rig.m_config.find( boards::Boards::begun_setting ) ) };
+			};
+
+			// two of the three chambers are in when it quits.
+			rig.m_boards.set_steam_id( import_steam_id );
+			const bool quit = wait_until( rig.m_boards, ricochet_done ) && rig.m_boards.board_import( ).running( );
+			const bool kept = rig.restart( 3 * 60 * 60, 1 ) && !begun( ).empty( );
+
+			// the next start.
+			rig.m_boards.set_steam_id( import_steam_id );
+			const bool goes_on = rig.m_boards.board_import( ).running( ) && rig.wait_import( ) &&
+			                     rig.m_boards.board_import( ).state( ) == boards::import_state_t::done;
+			flush( rig.m_store );
+			const bool whole = imported_golds( rig ) && imported_pbs( rig ) && begun( ).empty( ) &&
+			                   rig.asked( "/segments" ) == 2 && rig.asked( "/profile/scores/" ) == 2;
+
+			// one the player starts goes on too, and what came in just before needs none of the pauses, a minute each.
+			const bool asked = rig.m_boards.import_again( ) && rig.wait_import( );
+			const bool again = asked && rig.m_boards.import_again( ) && rig.restart( 1, 60 * 1000 );
+			rig.m_boards.set_steam_id( import_steam_id );
+			const bool at_once = again && rig.m_boards.board_import( ).running( ) && rig.wait_import( );
+
+			// a finished one doesn't start again.
+			const bool over = rig.restart( 1, 1 );
+			rig.m_boards.set_steam_id( import_steam_id );
+			const bool finished = over && !rig.m_boards.board_import( ).running( );
+
+			const bool passed = quit && kept && goes_on && whole && at_once && finished;
+			if( !passed ) {
+				std::printf( "    import goes on: quit %d kept %d goes on %d whole %d at once %d finished %d\n", quit, kept,
+				             goes_on, whole, at_once, finished );
+			}
+
+			return passed;
+		}
+
 		// the summary toast counts each kind, in the singular for one.
 		bool test_import_summary( ) {
 			char text[ 128 ]{ };
@@ -466,6 +530,7 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "boards import on the first start", test_boards_import },
+		    { "boards import goes on after a quit", test_boards_import_goes_on },
 		    { "boards import: a local better time wins", test_boards_import_local_wins },
 		    { "boards import fails closed", test_boards_import_failed },
 		    { "boards import summary", test_import_summary },

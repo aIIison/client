@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <system_error>
 
@@ -137,13 +138,15 @@ namespace p2sr::boards {
 		stop_loader( );
 	}
 
-	void BoardImport::start( const char* profile, const char* user_data, std::int64_t interval_ms ) {
+	void BoardImport::start( const char* profile, const char* user_data, std::int64_t interval_ms,
+	                         std::int64_t begun ) {
 		stop_loader( );
 
 		// remember who to import, and how fast to ask.
 		m_profile     = profile ? profile : "";
 		m_user_data   = user_data ? user_data : "";
 		m_interval_ms = interval_ms;
+		m_begun       = begun;
 
 		// begin with their scores, right away.
 		m_state      = import_state_t::running;
@@ -244,6 +247,10 @@ namespace p2sr::boards {
 	void BoardImport::take( board_result_t& result ) {
 		m_request = invalid_board_request;
 
+		// the boards weren't asked, so they need no pause.
+		if( result.m_kept )
+			m_next_at_ms = 0;
+
 		// a cached answer is still the player's data; anything else stops the import.
 		if( !holds_data( result.m_status ) ) {
 			fail( );
@@ -332,7 +339,7 @@ namespace p2sr::boards {
 			                                           board_map_id( cm_maps[ m_maps[ m_map_cursor ] ].m_file ) );
 			break;
 		default:
-			m_request = leaderboard.request_segments( m_changes[ m_change_cursor ].m_id );
+			m_request = leaderboard.request_segments( m_changes[ m_change_cursor ].m_id, m_begun );
 			break;
 		}
 
@@ -348,7 +355,7 @@ namespace p2sr::boards {
 	// -- started and driven by Boards --
 
 	// the player's data is imported once per Steam ID, as soon as the game told
-	// who they are.
+	// who they are. one that wasn't finished goes on.
 	void Boards::first_import( ) {
 		if( !m_sources.m_first_import || m_import.running( ) )
 			return;
@@ -356,8 +363,35 @@ namespace p2sr::boards {
 		if( !m_sources.m_config || m_imported_setting == invalid_setting )
 			return;
 
-		if( !imported( ) )
+		if( !imported( ) || import_begun( ) != 0 )
 			start_import( );
+	}
+
+	std::int64_t Boards::import_begun( ) const {
+		const Config* config = m_sources.m_config;
+		if( !config || m_begun_setting == invalid_setting || !m_profile[ 0 ] )
+			return 0;
+
+		// "76561198000000042 1798719258"; another player's isn't ours to go on with.
+		const std::string text   = config->text( m_begun_setting );
+		const std::string player = std::string{ m_profile } + " ";
+		if( !starts_with( text, player ) )
+			return 0;
+
+		return std::strtoll( text.c_str( ) + player.size( ), nullptr, 10 );
+	}
+
+	std::int64_t Boards::begin_import( ) {
+		const std::int64_t begun = import_begun( );
+		if( begun != 0 && now( ) - begun < import_goes_on_seconds )
+			return begun;
+
+		const std::int64_t today = now( );
+		const std::string  text  = std::string{ m_profile } + " " + std::to_string( today );
+		if( m_sources.m_config && m_begun_setting != invalid_setting )
+			m_sources.m_config->set_text( m_begun_setting, text.c_str( ) );
+
+		return today;
 	}
 
 	bool Boards::imported( ) const noexcept {
@@ -399,7 +433,7 @@ namespace p2sr::boards {
 		const std::int64_t interval_ms = m_sources.m_import_interval_ms > 0 ? m_sources.m_import_interval_ms
 		                                                                    : BoardImport::request_interval_ms;
 		cancel_import( );
-		m_import.start( m_profile, m_sources.m_user_data, interval_ms );
+		m_import.start( m_profile, m_sources.m_user_data, interval_ms, begin_import( ) );
 		tell_import( );
 		++m_revision;
 
@@ -460,6 +494,9 @@ namespace p2sr::boards {
 		Config* config = m_sources.m_config;
 		if( config && m_imported_setting != invalid_setting )
 			config->set_text( m_imported_setting, m_import.profile( ) );
+
+		if( config && m_begun_setting != invalid_setting )
+			config->set_text( m_begun_setting, "" );
 
 		// say what came in.
 		char text[ 128 ];

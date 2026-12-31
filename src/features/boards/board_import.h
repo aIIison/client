@@ -56,8 +56,9 @@ namespace p2sr::boards {
 		BoardImport& operator=( const BoardImport& ) = delete;
 
 		// start importing profile's data; user_data holds the chambers' trigger sets the segments are matched with
-		// (null: no golds). interval_ms is the least time between two requests. a running import is cancelled first.
-		void start( const char* profile, const char* user_data, std::int64_t interval_ms );
+		// (null: no golds). interval_ms is the least time between two requests. begun is when this import first started, in
+		// unix seconds: the segments that came since aren't asked for again. a running import is cancelled first.
+		void start( const char* profile, const char* user_data, std::int64_t interval_ms, std::int64_t begun );
 
 		// stops the import: its request is cancelled and nothing is written.
 		void cancel( Leaderboard* leaderboard );
@@ -134,8 +135,9 @@ namespace p2sr::boards {
 		phase_t        m_phase{ phase_t::scores };
 
 		// who is imported, and with which trigger sets.
-		std::string m_profile;
-		std::string m_user_data;
+		std::string  m_profile;
+		std::string  m_user_data;
+		std::int64_t m_begun{ };
 
 		// the request that is out, and when the next may go.
 		std::int64_t       m_interval_ms{ request_interval_ms };
