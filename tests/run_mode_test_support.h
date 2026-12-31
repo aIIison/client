@@ -65,9 +65,11 @@ namespace p2sr::tests {
 		game_state_t     m_state{ };
 		std::uint64_t    m_frame{ };
 		const bool*      m_lobby{ };  // the coop lobby is open
+		run_mode_t       m_mode{ run_mode_t::run };
 
 		static void set_mode( void* context, run_mode_t mode ) {
-			auto& rig = *static_cast< run_rig_t* >( context );
+			auto& rig  = *static_cast< run_rig_t* >( context );
+			rig.m_mode = mode;
 			rig.m_run_mode.update( mode, rig.m_values, rig.m_available );
 		}
 

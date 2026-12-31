@@ -397,7 +397,7 @@ namespace p2sr::run_mode {
 		void*        m_development_context{ };
 		std::string  m_modpack;
 		game_setup_t m_game{ };
-		badge_t      m_badge{ };    // no text yet: the first update always hands one out
+		badge_t      m_badge{ };  // no text yet: the first update always hands one out
 
 		// practice that goes with one start (practise_until_menu).
 		enum class visit_t : std::uint8_t {
@@ -407,8 +407,8 @@ namespace p2sr::run_mode {
 			back,    // at the menu for a frame, which can also be on the way to the next map
 		};
 
-		visit_t      m_visit{ };
-		bool         m_playing{ };  // a map is in play, not loading: only then is a setting remembered
+		visit_t m_visit{ };
+		bool    m_playing{ };  // a map is in play, not loading: only then is a setting remembered
 
 		// one for each timer_kind_t: a full game run can stay open while challenge mode attempts come and go.
 		std::array< run_t, 2 > m_runs{ };
