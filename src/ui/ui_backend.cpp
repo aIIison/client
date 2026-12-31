@@ -735,6 +735,7 @@ namespace p2sr {
 		preload_next( has_commands || input, Rml::GetSystemInterface( )->GetElapsedTime( ) );
 		const bool dirty = apply_dirty( );
 		expire_toasts( );
+		m_render->send_picture_piece( );
 
 		// is there anything to draw?
 		const world_frame_t world     = world_frame( );

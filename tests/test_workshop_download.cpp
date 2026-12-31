@@ -149,11 +149,14 @@ namespace p2sr::tests {
 				m_map.m_size = 5000;
 			}
 
+			// only the large copy.
 			static os::http_response_t send_picture( void* context, const os::http_request_t& request ) {
+				os::http_response_t response;
+				if( std::string( request.m_url ).find( "imw=1920" ) == std::string::npos )
+					return response;
+
 				const std::string& file = static_cast< rig_t* >( context )->m_picture;
 				request.m_sink( request.m_sink_context, file.data( ), file.size( ) );
-
-				os::http_response_t response;
 				response.m_status = os::http_status_t::ok;
 
 				return response;

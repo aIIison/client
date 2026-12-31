@@ -248,6 +248,17 @@ namespace p2sr {
 
 		std::uint8_t* target = scaled.m_pixels.data( );
 
+		// as large as it is already: its rows are only cut.
+		if( step == 1.0f ) {
+			for( std::int32_t y = 0; y < height; ++y ) {
+				const auto first = static_cast< std::size_t >( ( static_cast< std::int32_t >( top ) + y ) * picture.m_width +
+				                                               static_cast< std::int32_t >( left ) );
+				target           = std::copy_n( &picture.m_pixels[ first * 4 ], static_cast< std::size_t >( width ) * 4, target );
+			}
+
+			return scaled;
+		}
+
 		for( std::int32_t y = 0; y < height; ++y ) {
 			for( std::int32_t x = 0; x < width; ++x, target += 4 ) {
 				area_t area{ };
@@ -267,6 +278,9 @@ namespace p2sr {
 		for( std::size_t index = 0; index < pixels; ++index ) {
 			std::uint8_t*      pixel = rgba + index * 4;
 			const unsigned int alpha = pixel[ 3 ];
+
+			if( alpha == 255 )
+				continue;
 
 			for( int channel = 0; channel < 3; ++channel )
 				pixel[ channel ] = static_cast< std::uint8_t >( ( pixel[ channel ] * alpha + 127u ) / 255u );

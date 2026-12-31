@@ -22,31 +22,24 @@ namespace p2sr::sandbox {
 	}
 
 	bool Sandbox::start( IDirect3DDevice9* device, void* window ) {
+		// the same order each time, so shots can be compared.
+		constexpr std::uint32_t seed = 1;
+
+		// before the UI starts, nothing waits for a picture.
+		m_pictures.start( seed );
+		m_pictures.next( );
+
 		if( !attach_ui( device, window ) )
 			return false;
 
 		m_device = device;
 		bind_sample_model( );
-		read_game_pictures( );
 		start_screen( );
 		add_extras( );
 		show_start_toasts( );
 		m_start = std::chrono::steady_clock::now( );
 
 		return true;
-	}
-
-	void Sandbox::read_game_pictures( ) {
-		if( m_options.m_game.empty( ) )
-			return;
-
-		// the same order each time, so shots can be compared.
-		constexpr std::uint32_t seed = 1;
-
-		m_pictures.start( m_options.m_game + "/portal2", seed );
-		m_pictures.wait( );
-		m_pictures.next( );
-		m_pictures.wait( );
 	}
 
 	bool Sandbox::attach_ui( IDirect3DDevice9* device, void* window ) {

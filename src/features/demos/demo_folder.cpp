@@ -257,20 +257,17 @@ namespace p2sr::demos {
 		}
 	}
 
-	void DemoFolder::file_attempt( const std::string& source, demo_t demo ) {
+	void DemoFolder::file_attempt( const std::string& source, demo_t demo, std::uint32_t attempt ) {
 		file_waiting( );
 
-		const std::string wanted = demo.m_file;
-		const bool        filed  = file_recording( source, demo, owner_t::index );
-
+		const bool filed = file_recording( source, demo, owner_t::index );
 		if( !filed )
 			keep_waiting( source, demo, owner_t::index );
 
 		// what came of it.
 		const std::lock_guard lock{ m_mutex };
-		m_changes.m_wanted = wanted;
-		m_changes.m_given  = filed ? demo.m_file : "";
-		m_changed          = true;
+		m_changes.m_attempts.push_back( { attempt, filed ? demo.m_file : "" } );
+		m_changed = true;
 	}
 
 	// -- a run --

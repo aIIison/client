@@ -48,17 +48,76 @@ namespace p2sr::tests {
 				const std::string file = plain_picture( 640, 400, static_cast< std::uint8_t >( grey ) );
 
 				picture_sizes_t sizes;
-				check( read_picture( file, sizes ) == false );  // a side over the page's limit
+				check( read_picture( file, sizes ) == false );  // a side over a row's limit
 
-				image_t picture;
-				check( decode_picture( reinterpret_cast< const std::uint8_t* >( file.data( ) ), file.size( ), 640, picture ) );
-
-				const image_t behind = picture_behind( picture );
-				check( behind.m_width == behind_width && behind.m_height == behind_height );
+				image_t behind;
+				check( read_behind( file, behind ) );
 				check( behind.m_pixels[ 0 ] == expected && behind.m_pixels[ 2 ] == expected && behind.m_pixels[ 3 ] == 255 );
 			}
 
 			return check.m_passed;
+		}
+
+		// 16:9 out of the picture's middle, never larger than it is.
+		bool test_behind_size( ) {
+			struct case_t {
+				std::int32_t m_width;
+				std::int32_t m_height;
+				std::int32_t m_expected_width;
+				std::int32_t m_expected_height;
+			};
+
+			constexpr case_t cases[]{
+			    { 555, 312, 554, 311 },  // what the game's own editor makes
+			    { 390, 390, 390, 219 },
+			    { 1920, 1080, 1920, 1080 },
+			    { 1920, 1200, 1920, 1080 },
+			    { 2560, 1440, 1920, 1080 },
+			    { 600, 1900, 600, 337 },
+			};
+
+			checks_t check;
+			image_t  behind;
+
+			for( const case_t& one : cases ) {
+				check( read_behind( plain_picture( one.m_width, one.m_height, 40 ), behind ) );
+				check( behind.m_width == one.m_expected_width && behind.m_height == one.m_expected_height );
+			}
+
+			// too many pixels, none that show, and no picture.
+			check( !read_behind( plain_picture( max_picture_side + 1, 9, 40 ), behind ) );
+			check( !read_behind( plain_picture( 1, 1, 40 ), behind ) );
+			check( !read_behind( "not a picture", behind ) && !read_behind( "", behind ) );
+
+			return check.m_passed;
+		}
+
+		// how much of a screen's width the edge between a dark and a lighter half takes.
+		float edge_share( std::int32_t width ) {
+			const std::int32_t height = width * 9 / 16;
+
+			image_t picture;
+			picture.m_width  = width;
+			picture.m_height = height;
+
+			for( std::int32_t index = 0; index < width * height; ++index )
+				picture.m_pixels.insert( picture.m_pixels.end( ), 4, index % width < width / 2 ? 20 : 100 );
+
+			const image_t behind = picture_behind( picture );
+			std::int32_t  mixed{ };
+
+			for( std::int32_t x = 0; x < width; ++x ) {
+				const std::uint8_t value = behind.m_pixels[ static_cast< std::size_t >( x ) * 4 ];
+				mixed += value != 20 && value != 100;
+			}
+
+			return static_cast< float >( mixed ) / static_cast< float >( width );
+		}
+
+		// the smaller the picture, the softer. a large one stays sharp.
+		bool test_behind_softness( ) {
+			return edge_share( 320 ) > edge_share( 640 ) && edge_share( 640 ) > edge_share( 1280 ) && edge_share( 1280 ) > 0.0f &&
+			       edge_share( sharp_width ) == 0.0f && edge_share( behind_width ) == 0.0f;
 		}
 
 		// -- behind the page --
@@ -72,7 +131,7 @@ namespace p2sr::tests {
 			std::vector< map_t > m_maps;
 			std::string          m_file = plain_picture( 64, 36, 200 );
 
-			// the address of a map says whether its picture comes.
+			// the address of a map says which copies of its picture come: none of a "broken" one, no large one of a "small" one.
 			void add( std::uint64_t id, const std::string& address ) {
 				map_t map;
 				map.m_id      = id;
@@ -105,8 +164,10 @@ namespace p2sr::tests {
 			}
 
 			os::http_response_t send_picture( const os::http_request_t& request ) {
+				const bool          large = std::strstr( request.m_url, "imw=1920" ) != nullptr;
 				os::http_response_t response;
-				if( std::strstr( request.m_url, "broken" ) )
+
+				if( std::strstr( request.m_url, "broken" ) || ( large && std::strstr( request.m_url, "small" ) ) )
 					return response;
 
 				request.m_sink( request.m_sink_context, m_file.data( ), m_file.size( ) );
@@ -134,6 +195,18 @@ namespace p2sr::tests {
 
 				return shown( ) != before;
 			}
+
+			// frames until the row has its picture, or not for a while.
+			bool pictured( std::int32_t row ) {
+				const auto deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds( 10 );
+
+				while( !m_screen.row( row ).m_pictured && std::chrono::steady_clock::now( ) < deadline ) {
+					frame( );
+					std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+				}
+
+				return m_screen.row( row ).m_pictured;
+			}
 		};
 
 		// the marked map's picture, once it is there; the game's for a map that will never have one, and an empty list.
@@ -144,6 +217,7 @@ namespace p2sr::tests {
 			rig.add( 3, "" );
 			rig.add( 4, "https://example.com/4.jpg" );
 			rig.add( 5, std::string{ server_address } + "broken/" );
+			rig.add( 6, std::string{ server_address } + "small/" );
 
 			checks_t          check;
 			const std::size_t before = ui_image_count( );
@@ -153,16 +227,19 @@ namespace p2sr::tests {
 			rig.frame( WorkshopScreen::rest_seconds );
 			check( rig.changes_from( game_picture( ) ) && run_time_source( rig.shown( ).c_str( ) ) );
 
-			// one without an address, one from another server, and one that couldn't be fetched.
+			// one without an address, one from another server, and two whose large copy couldn't be fetched.
 			const std::string first = rig.shown( );
 
-			for( const std::int32_t row : { 2, 3, 4 } ) {
+			for( const std::int32_t row : { 2, 3, 4, 5 } ) {
 				rig.m_screen.mark( 0 );
 				rig.frame( 1.0f );
 				check( rig.shown( ) == first );
 				rig.m_screen.mark( row );
 				check( rig.changes_from( first ) && rig.shown( ) == game_picture( ) );
 			}
+
+			// the last one's row has its picture all the same.
+			check( rig.pictured( 5 ) && !rig.m_screen.row( 4 ).m_pictured );
 
 			// the search leaves nothing.
 			rig.m_screen.mark( 0 );
@@ -180,14 +257,23 @@ namespace p2sr::tests {
 			return check.m_passed;
 		}
 
-		void fetch_picture( Pictures& pictures, std::uint64_t id ) {
-			pictures.request( { { id, std::string{ server_address } + std::to_string( id ) + "/" } } );
+		// waits for both copies of a marked map's picture.
+		void fetch_picture( Pictures& pictures, std::uint64_t id, const std::string& address ) {
+			pictures.request( { { id, address, true } } );
 
-			for( int tries = 0; tries < 5000 && !pictures.tick( ); ++tries )
-				std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+			for( int tries = 0, copies = 0; tries < 5000 && copies < 2; ++tries ) {
+				if( pictures.tick( ) )
+					++copies;
+				else
+					std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+			}
 		}
 
-		// the picture behind the page stays however many others come after it.
+		void fetch_picture( Pictures& pictures, std::uint64_t id ) {
+			fetch_picture( pictures, id, server_address + std::to_string( id ) + "/" );
+		}
+
+		// only the marked map's background stays, and the one that shows, however many come after it. the rows keep theirs.
 		bool test_picture_kept( ) {
 			page_rig_t      server;
 			ChamberBackdrop backdrop;
@@ -196,13 +282,62 @@ namespace p2sr::tests {
 			pictures.set_backdrop( &backdrop );
 
 			fetch_picture( pictures, 1 );
-			fetch_picture( pictures, 2 );
 			backdrop.show( pictures.behind( 1 ) );
+			fetch_picture( pictures, 2 );
+			fetch_picture( pictures, 3 );
 
-			for( std::uint64_t id = 3; id < 3 + Pictures::capacity; ++id )
+			checks_t check;
+			check( pictures.behind( 1 )[ 0 ] && !pictures.behind( 2 )[ 0 ] && pictures.behind( 3 )[ 0 ] );
+			check( pictures.for_row( 1 )[ 0 ] && pictures.for_card( 2 )[ 0 ] );
+
+			// past the capacity the oldest row goes.
+			for( std::uint64_t id = 4; id < 4 + Pictures::capacity; ++id )
 				fetch_picture( pictures, id );
 
-			return pictures.behind( 1 )[ 0 ] && !pictures.behind( 2 )[ 0 ] && pictures.behind( 3 + Pictures::capacity - 1 )[ 0 ];
+			check( pictures.behind( 1 )[ 0 ] && !pictures.for_row( 1 )[ 0 ] );
+			check( pictures.for_row( 3 + Pictures::capacity )[ 0 ] && pictures.behind( 3 + Pictures::capacity )[ 0 ] );
+
+			return check.m_passed;
+		}
+
+		// a small picture that an older version saved beside a map gives way to the large one when the map is marked. one
+		// that couldn't be fetched or isn't a picture leaves it, and a map without one gets none.
+		bool test_saved_replaced( ) {
+			TempFolder        folder{ "replaced_pictures" };
+			const std::string own   = folder.file( "data/workshop" );
+			const std::string saved = plain_picture( 32, 18, 20 );
+
+			const auto file = [ &own ]( const char* name ) { return own + "/maps/workshop/" + name; };
+			for( const char* name : { "1/thumb5.jpg", "2/thumb6.jpg", "3/thumb7.jpg" } )
+				put_file( file( name ), saved );
+
+			put_file( file( "4/map.bsp" ), "a map" );
+
+			page_rig_t server;
+			Pictures   pictures;
+			pictures.set_transport( member_callback< &page_rig_t::send_picture >, &server );
+			pictures.set_own_folder( own );
+
+			checks_t check;
+			fetch_picture( pictures, 1 );
+			fetch_picture( pictures, 2, std::string{ server_address } + "small/" );
+			fetch_picture( pictures, 4 );
+			check( read_text( file( "1/thumb5.jpg" ) ) == server.m_file && read_text( file( "2/thumb6.jpg" ) ) == saved );
+			check( find_picture( own, 4 ).empty( ) );
+
+			server.m_file = "not a picture";
+			fetch_picture( pictures, 3 );
+			check( read_text( file( "3/thumb7.jpg" ) ) == saved );
+
+			// a row that isn't marked doesn't touch it.
+			server.m_file = plain_picture( 64, 36, 90 );
+			pictures.release( );
+			pictures.request( { { 3, std::string{ server_address } + "3/" } } );
+
+			for( int tries = 0; tries < 5000 && !pictures.tick( ); ++tries )
+				std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+
+			return check.m_passed && read_text( file( "3/thumb7.jpg" ) ) == saved;
 		}
 
 		// -- on the loading screen --
@@ -218,8 +353,8 @@ namespace p2sr::tests {
 			put_file( own + "/maps/workshop/1/thumb5.jpg", plain_picture( 32, 18, 20 ) );
 			put_file( own + "/maps/workshop/2/thumb6.jpg", plain_picture( 32, 18, 20 ) );
 			put_file( own + "/maps/workshop/3/thumb7.jpg", "not a picture" );
-			put_file( own + "/maps/workshop/4/thumb8.jpg", plain_picture( max_saved_side + 1, 1, 20 ) );
-			put_file( own + "/maps/workshop/5/thumb9.jpg", std::string( max_saved_size + 1, 'x' ) );
+			put_file( own + "/maps/workshop/4/thumb8.jpg", plain_picture( max_picture_side + 1, 1, 20 ) );
+			put_file( own + "/maps/workshop/5/thumb9.jpg", std::string( max_picture_size + 1, 'x' ) );
 			put_file( own + "/maps/workshop/6/other.jpg", plain_picture( 32, 18, 20 ) );
 
 			checks_t check;
@@ -290,8 +425,11 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "workshop picture behind", test_picture_behind },
+		    { "workshop picture behind size", test_behind_size },
+		    { "workshop picture behind softness", test_behind_softness },
 		    { "workshop page backdrop", test_page_backdrop },
 		    { "workshop picture kept", test_picture_kept },
+		    { "workshop saved picture replaced", test_saved_replaced },
 		    { "workshop saved picture", test_saved_picture },
 		    { "workshop loading picture", test_loading_picture },
 		};

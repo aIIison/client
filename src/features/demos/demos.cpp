@@ -114,7 +114,8 @@ namespace p2sr::demos {
 		// the last try for what couldn't be moved. nobody sees a notice any more.
 		m_files.post( [ this ] { m_demo_folder.file_waiting( ); } );
 		m_files.stop( );
-		m_sources.m_notice = nullptr;
+		m_sources.m_notice        = nullptr;
+		m_sources.m_attempt_filed = nullptr;
 		update_index( );
 		m_sources  = { };
 		m_config   = nullptr;
@@ -278,12 +279,17 @@ namespace p2sr::demos {
 		demo.m_recorded_at = m_started_at;
 		demo.m_pb          = m_end.m_pb;
 
-		if( ticks >= 0 )
-			m_finished = m_sources.m_folder + "/" + demo.m_file;
+		const std::uint32_t attempt = ++m_attempts;
+
+		if( ticks >= 0 ) {
+			m_finished         = m_sources.m_folder + "/" + demo.m_file;
+			m_finished_attempt = attempt;
+			m_finished_filed   = false;
+		}
 
 		// the stamps queued the file's signature on the same worker as the engine closed it: it is appended before the
 		// file moves.
-		m_files.post( [ this, source, demo ] { m_demo_folder.file_attempt( source, demo ); } );
+		m_files.post( [ this, source, demo, attempt ] { m_demo_folder.file_attempt( source, demo, attempt ); } );
 		prune( demo );
 	}
 
@@ -394,9 +400,18 @@ namespace p2sr::demos {
 		if( !m_demo_folder.take( changes ) )
 			return;
 
-		// the finished attempt's demo has another name than it was meant to get, or none.
-		if( !changes.m_wanted.empty( ) && m_finished == m_sources.m_folder + "/" + changes.m_wanted )
-			m_finished = changes.m_given.empty( ) ? "" : m_sources.m_folder + "/" + changes.m_given;
+		for( const DemoFolder::filed_attempt_t& filed : changes.m_attempts ) {
+			const std::string path = filed.m_file.empty( ) ? "" : m_sources.m_folder + "/" + filed.m_file;
+
+			// the finished one may have another name than it was meant to get, or none.
+			if( filed.m_attempt == finished_attempt( ) ) {
+				m_finished       = path;
+				m_finished_filed = true;
+			}
+
+			if( m_sources.m_attempt_filed )
+				m_sources.m_attempt_filed( m_sources.m_context, filed.m_attempt, path );
+		}
 
 		if( changes.m_stuck && m_sources.m_notice )
 			m_sources.m_notice( m_sources.m_context, "A demo couldn't be saved yet: another program has it open" );

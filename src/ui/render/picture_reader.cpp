@@ -1,5 +1,7 @@
 #include "picture_reader.h"
 
+#include "ui_images.h"
+
 #include <RmlUi/Core/Core.h>
 #include <RmlUi/Core/FileInterface.h>
 
@@ -21,15 +23,23 @@ namespace p2sr {
 		return read == bytes.size( ) && decode_image( bytes.data( ), bytes.size( ), picture );
 	}
 
+	PictureReader::read_t* PictureReader::find( const std::string& file ) noexcept {
+		for( read_t& read : m_reads ) {
+			if( read.m_file == file )
+				return &read;
+		}
+
+		return nullptr;
+	}
+
 	bool PictureReader::ready( const std::string& file ) {
 		{
 			const std::lock_guard lock{ m_mutex };
-			if( file == m_file )
-				return m_ready;
+			if( const read_t* read = find( file ) )
+				return read->m_state == state_t::ready;
 
-			m_file    = file;
-			m_ready   = false;
-			m_picture = { };
+			m_reads[ 1 ] = std::move( m_reads[ 0 ] );
+			m_reads[ 0 ] = { file };
 		}
 
 		// without the thread the renderer reads it itself.
@@ -38,37 +48,62 @@ namespace p2sr {
 	}
 
 	void PictureReader::read( const std::string& file ) {
-		const auto wanted = [ this, &file ] { return file == m_file; };
-
+		// dropped meanwhile, or asked for twice.
 		{
 			const std::lock_guard lock{ m_mutex };
-			if( !wanted( ) )
+			const read_t*         read = find( file );
+			if( !read || read->m_state != state_t::asked )
 				return;
 		}
 
-		image_t picture;
-		read_picture_file( file, picture );
+		image_t    picture;
+		const bool readable = find_ui_image( file.c_str( ), picture ) || read_picture_file( file, picture );
 
 		const std::lock_guard lock{ m_mutex };
-		if( !wanted( ) )
+		read_t*               read = find( file );
+		if( !read )
 			return;
 
-		m_picture = std::move( picture );
-		m_ready   = true;
+		read->m_state   = readable ? state_t::read : state_t::ready;
+		read->m_picture = std::move( picture );
+		m_waiting.store( true, std::memory_order_release );
 	}
 
-	bool PictureReader::take( const std::string& file, image_t& picture ) {
-		const std::lock_guard lock{ m_mutex };
-		if( file != m_file || m_picture.m_pixels.empty( ) )
+	bool PictureReader::next( std::string& file, image_t& picture ) {
+		if( !m_waiting.load( std::memory_order_acquire ) )
 			return false;
 
-		// the next time it is wanted, it is read again.
-		picture   = std::move( m_picture );
-		m_picture = { };
-		m_file.clear( );
-		m_ready = false;
+		const std::lock_guard lock{ m_mutex };
 
-		return true;
+		for( read_t& read : m_reads ) {
+			if( read.m_picture.m_pixels.empty( ) )
+				continue;
+
+			file           = read.m_file;
+			picture        = std::move( read.m_picture );
+			read.m_picture = { };
+			return true;
+		}
+
+		m_waiting.store( false, std::memory_order_release );
+		return false;
+	}
+
+	void PictureReader::sent( const std::string& file ) {
+		const std::lock_guard lock{ m_mutex };
+		if( read_t* read = find( file ) )
+			read->m_state = state_t::ready;
+	}
+
+	void PictureReader::forget( const std::string& file ) {
+		const std::lock_guard lock{ m_mutex };
+		if( read_t* read = find( file ) )
+			*read = { };
+	}
+
+	void PictureReader::forget_all( ) {
+		const std::lock_guard lock{ m_mutex };
+		m_reads = { };
 	}
 
 	void PictureReader::stop( ) {
