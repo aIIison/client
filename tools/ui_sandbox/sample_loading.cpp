@@ -88,14 +88,7 @@ namespace p2sr::sandbox {
 
 	bool SampleLoading::read_picture( const char*, image_t& behind ) {
 		std::string file;
-		image_t     picture;
-
-		if( !read_file( m_picture, file ) ||
-		    !decode_picture( reinterpret_cast< const std::uint8_t* >( file.data( ) ), file.size( ), max_image_side, picture ) )
-			return false;
-
-		behind = workshop::picture_behind( picture );
-		return true;
+		return read_file( m_picture, file ) && workshop::read_behind( file, behind );
 	}
 
 	bool SampleLoading::start_boot( const std::string& stage ) {

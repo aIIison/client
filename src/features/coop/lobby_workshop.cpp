@@ -156,7 +156,7 @@ namespace p2sr::coop_lobby {
 			display::format_size( map.m_size, m_view.m_size, sizeof( m_view.m_size ) );
 
 		if( !map.m_picture.empty( ) )
-			m_pictures.request( { { m_number, workshop::small_picture( map.m_picture ) } } );
+			m_pictures.request( { { m_number, map.m_picture, true } } );
 	}
 
 	void LobbyWorkshop::write_note( ) {

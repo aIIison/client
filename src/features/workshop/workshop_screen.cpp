@@ -54,6 +54,7 @@ namespace p2sr::workshop {
 		remove( );
 		m_sources = sources;
 		m_pictures.set_backdrop( &m_backdrop );
+		m_pictures.set_own_folder( sources.m_own_folder );
 
 		Screen::install( );
 		return installed( );
@@ -375,12 +376,13 @@ namespace p2sr::workshop {
 		const map_t*        chosen = map( row );
 		const std::uint64_t id     = chosen ? chosen->m_id : 0;
 
-		// another map: Steam is asked about it once the player rests on it.
+		// another map: Steam is asked about it, and for its large picture, once the player rests on it.
 		if( id != m_marked_id ) {
-			m_marked_id   = id;
-			m_confirm     = false;
-			m_card.m_vote = static_cast< std::int32_t >( vote_t::none );
-			m_card_rest   = chosen ? rest_seconds : 0.0f;
+			m_marked_id    = id;
+			m_confirm      = false;
+			m_card.m_vote  = static_cast< std::int32_t >( vote_t::none );
+			m_card_rest    = chosen ? rest_seconds : 0.0f;
+			m_picture_rest = m_card_rest;
 		}
 
 		m_marked = row;

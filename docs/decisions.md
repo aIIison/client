@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · Workshop maps' backgrounds are as sharp as their pictures allow
+**Decision:** the picture behind the Workshop page and a workshop map's load may not look low in quality: it comes in a
+better size where there is one, and is blurred where there isn't.
+**Means:** the background has its own copy of the picture, up to 1920 pixels wide instead of 512. Maps from the game's own
+editor only have 555 x 312, so a picture under 1600 pixels is softened, more the smaller it is. A small one saved beside a
+downloaded map is replaced when the map is marked. One condition in the vendored stb_image is changed: it refused some of
+the JPEGs that Steam sends. [map.md](map.md), [#2348](https://github.com/aIIison/client/issues/2348).
+
 ### 2026-12-31 · maintainer · The Full game screen's pictures change by themselves and fit the category
 **Decision:** the picture behind the Full game screen fades to the next one on its own, not when another category is
 selected. Single player categories show only single player pictures, coop ones only coop pictures.

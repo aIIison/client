@@ -42,6 +42,7 @@ namespace p2sr::workshop {
 		sources.m_ours        = component_callback< &LocalMaps::ours >;
 		sources.m_delete      = component_callback< &WorkshopScreen::delete_from_disk >;
 		sources.m_open_folder = component_callback< &WorkshopScreen::open_folder >;
+		sources.m_own_folder  = client( ).user_data( ) + "/workshop";
 
 		// what comes from Steam.
 		sources.m_tick          = component_callback< &WorkshopScreen::tick_lists >;

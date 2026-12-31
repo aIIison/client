@@ -1,8 +1,9 @@
 /* ---------------------------------------------------------------------
    The backdrop: a sharp picture behind a screen, dark where text stands.
    Where a player picks a map it is the map's: a chamber's comes with the
-   client (scripts/chamber_images.py), a workshop map's is loaded, and its
-   light parts are dimmed (features/workshop/map_picture.h). The loading
+   client (scripts/chamber_images.py), a workshop map's is loaded, softened
+   when it is small, and its light parts are dimmed
+   (features/workshop/map_picture.h). The loading
    screen shows the same. Every other screen shows one of the game's own
    pictures (features/menus/game_pictures.h).
    features/menus/chamber_backdrop.h drives it through the model values

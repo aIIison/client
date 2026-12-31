@@ -311,9 +311,11 @@ comments, on a worker. `MapAbout` (`map_about.cpp`) keeps the last answers and h
 `stranger_text.cpp` turns Steam's formatting tags into plain text. Play goes through
 `MapStart::start_map`, or for a map for two to the coop lobby, which also starts `MapStart::start_solo_coop`; `workshop_screen_client.cpp` and `workshop_finish_client.cpp` have what the page and the panel at a map's end do.
 
-Behind the page lies the marked map's picture, with its light parts dimmed (`picture_behind( )` in
-`map_picture.cpp`), which `Pictures` makes on its workers. The loading screen shows the same for a workshop map: it reads the
-`thumb<item>.jpg` beside the map once as the load starts (`LoadingScreen::show_picture`). A map without a picture has one
+Behind the page lies the marked map's picture, which `Pictures` makes on its workers (`picture_behind( )` in
+`map_picture.cpp`). It comes from a large copy of its own, up to 1920 pixels wide; the rows and the card share a small one.
+Many maps only have a picture of 555 x 312, so one that is small for a screen is softened, and light parts are dimmed. The
+loading screen shows the same for a workshop map: it reads the `thumb<item>.jpg` beside the map once as the load starts
+(`LoadingScreen::show_picture`). Marking a map replaces a smaller one saved there before (`replace_saved_picture( )`). A map without a picture has one
 of the game's in both places. `ChamberBackdrop` crossfades them like the chambers' pictures.
 
 Behind the main menu, `GamePictures` shows the game's own menu and loading pictures, and `game_picture( )` is the one that
