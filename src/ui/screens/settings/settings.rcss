@@ -619,6 +619,13 @@ body[screen-group="settings"] {
 .setting.selected .slider-fill,
 .setting.selected .slider-knob {
 	background-color: #0F1316;
+	transition: background-color 0.12s quadratic-out;
+}
+
+/* pressed: the wheel moves it. */
+.setting.taken .slider-fill,
+.setting.taken .slider-knob {
+	background-color: #1C86E0;
 }
 
 .setting.selected .kbd {

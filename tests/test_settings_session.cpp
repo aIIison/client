@@ -484,7 +484,7 @@ namespace p2sr::tests {
 			return fold_row( page.focused( ) ) && text_is( panel.sentence( ), "" );
 		}
 
-		// it also says what the row under the pointer does, and the keys act on that row, as in Settings.
+		// it also says what the row under the pointer does. Left and Right change that row once it was pressed only.
 		bool sentence_follows_pointer( panel_rig_t& rig, setting_id_t bare ) {
 			const setting_id_t   ghost = rig.m_config.find( "feature_pb_ghost" );
 			const setting_id_t   route = rig.m_config.find( "feature_route_line" );
@@ -506,13 +506,18 @@ namespace p2sr::tests {
 				return false;
 
 			panel.key( ui_key::right );
-			if( rig.m_config.integer( bare ) != 2 )
+			if( !( page.focused( ) == bare && rig.m_config.integer( bare ) == 1 && rig.m_screen.taken( ) == -1 ) )
+				return false;
+
+			rig.m_screen.press_row( bare, 0 );
+			panel.key( ui_key::right );
+			if( !( rig.m_config.integer( bare ) == 2 && rig.m_screen.taken( ) == static_cast< std::int32_t >( bare ) ) )
 				return false;
 
 			// a key that only changes the focused row leaves the line alone; one that goes to a row takes it along.
 			rig.m_screen.hover_row( route );
 			panel.key( ui_key::enter );
-			if( !( page.focused( ) == route && text_is( panel.sentence( ), route_line_sentence ) ) )
+			if( !( rig.m_screen.taken( ) == -1 && page.focused( ) == route && text_is( panel.sentence( ), route_line_sentence ) ) )
 				return false;
 
 			panel.key( ui_key::home );

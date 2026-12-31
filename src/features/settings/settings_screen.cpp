@@ -342,11 +342,22 @@ namespace p2sr::settings {
 			return;
 
 		default:
-			if( !row_action( m_model, key, shift ) )
+			if( passed_over( m_model, key ) || !row_action( m_model, key, shift ) )
 				return;
 		}
 
 		publish( );
+	}
+
+	bool SettingsScreen::passed_over( const SettingsModel& model, std::int32_t key ) const noexcept {
+		const bool sideways = key == ui_key::left || key == ui_key::right;
+		return sideways && !model.showing_focus( ) && model.focused( ) == m_passed;
+	}
+
+	void SettingsScreen::take_row( setting_id_t setting ) {
+		m_passed = invalid_setting;
+		m_taken  = setting == invalid_setting ? -1 : static_cast< std::int32_t >( setting );
+		dirty( "taken" );
 	}
 
 	bool SettingsScreen::row_action( SettingsModel& model, std::int32_t key, bool shift ) {
@@ -484,6 +495,9 @@ namespace p2sr::settings {
 		// the wheel may have brought it under a pointer that didn't move.
 		hover_row( setting );
 
+		if( button == 0 )
+			take_row( setting );
+
 		m_menu.press( setting, button, x );
 		publish( );
 	}
@@ -592,6 +606,7 @@ namespace p2sr::settings {
 		bind.value( "jump_instant", m_jump_instant );
 		bind.value( "highlight", m_highlight );
 		bind.value( "picked", m_picked );
+		bind.value( "taken", m_taken );
 		bind.value( "capturing", m_capturing );
 		bind.value( "page_settling", m_page_settling );
 
@@ -868,6 +883,7 @@ namespace p2sr::settings {
 		m_search.clear( );
 		m_highlight = -1;
 		m_model.set_focus( m_model.focused( ), false );
+		take_row( invalid_setting );
 		m_model.forget_undo( );
 
 		// the game's values may have changed since.

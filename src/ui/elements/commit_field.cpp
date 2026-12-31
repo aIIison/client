@@ -15,6 +15,9 @@ namespace p2sr {
 		// field itself, so a field a list rebuilds takes nothing stale along.
 		constexpr const char* edited_attribute = "commit-edited";
 
+		// so does whether Left and Right step its number.
+		constexpr const char* sideways_attribute = "steps-sideways";
+
 		// a commit field is one that binds the commit event.
 		bool commit_field( const Rml::Element* element ) {
 			return element->HasAttribute( "data-event-commit" );
@@ -26,7 +29,8 @@ namespace p2sr {
 		class FieldKeys final : public Rml::EventListener {
 		public:
 			void ProcessEvent( Rml::Event& event ) override {
-				if( field_key( event.GetParameter< int >( "key_identifier", 0 ), false ).m_key == field_key_t::typing )
+				const int pressed = event.GetParameter< int >( "key_identifier", 0 );
+				if( field_key( pressed, false, false ).m_key == field_key_t::typing )
 					event.StopPropagation( );
 			}
 		};
@@ -85,11 +89,20 @@ namespace p2sr {
 			void ProcessEvent( Rml::Event& event ) override {
 				Rml::Element* field = event.GetTargetElement( );
 
-				// a click on a number's row starts typing in its field.
+				// a click on a number's row starts typing in its field, or steps it with Left and Right.
 				if( event.GetId( ) == Rml::EventId::Click ) {
-					if( Rml::Element* clicked = clicked_field( field ) )
+					if( Rml::Element* clicked = clicked_field( field ) ) {
 						focus_text( clicked );
+						clicked->SetAttribute( sideways_attribute, true );
+					}
+					else if( field && commit_field( field ) )
+						field->RemoveAttribute( sideways_attribute );
 
+					return;
+				}
+
+				if( event.GetId( ) == Rml::EventId::Mouseover ) {
+					let_go( field );
 					return;
 				}
 
@@ -106,6 +119,18 @@ namespace p2sr {
 			}
 
 		private:
+			// the mouse is on another row than the one it clicked: a field nobody typed in there leaves the keys to the
+			// screen again.
+			static void let_go( Rml::Element* under ) {
+				Rml::Element* const field = under ? under->GetContext( )->GetFocusElement( ) : nullptr;
+				if( !field || !field->HasAttribute( sideways_attribute ) )
+					return;
+
+				const Rml::Element* const row = number_row( under );
+				if( row && row != number_row( field ) )
+					field->Blur( );
+			}
+
 			// the field's listener for its own keys, added once however often it gets the focus.
 			static void keep_keys( Rml::Element& field ) {
 				static FieldKeys keys;
@@ -116,6 +141,7 @@ namespace p2sr {
 			static void edited( Rml::Element& field, field_event_t what ) {
 				bool       unsaved = field.HasAttribute( edited_attribute );
 				const bool commit  = commit_now( what, unsaved );
+				field.RemoveAttribute( sideways_attribute );
 
 				if( unsaved )
 					field.SetAttribute( edited_attribute, true );
@@ -134,7 +160,8 @@ namespace p2sr {
 
 			static void key( Rml::Element& field, Rml::Event& event ) {
 				const int            pressed = event.GetParameter< int >( "key_identifier", 0 );
-				const field_action_t action  = field_key( pressed, field.HasAttribute( "data-event-step" ) );
+				const field_action_t action  = field_key( pressed, field.HasAttribute( "data-event-step" ),
+				                                          field.HasAttribute( sideways_attribute ) );
 				const bool           edited  = field.HasAttribute( edited_attribute );
 
 				// RmlUi's field would keep it, so the screen gets it in the field's place.
@@ -175,6 +202,13 @@ namespace p2sr {
 		};
 	}
 
+	Rml::Element* number_row( Rml::Element* element ) {
+		while( element && !element->HasAttribute( "number-row" ) )
+			element = element->GetParentNode( );
+
+		return element;
+	}
+
 	void watch_commit_fields( Rml::ElementDocument* document ) {
 		static CommitFields listener;
 
@@ -186,10 +220,14 @@ namespace p2sr {
 		document->AddEventListener( Rml::EventId::Focus, &listener, true );
 		document->AddEventListener( Rml::EventId::Keydown, &listener, true );
 		document->AddEventListener( Rml::EventId::Click, &listener, true );
+		document->AddEventListener( Rml::EventId::Mouseover, &listener, true );
 	}
 
-	field_action_t field_key( std::int32_t key, bool steps ) noexcept {
+	field_action_t field_key( std::int32_t key, bool steps, bool sideways ) noexcept {
 		switch( key ) {
+		case ui_key::left:
+		case ui_key::right:
+			return { steps && sideways ? field_key_t::stepped : field_key_t::typing, key == ui_key::left ? -1 : 1, false };
 		case ui_key::escape:
 			return { field_key_t::cancel, 0, false };
 		case ui_key::up:

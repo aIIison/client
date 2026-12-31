@@ -270,6 +270,12 @@ namespace p2sr::settings {
 			return m_picked;
 		}
 
+		// the row the mouse pressed, until it picks another: the wheel steps its slider (ui/elements/number_slider.h).
+		// -1 for none.
+		std::int32_t taken( ) const noexcept {
+			return m_taken;
+		}
+
 		const char* about_text( ) const noexcept {
 			return m_about_text;
 		}
@@ -378,7 +384,7 @@ namespace p2sr::settings {
 		}
 
 		// the pointer moves over a row (its document's row_hover) or presses one: that row is picked, and the Session
-		// settings panel hears of it here, to say what the row does.
+		// settings panel hears of it here, to say what the row does. Left and Right change it only once it is pressed.
 		void set_page_hover( page_row_fn_t hover, void* context ) noexcept {
 			m_page_hover         = hover;
 			m_page_hover_context = context;
@@ -611,6 +617,10 @@ namespace p2sr::settings {
 		void row_key( std::int32_t key, bool shift );
 		bool row_action( SettingsModel& model, std::int32_t key, bool shift );
 		void step_row( SettingsModel& model, setting_id_t setting, std::int32_t direction, bool shift );
+
+		// Left or Right on a row that the pointer only passed over: it stays as it is.
+		bool passed_over( const SettingsModel& model, std::int32_t key ) const noexcept;
+		void take_row( setting_id_t setting );
 		bool enter_row( SettingsModel& model, setting_id_t setting );
 
 		// the keyboard's section or page change (Page Up, Page Down); turn_past is one past the page's ends:
@@ -691,10 +701,12 @@ namespace p2sr::settings {
 		bool         m_jump_instant{ };
 		bool         m_capturing{ };
 		std::int32_t m_highlight{ -1 };
-		std::int32_t m_field_key{ -1 };  // the key a text field had, on its way to key( )
+		std::int32_t m_field_key{ -1 };            // the key a text field had, on its way to key( )
+		setting_id_t m_passed{ invalid_setting };  // the row the pointer picked by moving over it
 
 		// bound: the picked row and what it does, and the client's version.
 		std::int32_t m_picked{ -1 };
+		std::int32_t m_taken{ -1 };
 		char         m_about_label[ sizeof( row_t::m_label ) ]{ };
 		char         m_about_text[ sizeof( row_t::m_description ) ]{ };
 		char         m_about_key[ 8 ]{ };                                  // the key that changes it; empty for none

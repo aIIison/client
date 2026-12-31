@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// how every number control steps: its - and + buttons, Up and Down in its field, the wheel over its slider. by default a
+// how every number control steps: its - and + buttons, Up and Down in its field, the wheel on its pressed row. by default a
 // step suits the value (0.1s below 1, 1s up to 10, 10s up to 100) and crosses the range in 30 presses at most, else it
 // is fixed or from a list (settings/row_steps.h). Shift and the page keys go ten steps, Alt a tenth of one.
 namespace p2sr {

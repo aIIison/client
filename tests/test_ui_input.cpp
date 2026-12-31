@@ -211,13 +211,18 @@ namespace p2sr::tests {
 			                  close_to( stepped( 3.0, 0.1, 0.0, 1.0, 1.0 ), 4.0 );
 
 			// in the field: what it keeps, what the screen gets too.
-			const field_action_t up = field_key( ui_key::up, true ), page = field_key( ui_key::page_down, true );
+			const field_action_t up   = field_key( ui_key::up, true, false );
+			const field_action_t page = field_key( ui_key::page_down, true, false );
+			const field_action_t left = field_key( ui_key::left, true, true );
 			const bool           keys = up.m_key == field_key_t::stepped && up.m_direction == 1 && !up.m_large &&
 			                  page.m_direction == -1 && page.m_large &&
-			                  field_key( ui_key::up, false ).m_key == field_key_t::typing &&
-			                  field_key( ui_key::escape, true ).m_key == field_key_t::cancel &&
-			                  field_key( ui_key::del, true ).m_key == field_key_t::typing &&
-			                  field_key( ui_key::f1, true ).m_key == field_key_t::passed;
+			                  field_key( ui_key::up, false, true ).m_key == field_key_t::typing &&
+			                  field_key( ui_key::escape, true, false ).m_key == field_key_t::cancel &&
+			                  field_key( ui_key::del, true, true ).m_key == field_key_t::typing &&
+			                  left.m_key == field_key_t::stepped && left.m_direction == -1 && !left.m_large &&
+			                  field_key( ui_key::right, true, false ).m_key == field_key_t::typing &&
+			                  field_key( ui_key::right, false, true ).m_key == field_key_t::typing &&
+			                  field_key( ui_key::f1, true, false ).m_key == field_key_t::passed;
 
 			return asked && plainly && large && fine && keys;
 		}
