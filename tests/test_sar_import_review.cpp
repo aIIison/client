@@ -69,9 +69,9 @@ namespace p2sr::tests {
 				return find_cfg_files( static_cast< review_t* >( context )->m_folder );
 			}
 
-			static plan_t plan_of( void* context, const std::vector< cfg_file_t >& files ) {
+			static plan_t plan_of( void* context, const std::vector< cfg_file_t >& files, bool all_aliases ) {
 				auto& self = *static_cast< review_t* >( context );
-				return self.m_bench ? self.m_bench->plan( self.m_folder, files ) : plan_t{ };
+				return self.m_bench ? self.m_bench->plan( self.m_folder, files, all_aliases ) : plan_t{ };
 			}
 
 			static bool apply_of( void* context, const plan_t& plan, applied_t& result, std::string& error ) {
@@ -104,6 +104,14 @@ namespace p2sr::tests {
 				return m_screen.section( section ).m_count;
 			}
 		};
+
+		// a cfg folder of its own with these lines in autoexec.cfg.
+		bool review_lines( review_t& review, bench_t& bench, const TempFolder& folder, const char* lines ) {
+			if( !write_file( folder.file( "autoexec.cfg" ), lines ) )
+				return false;
+
+			return review.start( &bench, folder );
+		}
 
 		// the change is V's.
 		bool binds_v( const bind_change_t& change ) {
@@ -217,7 +225,7 @@ namespace p2sr::tests {
 			screen.toggle_file( 0 );
 
 			screen.fold_line( section_t::files, 1 );
-			const bool opened = a.m_open && b.m_shown && a.m_folded[ 0 ] == '\0';
+			const bool opened = a.m_open && b.m_shown && a.m_count[ 0 ] == '\0';
 			screen.fold_line( section_t::files, 1 );
 			const bool closed = !a.m_open && !b.m_shown;
 
@@ -272,7 +280,7 @@ namespace p2sr::tests {
 			                      screen.section( section_t::binds ).m_open &&
 			                      !screen.section( section_t::skipped ).m_open;
 			const bool tree = top->m_branch && top->m_open && top->m_depth == 0 && top->m_switch && a->m_depth == 1 &&
-			                  a->m_branch && !a->m_open && a->m_shown && std::string{ a->m_folded } == "1 file" &&
+			                  a->m_branch && !a->m_open && a->m_shown && std::string{ a->m_count } == "1 file" &&
 			                  b->m_depth == 2 && !b->m_shown && hand->m_depth == 0 && hand->m_shown && hand->m_switch;
 
 			const bool files = files_follow_and_unfold( screen, *a, *b );
@@ -409,6 +417,115 @@ namespace p2sr::tests {
 			return chosen_lines && applied && undone;
 		}
 
+		// -- the aliases to bring ------------------------------------------
+
+		// what the aliases' test reads: one alias a key runs, and more no key runs.
+		constexpr const char* alias_lines{ "alias wide \"wide_fov\"\n"
+		                                   "alias wide_fov \"cl_fov 100\"\n"
+		                                   "bind f wide\n"
+		                                   "alias fov_on \"cl_fov 120; alias fov_flip fov_off\"\n"
+		                                   "alias fov_off \"cl_fov 90; alias fov_flip fov_on\"\n"
+		                                   "alias fov_flip fov_on\n"
+		                                   "sar_alias +zoom \"cl_fov 45\"\n"
+		                                   "sar_alias -zoom \"cl_fov 90\"\n"
+		                                   "alias narrow \"cl_fov 70\"\n"
+		                                   "alias narrow_and_say \"narrow; say hi\"\n"
+		                                   "alias greet \"say hi\"\n"
+		                                   "sar_function set_fov \"cl_fov $1\"\n" };
+
+		// the custom action sets the field of view to a value, in a mode.
+		bool sets_fov( const plan_t& plan, const char* name, custom_actions::mode_t mode, const char* value ) {
+			const action_plan_t* action = action_of( plan, name );
+
+			return action && action->m_action.m_mode == mode && action->m_action.m_steps.size( ) == 1 &&
+			       action->m_action.m_steps[ 0 ].m_value == value;
+		}
+
+		// only the aliases a key runs, or the others too: each a custom action without a key, once, with what it runs
+		// inside it. Undo takes them away again.
+		bool test_review_aliases( ) {
+			auto             bench = make_bench( );
+			const TempFolder folder{ "sar_aliases" };
+			review_t         review;
+			if( !bench || !review_lines( review, *bench, folder, alias_lines ) )
+				return false;
+
+			const plan_t bound = review.m_screen.plan( );
+			const bool   few   = bind_of( bound, "F" ) && bound.m_binds.size( ) == 1;
+
+			review.m_screen.key( ui_key::a );
+			const plan_t all  = review.m_screen.plan( );
+			const bool   more = all.m_binds.size( ) == 1 && all.m_actions.size( ) == bound.m_actions.size( ) + 3 &&
+			                  sets_fov( all, "fov_flip", custom_actions::mode_t::toggle, "120" ) &&
+			                  sets_fov( all, "zoom", custom_actions::mode_t::hold, "45" ) &&
+			                  sets_fov( all, "narrow", custom_actions::mode_t::press, "70" ) &&
+			                  skipped( all, "narrow_and_say" ) && skipped( all, "set_fov" ) && !skipped( all, "greet" );
+
+			// typed in the search field it is a letter, and the choice stays for the session.
+			review.m_screen.search_key( ui_key::a );
+			review.m_screen.key( ui_key::a );
+			review.m_screen.close( );
+			review.m_screen.open( );
+			const bool stays = review.m_screen.plan( ).m_actions.size( ) == all.m_actions.size( );
+
+			std::string error;
+			const bool  applied = review.m_screen.apply( ) &&
+			                     bench->m_actions.actions( ).size( ) == all.m_actions.size( ) &&
+			                     undo_import( bench->targets( ), error ) && bench->m_actions.actions( ).empty( );
+
+			if( !( few && more && stays && applied ) ) {
+				std::printf( "\n  few %d more %d stays %d applied %d %s\n", few, more, stays, applied, error.c_str( ) );
+				dump( all );
+			}
+
+			return few && more && stays && applied;
+		}
+
+		// -- the list's rows ------------------------------------------
+
+		// a long setup: only the rows round the view are bound, and the cursor takes them along.
+		bool test_review_rows( ) {
+			auto             bench = make_bench( );
+			const TempFolder folder{ "sar_rows" };
+			std::string      lines;
+
+			for( std::size_t index = 0; index < 300; ++index )
+				lines += "sar_on_flags" + std::to_string( index ) + " 1\n";
+
+			review_t review;
+			if( !bench || !review_lines( review, *bench, folder, lines.c_str( ) ) )
+				return false;
+
+			// Files, its file, Skipped: folded until Show skipped opens it.
+			SarImportScreen& screen = review.m_screen;
+			const bool       folded = screen.rows( ) == 3 && screen.first_row( ) == 0 && screen.row( 0 ).m_heading &&
+			                    screen.row( 2 ).m_heading && std::string{ screen.row( 2 ).m_count } == "300";
+			screen.show_skipped( );
+			const bool opened = screen.rows( ) == 303 && screen.row( 3 ).m_row == 3 && screen.row( 3 ).m_focused;
+
+			// the last row, then back up; a scroll binds what comes into view.
+			screen.key( ui_key::end );
+			const bool last = screen.row( 302 ).m_row == 302 && screen.row( 302 ).m_focused &&
+			                  screen.first_row( ) == 303 - SarImportScreen::row_capacity;
+			screen.scroll( 100 );
+			const bool scrolled = screen.first_row( ) == 100 && screen.row( 110 ).m_row == 110 && !screen.row( 110 ).m_focused;
+			screen.key( ui_key::home );
+			const bool first = screen.first_row( ) == 0 && screen.row( 0 ).m_focused;
+
+			// a row that shows another line turns, one that scrolled doesn't.
+			const std::int32_t turn = screen.row( 1 ).m_turn;
+			screen.key( ui_key::down );
+			const bool still = screen.row( 1 ).m_turn == turn;
+			screen.fold_section( section_t::files );
+			const bool turned = screen.row( 1 ).m_turn == turn + 1 && screen.row( 1 ).m_heading;
+
+			if( !( folded && opened && last && scrolled && first && still && turned ) )
+				std::printf( "\n  folded %d opened %d last %d scrolled %d first %d still %d turned %d (%d rows, first %d)\n",
+				             folded, opened, last, scrolled, first, still, turned, screen.rows( ), screen.first_row( ) );
+
+			return folded && opened && last && scrolled && first && still && turned;
+		}
+
 		// -- why nothing changes ------------------------------------------
 
 		// the review's footer, and a file's line under its name.
@@ -434,14 +551,6 @@ namespace p2sr::tests {
 			}
 
 			return false;
-		}
-
-		// a cfg folder of its own with these lines in autoexec.cfg.
-		bool review_lines( review_t& review, bench_t& bench, const TempFolder& folder, const char* lines ) {
-			if( !write_file( folder.file( "autoexec.cfg" ), lines ) )
-				return false;
-
-			return review.start( &bench, folder );
 		}
 
 		// the same setup a second time, one the client can't take over, and both in one.
@@ -562,6 +671,8 @@ namespace p2sr::tests {
 		    { "sar import review search", &test_review_search },
 		    { "sar import review folds", &test_review_folds },
 		    { "sar import review line choices", &test_review_choices },
+		    { "sar import review aliases", &test_review_aliases },
+		    { "sar import review rows", &test_review_rows },
 		    { "sar import why nothing changes", &test_why_nothing },
 		    { "sar import loose srconfigs copies", &test_loose_copies },
 		};

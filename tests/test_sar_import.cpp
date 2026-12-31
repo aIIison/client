@@ -473,7 +473,7 @@ namespace p2sr::tests {
 			const bool note =
 			    bind_of( plan, "F" ) && bind_of( plan, "F" )->m_file == "binds.cfg" && plan.m_notes.size( ) == 1 &&
 			    plan.m_notes[ 0 ] ==
-			        "binds.cfg sets these keys at every start; the client keeps your imported binds over it.";
+			        "binds.cfg sets these keys at every start; the client keeps your imported binds.";
 
 			const bool settings = changed( plan, "feature_prevent_ehm", "1" ) &&
 			                      changed( plan, "feature_no_viewmodel_shadow", "1" ) &&

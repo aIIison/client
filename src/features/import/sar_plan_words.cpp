@@ -229,6 +229,20 @@ namespace p2sr::sar_import {
 		if( part.m_kind == part_t::kind_t::keep )
 			return skipped( std::string{ "Only in " } + tag + " can't hold an alias; bind what it does instead." );
 
+		part_t out = as_action( part );
+
+		if( out.m_kind != part_t::kind_t::action )
+			return skipped( std::string{ "Only in " } + tag +
+			                " can't hold a game command; a custom action holds settings and one game action." );
+
+		out.m_action.m_action.m_place.m_where = place;
+		out.m_what += std::string{ ", only in " } + tag;
+
+		return out;
+	}
+
+	// what a key would be bound to, as the custom action that does the same; keep when none can.
+	part_t Planner::as_action( const part_t& part ) const {
 		// a held command goes by its first word, without a key's code after it.
 		const std::vector< cfg_command_t > commands = split_cfg( part.m_text );
 		const bool                         held     = part.m_text[ 0 ] == '+' && commands.size( ) == 1;
@@ -245,15 +259,8 @@ namespace p2sr::sar_import {
 			out = action_part( action_label( command ), custom_actions::mode_t::press,
 			                   { { step_kind_t::game_action, command, {} } }, { } );
 		}
-		else {
-			return skipped( std::string{ "Only in " } + tag +
-			                " can't hold a game command; a custom action holds settings and one game action." );
-		}
 
-		out.m_side                            = part.m_side;
-		out.m_action.m_action.m_place.m_where = place;
-		out.m_what += std::string{ ", only in " } + tag;
-
+		out.m_side = part.m_side;
 		return out;
 	}
 

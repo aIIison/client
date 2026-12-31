@@ -240,13 +240,24 @@ namespace p2sr::sar_import {
 	}
 
 	void SarImportScreen::list_actions( SourceLines& lines ) {
-		for( const action_plan_t& action : m_plan.m_actions ) {
-			entry_t entry;
+		// the actions a key of the plan starts.
+		std::vector< bool > bound( m_plan.m_actions.size( ) );
+		for( const bind_change_t& change : m_plan.m_binds ) {
+			if( change.m_action >= 0 )
+				bound[ static_cast< std::size_t >( change.m_action ) ] = true;
+		}
+
+		for( std::size_t index = 0; index < m_plan.m_actions.size( ); ++index ) {
+			const action_plan_t& action = m_plan.m_actions[ index ];
+			entry_t              entry;
 			entry.m_title = action.m_action.m_name;
 			entry.m_main  = action.m_summary;
 
 			if( action.m_action.m_place.m_where != settings::only_in::anywhere )
 				entry.m_main += display::middle_dot + std::string{ "only in " } + place_text( action.m_action.m_place.m_where );
+
+			if( !bound[ index ] )
+				entry.m_main += display::middle_dot + std::string{ "no key yet" };
 
 			entry.m_id = line_id( action );
 			lines.place( entry, action.m_from );

@@ -83,7 +83,7 @@ namespace p2sr::sar_import {
 				folder = SarImport::cfg_folder( );
 
 			const std::vector< cfg_file_t > files = find_cfg_files( folder );
-			const plan_t                    plan  = imports.import_plan( folder, files );
+			const plan_t                    plan  = imports.import_plan( folder, files, false );
 
 			print_plan( files, plan );
 
