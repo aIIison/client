@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · The community's verified modpacks are approved
+**Decision:** the maintainer sent the moderators' list of verified modpacks, 52 packs by checksum, for 1.0.0.
+**Means:** #2404: the checksums are SAR's, a CRC-32 over the whole VPK, and are compiled into the client beside its own
+list by BLAKE3. A modpack made only of listed VPKs counts as approved: no warning, no unverified badge. One with a
+collision file still isn't loaded in Run mode. A new pack on the moderators' list needs a new client.
+[re/modpacks.md](re/modpacks.md), [verification.md](verification.md).
+
 ### 2026-12-31 · maintainer · A key held since before a load stays held
 **Decision:** a movement key that is down as a load begins is still down as the level starts, as in the stock game: routes
 of some maps need it. A mouse move under the loading screen turns nothing.

@@ -605,7 +605,8 @@ or moved). A modpack's manifest hash is the BLAKE3 hash of its manifest's
 lines, `<path> <file BLAKE3 hash as lowercase hex>\n` for each of its files in path order (a split
 VPK's directory file and each of its archives are files of their own)
 (`modpacks/modpack_approval.h`); it is the value the moderators' approved list is checked by, and
-`p2sr_modpacks` prints it for each mounted modpack. A modpack that is on the
+`p2sr_modpacks` prints it for each mounted modpack. A modpack whose VPKs are all among the community's verified ones
+(by CRC-32 of the whole file, as SAR has it, #2404) is approved too. A modpack that is on a
 list or supplies nothing but textures on the rules' allowed list (#1338) leaves the badge alone; any other
 mounted in Run mode stays mounted and shows in the badge (`0x25`) as unverified (#1455), and the run still counts.
 The badge goes by what is mounted now: a modpack switched off during a run leaves it, while the demo
@@ -856,7 +857,7 @@ numbers above include it: game time = wall time within the noise and identical j
 | `chat_takeover` | none | none; chat display only | `test_chat.cpp`, `tests/game/chat.cfg` | the client's chat feed and box in place of the game's; a message goes out as the game's own `say` | allowed |
 | `ugc_download_guard` | R-cmd (`sar_workshop_*` banned) | none; pauses background downloads, plays no workshop map | `tests/game/ugc_download.cfg` | no gameplay effect | allowed |
 | the client's DXVK (no row; always) | R-ext, R-asset (no edited binaries) | rendering differences | `tests/game/bundled_dxvk.ps1`; the game's own DXVK file is not touched | loaded from the client's folder at start | allowed (maintainer, 2026-12-04) |
-| `modpacks` | R-asset (modpacks are curated) | uncurated assets | `test_modpacks.cpp`, `tests/game/modpacks.ps1`, `tests/game/modpacks_run_mode.cfg`, `tests/game/modpacks_demo.ps1` | any mounts in both modes, except that one with a `.phy` file isn't mounted in Run mode (#1455); in Run mode one not on the moderators' approved list (by content) and not of allowed textures only (`.vtf` at a path on rules.portal2.sr/textures) makes the badge unverified, the run still counts (#1013, #1338, #1455); the moderators approved the loader as it is (#1455); no pack approved by that | allowed; each pack still checked |
+| `modpacks` | R-asset (modpacks are curated) | uncurated assets | `test_modpacks.cpp`, `tests/game/modpacks.ps1`, `tests/game/modpacks_run_mode.cfg`, `tests/game/modpacks_demo.ps1` | any mounts in both modes, except that one with a `.phy` file isn't mounted in Run mode (#1455); in Run mode one not on the moderators' approved list (by content) and not of allowed textures only (`.vtf` at a path on rules.portal2.sr/textures) makes the badge unverified, the run still counts (#1013, #1338, #1455); the moderators approved the loader as it is (#1455), and the community's verified packs are on the list (#2404) | allowed; each pack still checked |
 | `stock_cm_timer` | R-time | none | `tests/game/stock_cm_timer.cfg` | the game's own panel | allowed |
 | `no_weapon_sway` | R-cmd (`sar_disable_weapon_sway`, allowed) | none; the gun model only | `tests/game/viewmodel.cfg` | as SAR | allowed (maintainer, 2026-12-03) |
 | `no_viewmodel_shadow` | R-gfx | none; the gun model only | `tests/game/viewmodel.cfg` | the gun receives no shadows | allowed (maintainer, 2026-12-05) |

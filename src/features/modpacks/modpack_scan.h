@@ -44,7 +44,7 @@ namespace p2sr::modpacks {
 		std::string m_run_refusal;
 
 		// its content, read when it is mounted: every file's path and hash, their manifest_hash, and
-		// whether that is on the approved list; m_approval says why not. empty, and not approved, for a
+		// whether an approved list has it; m_approval says why not. empty, and not approved, for a
 		// pack that isn't mounted.
 		manifest_t  m_manifest;
 		std::string m_manifest_hash;
@@ -59,6 +59,7 @@ namespace p2sr::modpacks {
 		std::uint64_t m_size{ };
 		std::int64_t  m_stamp{ };
 		std::string   m_hash;
+		std::uint32_t m_crc{ };  // a VPK's
 	};
 
 	// whether Run mode mounts it: approved, or every file it

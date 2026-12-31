@@ -436,9 +436,9 @@ namespace p2sr::modpacks {
 
 		// -- the manifest --
 
-		// a file's BLAKE3 hash, as hex: the last scan's while its size and write time are the same, else
-		// read now. kept in the result for the next scan; empty when it can't be read.
-		std::string cached_hash( scan_t& scan, const fs::path& file ) {
+		// a file for the manifest, with its hash and, for a VPK, its CRC-32: the last scan's while its size and
+		// write time are the same, else read now. kept in the result for the next scan.
+		manifest_file_t manifest_file( scan_t& scan, const std::string& path, const fs::path& file ) {
 			std::error_code           error;
 			const fs::directory_entry entry{ file, error };
 			hashed_file_t             hashed;
@@ -446,7 +446,7 @@ namespace p2sr::modpacks {
 			hashed.m_size  = entry.file_size( error );
 			hashed.m_stamp = write_stamp( entry, error );
 			if( error )
-				return { };
+				return { path, {} };
 
 			// the last scan's, sorted by file.
 			const std::vector< hashed_file_t >& known  = scan.m_job.m_hashes;
@@ -459,20 +459,24 @@ namespace p2sr::modpacks {
 
 			blake3_digest_t digest{ };
 			if( same )
-				hashed.m_hash = found->m_hash;
+				hashed = *found;
 			else if( file_blake3( hashed.m_file, digest ) )
 				hashed.m_hash = blake3_hex( digest );
 			else
-				return { };
+				return { path, {} };
+
+			// one that can't be read again keeps no CRC, which no list has.
+			if( !same && ends_with( path, ".vpk" ) && !file_crc32( hashed.m_file, hashed.m_crc ) )
+				hashed.m_crc = 0;
 
 			scan.m_result.m_hashes.push_back( hashed );
-			return hashed.m_hash;
+			return { path, hashed.m_hash, hashed.m_crc };
 		}
 
 		// a mounted modpack's manifest and whether it is approved.
 		void check_approval( scan_t& scan, const pack_files_t& files, pack_info_t& info ) {
 			for( const auto& [ path, where ] : files.m_all )
-				info.m_manifest.push_back( { path, cached_hash( scan, where ) } );
+				info.m_manifest.push_back( manifest_file( scan, path, where ) );
 
 			const auto by_path = []( const manifest_file_t& left, const manifest_file_t& right ) {
 				return left.m_path < right.m_path;
@@ -481,8 +485,8 @@ namespace p2sr::modpacks {
 
 			const approved_pack_t* list = scan.m_job.m_approved_list;
 			info.m_manifest_hash        = manifest_hash( info.m_manifest );
-			info.m_approved             = approved( list ? list : approved_modpacks( ), info.m_name, info.m_manifest,
-			                            info.m_approval );
+			info.m_approved             = verified_pack( info.m_manifest ) ||
+			                  approved( list ? list : approved_modpacks( ), info.m_name, info.m_manifest, info.m_approval );
 		}
 
 		// -- the cache --
