@@ -1,10 +1,11 @@
 #pragma once
 
+#include "cvar_rows.h"
 #include "events.h"
 #include "feature.h"
 
 namespace p2sr::game_options {
-	// the game's own help into a portal, which the player may switch off (CvarRows::set_funnel_off). it is the game's
+	// the game's own help into a portal, which the player may switch off (CvarRows::set_funnel). it is the game's
 	// cvar, so it works wherever the rows do.
 	class PortalFunnel : public Feature< PortalFunnel > {
 	public:

@@ -7,7 +7,6 @@
 #include "report.h"
 
 #include <cstdio>
-#include <cstring>
 
 // the settings behind the rows, and the cvars each sets and puts back.
 namespace p2sr::game_options {
@@ -120,28 +119,17 @@ namespace p2sr::game_options {
 		refresh( true );
 	}
 
-	void CvarRows::set_funnel_off( bool off ) {
-		if( m_funnel_off == off )
+	void CvarRows::set_funnel( funnel_t funnel ) {
+		if( m_funnel_now == funnel )
 			return;
 
-		m_funnel_off = off;
+		m_funnel_now = funnel;
 		refresh( false );
 	}
 
 	void CvarRows::restore( ) {
 		for( group_t* group : { &m_walk, &m_light, &m_funnel } )
 			update( *group, false, 0.0f, false );
-	}
-
-	bool CvarRows::applied( const char* cvar ) const noexcept {
-		for( const group_t* group : { &m_walk, &m_light, &m_funnel } ) {
-			for( std::size_t index = 0; group->m_applied && index < group->m_count; ++index ) {
-				if( cvar && std::strcmp( group->m_cvars[ index ], cvar ) == 0 )
-					return true;
-			}
-		}
-
-		return false;
 	}
 
 	void CvarRows::report( Report& report ) const {
@@ -171,7 +159,9 @@ namespace p2sr::game_options {
 		const bool walk  = m_config->toggle( m_slow_walk ) && static_cast< float >( speed ) < walk_speed;
 		update( m_walk, walk, static_cast< float >( speed ), again );
 		update( m_light, m_config->toggle( m_fullbright ), m_config->decimal( m_brightness ), again );
-		update( m_funnel, m_funnel_off, 0.0f, again );
+
+		const float funnel = m_funnel_now == funnel_t::kept_on ? 1.0f : 0.0f;
+		update( m_funnel, m_funnel_now != funnel_t::untouched, funnel, again );
 	}
 
 	void CvarRows::update( group_t& group, bool wanted, float value, bool again ) {

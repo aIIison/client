@@ -7,10 +7,11 @@
 #include "player_size.h"
 
 #include <cstddef>
+#include <cstdint>
 
 // Settings rows that set game cvars the player usually sets in a config: Slow walk, Fullbright and Funnel into
-// portals. a row changes the game's value only while it differs from the default; turned off, or when the game
-// quits, the value from before comes back, so config.cfg never keeps it. game thread only.
+// portals. the value from before comes back when a row is at its default again and when the game quits, so config.cfg
+// never keeps it. game thread only.
 namespace p2sr {
 	class Report;
 }
@@ -32,10 +33,20 @@ namespace p2sr::game_options {
 		return challenge_mode;
 	}
 
-	// whether the player funnel goes off: the row says off, in Practice mode or a challenge mode run. a
-	// fullgame run keeps the game's funnel, whatever a row, a condition or a bind says.
-	constexpr bool funnel_off( int row_value, run_mode_t mode, bool challenge_mode ) noexcept {
-		return row_value == 0 && ( mode == run_mode_t::practice || funnel_run_allowed( challenge_mode ) );
+	// what the client does with the player funnel.
+	enum class funnel_t : std::uint8_t {
+		untouched,  // the player's own value
+		forced_off,
+		kept_on,
+	};
+
+	// the row decides in Practice mode and a challenge mode run. a fullgame run has the game's funnel, whatever a row, a
+	// condition, a bind or the player's own value says.
+	constexpr funnel_t funnel_now( int row_value, run_mode_t mode, bool challenge_mode ) noexcept {
+		if( mode == run_mode_t::run && !funnel_run_allowed( challenge_mode ) )
+			return funnel_t::kept_on;
+
+		return row_value == 0 ? funnel_t::forced_off : funnel_t::untouched;
 	}
 
 	class CvarRows : public SelfAdding< CvarRows, Component > {
@@ -68,8 +79,12 @@ namespace p2sr::game_options {
 		// a level started: what the rows hold is set again.
 		void on_level_start( const level_start_event_t& );
 
-		// the funnel goes off (funnel_off) or back to the game's.
-		void set_funnel_off( bool off );
+		// the funnel goes off, on, or back to the player's own value (funnel_now).
+		void set_funnel( funnel_t funnel );
+
+		funnel_t funnel( ) const noexcept {
+			return m_funnel_now;
+		}
 
 		// the row's cvars go back to the player's own values. as the game quits these commands don't run any
 		// more, which is fine: none of the cvars is archived (docs/re/loads.md, "The config writer").
@@ -77,9 +92,6 @@ namespace p2sr::game_options {
 
 		// slow_walk, fullbright: what they set in the game now.
 		void report( Report& report ) const override;
-
-		// whether a cvar is set by a row right now.
-		bool applied( const char* cvar ) const noexcept;
 
 	private:
 		// one row's cvars.
@@ -110,9 +122,9 @@ namespace p2sr::game_options {
 		setting_id_t   m_fullbright{ invalid_setting };
 		setting_id_t   m_brightness{ invalid_setting };
 
-		bool m_funnel_off{ };
-		bool m_ready{ };
-		bool m_installed{ };
+		funnel_t m_funnel_now{ };
+		bool     m_ready{ };
+		bool     m_installed{ };
 
 		// the rows' groups.
 
