@@ -108,13 +108,7 @@ namespace p2sr::menu {
 
 		// how far a running import is.
 		if( import.running( ) ) {
-			char done[ 24 ]{ };
-			display::format_count( import.chambers_done( ), import.chamber_count( ), done, sizeof( done ) );
-
-			state.m_note = "On their way";
-			if( import.chamber_count( ) > 0 )
-				state.m_note += display::middle_dot + std::string{ done } + " chambers";
-
+			state.m_note = import.progress_text( "On their way" );
 			return state;
 		}
 

@@ -96,6 +96,13 @@ namespace p2sr::boards {
 			return m_maps.size( );
 		}
 
+		// how much of it is done, 0 to 1: the scores, then each chamber, with the runs that are in of the current one.
+		float share( ) const noexcept;
+
+		// what is going on and how far it is: "Importing your times · 12 / 54 chambers", and only the first until the
+		// boards told the chambers.
+		std::string progress_text( const char* what ) const;
+
 		std::size_t pb_count( ) const noexcept {
 			return m_pbs.size( );
 		}

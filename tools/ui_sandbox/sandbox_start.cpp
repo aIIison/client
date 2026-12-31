@@ -453,7 +453,18 @@ namespace p2sr::sandbox {
 	}
 
 	void Sandbox::press_import_times( std::int32_t ) {
-		m_ui.toast( "Importing your times from the boards", toast_t::info );
+		// each press is nine chambers further, up to the last.
+		constexpr std::int32_t chambers{ 54 };
+		m_imported = m_imported < chambers ? m_imported + 9 : 0;
+
+		if( m_imported == chambers ) {
+			m_ui.progress( "", 0.0f );
+			m_ui.toast( "Imported from the boards: 54 PBs, 120 golds and 310 PB history entries", toast_t::success );
+			return;
+		}
+
+		const std::string text = "Importing your times · " + std::to_string( m_imported ) + " / 54 chambers";
+		m_ui.progress( text.c_str( ), static_cast< float >( m_imported ) / static_cast< float >( chambers ) );
 	}
 
 	void Sandbox::press_open_folder( std::int32_t ) {

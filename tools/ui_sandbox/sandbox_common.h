@@ -457,6 +457,7 @@ namespace p2sr::sandbox {
 		// --settings: the About rows, as the client's.
 		settings::AboutRows         m_about;
 		update_check::dev_install_t m_offer_step{ update_check::dev_install_t::idle };
+		std::int32_t                m_imported{ };  // the chambers "Import…" is at
 
 		// --pause: the pause menu over a challenge mode chamber.
 		SamplePause m_pause;

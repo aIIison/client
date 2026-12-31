@@ -202,6 +202,27 @@ namespace p2sr::boards {
 		stop_loader( );
 	}
 
+	float BoardImport::share( ) const noexcept {
+		if( m_maps.empty( ) )
+			return 0.0f;
+
+		// the current chamber's part.
+		const float runs    = static_cast< float >( m_changes.size( ) );
+		const float chamber = m_changes.empty( ) ? 0.0f : static_cast< float >( m_change_cursor ) / runs;
+
+		return ( 1.0f + static_cast< float >( m_map_cursor ) + chamber ) / static_cast< float >( 1 + m_maps.size( ) );
+	}
+
+	std::string BoardImport::progress_text( const char* what ) const {
+		if( m_maps.empty( ) )
+			return what;
+
+		char done[ 24 ]{ };
+		display::format_count( m_map_cursor, m_maps.size( ), done, sizeof( done ) );
+
+		return std::string{ what } + display::middle_dot + done + " chambers";
+	}
+
 	void BoardImport::stop_loader( ) {
 		if( m_loader.joinable( ) )
 			m_loader.join( );
@@ -348,21 +369,9 @@ namespace p2sr::boards {
 	}
 
 	bool Boards::import_again( ) {
-		// one runs already: say how far it got.
-		if( m_import.running( ) ) {
-			char text[ 96 ];
-
-			if( m_import.chamber_count( ) > 0 ) {
-				char done[ 24 ];
-				display::format_count( m_import.chambers_done( ), m_import.chamber_count( ), done, sizeof( done ) );
-				std::snprintf( text, sizeof( text ), "Importing your times from the boards: %s chambers", done );
-			}
-			else
-				copy_text( text, "Importing your times from the boards" );
-
-			toast( text, toast_t::info );
+		// one runs already, and shows how far it is.
+		if( m_import.running( ) )
 			return true;
-		}
 
 		forget_tries( );
 
@@ -391,7 +400,7 @@ namespace p2sr::boards {
 		                                                                    : BoardImport::request_interval_ms;
 		cancel_import( );
 		m_import.start( m_profile, m_sources.m_user_data, interval_ms );
-		toast( "Importing your times from the boards", toast_t::info );
+		tell_import( );
 		++m_revision;
 
 		return true;
@@ -402,6 +411,21 @@ namespace p2sr::boards {
 			++m_revision;
 
 		m_import.cancel( m_sources.m_leaderboard );
+		tell_import( );
+	}
+
+	void Boards::tell_import( ) {
+		const float share = m_import.running( ) ? m_import.share( ) : import_over;
+		if( share == m_import_share )
+			return;
+
+		m_import_share = share;
+		if( !m_sources.m_progress )
+			return;
+
+		const bool        over = share == import_over;
+		const std::string text = over ? "" : m_import.progress_text( "Importing your times" );
+		m_sources.m_progress( m_sources.m_toast_context, text.c_str( ), over ? 0.0f : share );
 	}
 
 	// the import's next request, once its interval passed; its end.
@@ -414,7 +438,9 @@ namespace p2sr::boards {
 		                                .count( );
 
 		const import_state_t state = m_import.step( source, *m_sources.m_store, now_ms );
-		if( state != import_state_t::running )
+		if( state == import_state_t::running )
+			tell_import( );
+		else
 			finish_import( state );
 	}
 
@@ -422,6 +448,7 @@ namespace p2sr::boards {
 	// again. failed: nothing was written, and the next start tries again.
 	void Boards::finish_import( import_state_t state ) {
 		++m_revision;
+		tell_import( );
 
 		if( state == import_state_t::failed ) {
 			toast( "Your times couldn't be imported: the boards can't be reached. The next start tries again",

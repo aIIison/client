@@ -97,8 +97,9 @@ namespace p2sr::tests {
 			return response;
 		}
 
-		// every toast the import shows, kept for the test to read.
+		// every toast the import shows and how far it said it is, kept for the test to read.
 		void keep_toast( void* context, const char* text, toast_t kind );
+		void keep_progress( void* context, const char* text, float share );
 
 		struct import_rig_t {
 			TempFolder                                       m_folder{ "board_import" };
@@ -108,6 +109,7 @@ namespace p2sr::tests {
 			Leaderboard                                      m_leaderboard;
 			boards::Boards                                   m_boards;
 			std::vector< std::pair< std::string, toast_t > > m_toasts;
+			std::vector< std::pair< std::string, float > >   m_progress;
 
 			~import_rig_t( ) {
 				m_boards.remove( );
@@ -140,6 +142,7 @@ namespace p2sr::tests {
 				sources.m_store       = &m_store;
 				sources.m_user_data   = m_folder.path( );
 				sources.m_toast       = keep_toast;
+				sources.m_progress    = keep_progress;
 
 				sources.m_toast_context      = this;
 				sources.m_import_interval_ms = 1;
@@ -178,6 +181,22 @@ namespace p2sr::tests {
 
 		void keep_toast( void* context, const char* text, toast_t kind ) {
 			static_cast< import_rig_t* >( context )->m_toasts.emplace_back( text, kind );
+		}
+
+		void keep_progress( void* context, const char* text, float share ) {
+			static_cast< import_rig_t* >( context )->m_progress.emplace_back( text, share );
+		}
+
+		// it only ever goes on, chamber by chamber, says nothing twice, and ends with an empty text.
+		bool progress_goes_on( const import_rig_t& rig ) {
+			const auto& told  = rig.m_progress;
+			bool        grows = told.size( ) > 4;
+
+			for( std::size_t index = 1; grows && index + 1 < told.size( ); ++index )
+				grows = told[ index ].second > told[ index - 1 ].second && told[ index ].second <= 1.0f;
+
+			return grows && told[ 0 ].first == "Importing your times" && told[ 0 ].second == 0.0f &&
+			       told[ 1 ].first == "Importing your times · 0 / 3 chambers" && told.back( ).first.empty( );
 		}
 
 		// the changelog runs the boards count, as the import reads them.
@@ -301,26 +320,28 @@ namespace p2sr::tests {
 			std::size_t lines{ };
 			const bool  reads = import_only_reads( rig.m_network, lines );
 
-			// two toasts: the start and the summary of what came in, and the import is remembered.
+			// one toast, the summary of what came in, and the import is remembered.
 			char summary[ 128 ]{ };
 			boards::format_import_summary( 3, 5, static_cast< std::size_t >( history_rows ), summary,
 			                               sizeof( summary ) );
-			const bool toasts = rig.m_toasts.size( ) == 2 &&
-			                    rig.m_toasts[ 0 ].first == "Importing your times from the boards" &&
-			                    rig.m_toasts[ 1 ].first == summary && rig.m_toasts[ 1 ].second == toast_t::success;
-			const bool marked = text_is( rig.m_config.text( rig.m_config.find( boards::Boards::imported_setting ) ),
-			                             import_profile );
+			const bool toasts = rig.m_toasts.size( ) == 1 && rig.m_toasts[ 0 ].first == summary &&
+			                    rig.m_toasts[ 0 ].second == toast_t::success;
+			const bool progress = progress_goes_on( rig );
+			const bool marked   = text_is( rig.m_config.text( rig.m_config.find( boards::Boards::imported_setting ) ),
+			                               import_profile );
 
 			const bool repeats = import_repeats_without_doubles( rig, history_rows );
 
-			if( !( quiet && pbs && histories && gold && sources && reads && toasts && marked && repeats ) )
+			const bool passed = quiet && pbs && histories && gold && sources && reads && toasts && progress && marked && repeats;
+			if( !passed ) {
 				std::printf(
-				    "    import: quiet %d pbs %d histories %d gold %d sources %d reads %d (%u) toasts %d marked %d "
-				    "repeats %d\n",
-				    quiet, pbs, histories, gold, sources, reads, static_cast< unsigned >( lines ), toasts, marked,
-				    repeats );
+				    "    import: quiet %d pbs %d histories %d gold %d sources %d reads %d (%u) toasts %d progress %d "
+				    "marked %d repeats %d\n",
+				    quiet, pbs, histories, gold, sources, reads, static_cast< unsigned >( lines ), toasts, progress,
+				    marked, repeats );
+			}
 
-			return quiet && pbs && histories && gold && sources && reads && toasts && marked && repeats;
+			return passed;
 		}
 
 		// a local run that beats an imported time wins: the timer's PB is
@@ -415,8 +436,8 @@ namespace p2sr::tests {
 			const bool        midway   = rig.m_boards.import_again( ) && rig.wait_import( ) &&
 			                    rig.m_boards.board_import( ).state( ) == boards::import_state_t::failed &&
 			                    rig.m_network.m_urls.find( "chamber=52740" ) != std::string::npos && untouched( ) &&
-			                    unmarked( ) && rig.m_toasts.size( ) == toasts + 2 &&
-			                    rig.m_toasts.back( ).second == toast_t::warning;
+			                    unmarked( ) && rig.m_toasts.size( ) == toasts + 1 &&
+			                    rig.m_toasts.back( ).second == toast_t::warning && rig.m_progress.back( ).first.empty( );
 
 			// switched off while it runs: cancelled, nothing written.
 			rig.m_network.m_coop_fails = false;
@@ -424,7 +445,8 @@ namespace p2sr::tests {
 			rig.m_boards.switch_to( false );
 			const bool cancelled = started && !rig.m_boards.board_import( ).running( ) &&
 			                       rig.m_boards.board_import( ).state( ) != boards::import_state_t::done &&
-			                       untouched( ) && !rig.m_boards.import_again( ) && unmarked( );
+			                       rig.m_progress.back( ).first.empty( ) && untouched( ) &&
+			                       !rig.m_boards.import_again( ) && unmarked( );
 
 			if( !( offline && midway && cancelled ) )
 				std::printf( "    import failed: offline %d midway %d cancelled %d\n", offline, midway, cancelled );
