@@ -212,7 +212,12 @@ namespace p2sr {
 		void set_ui_state( );
 		void set_viewport( std::int32_t width, std::int32_t height );
 		void set_filter( D3DTEXTUREFILTERTYPE filter );
-		void set_smoothing( IDirect3DTexture9* texture );
+
+		// sets a pixel shader, unless it is the one set already.
+		void set_shader( IDirect3DPixelShader9* shader );
+
+		// what RmlUi's geometry is drawn with, by its texture and whether it stands tilted.
+		IDirect3DPixelShader9* shader_for( Rml::TextureHandle texture ) const noexcept;
 
 		// RmlUi's scissor region again, after a draw with one of its own.
 		void restore_scissor( );
@@ -291,6 +296,7 @@ namespace p2sr {
 		ComPtr< IDirect3DVertexShader9 > m_vertex_shader;
 		ComPtr< IDirect3DPixelShader9 >  m_textured_shader;
 		ComPtr< IDirect3DPixelShader9 >  m_smooth_shader;
+		ComPtr< IDirect3DPixelShader9 >  m_tilted_shader;
 		ComPtr< IDirect3DPixelShader9 >  m_colour_shader;
 		ComPtr< IDirect3DPixelShader9 >  m_hidden_shader;
 
@@ -306,7 +312,7 @@ namespace p2sr {
 		bool                        m_scissor_enabled{ };
 		RECT                        m_clip_area{ };  // the clip mask, and the matrix it was drawn with
 		D3DMATRIX                   m_clip_transform{ };
-		bool                        m_textured{ true };  // the textured pixel shader is set
+		IDirect3DPixelShader9*      m_shader{ };  // the pixel shader that is set
 
 		// layer k (1-based) draws to m_layers[ k - 1 ]; m_stack holds the
 		// pushed layers' handles, which repeat one below when a layer

@@ -308,6 +308,7 @@ namespace p2sr {
 		m_vertex_shader.reset( );
 		m_textured_shader.reset( );
 		m_smooth_shader.reset( );
+		m_tilted_shader.reset( );
 		m_colour_shader.reset( );
 		m_hidden_shader.reset( );
 		release_still( );
@@ -324,6 +325,7 @@ namespace p2sr {
 		if( SUCCEEDED( m_device->CreateVertexShader( tokens( ui_vertex_shader ), m_vertex_shader.put( ) ) ) &&
 		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_textured_shader ), m_textured_shader.put( ) ) ) &&
 		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_smooth_shader ), m_smooth_shader.put( ) ) ) &&
+		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_tilted_shader ), m_tilted_shader.put( ) ) ) &&
 		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_colour_shader ), m_colour_shader.put( ) ) ) &&
 		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_hidden_shader ), m_hidden_shader.put( ) ) ) )
 			return true;
@@ -332,6 +334,7 @@ namespace p2sr {
 		m_vertex_shader.reset( );
 		m_textured_shader.reset( );
 		m_smooth_shader.reset( );
+		m_tilted_shader.reset( );
 		m_colour_shader.reset( );
 		m_hidden_shader.reset( );
 
@@ -407,7 +410,11 @@ namespace p2sr {
 
 		// our shaders and vertices.
 		device->SetVertexShader( m_vertex_shader.get( ) );
-		device->SetPixelShader( m_textured_shader.get( ) );
+
+		// the game's own shader is set until now.
+		m_shader = nullptr;
+		set_shader( m_textured_shader.get( ) );
+
 		device->SetFVF( vertex_format );
 
 		// every pixel is drawn, whatever the game left on.
@@ -442,7 +449,6 @@ namespace p2sr {
 		device->SetSamplerState( 0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP );
 		device->SetSamplerState( 0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP );
 		device->SetSamplerState( 0, D3DSAMP_SRGBTEXTURE, FALSE );
-		m_textured = true;
 	}
 
 	void D3d9RenderInterface::set_filter( D3DTEXTUREFILTERTYPE filter ) {
@@ -450,13 +456,26 @@ namespace p2sr {
 		m_device->SetSamplerState( 0, D3DSAMP_MAGFILTER, filter );
 	}
 
-	void D3d9RenderInterface::set_smoothing( IDirect3DTexture9* texture ) {
-		D3DSURFACE_DESC picture{ };
-		texture->GetLevelDesc( 0, &picture );
+	void D3d9RenderInterface::set_shader( IDirect3DPixelShader9* shader ) {
+		if( shader == m_shader )
+			return;
 
-		const float size[ 4 ]{ static_cast< float >( picture.Width ), static_cast< float >( picture.Height ) };
-		m_device->SetPixelShaderConstantF( 0, size, 1 );
-		m_device->SetPixelShader( m_smooth_shader.get( ) );
+		m_device->SetPixelShader( shader );
+		m_shader = shader;
+	}
+
+	IDirect3DPixelShader9* D3d9RenderInterface::shader_for( Rml::TextureHandle texture ) const noexcept {
+		// without a texture the vertex colour is used as is.
+		if( texture == 0 )
+			return m_colour_shader.get( );
+
+		if( ( texture & smooth_bit ) != 0 )
+			return m_smooth_shader.get( );
+
+		// text and icons stay sharp in a tilt.
+		const bool nearest = ( texture & nearest_bit ) != 0;
+
+		return m_transform_set && !nearest ? m_tilted_shader.get( ) : m_textured_shader.get( );
 	}
 
 	void D3d9RenderInterface::end_frame( ) {
@@ -509,8 +528,7 @@ namespace p2sr {
 		m_device->SetVertexShaderConstantF( 0, &m_projection._11, 4 );
 		m_device->SetVertexShaderConstantF( 4, offset, 1 );
 		m_device->SetTexture( 0, texture );
-		m_device->SetPixelShader( texture ? m_textured_shader.get( ) : m_colour_shader.get( ) );
-		m_textured = texture != nullptr;
+		set_shader( texture ? m_textured_shader.get( ) : m_colour_shader.get( ) );
 		m_device->DrawPrimitiveUP( D3DPT_TRIANGLESTRIP, 2, quad, sizeof( ui_vertex_t ) );
 
 		// RmlUi's transform again.
@@ -580,33 +598,29 @@ namespace p2sr {
 
 		m_device->SetTexture( 0, texture_of( texture ) );
 
-		// without a texture the vertex colour is used as is.
-		const bool textured = texture != 0;
-		if( textured != m_textured ) {
-			m_device->SetPixelShader( textured ? m_textured_shader.get( ) : m_colour_shader.get( ) );
-			m_textured = textured;
+		set_shader( shader_for( texture ) );
+
+		// these two count in the texture's pixels.
+		if( m_shader == m_smooth_shader.get( ) || m_shader == m_tilted_shader.get( ) ) {
+			D3DSURFACE_DESC picture{ };
+			texture_of( texture )->GetLevelDesc( 0, &picture );
+
+			const float size[ 4 ]{ static_cast< float >( picture.Width ), static_cast< float >( picture.Height ) };
+			m_device->SetPixelShaderConstantF( 0, size, 1 );
 		}
 
 		m_device->SetStreamSource( 0, geometry->m_vertices.get( ), 0, sizeof( ui_vertex_t ) );
 		m_device->SetIndices( geometry->m_indices.get( ) );
 
-		// a picture drawn nearest pixel or smoothed, then filtered again for the rest.
+		// a picture drawn nearest pixel, then filtered again for the rest.
 		const bool nearest = ( texture & nearest_bit ) != 0;
-		const bool smooth  = ( texture & smooth_bit ) != 0;
-
 		if( nearest )
 			set_filter( D3DTEXF_POINT );
-
-		if( smooth )
-			set_smoothing( texture_of( texture ) );
 
 		m_device->DrawIndexedPrimitive( D3DPT_TRIANGLELIST, 0, 0, geometry->m_vertex_count, 0, geometry->m_triangles );
 
 		if( nearest )
 			set_filter( D3DTEXF_LINEAR );
-
-		if( smooth )
-			m_device->SetPixelShader( m_textured_shader.get( ) );
 
 		// a layer remembers where it was drawn on; under a transform the
 		// extent isn't known here, so it counts as everywhere.
