@@ -54,7 +54,7 @@ namespace p2sr::coop {
 		// has itself.
 		char answer[ 32 ];
 		format_id( m_sources.m_session, request, answer, sizeof( answer ) );
-		m_sources.m_set_setting( m_sources.m_context, reset_setting, answer );
+		set_setting( reset_setting, answer );
 
 		// the line that asks.
 		sync_line_t line{ };
@@ -114,7 +114,7 @@ namespace p2sr::coop {
 		if( role == coop_role_t::none || !linked( role ) )
 			return false;
 
-		return m_sources.m_set_setting( m_sources.m_context, swap_setting, value );
+		return set_setting( swap_setting, value );
 	}
 
 	const char* Link::partner_swap( ) const {
@@ -212,6 +212,8 @@ namespace p2sr::coop {
 		asks_follow_role( );
 		count_asks( event.m_frame_time );
 
+		set_late_settings( );
+
 		// what the host said of a workshop map.
 		if( m_workshop )
 			m_workshop->frame( );
@@ -257,7 +259,7 @@ namespace p2sr::coop {
 		std::snprintf( id, sizeof( id ), "%u.%u", static_cast< unsigned >( m_sources.m_session ),
 		               static_cast< unsigned >( m_restart_request + 1 ) );
 
-		if( !m_sources.m_set_setting( m_sources.m_context, restart_setting, id ) )
+		if( !set_setting( restart_setting, id ) )
 			return false;
 
 		// now wait for its answer.
@@ -286,7 +288,7 @@ namespace p2sr::coop {
 		// the engine only reads a guest's setting of a name the host has set itself, so set it first. what
 		// the guest has at the next read is an older connection's request.
 		if( !m_restart_ready ) {
-			m_restart_ready = m_sources.m_set_setting( m_sources.m_context, restart_setting, "0" );
+			m_restart_ready = set_setting( restart_setting, "0" );
 			m_restart_known = false;
 
 			return;
@@ -502,7 +504,7 @@ namespace p2sr::coop {
 		if( role == coop_role_t::none || !connected( role ) )
 			return false;
 
-		return m_sources.m_set_setting( m_sources.m_context, spawn_setting, value );
+		return set_setting( spawn_setting, value );
 	}
 
 	const char* Link::partner_spawn( ) const {

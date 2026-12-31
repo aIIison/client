@@ -73,6 +73,7 @@ namespace p2sr::tests {
 		std::size_t                m_resets{ };                  // the link's reset listener calls
 		bool                       m_cleared{ true };            // this player's progress reads as cleared then
 		std::size_t                m_settings{ };
+		bool                       m_in_line{ };     // a host's line runs
 		bool                       m_share_mode{ };  // the link shares the mode
 		run_mode_t                 m_mode{ run_mode_t::run };
 
@@ -98,6 +99,10 @@ namespace p2sr::tests {
 
 			if( player.m_partner != coop_partner_t::p2sr || !coop_line_safe( value ) )
 				return false;
+
+			// the engine drops a setting made inside a host's line, and doesn't say so.
+			if( player.m_in_line )
+				return true;
 
 			if( std::strcmp( name, coop::pb_setting ) == 0 )
 				player.m_setting = value;
@@ -300,10 +305,15 @@ namespace p2sr::tests {
 			const std::vector< std::string > words     = split_words( line );
 			std::vector< const char* >       arguments = as_arguments( words );
 
-			player_t& to = to_host ? m_host : m_guest;
-			return to_host
-			           ? to.m_link.receive_ask( static_cast< std::int32_t >( arguments.size( ) ), arguments.data( ) )
-			           : to.m_link.receive( static_cast< std::int32_t >( arguments.size( ) ), arguments.data( ) );
+			const auto count = static_cast< std::int32_t >( arguments.size( ) );
+			if( to_host )
+				return m_host.m_link.receive_ask( count, arguments.data( ) );
+
+			m_guest.m_in_line = true;
+			const bool taken  = m_guest.m_link.receive( count, arguments.data( ) );
+			m_guest.m_in_line = false;
+
+			return taken;
 		}
 
 		// every line not delivered yet, in order.

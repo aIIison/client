@@ -16,6 +16,8 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 // the coop link (docs/re/coop.md, "Timer and split sync"): when both coop players run the client,
 // the guest's timer follows the host's, for CM attempts and fullgame runs, and each side can
@@ -518,6 +520,7 @@ namespace p2sr::coop {
 		bool guest_take_swap( std::int32_t count, const char* const* arguments );
 		bool guest_take_workshop( std::int32_t count, const char* const* arguments );
 		void take_reset( const sync_line_t& line );
+		bool receive_line( std::int32_t count, const char* const* arguments );
 		bool guest_attempt_receive( const sync_line_t& line );
 		void guest_take_start( const sync_line_t& line );
 		void guest_take_split( const sync_line_t& line );
@@ -584,6 +587,8 @@ namespace p2sr::coop {
 
 		// shares this player's PB once per change; the host reads the guest's.
 		void publish_pb( );
+		bool set_setting( const char* name, const char* value );
+		void set_late_settings( );
 		void read_partner_pb( );
 		void clear_partner_pb( );
 
@@ -591,6 +596,10 @@ namespace p2sr::coop {
 		void format_id( std::uint32_t session, std::uint32_t request, char* buffer, std::size_t size ) const;
 
 		link_sources_t m_sources{ };
+
+		// the guest: a host's line runs now, and the settings made in one, for the next frame.
+		bool                                                 m_in_line{ };
+		std::vector< std::pair< const char*, std::string > > m_late_settings;
 
 		// who is told what the other player asked for.
 		reset_fn_t       m_reset_listener{ };
