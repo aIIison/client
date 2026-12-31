@@ -143,7 +143,7 @@ namespace p2sr::menu {
 		const link_state_t         account = submit.state( );
 		const bool                 wanted  = config( ).toggle( config( ).find( board_submit::submit_setting ) );
 		const std::string          when    = submit.open( ) ? "Your runs go there by themselves."
-		                                                    : "Runs go there once the boards approve the client.";
+		                                                    : "Runs go there from a later version on.";
 
 		checklist_state_t state{ submit.installed( ) };
 

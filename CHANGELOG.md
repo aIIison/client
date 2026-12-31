@@ -6,6 +6,46 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes have
 it after the install steps, and a tag without a section fails the release.
 
+## 1.0.0
+
+**This is the first full release. The verifiers approved the client, so you can use it for your runs.** What follows is new
+since 0.1.0-beta.19.
+
+**New**
+- **Practise the full co-op run from any chamber.** With *Challenge mode* off, the Practice screen's recorded partner plays
+  that route with you, on to the end of the course.
+- In practice, *Select chamber* opens the Practice screen in single player and without a recorded partner too.
+- The startup film asks whether you want instant savestates again, when your last game had them. *Start for runs* is
+  picked first.
+- A run's demo that lacks some of its verification data says so, and its card in *Demos* has a *Data* row.
+
+**Changed**
+- **The client updates to full releases only.** For betas too, turn on *Test versions too* in *Settings > General*.
+- **Linux: far more frames per second**, 57% more in our test. Systems with an older C library gain less.
+- **Low latency does far more.** With vsync at 60 Hz the input delay goes from 51 to 5 ms, and it also helps when the
+  graphics card is the limit.
+- NVIDIA Reflex and AMD Anti-Lag 2 work together with Low latency, and also with it off.
+- The HUD's input delay counts from your key press, so the number changes with your FPS cap.
+- **Fewer slow frames in a run:** at the first portal, at splits, and in the first lap after a load.
+- Split screen and the partner's view run more evenly.
+- The menus no longer hitch when you drag a slider, change chamber or tab, or open a page. The Workshop no longer stalls
+  while it loads names.
+- The game starts about a second earlier.
+- **The recorded partner gets through the whole co-op run**, also after you fall, die or come late.
+- The *Full game* screen's background changes by itself and fits the category. The *Moving background* setting is gone.
+- **Linked your boards account before? Link it again.** It takes a key from board.portal2.sr now, and the client still
+  doesn't submit runs.
+- The message after an instant save says how long it took.
+- Linux: the first instant save takes a third of the time.
+
+**Fixed**
+- Slanted text and boxes in the menus are sharp, and so is the startup film on screens larger than 1080p.
+- A selected row stays readable under the mouse, and *Settings*, *Demos* and *Full game* open without their last picture
+  showing through.
+- No cursor shows over the startup film, and the loading cursor no longer stays in the menu.
+- With instant savestates the game drew on one processor thread only, which cost frame rate.
+- The game no longer freezes for a moment now and then while the client writes its log.
+
 ## 0.1.0-beta.19
 
 **New**

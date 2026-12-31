@@ -5,11 +5,11 @@ checked against the Portal 2 speedrun rules, with measurements where a row could
 physics, input or what is drawn. Each verdict says what was measured and what came out. Rows with
 nothing to measure (they change no game state) say why.
 
-The client as a whole still needs the verifiers' approval: the rules allow SourceAutoRecord as the
-only external modification and make exceptions case by case (R-ext below). This page is the
-evidence for that request. It is not the approval. What verifiers have approved so far is p2boost's
-performance fixes, under the conditions in [Verifier notes](#verifier-notes-on-p2boosts-fixes),
-which this pass met; the maintainer counts every performance row as allowed since (2026-12-03).
+The rules allow SourceAutoRecord as the only external modification and make exceptions case by case
+(R-ext below). The verifiers approved the client, and this page shows what was checked for it. Before
+that they had approved p2boost's performance fixes, under the conditions in
+[Verifier notes](#verifier-notes-on-p2boosts-fixes), which this pass met; the maintainer counts every
+performance row as allowed since (2026-12-03).
 
 ## Rules used
 

@@ -1,7 +1,8 @@
 #!/bin/sh
 # Checks scripts/get.sh (#1986) on made-up releases in a temp folder, with a
-# home folder of its own: it installs the newest one that has a Linux package,
-# and one whose checksum is wrong or missing leaves nothing behind.
+# home folder of its own: it installs the newest full release that has a Linux
+# package, a test version only while there is none, and one whose checksum is
+# wrong or missing leaves nothing behind.
 set -eu
 
 scripts="$(cd "$(dirname "$0")" && pwd)"
@@ -61,16 +62,26 @@ refuses "arrived damaged"
 echo "" >"$root/0.2.0/SHA256SUMS.txt"
 refuses "no checksum"
 
-# an older version first, then the newest over it.
-list_releases 0.1.0
-run_get || fail "0.1.0 wasn't installed: $(cat "$root/output.txt")"
+# get.sh has to install the version given.
+installs() {
+	run_get || fail "$1 wasn't installed: $(cat "$root/output.txt")"
+	[ "$(cat "$client/version.txt")" = "$1" ] || fail "$(cat "$client/version.txt") is installed instead of $1"
+}
+
+# only test versions: the newest of them.
+make_release 0.1.0-beta.1
+make_release 0.1.0-beta.2
+list_releases 0.1.0-beta.2 0.1.0-beta.1
+installs 0.1.0-beta.2
+
+# the newest full release over it, though a newer test version is out.
 make_release 0.2.0
-list_releases 0.2.0 0.1.0
-run_get || fail "0.2.0 wasn't installed: $(cat "$root/output.txt")"
-[ "$(cat "$client/version.txt")" = 0.2.0 ] || fail "$(cat "$client/version.txt") is installed instead of 0.2.0"
+make_release 0.3.0-beta.1
+list_releases 0.3.0-beta.1 0.2.0 0.1.0 0.1.0-beta.2
+installs 0.2.0
 [ -f "$HOME/.local/share/applications/p2sr-client.desktop" ] || fail "the applications menu has no entry"
 
-echo "get.sh installs the newest package and refuses a damaged one: ok"
+echo "get.sh installs the newest full release and refuses a damaged one: ok"
 
 # a shortcut into a game folder must not get past the check, even when the target is new.
 mkdir -p "$root/game/sub"

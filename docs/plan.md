@@ -80,8 +80,8 @@ the same power with a much easier workflow.
   Split times from triggers are personal and are not used for board submissions.
 
 ### Non-goals (for now)
-- Submitting runs to the leaderboard, or any timing that claims to replace SAR for verified runs. That waits for the
-  verifiers' approval: it is built and held back until then ([board_submit.md](board_submit.md)).
+- Submitting runs to the leaderboard. It is built and held back until the maintainer switches it on
+  ([board_submit.md](board_submit.md)).
 - Other Source games, a launcher window, the native D3D9 / OpenGL renderers.
 - Portal 2 mods with their own client, such as Portal Stories: Mel. The client targets Portal 2
   only for now; game profiles stay a struct so a mod profile can be added later.
@@ -379,7 +379,7 @@ Endpoints the client reads (checked 2026-11-27):
 | A player | `GET /profile/{profile_number}` (points, places and ranks, for the main menu's player card), `GET /profile/points_peak/{profile_number}` (the most points ever, which keep the Legends role), `GET /profile/scores/{profile_number}` | not used |
 | A player's runs on a map (PB history, #166) | `GET /changelog?profile_number={id}&chamber={steam_map_id}&limit=64` | not used |
 | A run's demo | `GET /demos/{demo_id}/file` (`.dem`, attachment) | `GET /getDemo?id={changelog_id}` (redirects to the file) |
-| Auto-submit (held back until approved) | `POST /api-v2/{validate-user, current-pb, top-scores, auto-submit}` with the player's submit key (SAR-compatible) | same |
+| Auto-submit (held back) | `POST /api-v2/{validate-user, current-pb, top-scores, auto-submit}` with the player's submit key (SAR-compatible) | same |
 
 ### What the client does
 - **Boards in the CM browser.** The detail panel shows the live top of the board, the places
@@ -391,8 +391,8 @@ Endpoints the client reads (checked 2026-11-27):
 - **Race a board run (Wave 3+).** The PB ghost (3.4) also accepts a board demo, so you can race
   the WR's ghost.
 - **Link the account, and submit (gated).** The player links their account in Settings with the boards' submit key.
-  Auto-submit through the SAR-compatible `/api-v2` is built, and stays off for everyone until the verifiers approve the
-  client for submissions ([board_submit.md](board_submit.md)).
+  Auto-submit through the SAR-compatible `/api-v2` is built, and stays off for everyone until the maintainer switches it
+  on ([board_submit.md](board_submit.md)).
 
 ### Rules
 - **Never on the game thread.** Requests and downloads run on the network worker; results are
@@ -509,8 +509,8 @@ landed, `util/memory/` and `engine/` build on both OSes.
 | 3.11 | **Boards + watch runs**: board panel in the CM browser (top, around you, rank, WR gap), Watch button (download, `playdemo`, playback controls, return to browser), Watch video link | 2.10, 3.1, 2.3 |
 
 ### Wave 4: Polish and release
-HUD drag-and-drop editor · race a board run as a ghost · auto-submit (built; on only after
-verifier approval) · optional DXVK upgrade · installer/package for both OSes ·
+HUD drag-and-drop editor · race a board run as a ghost · auto-submit (built, held
+back) · optional DXVK upgrade · installer/package for both OSes ·
 update check · docs.
 
 ### Issue status

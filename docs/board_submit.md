@@ -1,8 +1,8 @@
 # Submitting runs to the boards
 
 The client can link the player's account on the Portal 2 boards, and submit a finished challenge mode run with its demo
-under it, the way SourceAutoRecord's auto-submit does. **Linking works. Submitting is held back** until the boards'
-verifiers approve the client: `submitting_approved` in `src/features/board_submit/submit_rules.h` is `false`, and while
+under it, the way SourceAutoRecord's auto-submit does. **Linking works. Submitting is held back** until the maintainer
+says that it may start: `submitting_approved` in `src/features/board_submit/submit_rules.h` is `false`, and while
 it is, nothing goes to `auto-submit`, no run is put into the queue and the queue's file isn't even read, whatever a
 settings file says. Only a scripted test with a fake board on this computer gets past it. The hold is in two places that
 don't depend on each other: the queue never opens, and `BoardSubmit::post` lets nothing about a run out to a real board,

@@ -15,7 +15,7 @@ namespace p2sr::board_submit {
 	bool runs_may_go_to( const std::string& base ) noexcept;
 
 	// what the row in Settings says until then.
-	inline constexpr const char* approval_note{ "Waits for the boards' verifiers to approve the client" };
+	inline constexpr const char* approval_note{ "This version of the client doesn't submit runs yet" };
 
 	// what decides whether a finished attempt goes to the boards.
 	struct run_check_t {

@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · The first full release is 1.0.0, planned for New Year's Day
+**Decision:** the next release isn't another beta but the first full one, 1.0.0. It is planned for 2027-01-01, once the
+client is verified for runs, and goes out when the maintainer says so.
+**Means:** the README and the docs no longer call the client a beta or unapproved. *Test versions too* is off by default,
+so players move from the betas to full releases, and the Linux one-step install takes the newest full release.
+Submitting runs to the boards stays held back until the maintainer allows that separately.
+[releasing.md](releasing.md), [verification.md](verification.md), [board_submit.md](board_submit.md).
+
 ### 2026-12-31 · maintainer · The Full game screen's pictures change by themselves and fit the category
 **Decision:** the picture behind the Full game screen fades to the next one on its own, not when another category is
 selected. Single player categories show only single player pictures, coop ones only coop pictures.
@@ -3766,7 +3774,7 @@ replaced decision appears only in its current form.
 
 ### Release, install and update
 - Releases are drafts from `v*` tags; the release key is the `P2SR_DEMO_SIGNING_KEY` secret. [12-01](decisions-archive.md#2026-12-01--maintainer--release-packages-come-from-a-version-tag-as-a-draft) (also 12-10)
-- The client updates itself from signed releases, pre-releases included for now; the check sends nothing about the player. [12-11](decisions-archive.md#2026-12-11--maintainer--the-client-updates-itself-pre-releases-included-until-the-first-full-release) (also 12-02)
+- The client updates itself from signed releases, pre-releases only for a player who turns them on; the check sends nothing about the player. [12-11](decisions-archive.md#2026-12-11--maintainer--the-client-updates-itself-pre-releases-included-until-the-first-full-release) (also 12-02)
 - Own shortcuts start the client; Steam's entry is untouched; players never add `-vulkan`. [12-02](decisions-archive.md#2026-12-02--maintainer--the-client-starts-from-its-own-shortcut-not-portal-2s-launch-option)
 - Dev builds report `0.0.0-dev.<count>+<hash>`; desktop icons on a dark tile, menu logo bare. [12-07](decisions-archive.md#2026-12-07--maintainer--dev-builds-say-which-commit-they-are) (also 12-02, 12-01)
 - The Vault and Container Ride saves ship, pinned by hash; no custom saves. [12-01](decisions-archive.md#2026-12-01--maintainer--the-approved-run-saves-ship-with-the-client)

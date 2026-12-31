@@ -628,17 +628,18 @@ namespace p2sr::tests {
 			return check.offers( ) != nullptr;
 		}
 
-		// pre-releases on (the default), then off: the offer follows, and a pending confirm doesn't carry over.
+		// pre-releases off (the default, also for the boot step), on, and off again: the offer follows, and a pending
+		// confirm doesn't carry over.
 		bool offer_follows_setting( UpdateCheck& check, Config& config ) {
+			const setting_id_t setting = config.find( prereleases_setting );
+			if( config.toggle( setting ) || choices_t{ }.m_prereleases || !config.set_toggle( setting, true ) )
+				return false;
+
 			if( !( offer( *check.offers( ), true )->m_version == "0.3.0-beta.1" && check.press_install( ) &&
 			       check.install_step( ) == dev_install_t::confirming ) )
 				return false;
 
-			if( !( config.set_toggle( config.find( prereleases_setting ), false ) &&
-			       check.install_step( ) == dev_install_t::idle ) )
-				return false;
-
-			return true;
+			return config.set_toggle( setting, false ) && check.install_step( ) == dev_install_t::idle;
 		}
 
 		// two presses: asked, then downloaded, checked and staged as chosen.
@@ -745,17 +746,17 @@ namespace p2sr::tests {
 			       result.m_latest == "0.2.0";
 		}
 
-		// the Updates rows as the boot step reads them: all on unless the file says otherwise.
+		// the Updates rows as the boot step reads them: updates on and pre-releases off, unless the file says otherwise.
 		bool test_boot_choices( ) {
 			const choices_t none = read_choices( "" );
-			const choices_t off  = read_choices( "version = 3\n\n[Updates]\nupdate_check = off\nupdate_prereleases = off\n"
-			                                      "update_install = off\n" );
+			const choices_t file = read_choices( "version = 3\n\n[Updates]\nupdate_check = off\nupdate_prereleases = on\n"
+			                                     "update_install = off\n" );
 			const choices_t test = read_choices( "version = 3\n\nupdate_install = on\n"
 			                                     "update_check.test_url = \"http://127.0.0.1:80/releases\"\n"
 			                                     "update_check.test_key = \"ab12\"\n" );
 
-			return none.m_check && none.m_prereleases && none.m_install && none.m_test_url.empty( ) && !off.m_check &&
-			       !off.m_prereleases && !off.m_install && test.m_check && test.m_install &&
+			return none.m_check && !none.m_prereleases && none.m_install && none.m_test_url.empty( ) && !file.m_check &&
+			       file.m_prereleases && !file.m_install && test.m_check && test.m_install &&
 			       test.m_test_url == "http://127.0.0.1:80/releases" && test.m_test_key == "ab12";
 		}
 

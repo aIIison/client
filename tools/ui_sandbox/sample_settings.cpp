@@ -281,7 +281,7 @@ namespace p2sr::sandbox {
 			    toggle( "update_check", "client", "Updates", "Check for updates", "Each time the client starts.",
 			            true ),
 			    toggle( "update_prereleases", "client", "Updates", "Test versions too",
-			            "Releases that come out before a full one.", true ),
+			            "Releases that come out before a full one.", false ),
 			    toggle( "update_install", "client", "Updates", "Install by itself",
 			            "As the game starts. A slow download goes on while you play.", true ),
 			};
