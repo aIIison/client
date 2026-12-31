@@ -135,8 +135,7 @@
 		</div>
 
 		<div class="row spread check-footer">
-			<span class="status swap" data-class-hidden="gate">The client is still awaiting verifier approval.</span>
-			<span class="status swap" data-class-hidden="!gate">The start waits here.</span>
+			<span class="status"><span class="swap" data-class-hidden="!gate">The start waits here.</span></span>
 			<div class="row" style="gap: 16dp;">
 				<div class="hints swap" data-class-hidden="clear">
 					<span class="hint"><span class="kbd">↑↓</span>Line</span>

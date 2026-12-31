@@ -32,14 +32,17 @@ since 0.1.0-beta.19.
   while it loads names.
 - The game starts about a second earlier.
 - **The recorded partner gets through the whole co-op run**, also after you fall, die or come late.
+- **The menus' backgrounds are sharp and have new colours.** The chambers' pictures have the new colours too.
 - The *Full game* screen's background changes by itself and fits the category. The *Moving background* setting is gone.
+- A workshop map with a large picture has a sharp background. One with only a small picture has a soft one.
 - **Linked your boards account before? Link it again.** It takes a key from board.portal2.sr now, and the client still
   doesn't submit runs.
 - The message after an instant save says how long it took.
 - Linux: the first instant save takes a third of the time.
 
 **Fixed**
-- Slanted text and boxes in the menus are sharp, and so is the startup film on screens larger than 1080p.
+- Slanted text and boxes in the menus are sharp.
+- The startup film is sharp on screens larger than 1080p.
 - A selected row stays readable under the mouse, and *Settings*, *Demos* and *Full game* open without their last picture
   showing through.
 - No cursor shows over the startup film, and the loading cursor no longer stays in the menu.
