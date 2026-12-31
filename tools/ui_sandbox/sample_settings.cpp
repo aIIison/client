@@ -253,8 +253,6 @@ namespace p2sr::sandbox {
 			    // the menu.
 			    number( "startup_film_volume", "Menu", "Startup film volume",
 			            "How loud the film at the start is, on top of the master volume.", setting_type_t::integer, 35.0, 0.0, 100.0 ),
-			    toggle( "menu_cycle_pictures", "client", "Menu", "Moving background", "Behind the main menu.",
-			            true ),
 
 			    // the core adds it before the Console feature adds its rows.
 			    console::details_setting_info( ),

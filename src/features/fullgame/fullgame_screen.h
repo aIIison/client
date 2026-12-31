@@ -10,6 +10,7 @@
 #include "fullgame_board.h"
 #include "fullgame_menu_view.h"
 #include "menus/chamber_backdrop.h"
+#include "menus/game_pictures.h"
 #include "menus/screen.h"
 #include "run/attempt_stats.h"
 #include "store.h"
@@ -115,6 +116,9 @@ namespace p2sr::fullgame {
 
 			// the fullgame timer: a run's demos played from the board show on it. null: they don't.
 			Timer* m_timer{ };
+
+			// the pictures the main menu goes through behind this screen, which asks for the category's game. null: any.
+			GamePictures* m_pictures{ };
 
 			// the Board tab's cache and downloads live in the user data folder; null or empty: no Board tab.
 			const char* m_user_data{ };
@@ -381,7 +385,7 @@ namespace p2sr::fullgame {
 		// bound values.
 		menu_view_t         m_view{ };
 		attempts::StatsView m_stats;     // read only while the runs page shows
-		ChamberBackdrop     m_backdrop;  // the picture of the selected category's chapter
+		ChamberBackdrop     m_backdrop;  // the main menu's picture
 
 		// the finished runs as bound, and the store's revision the card was built from.
 		run_rows_t    m_run_rows{ };

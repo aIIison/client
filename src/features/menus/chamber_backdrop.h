@@ -38,6 +38,9 @@ namespace p2sr {
 		// (ui_image_source). a map without one, or null, shows the game's. true when the model needs publishing.
 		bool show( const char* picture );
 
+		// the same without a crossfade, for a screen that is about to open and fades in as a whole.
+		bool place( const char* picture );
+
 		// the same for a list's selection, as soon as the picture's file is read (UiBackend::picture_ready). a change right
 		// after another waits until they settle, so scrolling loads only the picture it stops at. selecting what already
 		// shows or waits does nothing.
@@ -47,9 +50,8 @@ namespace p2sr {
 		// true: publish.
 		bool clear( );
 
-		// the main menu: the game's next picture. cycle moves on every slide_seconds and lets each picture drift; without
-		// it the first one stays still. true: publish.
-		bool start_slideshow( GamePictures& pictures, bool cycle );
+		// the main menu: the game's next picture, and another one every slide_seconds, each with a drift. true: publish.
+		bool start_slideshow( GamePictures& pictures );
 
 		// ends the slideshow and the drift (the screen closes). true: publish.
 		bool stop( );
@@ -69,7 +71,7 @@ namespace p2sr {
 		static bool held_by_any( const char* source ) noexcept;
 
 		bool cycling( ) const noexcept {
-			return m_cycling;
+			return m_pictures != nullptr;
 		}
 
 		// the layer in front and a layer's decorator, for the tests.
@@ -96,6 +98,9 @@ namespace p2sr {
 		// it already shows, unless force.
 		bool apply( const char* picture, bool force );
 
+		// has a layer show the picture.
+		void fill( layer_t& layer, const char* picture );
+
 		// the selected picture, once it is due and its file is read; false until then.
 		bool show_pending( );
 
@@ -121,6 +126,5 @@ namespace p2sr {
 		// the slideshow, while it runs.
 		GamePictures* m_pictures{ };
 		float         m_slide{ };
-		bool          m_cycling{ };
 	};
 }
