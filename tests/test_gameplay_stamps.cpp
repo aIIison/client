@@ -123,6 +123,13 @@ namespace p2sr::tests {
 				m_sink.open( );
 			}
 
+			// the file is there, and its first tick isn't yet. the engine would take a write all the same.
+			void open_early( ) {
+				m_sink.m_takes = false;
+				m_sink.m_tick  = -1;
+				m_sink.open( );
+			}
+
 			// the server's ticks, each with a frame after it.
 			void play( std::int32_t ticks = 1 ) {
 				for( std::int32_t tick = 0; tick < ticks; ++tick ) {
@@ -232,7 +239,7 @@ namespace p2sr::tests {
 				m_stamps.flush_hashes( );
 
 				GameplayWatch::listener_t listener{ };
-				listener.m_listens    = member_callback< &demos::DemoStamps::recording >;
+				listener.m_listens    = member_callback< &demos::DemoStamps::watching >;
 				listener.m_input      = member_callback< &demos::DemoStamps::entity_input >;
 				listener.m_portal     = member_callback< &demos::DemoStamps::portal_seen >;
 				listener.m_crouch_fly = member_callback< &demos::DemoStamps::crouch_fly_seen >;
@@ -445,6 +452,38 @@ namespace p2sr::tests {
 			return same( "after the load", values( level.close( ), stamp::message_entity_inputs ),
 			             { "at tick 3 of sp_a4_finale4, last (logic_relay) got Trigger without a parameter, set off by the "
 			               "level, no player" } );
+		}
+
+		// a recording's first file is open, and its first tick comes later: what happens until then is in it, once.
+		bool test_first_file_waits( ) {
+			RecordedLevel level;
+			Thing         portal{ "prop_portal", "" };
+			portal.portal( 0, false );
+			level.add( 10, portal );
+
+			// a recording that stops before the first tick keeps nothing for the next one.
+			level.open_early( );
+			level.input( "logic_relay", "stale", "Trigger", nullptr, nullptr );
+			level.m_sink.close( "", false );
+
+			level.open_early( );
+			level.input( "logic_relay", "early", "Trigger", nullptr, nullptr );
+			level.shoot( portal, { 1.0f, 2.0f, 3.0f } );
+			level.play( 3 );
+			const bool nothing = level.m_sink.m_writes == 0;
+
+			level.m_sink.m_takes = true;
+			level.play( 2 );
+			const stamp::report_t report = level.close( );
+
+			// the file's start also says which portals are there by then.
+			return nothing &&
+			       same( "inputs", values( report, stamp::message_entity_inputs ),
+			             { "at tick 0 of sp_a4_finale4, early (logic_relay) got Trigger without a parameter, set off by the "
+			               "level, no player" } ) &&
+			       same( "portals", values( report, stamp::message_portal ),
+			             { "at tick 1: blue portal of slot 0, placed by a shot at 1 2 3; pair 0, entity 10",
+			               "at tick 5: blue portal of slot 0, there already at 1 2 3; pair 0, entity 10" } );
 		}
 
 		// -- portals --
@@ -745,6 +784,7 @@ namespace p2sr::tests {
 		    { "gameplay input parameters", test_input_parameters },
 		    { "gameplay many inputs", test_many_inputs },
 		    { "gameplay inputs over a load", test_inputs_over_a_load },
+		    { "gameplay first file waits", test_first_file_waits },
 		    { "gameplay portal shots", test_portal_shots },
 		    { "gameplay portal moves", test_portal_moves },
 		    { "gameplay portal excursions", test_portal_excursions },

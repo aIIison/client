@@ -167,6 +167,7 @@ namespace p2sr::demos {
 		// back to the state from before install.
 		m_sources        = { };
 		m_installed      = false;
+		m_file_waits     = false;
 		m_recording      = false;
 		m_stamping       = false;
 		m_held           = { };
@@ -214,8 +215,11 @@ namespace p2sr::demos {
 	}
 
 	bool DemoStamps::put( const stamp::MessageWriter& message, stream_t stream ) {
-		// without a recording only a run's own messages wait for one.
-		if( !m_recording && stream != stream_t::run && stream != stream_t::timer )
+		// without a recording only a run's own messages wait for one, and once its file is open, the level's.
+		const bool of_run   = stream == stream_t::run || stream == stream_t::timer;
+		const bool of_level = stream == stream_t::entity_inputs || stream == stream_t::gameplay;
+
+		if( !m_recording && !of_run && !( of_level && m_file_waits ) )
 			return false;
 
 		if( !message.ok( ) ) {
@@ -257,16 +261,29 @@ namespace p2sr::demos {
 	// -- a demo file --
 
 	void DemoStamps::file_ready( ) {
+		m_file_waits = true;
+		m_ended      = false;
+
+		start_file( );
+	}
+
+	// what a file starts with, once it takes data: at once, or at a later frame's tick.
+	void DemoStamps::start_file( ) {
+		if( !m_file_waits || !m_sources.m_sink->ready( ) )
+			return;
+
+		// what came before the first tick waits with the rest.
+		write_inputs( );
+		m_file_waits = false;
+
 		// a recording that goes through a level change has a file per level.
 		const bool continued = m_recording;
-		write_inputs( );
 
 		if( !continued )
 			m_told_incomplete = false;
 
 		m_recording     = true;
 		m_stamping      = true;
-		m_ended         = false;
 		m_opening       = true;
 		m_badge_written = false;
 		m_record.clear( );
@@ -412,12 +429,13 @@ namespace p2sr::demos {
 	void DemoStamps::recording_ended( ) {
 		m_sources.m_sink->set_variable_listener( nullptr, nullptr );
 
-		// what waited for its next file is stale. what waits for a first one stays.
-		if( m_recording )
+		// what waited for its next file, or for this one's first tick, is stale. what waits for a first one stays.
+		if( watching( ) )
 			m_held = { };
 
 		m_inputs.clear( );
-		m_recording = false;
+		m_file_waits = false;
+		m_recording  = false;
 	}
 
 	// the signature is appended on the worker the demos move files on, before any move.
@@ -654,6 +672,8 @@ namespace p2sr::demos {
 		if( !state.m_map[ 0 ] && !state.m_loading )
 			restart_history( "the game left the menu" );
 
+		start_file( );
+
 		// what the demo didn't take the last time.
 		if( takes_data( ) )
 			settle( );
@@ -697,8 +717,10 @@ namespace p2sr::demos {
 		attempt_left( );
 
 		// a run's messages between two files wait for the next one.
-		if( !m_recording )
+		if( !m_recording ) {
 			m_held = { };
+			m_inputs.clear( );
+		}
 
 		restart_history( "the level before it ended" );
 	}

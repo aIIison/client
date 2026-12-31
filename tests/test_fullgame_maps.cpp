@@ -4,6 +4,7 @@
 #include "fullgame/fullgame.h"
 #include "fullgame_test_support.h"
 #include "game_maps.h"
+#include "report_test_support.h"
 #include "run/run_mode.h"
 #include "run_mode_test_support.h"
 #include "store.h"
@@ -491,6 +492,62 @@ namespace p2sr::tests {
 			}
 
 			return true;
+		}
+
+		// whether a demo has this of how the run began.
+		bool run_began( const fullgame_rig_t& rig, const char* began ) {
+			const std::string said = states_of( rig.m_timer )[ "autosplitter" ];
+			const std::string told = std::string{ " start=new_game began=" } + began + " ";
+
+			if( said.find( told ) != std::string::npos )
+				return true;
+
+			std::printf( "  %s, expected %s\n", said.c_str( ), began );
+
+			return false;
+		}
+
+		// a chapter's start rule is its first map's load, which a save's is too. the run says which it was, and keeps it
+		// whatever its later loads are.
+		bool test_fullgame_began( ) {
+			const char*    level{ "new_level" };
+			fullgame_rig_t rig;
+
+			fullgame::fullgame_sources_t sources{ &rig.m_events, nullptr, nullptr, &fixed_clock };
+			sources.m_level_began   = []( void* context ) { return *static_cast< const char** >( context ); };
+			sources.m_level_context = &level;
+
+			if( !rig.m_timer.install( sources ) || !rig.m_timer.set_category( "sp_ch3", false ) )
+				return false;
+
+			checks_t expect;
+			expect( run_began( rig, "none" ) );
+
+			// a fresh start, and a death that loads a save.
+			rig.load( "sp_a2_sphere_peek", 100 );
+			expect( run_began( rig, "new_level" ) );
+			rig.level_end( 200 );
+			level = "save";
+			rig.load( "sp_a2_sphere_peek", 150 );
+			expect( run_began( rig, "new_level" ) );
+
+			// a save that begins a run, and the map after it.
+			rig.m_timer.reset_run( );
+			expect( run_began( rig, "none" ) );
+			rig.load( "sp_a2_sphere_peek", 100 );
+			expect( run_began( rig, "save" ) );
+			rig.level_end( 200 );
+			level = "transition";
+			rig.load( "sp_a2_ricochet", 0 );
+			expect( run_began( rig, "save" ) );
+
+			// nobody can ask the level.
+			sources.m_level_began = nullptr;
+			expect( rig.m_timer.install( sources ) && rig.m_timer.set_category( "sp_ch3", false ) );
+			rig.load( "sp_a2_sphere_peek", 100 );
+			expect( run_began( rig, "unknown" ) );
+
+			return expect.m_passed;
 		}
 
 		// a full game run left open isn't ended by the moon shot in a challenge mode Finale 4.
@@ -1000,6 +1057,7 @@ namespace p2sr::tests {
 		    { "fullgame chapter end", test_fullgame_chapter_end },
 		    { "fullgame end after foreign", test_fullgame_end_after_foreign },
 		    { "fullgame new game", test_fullgame_new_game },
+		    { "fullgame began", test_fullgame_began },
 		    { "fullgame challenge finale", test_fullgame_challenge_finale },
 		    { "fullgame course end", test_fullgame_course_end },
 		    { "fullgame coop workshop", test_fullgame_coop_workshop },

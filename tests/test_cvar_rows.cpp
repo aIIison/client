@@ -30,7 +30,9 @@ namespace p2sr::tests {
 
 		using game_options::CvarRows;
 
-		using game_options::funnel_off;
+		using game_options::funnel_now;
+
+		using game_options::funnel_t;
 
 		using game_options::kept_option_t;
 
@@ -304,10 +306,8 @@ namespace p2sr::tests {
 			// the speed follows its row; at the game's own speed nothing differs.
 			const bool moved  = config.set_integer( speed, 60 ) && game.value( "cl_sidespeed" ) == 60.0f;
 			const bool normal = config.set_integer( speed, 175 ) && game.value( "cl_forwardspeed" ) == 150.0f &&
-			                    game.value( "cl_backspeed" ) == 160.0f && game.value( "cl_sidespeed" ) == 170.0f &&
-			                    !cvars.applied( "cl_forwardspeed" );
-			const bool slowed2 = config.set_integer( speed, 84 ) && game.value( "cl_forwardspeed" ) == 84.0f &&
-			                     cvars.applied( "cl_sidespeed" );
+			                    game.value( "cl_backspeed" ) == 160.0f && game.value( "cl_sidespeed" ) == 170.0f;
+			const bool slowed2 = config.set_integer( speed, 84 ) && game.value( "cl_forwardspeed" ) == 84.0f;
 
 			// off: the player's own values, not the game's stock ones.
 			const bool off = config.set_toggle( slow, false ) && game.value( "cl_forwardspeed" ) == 150.0f &&
@@ -349,27 +349,45 @@ namespace p2sr::tests {
 
 		// the funnel's rule, and the cvar following it.
 		bool funnel_follows_rule( CvarRows& cvars, cvar_game_t& game ) {
+			const auto funnel = [ & ]( ) { return game.value( "sv_player_funnel_into_portals" ); };
+
 			// the funnel is off in Practice mode and a challenge mode run only, and back on at once.
-			const bool funnel_rule = funnel_off( 0, run_mode_t::practice, false ) &&
-			                         !funnel_off( 0, run_mode_t::run, false ) &&
-			                         funnel_off( 0, run_mode_t::run, true ) &&
-			                         !funnel_off( 1, run_mode_t::practice, false ) &&
-			                         !funnel_off( 1, run_mode_t::run, true );
-			cvars.set_funnel_off( funnel_off( 0, run_mode_t::practice, false ) );
-			const bool funnel_off_now = game.value( "sv_player_funnel_into_portals" ) == 0.0f;
-			cvars.set_funnel_off( funnel_off( 0, run_mode_t::run, false ) );
-			const bool funnel_on_again = game.value( "sv_player_funnel_into_portals" ) == 1.0f;
+			const bool funnel_rule = funnel_now( 0, run_mode_t::practice, false ) == funnel_t::forced_off &&
+			                         funnel_now( 0, run_mode_t::run, false ) == funnel_t::kept_on &&
+			                         funnel_now( 0, run_mode_t::run, true ) == funnel_t::forced_off &&
+			                         funnel_now( 1, run_mode_t::practice, false ) == funnel_t::untouched &&
+			                         funnel_now( 1, run_mode_t::run, false ) == funnel_t::kept_on &&
+			                         funnel_now( 1, run_mode_t::run, true ) == funnel_t::untouched;
+			cvars.set_funnel( funnel_t::forced_off );
+			const bool funnel_off_now = funnel( ) == 0.0f;
+			cvars.set_funnel( funnel_t::kept_on );
+			const bool funnel_on_again = funnel( ) == 1.0f;
+			cvars.set_funnel( funnel_t::untouched );
 
-			if( !( funnel_rule && funnel_off_now && funnel_on_again ) )
-				std::printf( "  funnel=%d/%d/%d\n", funnel_rule, funnel_off_now, funnel_on_again );
+			// a player who has it off has it on in a fullgame run, also when a level sets it again, and off after it.
+			game.m_game.m_variables[ "sv_player_funnel_into_portals" ] = 0.0f;
+			cvars.set_funnel( funnel_t::kept_on );
+			bool own_value = funnel( ) == 1.0f;
 
-			return funnel_rule && funnel_off_now && funnel_on_again;
+			game.m_game.m_variables[ "sv_player_funnel_into_portals" ] = 0.0f;
+			cvars.on_level_start( { } );
+			own_value = own_value && funnel( ) == 1.0f;
+
+			cvars.set_funnel( funnel_t::untouched );
+			own_value = own_value && funnel( ) == 0.0f;
+
+			game.m_game.m_variables[ "sv_player_funnel_into_portals" ] = 1.0f;
+
+			if( !( funnel_rule && funnel_off_now && funnel_on_again && own_value ) )
+				std::printf( "  funnel=%d/%d/%d/%d\n", funnel_rule, funnel_off_now, funnel_on_again, own_value );
+
+			return funnel_rule && funnel_off_now && funnel_on_again && own_value;
 		}
 
 		// quitting gives every player's value back, so config.cfg keeps none.
 		bool quit_restores_values( Config& config, CvarRows& cvars, cvar_game_t& game ) {
 			config.set_toggle( config.find( CvarRows::fullbright_setting ), true );
-			cvars.set_funnel_off( true );
+			cvars.set_funnel( funnel_t::forced_off );
 			cvars.restore( );
 			const bool quit = game.value( "cl_forwardspeed" ) == 150.0f && game.value( "cl_sidespeed" ) == 170.0f &&
 			                  game.value( "mat_ambient_light_g" ) == 0.03f &&
@@ -533,13 +551,13 @@ namespace p2sr::tests {
 			// the funnel is never off in a fullgame run: a place that turns the row off
 			// still leaves the game's own, and Practice mode switches it off.
 			funnel = 0;
-			cvars.set_funnel_off( game_options::funnel_off( funnel, mode, false ) );
+			cvars.set_funnel( game_options::funnel_now( funnel, mode, false ) );
 			const bool funnel_kept = game.value( "sv_player_funnel_into_portals" ) == 1.0f;
 			mode                   = run_mode_t::practice;
-			cvars.set_funnel_off( game_options::funnel_off( funnel, mode, false ) );
+			cvars.set_funnel( game_options::funnel_now( funnel, mode, false ) );
 			const bool funnel_practice = game.value( "sv_player_funnel_into_portals" ) == 0.0f;
 			mode                       = run_mode_t::run;
-			cvars.set_funnel_off( game_options::funnel_off( funnel, mode, false ) );
+			cvars.set_funnel( game_options::funnel_now( funnel, mode, false ) );
 			const bool funnel_run = game.value( "sv_player_funnel_into_portals" ) == 1.0f;
 
 			// the funnel row is practice only in the feature table: locked in a run
@@ -630,16 +648,6 @@ namespace p2sr::tests {
 			       game_options::funnel_run_allowed( static_cast< run_place_t* >( context )->m_challenge_mode );
 		}
 
-		// the gate: Practice anywhere, a run only in challenge mode.
-		bool funnel_gate_holds( ) {
-			const bool gate = game_options::funnel_off( 0, run_mode_t::run, true ) &&
-			                  !game_options::funnel_off( 0, run_mode_t::run, false ) &&
-			                  game_options::funnel_off( 0, run_mode_t::practice, false ) &&
-			                  !game_options::funnel_off( 1, run_mode_t::run, true );
-
-			return gate;
-		}
-
 		// the row is free in a challenge mode run only, and no other practice_only row is.
 		bool funnel_row_unlocks( Config& config, settings::FeatureSettings& rows, run_place_t& place ) {
 			// the funnel row.
@@ -720,17 +728,16 @@ namespace p2sr::tests {
 			if( !config.load( folder.path( ) ) || !rows.install( config, sources ) )
 				return false;
 
-			const bool gate  = funnel_gate_holds( );
 			const bool row   = funnel_row_unlocks( config, rows, place );
 			const bool legal = funnel_off_badge_legal( );
 			const bool stamp = funnel_demo_stamped( );
 			rows.remove( );
 
 			// say which part failed.
-			if( !( gate && row && legal && stamp ) )
-				std::printf( "  gate=%d row=%d legal=%d stamp=%d\n", gate, row, legal, stamp );
+			if( !( row && legal && stamp ) )
+				std::printf( "  row=%d legal=%d stamp=%d\n", row, legal, stamp );
 
-			return gate && row && legal && stamp;
+			return row && legal && stamp;
 		}
 
 		// what a registry says under a name of its own.

@@ -922,6 +922,15 @@ namespace p2sr::tests {
 			const bool holds = told_binds( ready, report ) ==
 			                   "ready hold_second=fps_max:60:300 hold_off=feature_pb_ghost";
 
+			// how slow and how bright: between what, and only as long as a key has it.
+			k                  = "+p2sr_setting_second slow_walk_speed 84 30";
+			l                  = "p2sr_setting_switch fullbright_brightness 0.05 1; p2sr_setting_switch volume 0 1";
+			const bool amounts = told_binds( ready, report ) ==
+			                     "ready hold_second=slow_walk_speed:84:30 switch=fullbright_brightness:0.05:1";
+
+			k                  = "+jump";
+			const bool removed = told_binds( ready, report ) == "ready switch=fullbright_brightness:0.05:1";
+
 			// nothing private, no option that isn't gameplay, no other command.
 			k                = "say p2sr_toggle feature_pb_ghost";
 			l                = "p2sr_toggle my_own_words; p2sr_setting_switch volume 0 1; +p2sr_action 3";
@@ -931,7 +940,7 @@ namespace p2sr::tests {
 			report.forget( );
 			const bool again = told_binds( ready, report ) == "none";
 
-			return none && switches && holds && other && again;
+			return none && switches && holds && amounts && removed && other && again;
 		}
 
 		constexpr test_t tests[]{

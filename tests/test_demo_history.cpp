@@ -43,6 +43,13 @@ namespace p2sr::tests {
 				m_sink.open( );
 			}
 
+			// the file is there, and its first tick isn't yet. the engine would take a write all the same.
+			void open_early( ) {
+				m_sink.m_takes = false;
+				m_sink.m_tick  = -1;
+				m_sink.open( );
+			}
+
 			void frame( std::int32_t tick ) {
 				g_stamp_clock += 10;
 				m_sink.m_tick = tick;
@@ -94,6 +101,7 @@ namespace p2sr::tests {
 
 			Events            m_events;
 			FakeSink          m_sink;
+			game_state_t      m_game{ };
 			demos::DemoStamps m_stamps;
 
 		private:
@@ -112,12 +120,11 @@ namespace p2sr::tests {
 				++static_cast< Recording* >( context )->m_told;
 			}
 
-			TempFolder   m_folder{ "demo_history" };
-			game_state_t m_game{ };
-			bool         m_ghost{ };
-			bool         m_installed{ };
-			bool         m_valid{ true };
-			int          m_told{ };
+			TempFolder m_folder{ "demo_history" };
+			bool       m_ghost{ };
+			bool       m_installed{ };
+			bool       m_valid{ true };
+			int        m_told{ };
 		};
 
 		// the entries of a type (and name) in the file's order: "<tick>: <value>", or "<moment>: <value>" for one that
@@ -278,6 +285,76 @@ namespace p2sr::tests {
 			none.frame( 3 );
 
 			return run.valid( ) && told && history_is( "none", none.close( false ), stamp::history_t::unknown );
+		}
+
+		// a file gets nothing before its first tick, and then all of it once: what waited, then what it starts with.
+		bool test_late_first_tick( ) {
+			Recording run;
+			copy_text( run.m_game.m_map, "sp_a1_intro1" );
+			run.m_stamps.script_machine_made( &run, "server" );
+			run.m_stamps.script_input( &run, "glados.nut", "one" );
+			run.m_stamps.flush_hashes( );
+
+			run.open_early( );
+			run.set_ghost( true );
+			run.m_events.dispatch( level_start_event_t{ "sp_a1_intro1", 0 } );
+			run.frame( -1 );
+			const bool nothing = run.m_sink.m_writes == 0;
+
+			run.m_sink.m_takes = true;
+			run.frame( 2 );
+			run.frame( 3 );
+			const stamp::report_t first = run.close( true );
+
+			// the next file, with one key more than there is room for.
+			const std::size_t written = run.m_sink.m_writes;
+			run.open_early( );
+
+			for( std::size_t key = 0; key <= demos::HeldStamps::max_held; ++key )
+				run.m_stamps.input( true, "w", "+forward" );
+
+			run.frame( -1 );
+			const bool still_nothing = run.m_sink.m_writes == written;
+
+			run.m_sink.m_takes = true;
+			run.frame( 2 );
+			const stamp::report_t second = run.close( false );
+
+			const std::string before{ "2023-11-14 22:13:20.000 UTC, tick 0 of sp_a1_intro1" };
+			const std::string loading{ "2023-11-14 22:13:20.030 UTC, tick 3 of sp_a1_intro1" };
+
+			return run.valid( ) && nothing && still_nothing &&
+			       history_is( "first", first, stamp::history_t::complete ) &&
+			       history_is( "second", second, stamp::history_t::incomplete ) &&
+			       entries_of( first, stamp::message_client ).size( ) == 1 &&
+			       entries_of( first, stamp::message_script ).size( ) == 1 &&
+			       same( "the row", entries_of( first, stamp::message_feature, "pb_ghost" ),
+			             { before + ": 1 active allowed", "2: 1 active allowed" } ) &&
+			       entries_of( second, stamp::message_input ).size( ) == demos::HeldStamps::max_held &&
+			       same( "dropped", entries_of( second, stamp::message_dropped ),
+			             { "2: dropped 1 input messages, sp_a1_intro1 to sp_a1_intro1 (no room, " + loading + " to " +
+			               loading + ")" } );
+		}
+
+		// a file that closes before its first tick has nothing of the client and doesn't pass for a whole one. what waited
+		// for it isn't in the next recording.
+		bool test_no_first_tick( ) {
+			Recording run;
+			run.open( );
+			run.close( true );
+			run.open_early( );
+			run.m_stamps.input( true, "w", "+forward" );
+			const stamp::report_t none = run.close( false );
+
+			run.frame( 3 );
+			const int told = run.told( );
+
+			run.open( );
+			const stamp::report_t next = run.close( false );
+
+			return told == 1 && !stamp::valid( none ) && history_is( "none", none, stamp::history_t::unknown ) &&
+			       stamp::valid( next ) && history_is( "next", next, stamp::history_t::complete ) &&
+			       entries_of( next, stamp::message_input ).empty( );
 		}
 
 		// the file with a variable's value of this many characters.
@@ -485,6 +562,8 @@ namespace p2sr::tests {
 		    { "demo history held over a load", test_held_over_a_load },
 		    { "demo history refused write", test_refused_write },
 		    { "demo history refused opening", test_refused_opening },
+		    { "demo history late first tick", test_late_first_tick },
+		    { "demo history no first tick", test_no_first_tick },
 		    { "demo history too long", test_too_long },
 		    { "demo history run id held", test_run_id_held },
 		    { "demo history stop in a load", test_stop_in_a_load },
