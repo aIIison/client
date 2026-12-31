@@ -219,6 +219,29 @@ on.
 - Stop (the row off, or the client's shutdown) puts the game's registration back exactly as it
   was read, or removes the mouse's when there was none, before the thread reads what is left.
 
+## A button's release (#2398)
+
+- **Module:** `inputsystem.dll`, the window procedure (`0x10002640`) and the function that every button message ends in
+  (`0x10002380`). It goes through the five buttons by the message's `MK_` mask. A button in the mask goes to the press
+  handler (`0x10002100`), which adds an event only when the button's held bit is clear. A button that isn't in it and
+  has the bit gets a release event.
+- **A lost release:** a press whose release never reached the window makes the next press nothing. The Restart key on
+  Mouse 4 had to be pressed twice when the button came up during the load, while the client's loading screen took the mouse.
+- **A button that is up and still named:** Windows fills the mask from the buttons whose messages the game's thread got. The
+  mouse thread takes them from it while the game holds the mouse, so a release then leaves the button in the mask of every
+  later mouse move, until it is pressed again with Windows' messages on. The first move after a load restarted the level a
+  second time, and the game then held the button, so the next press was lost.
+- **What the client does:** `src/os/window_windows.cpp` keeps the buttons that went down for the game, by their own
+  messages. A mouse message names only those to the game, so a move presses nothing, and neither does a click on a screen.
+  The release of one of them reaches the game even when a screen took it. On Linux SDL's event names one button, so
+  `src/os/window_linux.cpp` keeps a bit for each.
+- **How found:** a player's demos with Restart on Mouse 4. First each press that is in them restarted, so the others never
+  became a command. With only the release fixed, 7 of 83 restarts came at tick 12, the first input after the load, each
+  one straight after a normal one. Then the code above, disassembled with capstone from the installed file.
+- **Confidence:** the game's side observed; that Windows' mask is what named the button is inferred from the demos.
+  **Status:** Windows verified in the game (`tests/game/mouse_restart.cfg`, which fails without
+  it); Linux not tried in the game.
+
 ## A level's start (#2402)
 
 After a load from the menu the game takes the mouse once the level shows, and drops what the hand did until then
