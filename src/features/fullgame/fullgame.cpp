@@ -64,6 +64,9 @@ namespace p2sr::fullgame {
 		sources.m_not_legal         = component_callback< &run_mode::RunMode::fullgame_not_legal >;
 		sources.m_not_legal_context = &client( );
 
+		sources.m_level_began   = engine_callback< &EngineBridge::level_began >;
+		sources.m_level_context = &client( );
+
 		if( !install( sources ) )
 			fail( "there is no room for its listeners" );
 	}
@@ -198,6 +201,7 @@ namespace p2sr::fullgame {
 		report.state( "autosplitter", word );
 		report.value( "category", m_category->m_id );
 		report.value( "start", m_start_choice->m_id );
+		report.value( "began", running( ) ? m_run_began : "none" );
 		report.value( "splits", m_chapter_splits ? "chapters" : "maps" );
 		report.value( "host_run", m_following );
 	}
@@ -761,6 +765,7 @@ namespace p2sr::fullgame {
 		// what the run is stored as: the setups chosen now are its variant.
 		m_run_setup  = setup( );
 		m_run_start  = m_start_choice;
+		m_run_began  = m_sources.m_level_began ? m_sources.m_level_began( m_sources.m_level_context ) : "unknown";
 		m_run_coop   = m_coop;
 		m_practice   = m_practice_mode;
 		m_started_at = m_sources.m_unix_time ? m_sources.m_unix_time( ) : 0;
