@@ -13,6 +13,7 @@
 #include "ui_sounds.h"
 
 #include <cctype>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -760,7 +761,41 @@ namespace p2sr::tests {
 			return failures == 0;
 		}
 
+		// a number's box is as wide as the font draws its text, so a panel has as much room at its right as at its left.
+		bool test_hud_text_width( ) {
+			moving_clock_t log;
+			list_render_t  render;
+			Rml::SetSystemInterface( &log );
+			Rml::SetRenderInterface( &render );
+
+			if( !Rml::Initialise( ) )
+				return false;
+
+			constexpr int             size{ 1000 };
+			Rml::FontEngineInterface& fonts = *Rml::GetFontEngineInterface( );
+			const Rml::String         language;
+			const Rml::FontFaceHandle font   = load_fonts( { "BarlowCondensed-SemiBold" } )
+			                                       ? fonts.GetFontFaceHandle( "barlow condensed", Rml::Style::FontStyle::Normal,
+			                                                                  Rml::Style::FontWeight{ 600 }, size )
+			                                       : Rml::FontFaceHandle{ };
+			bool                      passed = font != Rml::FontFaceHandle{ };
+
+			for( const Rml::String text : { "0123456789", "9.15", "-88.26", "+12", "67%", "30 / 144", "\xE2\x80\x94" } ) {
+				const float drawn = passed ? static_cast< float >( fonts.GetStringWidth( font, text, { language } ) ) : 0.0f;
+				const float wide  = hud::text_width( text.c_str( ) ) * size;
+				if( std::fabs( drawn - wide ) <= 5.0f )
+					continue;
+
+				std::printf( "\n  %s: %.0f wide, its box %.0f", text.c_str( ), drawn, wide );
+				passed = false;
+			}
+
+			Rml::Shutdown( );
+			return passed;
+		}
+
 		constexpr test_t tests[]{
+		    { "hud text width", test_hud_text_width },
 		    { "hud hidden parts free space", test_hud_hidden_parts_free_space },
 		    { "hud every part gives space back", test_hud_every_part_gives_space_back },
 		    { "hud options panel fits", test_hud_options_panel_fits },

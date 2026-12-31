@@ -306,11 +306,6 @@ namespace p2sr::tests {
 			return opened && parts;
 		}
 
-		// a text's length counts characters, not bytes.
-		bool test_text_length( ) {
-			return hud::text_length( "\xE2\x80\x94" ) == 1 && hud::text_length( "-12.48" ) == 6;
-		}
-
 		// 10 ms frames with these latencies, 0 for none; every 40th present of 20 ms spikes to 100.
 		void latency_frames( hud::Performance& performance, const hud::perf_view_t& view, int count, float present_ms,
 		                     float screen_ms ) {
@@ -457,7 +452,6 @@ namespace p2sr::tests {
 		    { "perf_high_rate", test_perf_high_rate },
 		    { "perf_latency", test_perf_latency },
 		    { "perf_latency_source", test_perf_latency_source },
-		    { "hud text length", test_text_length },
 		};
 	}
 

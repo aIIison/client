@@ -1,6 +1,7 @@
 #include "hud_element.h"
 
 #include "callback.h"
+#include "display_format.h"
 #include "report.h"
 
 #include <algorithm>
@@ -9,18 +10,18 @@
 
 namespace p2sr::hud {
 	namespace {
-		// the characters a whole number shows: its digits and a sign.
-		std::size_t digit_count( std::int32_t value ) noexcept {
-			std::size_t   count    = value < 0 ? 2 : 1;
-			std::uint32_t quotient = value < 0 ? 0u - static_cast< std::uint32_t >( value )
-			                                   : static_cast< std::uint32_t >( value );
-
-			while( quotient >= 10 ) {
-				quotient /= 10;
+		std::int32_t digit_count( std::int32_t value ) noexcept {
+			std::int32_t count = 1;
+			while( value /= 10 )
 				++count;
-			}
 
 			return count;
+		}
+
+		// as text_width gives for its text.
+		float number_width( std::int32_t value ) noexcept {
+			const float digits = static_cast< float >( digit_count( value ) ) * digit_width;
+			return value < 0 ? text_width( "-" ) + digits : digits;
 		}
 	}
 
@@ -83,7 +84,7 @@ namespace p2sr::hud {
 
 	void HudElementBase::number( const char* name, std::int32_t& value ) {
 		this->value( name, value );
-		fitted( name, { &value, nullptr, 1 } );
+		fitted( name, { &value, nullptr } );
 	}
 
 	void HudElementBase::fitted( const char* name, const number_t& number ) {
@@ -239,28 +240,27 @@ namespace p2sr::hud {
 		return read_elsewhere( ) || ( m_mods_read_it && registry.shows_mods( ) );
 	}
 
-	std::size_t HudElementBase::length( const number_t& number ) const noexcept {
+	float HudElementBase::width( const number_t& number ) const noexcept {
 		if( number.m_text )
-			return std::max( text_length( number.m_text ), number.m_least );
+			return text_width( number.m_text );
 
-		return m_player_known ? digit_count( *number.m_value ) : 1;
+		return m_player_known ? number_width( *number.m_value ) : text_width( display::missing_text );
 	}
 
 	void HudElementBase::fit_numbers( double now ) {
 		for( number_t& number : m_numbers ) {
-			const auto characters = static_cast< std::int32_t >( length( number ) );
+			const float wide = width( number );
 
 			if( m_fresh )
-				number.m_tween.settle( static_cast< float >( characters ), now );
-			else if( characters != number.m_width )
-				number.m_tween.tween( static_cast< float >( characters ), now );
+				number.m_tween.settle( wide, now );
+			else if( wide != number.m_width )
+				number.m_tween.tween( wide, now );
 
 			// each new room lays the panel out again, so there is one for about every pixel, however high the frame
 			// rate.
-			constexpr float steps_per_character{ 16.0f };
-			const float     room = number.m_tween.opacity( now ) - static_cast< float >( characters );
-			number.m_width       = characters;
-			number.m_lead        = std::round( room * steps_per_character ) / steps_per_character;
+			constexpr float steps_per_em{ 36.0f };
+			number.m_width = wide;
+			number.m_lead  = std::round( ( number.m_tween.opacity( now ) - wide ) * steps_per_em ) / steps_per_em;
 		}
 	}
 
