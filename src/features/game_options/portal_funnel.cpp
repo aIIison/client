@@ -6,6 +6,9 @@
 #include "report.h"
 
 namespace p2sr::game_options {
+	namespace {
+		constexpr const char* cvar{ "sv_player_funnel_into_portals" };
+	}
 
 	PortalFunnel::PortalFunnel( )
 	    : Feature{ "funnel_into_portals",
@@ -27,11 +30,18 @@ namespace p2sr::game_options {
 			fail( "there is no room for its listeners" );
 	}
 
-	// practice mode and a challenge mode run may switch the funnel off; a fullgame run keeps the game's.
+	// practice mode and a challenge mode run may switch the funnel off; a fullgame run has it on.
 	void PortalFunnel::follow( ) {
-		const bool challenge = client( ).game_state( ).m_challenge_mode;
+		const game_state_t& state  = client( ).game_state( );
+		funnel_t            funnel = funnel_now( value( ), client( ).mode( ), state.m_challenge_mode );
 
-		get< CvarRows >( ).set_funnel_off( funnel_off( value( ), client( ).mode( ), challenge ) );
+		// no run is on in the menu, and a coop guest plays with the host's value.
+		const bool own_level = state.m_map[ 0 ] && state.m_coop_role != coop_role_t::guest;
+
+		if( funnel == funnel_t::kept_on && !own_level )
+			funnel = funnel_t::untouched;
+
+		get< CvarRows >( ).set_funnel( funnel );
 	}
 
 	bool PortalFunnel::run_allowed( ) const {
@@ -40,10 +50,21 @@ namespace p2sr::game_options {
 		return !state.m_map[ 0 ] || funnel_run_allowed( state.m_challenge_mode );
 	}
 
+	// what the client asks for, and then what the game has: a value it doesn't take shows.
 	void PortalFunnel::report( Report& report ) const {
-		const bool forced_off = get< CvarRows >( ).applied( "sv_player_funnel_into_portals" );
+		constexpr const char* words[]{ "untouched", "forced_off", "kept_on" };
+		const auto            asked = static_cast< std::size_t >( get< CvarRows >( ).funnel( ) );
 
-		report.state( "funnel_into_portals", forced_off ? "forced_off" : "stock" );
+		report.state( "funnel_into_portals", words[ asked ] );
+
+		// a coop guest can't tell what the host's game has.
+		const bool guest = client( ).game_state( ).m_coop_role == coop_role_t::guest;
+		float      value{ };
+
+		if( !guest && client( ).variable_value( cvar, value ) )
+			report.value( "game", static_cast< double >( value ) );
+		else
+			report.value( "game", "unknown" );
 	}
 
 	void PortalFunnel::on_map_loaded( const map_loaded_event_t& ) {
