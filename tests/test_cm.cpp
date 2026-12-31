@@ -703,7 +703,11 @@ namespace p2sr::tests {
 			ChamberBackdrop backdrop;
 			pictures.start( 3 );
 
-			// nothing was read before the menu opens the first time, so it doesn't start with another screen's.
+			// another screen left the picture that would come first: the menu goes on to a different one.
+			GamePictures left_by;
+			left_by.start( 3 );
+			check( left_by.next( ) );
+
 			std::set< std::string > shown;
 			backdrop.start_slideshow( pictures );
 

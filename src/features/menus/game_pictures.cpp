@@ -32,8 +32,9 @@ namespace p2sr {
 		    { "loadingscreen_coop_4", picture_kind_t::coop },
 		} };
 
-		// game thread.
-		char shown_file[ 48 ]{ };
+		// game thread: the one that shows, by its place in the list and its file.
+		std::size_t shown_place{ GamePictures::count };
+		char        shown_file[ 48 ]{ };
 	}
 
 	const char* game_picture( ) noexcept {
@@ -44,13 +45,17 @@ namespace p2sr {
 		std::shuffle( m_order.begin( ), m_order.end( ), std::minstd_rand{ seed } );
 	}
 
-	bool GamePictures::next( ) {
-		const auto comes_next = [ this ]( ) -> const game_picture_t& { return game_pictures[ m_order[ m_next % count ] ]; };
+	bool GamePictures::skips( std::size_t place ) const noexcept {
+		const bool other_game = m_wanted != picture_kind_t::any && m_wanted != game_pictures[ place ].m_kind;
+		return other_game || place == shown_place;
+	}
 
-		while( m_wanted != picture_kind_t::any && m_wanted != comes_next( ).m_kind )
+	bool GamePictures::next( ) {
+		while( skips( m_order[ m_next % count ] ) )
 			++m_next;
 
-		const game_picture_t& picture = comes_next( );
+		const std::size_t     place   = m_order[ m_next % count ];
+		const game_picture_t& picture = game_pictures[ place ];
 
 		char file[ sizeof( shown_file ) ];
 		std::snprintf( file, sizeof( file ), "/p2sr/theme/game/%s.jpg", picture.m_name );
@@ -60,7 +65,8 @@ namespace p2sr {
 			return false;
 
 		copy_text( shown_file, file );
-		m_shown = picture.m_kind;
+		shown_place = place;
+		m_shown     = picture.m_kind;
 		++m_next;
 
 		return true;
