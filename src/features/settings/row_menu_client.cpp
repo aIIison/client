@@ -97,6 +97,7 @@ namespace p2sr::settings {
 		settings.set_row_state( member_callback< &FeatureSettings::row_state >, &rows );
 		settings.set_heading_state( member_callback< &FeatureSettings::heading_state >, &rows );
 		settings.set_elsewhere( component_callback< &OpenSettings::open_elsewhere >, &client( ) );
+		settings.set_in_map( component_callback< &OpenSettings::in_map >, &client( ) );
 
 		// the place editor, where a row's values by place are edited.
 		PlaceEditor::source_t places{ };

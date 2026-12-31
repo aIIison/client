@@ -78,6 +78,10 @@ namespace p2sr::settings {
 			return m_backdrop;
 		}
 
+		bool over_game( ) const noexcept {
+			return m_over_game;
+		}
+
 		// the client's version, in every page's header.
 		void set_version( const char* version );
 
@@ -238,6 +242,13 @@ namespace p2sr::settings {
 		void set_elsewhere( elsewhere_fn_t open, void* context ) noexcept {
 			m_open_elsewhere    = open;
 			m_elsewhere_context = context;
+		}
+
+		// whether a map runs: the paused game shows behind Settings then, not a picture. null: never.
+		using in_map_fn_t = bool ( * )( void* context );
+		void set_in_map( in_map_fn_t in_map, void* context ) noexcept {
+			m_in_map         = in_map;
+			m_in_map_context = context;
 		}
 
 		const SettingsSearch& search( ) const noexcept {
@@ -657,6 +668,7 @@ namespace p2sr::settings {
 
 		// the picture behind the pages, kept from page to page.
 		ChamberBackdrop m_backdrop;
+		bool            m_over_game{ };  // bound: the paused game shows instead
 
 		// what a row opens.
 		Dropdown     m_dropdown;
@@ -715,6 +727,8 @@ namespace p2sr::settings {
 		std::array< list_source_t, layout_page_count > m_elsewhere_sources{ };
 		elsewhere_fn_t                                 m_open_elsewhere{ };
 		void*                                          m_elsewhere_context{ };
+		in_map_fn_t                                    m_in_map{ };
+		void*                                          m_in_map_context{ };
 		ui_model_t                                     m_searcher{ invalid_model };
 
 		std::array< heading_action_t, SettingsModel::max_heading_buttons > m_heading_actions{ };

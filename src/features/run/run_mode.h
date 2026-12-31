@@ -197,6 +197,8 @@ namespace p2sr::run_mode {
 			void ( *m_set_mode )( void* context, run_mode_t mode );    // p2sr_mode switches through the client
 			void ( *m_badge )( void* context, const badge_t& badge );  // the badge changed
 			void* m_context;
+
+			bool ( *m_in_lobby )( void* context ){ };  // the coop lobby is open; null: never
 		};
 
 		RunMode( );
@@ -213,6 +215,13 @@ namespace p2sr::run_mode {
 		// every screen's Play starts in Run mode, whatever the mode was. Practice switches to practice mode, and Continue
 		// keeps the mode.
 		void play_in_run_mode( );
+
+		// practice for one start: Run mode is back once the player is at the main menu again, or left the coop lobby
+		// without a start. practice that is on already stays.
+		void practise_until_menu( );
+
+		// and right away, when that start didn't work.
+		void end_visit( );
 
 		// a run's timer goes: a challenge mode attempt or a fullgame run, in either mode.
 		bool timer_running( ) const;
@@ -356,6 +365,7 @@ namespace p2sr::run_mode {
 		void check_rules( );
 		void remember_rules( );
 		void forget_ended( );
+		void follow_visit( const game_state_t& state );
 		void refresh( );
 
 		// an attempt or run of one of the timers: what it had, and the reasons its badge has.
@@ -388,6 +398,16 @@ namespace p2sr::run_mode {
 		std::string  m_modpack;
 		game_setup_t m_game{ };
 		badge_t      m_badge{ };    // no text yet: the first update always hands one out
+
+		// practice that goes with one start (practise_until_menu).
+		enum class visit_t : std::uint8_t {
+			none,
+			begins,  // still at the menu the start came from
+			away,    // in a map, or in the lobby
+			back,    // at the menu for a frame, which can also be on the way to the next map
+		};
+
+		visit_t      m_visit{ };
 		bool         m_playing{ };  // a map is in play, not loading: only then is a setting remembered
 
 		// one for each timer_kind_t: a full game run can stay open while challenge mode attempts come and go.

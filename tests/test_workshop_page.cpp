@@ -656,12 +656,12 @@ namespace p2sr::tests {
 			copy_text( rig.m_state.m_map, "workshop/1/map" );
 			rig.frame( );
 			rig.frame( 1.0f );
-			check( !screen.showing( ) && screen.open_over_map( ) );
+			check( !screen.showing( ) && screen.open_over_map( players_t::any ) );
 			rig.frame( );
 			check( !screen.showing( ) );
 
 			rig.m_paused = true;
-			check( screen.open_over_map( ) );
+			check( screen.open_over_map( players_t::any ) );
 			rig.frame( );
 			check( screen.showing( ) && rig.m_requests == 1 && screen.marked( ) == 0 );
 
@@ -676,6 +676,15 @@ namespace p2sr::tests {
 			rig.m_paused = false;
 			rig.frame( );
 			check( !screen.showing( ) );
+
+			// a session for two: Steam is asked for such maps alone, and P doesn't change that.
+			rig.m_paused = true;
+			screen.show_list( list_t::popular );
+			check( screen.open_over_map( players_t::two ) && rig.m_request.m_players == players_t::two );
+
+			const int requests = rig.m_requests;
+			screen.key( ui_key::p );
+			check( rig.m_requests == requests );
 
 			return check.m_passed;
 		}

@@ -31,7 +31,8 @@ namespace p2sr::workshop {
 	}
 
 	void WorkshopScreen::pick_players( std::int32_t players ) {
-		if( players >= 0 && players < static_cast< std::int32_t >( players_t::count ) )
+		// over a map the session says for how many.
+		if( !m_over_map && players >= 0 && players < static_cast< std::int32_t >( players_t::count ) )
 			show_players( static_cast< players_t >( players ) );
 	}
 

@@ -351,6 +351,9 @@ namespace p2sr::run_mode {
 		m_values          = values;
 		m_available       = available;
 
+		if( mode == run_mode_t::run )
+			m_visit = visit_t::none;
+
 		// another mode starts afresh: what a run had belongs to the old one, but a run still going when Run mode begins
 		// had Practice on. Run mode beginning also looks at the rules' settings again, and at development commands left
 		// on from practice.
@@ -686,7 +689,44 @@ namespace p2sr::run_mode {
 		}
 	}
 
+	// -- practice for one start --
+
+	void RunMode::practise_until_menu( ) {
+		if( m_mode == run_mode_t::practice || !m_sources.m_set_mode )
+			return;
+
+		m_sources.m_set_mode( m_sources.m_context, run_mode_t::practice );
+
+		// a coop host may have kept it.
+		if( m_mode == run_mode_t::practice )
+			m_visit = visit_t::begins;
+	}
+
+	void RunMode::end_visit( ) {
+		if( m_visit == visit_t::none )
+			return;
+
+		m_visit = visit_t::none;
+		m_sources.m_set_mode( m_sources.m_context, run_mode_t::run );
+	}
+
+	void RunMode::follow_visit( const game_state_t& state ) {
+		const bool in_lobby = m_sources.m_in_lobby && m_sources.m_in_lobby( m_sources.m_context );
+
+		if( state.m_map[ 0 ] || state.m_loading || in_lobby )
+			m_visit = visit_t::away;
+		else if( m_visit == visit_t::away )
+			m_visit = visit_t::back;
+		else if( m_visit == visit_t::back )
+			end_visit( );
+	}
+
+	// -- the events --
+
 	void RunMode::on_frame( const frame_event_t& event ) {
+		if( m_visit != visit_t::none )
+			follow_visit( *event.m_state );
+
 		const bool playing = event.m_state->m_map[ 0 ] && !event.m_state->m_loading;
 		if( playing != m_playing ) {
 			m_playing = playing;

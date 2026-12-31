@@ -11,7 +11,8 @@
 	<!--
 		The Workshop page, bound to the 'workshop' data model from
 		features/workshop. list is the tab (list_t), players the filter beside
-		it (players_t), and coop marks a map for two; turn counts up when the
+		it (players_t), which goes over a map (over_map), as the session says for
+		how many, and coop marks a map for two; turn counts up when the
 		rows are other ones altogether. The rows go through a row-window:
 		only those in view and a few around them are bound, each at its own
 		place (row.index), 56dp apart. marked is the row the panel shows.
@@ -371,7 +372,7 @@
 				<div class="segment" data-class-selected="list == 1" data-event-click="list(1)">On this PC</div>
 				<div class="segment" data-class-selected="list == 2" data-event-click="list(2)">Popular</div>
 				<div class="segment" data-class-selected="list == 3" data-event-click="list(3)">New</div>
-				<div class="row players">
+				<div class="row players" data-if="!over_map">
 					<div class="segment" data-class-selected="players == 0" data-event-click="players(0)">All</div>
 					<div class="segment" data-class-selected="players == 1" data-event-click="players(1)">1 player</div>
 					<div class="segment" data-class-selected="players == 2" data-event-click="players(2)">2 players</div>

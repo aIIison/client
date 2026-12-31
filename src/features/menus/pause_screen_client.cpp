@@ -163,13 +163,16 @@ namespace p2sr::pause {
 	}
 
 	bool PauseScreen::open_picker_screen( ) {
-		if( session_picker( ) == picker_t::practice ) {
-			const game_state_t& state   = client( ).game_state( );
-			const bool          partner = get< recorded_partner::RecordedPartner >( ).session( );
+		const game_state_t& state = client( ).game_state( );
 
+		if( session_picker( ) == picker_t::practice ) {
+			const bool partner = get< recorded_partner::RecordedPartner >( ).session( );
 			return get< practice::PracticeScreen >( ).open_over_map( state.m_map, state.m_challenge_mode, partner );
 		}
 
-		return get< workshop::WorkshopScreen >( ).open_over_map( );
+		const bool alone   = state.m_coop_role == coop_role_t::none;
+		const auto players = alone ? workshop::players_t::one : workshop::players_t::two;
+
+		return get< workshop::WorkshopScreen >( ).open_over_map( players );
 	}
 }

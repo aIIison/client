@@ -144,6 +144,8 @@ namespace p2sr::partner_screen {
 
 		const partner_session::start_point_t* selected_level( ) const noexcept;
 
+		const char* start_run( robot_t robot, const partner_session::start_point_t& from );  // partner_screen_client.cpp
+
 		actions_t m_actions;
 
 		// bound values: the levels of a course.
