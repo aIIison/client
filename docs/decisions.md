@@ -24,6 +24,11 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · A key held since before a load stays held
+**Decision:** a movement key that is down as a load begins is still down as the level starts, as in the stock game: routes
+of some maps need it. A mouse move under the loading screen turns nothing.
+**Means:** what the client drops at a level's start is the mouse's movement only, up to the level's first picture (#2402).
+
 ### 2026-12-31 · maintainer · A load has no menu sound
 **Decision:** a restart, and any other load, opens and closes its loading screen silently, also when a key started it.
 **Means:** issue 2400: `UiBackend::show_screen` and `hide_screen` ask for no sound for a screen that covers a load.
