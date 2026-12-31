@@ -629,6 +629,7 @@ namespace p2sr {
 		void      show_screen( screen_t& screen );
 		void      cross_over( const screen_t& screen, double before );
 		void      hide_screen( screen_t& screen );
+		bool      covers_load( const screen_t& screen ) const;  // it has p2sr-open="still"
 		bool      behind_loading( const screen_t& screen ) const;
 		void      step_back( );
 		bool      group_open( const Rml::String& group ) const;
