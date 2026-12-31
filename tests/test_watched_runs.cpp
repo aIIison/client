@@ -517,7 +517,7 @@ namespace p2sr::tests {
 			const TempFolder  folder{ "demos_watched_board" };
 			const std::string user_data = folder.path( );
 			const std::string demos     = user_data + "/demos";
-			const std::string cache     = user_data + "/demo_cache";
+			const std::string cache     = user_data + "/cache/demos";
 			std::error_code   error;
 			fs::create_directories( fs::u8path( demos ), error );
 			fs::create_directories( fs::u8path( cache ), error );

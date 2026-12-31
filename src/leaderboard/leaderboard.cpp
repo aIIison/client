@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 namespace p2sr {
 	namespace {
@@ -41,6 +42,21 @@ namespace p2sr {
 
 		// how often the worker looks whether a job that has to wait may go.
 		constexpr std::chrono::milliseconds wait_poll{ 100 };
+
+		// once: the demos an older version kept in a folder of their own.
+		void move_old_cache( const fs::path& old_folder, const fs::path& folder ) {
+			std::error_code         error;
+			std::vector< fs::path > files;
+
+			for( fs::directory_iterator it{ old_folder, error }, end; !error && it != end; it.increment( error ) )
+				files.push_back( it->path( ) );
+
+			for( const fs::path& file : files )
+				fs::rename( file, folder / file.filename( ), error );
+
+			// only an empty folder goes: a file that couldn't move stays.
+			fs::remove( old_folder, error );
+		}
 	}
 
 	Leaderboard::Leaderboard( ) : SelfAdding{ "leaderboard_worker", stage_t::menus } {
@@ -110,8 +126,9 @@ namespace p2sr {
 
 		// where the demos are kept.
 		std::error_code error;
-		const fs::path  folder = fs::u8path( user_data ) / "demo_cache";
+		const fs::path  folder = fs::u8path( user_data ) / "cache" / "demos";
 		fs::create_directories( folder, error );
+		move_old_cache( fs::u8path( user_data ) / "demo_cache", folder );
 		m_demo_folder = folder.generic_u8string( );
 
 		// the worker.
