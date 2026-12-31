@@ -192,7 +192,7 @@ namespace p2sr::mods {
 		// one entry per mod folder, sorted by folder name.
 		std::vector< mod_status_t > mods( ) const;
 
-		// any native mod but a first-party one is loaded: the badge says "Unverified mods".
+		// any native mod but a first-party one is loaded: the run isn't legal.
 		bool unverified_loaded( ) const noexcept;
 
 		// a content mod that isn't approved is loaded: its HUD elements and styles stay in Run mode, and the run is

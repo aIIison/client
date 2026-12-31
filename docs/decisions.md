@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · What doesn't count shows as not legal
+**Decision:** runs with a native mod that isn't the client's own, or with another server plugin, still don't count, and
+the badge says so: not legal instead of unverified.
+**Means:** the same for game settings the client can't read. "Unverified" is left for what counts: a content mod or a
+modpack that isn't approved, and a pending fix (#2395).
+
 ### 2026-12-31 · maintainer · Downloaded demos are in cache/demos
 **Decision:** the demos the client downloads from the boards belong with its other caches.
 **Means:** `<user data>/cache/demos` instead of `<user data>/demo_cache`. The next start moves what the old folder has and removes
