@@ -391,7 +391,7 @@ namespace p2sr::os {
 	// input system knows both. game thread.
 	void* focused_sdl_window( bool& holds_mouse ) noexcept;
 
-	// Linux: what SDL says about the cursor and the mouse, to follow another text: ", SDL: visible, mouse free". empty
-	// on Windows and before the game's window is there. game thread.
-	const char* sdl_cursor_state( ) noexcept;
+	// what the system says about the game's cursor, to follow another text: ", Windows: arrow", or on Linux
+	// ", SDL: visible, mouse free" and nothing before the game's window is there. game thread.
+	const char* cursor_state( ) noexcept;
 }

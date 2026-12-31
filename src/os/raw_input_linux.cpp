@@ -488,7 +488,7 @@ namespace p2sr::os {
 		return window;
 	}
 
-	const char* sdl_cursor_state( ) noexcept {
+	const char* cursor_state( ) noexcept {
 		const sdl_t* const sdl = game_sdl( );
 		if( !sdl )
 			return "";

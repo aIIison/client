@@ -108,7 +108,7 @@ namespace p2sr::tests {
 				return false;
 
 			// before any frame the cursor is the game's.
-			if( cursor.status( ) != "menu cursor: the game's" )
+			if( cursor.status( ).find( "menu cursor: the game's" ) != 0 )
 				return false;
 
 			// a frame with no screen open asks once.

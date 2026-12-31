@@ -64,6 +64,9 @@ namespace p2sr {
 
 		void on_frame( const frame_event_t& event );
 
+		// Windows: the window gets the game's cursor back whenever Windows took it away (os::keep_window_cursor).
+		void keep_cursor( ) noexcept;
+
 		// puts our context on the stack. false, with the problem set, when it can't, and then this stays off.
 		bool connect( ) noexcept;
 

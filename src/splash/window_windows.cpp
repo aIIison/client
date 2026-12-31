@@ -162,8 +162,13 @@ namespace p2sr::splash {
 		type.cbSize        = sizeof( type );
 		type.lpfnWndProc   = &procedure;
 		type.hInstance     = GetModuleHandleW( nullptr );
+		type.hCursor       = arrow( );
 		type.lpszClassName = message::window_class;
 		RegisterClassExW( &type );
+
+		// none over the film. a window shares its cursor with the one it belongs to, and the game sets its arrow while it
+		// starts, so it takes more than having no cursor.
+		ShowCursor( FALSE );
 
 		// the film alone is what one sees of it. it isn't on the taskbar, as the game will be, but for a question: the player
 		// may go to another program first.
@@ -350,6 +355,7 @@ namespace p2sr::splash {
 
 		// it has the mouse and the keyboard until it is answered. the boot step gave its permission.
 		SetForegroundWindow( m_window );
+		ShowCursor( TRUE );
 		SetCursor( arrow( ) );
 	}
 
@@ -398,7 +404,7 @@ namespace p2sr::splash {
 
 	void Window::go_on( ) {
 		m_player->sound( ).start( );
-		SetCursor( nullptr );
+		ShowCursor( FALSE );
 
 		// the button on the taskbar is the game's from here on.
 		ComPtr< ITaskbarList > taskbar;
@@ -574,6 +580,12 @@ namespace p2sr::splash {
 		SetPropW( m_window, message::over_mark, m_window );
 		ShowWindow( m_window, SW_HIDE );
 		belong_to( nullptr );
+
+		// they don't share a cursor any more, and Windows gives the game a new one, the loading cursor. it is asked for its
+		// own, as when the mouse moves (os::keep_window_cursor).
+		const auto over_window = MAKELPARAM( HTCLIENT, WM_MOUSEMOVE );
+		if( m_game_window )
+			PostMessageW( m_game_window, WM_SETCURSOR, reinterpret_cast< WPARAM >( m_game_window ), over_window );
 	}
 
 	// Windows keeps a window above its owner. a fullscreen game puts itself over every other window more than once as it
@@ -722,9 +734,6 @@ namespace p2sr::splash {
 			return 0;
 		case WM_MOUSEACTIVATE:
 			return m_question.open( ) ? MA_ACTIVATE : MA_NOACTIVATE;
-		case WM_SETCURSOR:
-			SetCursor( m_question.open( ) ? arrow( ) : nullptr );
-			return TRUE;
 		case WM_CLOSE:
 			return 0;
 		default:

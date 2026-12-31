@@ -175,6 +175,11 @@ namespace p2sr::os {
 	void suspend_window_input( ) noexcept;
 	void resume_window_input( ) noexcept;
 
+	// for Windows: the game's window has no cursor of its own, and the game sets one only when it wants another. so when
+	// Windows takes it away for the loading cursor, that stays. from now on the window has the one that cursor points to
+	// (a null HCURSOR is none) whenever Windows asks. null ends that. nothing to do on Linux.
+	void keep_window_cursor( void* const* cursor ) noexcept;
+
 	// for Linux, once a frame on the game thread: an ordinary window that was borderless or fullscreen goes back where it
 	// was before (docs/re/window_place.md).
 	void keep_window_place( void* window ) noexcept;

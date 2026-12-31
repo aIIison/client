@@ -177,6 +177,10 @@ namespace p2sr::os {
 		}
 	}
 
+	// SDL sets the cursor again itself.
+	void keep_window_cursor( void* const* ) noexcept {
+	}
+
 	// SDL's event filter isn't part of the window: a video mode change
 	// leaves it in place.
 	void suspend_window_input( ) noexcept {
