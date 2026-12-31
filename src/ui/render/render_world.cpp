@@ -19,8 +19,7 @@ namespace p2sr {
 		const float no_offset[ 4 ]{ };
 		m_device->SetVertexShaderConstantF( 4, no_offset, 1 );
 		m_device->SetTexture( 0, texture_of( texture ) );
-		m_device->SetPixelShader( texture ? m_textured_shader.get( ) : m_colour_shader.get( ) );
-		m_textured = texture != 0;
+		set_shader( texture ? m_textured_shader.get( ) : m_colour_shader.get( ) );
 
 		if( !clip ) {
 			draw_triangles( vertices, triangles );
@@ -261,12 +260,12 @@ namespace p2sr {
 		if( tested ) {
 			m_device->SetRenderState( D3DRS_ZENABLE, D3DZB_TRUE );
 			m_device->SetRenderState( D3DRS_ZFUNC, D3DCMP_GREATER );
-			m_device->SetPixelShader( m_hidden_shader.get( ) );
+			set_shader( m_hidden_shader.get( ) );
 			draw_triangles( frame.m_vertices.data( ), frame.m_triangles );
 			m_device->SetRenderState( D3DRS_ZFUNC, D3DCMP_LESSEQUAL );
 		}
 
-		m_device->SetPixelShader( m_colour_shader.get( ) );
+		set_shader( m_colour_shader.get( ) );
 		draw_triangles( frame.m_vertices.data( ), frame.m_triangles );
 	}
 

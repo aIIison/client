@@ -2,6 +2,7 @@
 //   fxc /nologo /O3 /T vs_2_0 /E vs_main /Vn ui_vertex_shader /Fh vs.h ui.hlsl
 //   fxc /nologo /O3 /T ps_2_0 /E ps_textured /Vn ui_textured_shader /Fh ps_t.h ui.hlsl
 //   fxc /nologo /O3 /T ps_2_0 /E ps_smooth /Vn ui_smooth_shader /Fh ps_s.h ui.hlsl
+//   fxc /nologo /O3 /T ps_2_0 /E ps_tilted /Vn ui_tilted_shader /Fh ps_i.h ui.hlsl
 //   fxc /nologo /O3 /T ps_2_0 /E ps_colour /Vn ui_colour_shader /Fh ps_c.h ui.hlsl
 //   fxc /nologo /O3 /T ps_2_0 /E ps_hidden /Vn ui_hidden_shader /Fh ps_h.h ui.hlsl
 // Shaders rather than the fixed-function pipeline: the game itself only draws
@@ -14,7 +15,7 @@ sampler2D          ui_texture : register( s0 );
 // the world overlay's look where a wall hides it (#408): x the dash's period
 // and y its length in pixels, z what a fill keeps of its colour, w an edge.
 float4 hidden_look : register( c0 );
-// a smoothed picture's size in pixels.
+// a smoothed or tilted picture's size in pixels.
 float2 picture_size : register( c0 );
 
 struct vertex_t {
@@ -67,6 +68,38 @@ float4 ps_smooth( pixel_t input ) : COLOR0 {
 	const float4 bottom = lerp( tex2D( ui_texture, high ), tex2D( ui_texture, float2( low.x, high.y ) ), before.x );
 
 	return lerp( bottom, top, before.y ) * input.colour;
+}
+
+// what stands tilted, whose pixels fall between the screen's: a cubic curve over 4 x 4 of them that keeps the edges of
+// text sharp, where the sampler's straight line blurs them. a pixel that falls on the screen's own comes out as it is.
+// the 4 corners count for next to nothing, so they aren't read.
+float4 ps_tilted( pixel_t input ) : COLOR0 {
+	const float2 place = input.uv * picture_size - 0.5f;
+	const float2 along = frac( place );
+	const float2 pixel = place - along + 0.5f;
+
+	// how much each of the 4 pixels in a direction counts. the outer two take away: at 0.75 a tilted letter is
+	// nearly as sharp as one drawn at twice the size and made smaller.
+	const float  sharpness = 0.75f;
+	const float2 left      = 1.0f - along;
+	const float2 first     = -sharpness * along * left * left;
+	const float2 fourth    = -sharpness * along * along * left;
+	const float2 middle    = 1.0f - first - fourth;
+	const float2 third     = along * along * ( 3.0f - 2.0f * along ) - first;
+
+	const float2 low    = ( pixel - 1.0f ) / picture_size;
+	const float2 centre = ( pixel + third / middle ) / picture_size;
+	const float2 high   = ( pixel + 2.0f ) / picture_size;
+
+	float4 colour = tex2D( ui_texture, centre ) * ( middle.x * middle.y );
+	colour += tex2D( ui_texture, float2( low.x, centre.y ) ) * ( first.x * middle.y );
+	colour += tex2D( ui_texture, float2( high.x, centre.y ) ) * ( fourth.x * middle.y );
+	colour += tex2D( ui_texture, float2( centre.x, low.y ) ) * ( middle.x * first.y );
+	colour += tex2D( ui_texture, float2( centre.x, high.y ) ) * ( middle.x * fourth.y );
+
+	const float counted = middle.x * middle.y + ( first.x + fourth.x ) * middle.y + middle.x * ( first.y + fourth.y );
+
+	return saturate( colour / counted ) * input.colour;
 }
 
 float4 ps_colour( pixel_t input ) : COLOR0 {

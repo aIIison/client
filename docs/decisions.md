@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · Tilted text is as sharp as the rest
+**Decision:** text in the menus' tilted columns isn't blurry any more.
+**Means:** whatever is drawn under a transform goes through a sharper filter of its own (`ps_tilted` in
+`src/ui/shaders/ui.hlsl`), text and icons alike, so a new tilted column needs nothing for it. What stands straight is drawn
+pixel for pixel, as before. [#2341](https://github.com/aIIison/client/issues/2341).
+
 ### 2026-12-31 · maintainer · Submitting runs goes to board.portal2.sr
 **Decision:** an account is linked with board.portal2.sr's key, and runs go there once the client is approved. Boards, times
 and demos are still read from preview.portal2.sr.
