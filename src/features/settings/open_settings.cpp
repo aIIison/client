@@ -120,9 +120,13 @@ namespace p2sr::settings {
 		return true;
 	}
 
+	bool OpenSettings::in_map( ) const {
+		return client( ).game_state( ).m_map[ 0 ] != '\0';
+	}
+
 	bool OpenSettings::open_elsewhere( const char* section ) {
 		// in a map it would leave it.
-		if( client( ).game_state( ).m_map[ 0 ] )
+		if( in_map( ) )
 			return false;
 
 		const std::string_view wanted = section;

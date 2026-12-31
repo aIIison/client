@@ -238,7 +238,7 @@ namespace p2sr::sar_import {
 	}
 
 	std::string line_id( const action_plan_t& action ) {
-		return "action:" + action.m_action.m_name;
+		return "action:" + action.m_action.m_name + "@" + action.m_from;
 	}
 
 	std::string line_id( const triggers::trigger_set_t& set ) {

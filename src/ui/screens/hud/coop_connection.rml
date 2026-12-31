@@ -36,9 +36,9 @@
 		<div class="width-floor swap" data-class-hidden="!option_title &amp;&amp; !option_ping &amp;&amp; !option_loss &amp;&amp; !option_choke"/>
 		<div class="readout-head"><span class="hud-title swap" data-class-hidden="!option_title">Connection</span><span class="connection-state" data-class-warning="warning">{{ status }}</span></div>
 		<div class="readout-axes swap" data-class-hidden="!option_ping &amp;&amp; !option_loss &amp;&amp; !option_choke">
-			<div class="readout-axis swap" data-class-hidden="!option_ping"><span class="readout-label swap" data-class-hidden="!option_labels">Ping</span><span class="readout-value fit" data-style-width="ping_width * 0.45 + 'em'" data-class-behind="ping_high">{{ ping }}</span><span class="readout-unit">ms</span></div>
-			<div class="readout-axis swap" data-class-hidden="!option_loss"><span class="readout-label swap" data-class-hidden="!option_labels">Loss</span><span class="readout-value fit" data-style-width="loss_width * 0.45 + 'em'" data-class-behind="loss_high">{{ loss }}</span><span class="readout-unit">%</span></div>
-			<div class="readout-axis swap" data-class-hidden="!option_choke"><span class="readout-label swap" data-class-hidden="!option_labels">Choke</span><span class="readout-value fit" data-style-width="choke_width * 0.45 + 'em'" data-class-behind="choke_high">{{ choke }}</span><span class="readout-unit">%</span></div>
+			<div class="readout-axis swap" data-class-hidden="!option_ping"><span class="readout-label swap" data-class-hidden="!option_labels">Ping</span><span class="readout-value fit" data-style-width="ping_width + 'em'" data-style-margin-left="ping_lead + 'em'" data-class-behind="ping_high">{{ ping }}</span><span class="readout-unit">ms</span></div>
+			<div class="readout-axis swap" data-class-hidden="!option_loss"><span class="readout-label swap" data-class-hidden="!option_labels">Loss</span><span class="readout-value fit" data-style-width="loss_width + 'em'" data-style-margin-left="loss_lead + 'em'" data-class-behind="loss_high">{{ loss }}</span><span class="readout-unit">%</span></div>
+			<div class="readout-axis swap" data-class-hidden="!option_choke"><span class="readout-label swap" data-class-hidden="!option_labels">Choke</span><span class="readout-value fit" data-style-width="choke_width + 'em'" data-style-margin-left="choke_lead + 'em'" data-class-behind="choke_high">{{ choke }}</span><span class="readout-unit">%</span></div>
 		</div>
 	</page-turn>
 </body>

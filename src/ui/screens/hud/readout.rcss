@@ -1,8 +1,8 @@
 /* the readouts: position, angles and velocity, an axis a row with
    its label and its value. The options pick the axes, the title, the
    labels and the layout: a column, or one line (.one-line). A column keeps one
-   width while its numbers change; a longer number widens it, and it narrows
-   again a moment after the number got shorter (hud_element.rcss, .fit). */
+   width while its numbers change; a longer number widens it and a shorter
+   one narrows it, at once (hud_element.rcss, .fit). */
 #hud-content {
 	padding: 7.5dp 13.333dp 8.333dp 13.333dp;
 	line-height: 22.5dp;
@@ -77,10 +77,11 @@
 	text-align: left;
 }
 
-/* the units, after their values: a fixed width so the
-   values line up whichever unit follows. */
+/* the units, after their values: as wide as the widest, u/s, so the
+   values line up whichever unit follows, and ending where the panel does. */
 .readout-unit {
-	min-width: 20dp;
+	min-width: 18dp;
+	text-align: right;
 	margin-left: -5dp;
 	font-size: 15dp;
 	color: #9AA4AB;

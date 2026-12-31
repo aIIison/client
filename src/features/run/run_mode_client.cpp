@@ -5,6 +5,7 @@
 #include "client_callbacks.h"
 #include "components.h"
 #include "console.h"
+#include "coop/coop_lobby_screen.h"
 #include "coop/coop_spawn.h"
 #include "fullgame/fullgame.h"
 #include "hud/hud_status.h"
@@ -48,6 +49,7 @@ namespace p2sr::run_mode {
 		sources.m_engine   = &game( );
 		sources.m_set_mode = member_callback< &Client::set_mode >;
 		sources.m_badge    = component_callback< &RunMode::show_badge >;
+		sources.m_in_lobby = component_callback< &coop_lobby::CoopLobbyScreen::showing >;
 
 		// without it the badge still shows, but knows less.
 		client( ).require( install( sources ), "run mode couldn't start: no room for its event listeners; the badge doesn't "

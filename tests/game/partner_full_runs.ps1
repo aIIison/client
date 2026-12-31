@@ -35,7 +35,7 @@ param(
 # The recorded partner on every coop challenge mode chamber, with its world record board demos,
 # from start to finish, on each side: one hidden game per map and
 # side through scripts/game_test.ps1, each with a user data folder of its own
-# that holds the run's two demos in demo_cache (the board's own downloads).
+# that holds the run's two demos in cache/demos (the board's own downloads).
 # - partner orange: the test drive plays blue (player 0) from the WR's host
 #   demo, the recorded partner orange from the guest's;
 # - partner blue (You play: Orange): the test drive plays orange (player 1)
@@ -504,15 +504,15 @@ foreach ($run in $runs) {
         $side = $one.Side
         $label = "$($run.Map)_$side$(if ($one.Id) { "_$($one.Id)" })"
         $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
-        New-Item -ItemType Directory -Force -Path (Join-Path $data 'demo_cache') | Out-Null
+        New-Item -ItemType Directory -Force -Path (Join-Path $data 'cache/demos') | Out-Null
         foreach ($id in @($run.Blue, $run.Orange)) {
-            Copy-Item -LiteralPath (Join-Path $Demos "board_$id.dem") -Destination (Join-Path $data 'demo_cache')
+            Copy-Item -LiteralPath (Join-Path $Demos "board_$id.dem") -Destination (Join-Path $data 'cache/demos')
         }
         if ($one.Id) {
             Copy-Item -LiteralPath (
                 Join-Path $PlayerDemos "board_$($one.Id).dem"
             ) -Destination (
-                Join-Path $data 'demo_cache'
+                Join-Path $data 'cache/demos'
             )
         }
         Write-TestSettings $data "recorded_partner_robot = `"$side`"`n"
@@ -523,8 +523,8 @@ foreach ($run in $runs) {
 
         # like the partner it reads both of the run's demos.
         $pair = if ($slot -eq 0) { $run.Blue, $run.Orange } else { $run.Orange, $run.Blue }
-        $driven = "$slot demo_cache/board_$($pair[0]).dem 0 demo_cache/board_$($pair[1]).dem"
-        if ($one.Id) { $driven = "$slot demo_cache/board_$($one.Id).dem $($one.Ticks)" }
+        $driven = "$slot cache/demos/board_$($pair[0]).dem 0 cache/demos/board_$($pair[1]).dem"
+        if ($one.Id) { $driven = "$slot cache/demos/board_$($one.Id).dem $($one.Ticks)" }
         $hold = if ($Late -gt 0) { "p2sr_test_drive_hold $slot 30 $Late" } else { '' }
         $seconds = $(
             if ($Seconds -gt 0) {

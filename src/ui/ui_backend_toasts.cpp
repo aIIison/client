@@ -14,14 +14,16 @@
 
 namespace p2sr {
 	namespace {
-		// the toast container, styled by the theme's .toasts and .toast. its z-index keeps toasts above the
+		// the toast container, styled by the theme's .toasts and .toast, and what Ui::progress shows. its z-index keeps toasts above the
 		// screens, which come to the front as they open. its width is toast_stack::width_dp.
 		constexpr const char* toast_rml{
 		    "<rml><head><link type=\"text/rcss\" href=\"theme/theme.rcss\"/><link type=\"text/rcss\" "
 		    "href=\"theme/components.rcss\"/>"
 		    "<style>body { background-color: transparent; pointer-events: none; z-index: 1000; } #toasts { width: "
 		    "420dp; } .toast-text { flex: 0 1 auto; }</style></head>"
-		    "<body class=\"hud\"><div id=\"toasts\" class=\"toasts\"/></body></rml>" };
+		    "<body class=\"hud\"><div id=\"toasts\" class=\"toasts\"/>"
+		    "<div id=\"progress\" class=\"progress-tab\"><span id=\"progress-text\"/><div class=\"meter\"><div "
+		    "id=\"progress-fill\" class=\"meter-fill\"/></div></div></body></rml>" };
 
 		constexpr const char* toast_classes[]{ "toast", "toast success", "toast warning", "toast error" };
 

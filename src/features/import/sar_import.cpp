@@ -50,7 +50,7 @@ namespace p2sr::sar_import {
 			file.m_chosen = true;
 
 		// what it would change.
-		const plan_t plan = cfg_plan( files );
+		const plan_t plan = cfg_plan( files, false );
 		if( plan.empty( ) )
 			return;
 
@@ -122,13 +122,13 @@ namespace p2sr::sar_import {
 		return find_cfg_files( folder );
 	}
 
-	plan_t SarImport::cfg_plan( const std::vector< cfg_file_t >& files ) {
-		return import_plan( cfg_folder( ), files );
+	plan_t SarImport::cfg_plan( const std::vector< cfg_file_t >& files, bool all_aliases ) {
+		return import_plan( cfg_folder( ), files, all_aliases );
 	}
 
 	// what importing the files would change; changes nothing.
-	plan_t SarImport::import_plan( const std::string&               folder,
-	                               const std::vector< cfg_file_t >& files ) {
+	plan_t SarImport::import_plan( const std::string& folder, const std::vector< cfg_file_t >& files,
+	                               bool all_aliases ) {
 		// every row there is, with its value now.
 		const std::vector< custom_actions::step_row_t > rows =
 		    custom_actions::step_rows( config( ), get< game_options::GameOptionsScreen >( ).model( ) );
@@ -140,6 +140,8 @@ namespace p2sr::sar_import {
 		sources.m_context   = &client( );
 		sources.m_binding   = engine_callback< &EngineBridge::key_binding >;
 		sources.m_placeable = component_callback< &SarImport::placeable >;
+
+		sources.m_all_aliases = all_aliases;
 
 		return plan_setup( folder, files, sources );
 	}

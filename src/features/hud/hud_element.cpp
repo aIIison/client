@@ -1,25 +1,27 @@
 #include "hud_element.h"
 
 #include "callback.h"
+#include "display_format.h"
 #include "report.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 namespace p2sr::hud {
 	namespace {
-		// the characters a whole number shows: its digits and a sign.
-		std::size_t digit_count( std::int32_t value ) noexcept {
-			std::size_t   count    = value < 0 ? 2 : 1;
-			std::uint32_t quotient = value < 0 ? 0u - static_cast< std::uint32_t >( value )
-			                                   : static_cast< std::uint32_t >( value );
-
-			while( quotient >= 10 ) {
-				quotient /= 10;
+		std::int32_t digit_count( std::int32_t value ) noexcept {
+			std::int32_t count = 1;
+			while( value /= 10 )
 				++count;
-			}
 
 			return count;
+		}
+
+		// as text_width gives for its text.
+		float number_width( std::int32_t value ) noexcept {
+			const float digits = static_cast< float >( digit_count( value ) ) * digit_width;
+			return value < 0 ? text_width( "-" ) + digits : digits;
 		}
 	}
 
@@ -76,14 +78,19 @@ namespace p2sr::hud {
 		m_values.push_back( { name, ui_value_t::integer, &value, sizeof( value ) } );
 	}
 
+	void HudElementBase::value( const char* name, float& value ) {
+		m_values.push_back( { name, ui_value_t::decimal, &value, sizeof( value ) } );
+	}
+
 	void HudElementBase::number( const char* name, std::int32_t& value ) {
 		this->value( name, value );
-		fitted( name, { &value, nullptr, 1 } );
+		fitted( name, { &value, nullptr } );
 	}
 
 	void HudElementBase::fitted( const char* name, const number_t& number ) {
-		fit_t& fit = m_numbers.emplace_back( number ).m_fit;
-		value( ( std::string{ name } + "_width" ).c_str( ), fit.m_width );
+		number_t& added = m_numbers.emplace_back( number );
+		value( ( std::string{ name } + "_width" ).c_str( ), added.m_width );
+		value( ( std::string{ name } + "_lead" ).c_str( ), added.m_lead );
 	}
 
 	// -- joining the HUD --
@@ -154,6 +161,9 @@ namespace p2sr::hud {
 
 		if( value.m_type == ui_value_t::integer )
 			return ui.bind_integer( m_model, name, static_cast< std::int32_t* >( value.m_data ) );
+
+		if( value.m_type == ui_value_t::decimal )
+			return ui.bind_decimal( m_model, name, static_cast< float* >( value.m_data ) );
 
 		return ui.bind_text( m_model, name, static_cast< char* >( value.m_data ), value.m_size );
 	}
@@ -230,21 +240,27 @@ namespace p2sr::hud {
 		return read_elsewhere( ) || ( m_mods_read_it && registry.shows_mods( ) );
 	}
 
-	std::size_t HudElementBase::length( const number_t& number ) const noexcept {
+	float HudElementBase::width( const number_t& number ) const noexcept {
 		if( number.m_text )
-			return std::max( text_length( number.m_text ), number.m_least );
+			return text_width( number.m_text );
 
-		return m_player_known ? digit_count( *number.m_value ) : 1;
+		return m_player_known ? number_width( *number.m_value ) : text_width( display::missing_text );
 	}
 
 	void HudElementBase::fit_numbers( double now ) {
 		for( number_t& number : m_numbers ) {
-			const std::size_t characters = length( number );
+			const float wide = width( number );
 
-			if( m_fresh || static_cast< std::int32_t >( characters ) != number.m_fit.m_length )
-				fit_length( number.m_fit, characters, now, m_fresh );
+			if( m_fresh )
+				number.m_tween.settle( wide, now );
+			else if( wide != number.m_width )
+				number.m_tween.tween( wide, now );
 
-			settle_fit( number.m_fit, now );
+			// each new room lays the panel out again, so there is one for about every pixel, however high the frame
+			// rate.
+			constexpr float steps_per_em{ 36.0f };
+			number.m_width = wide;
+			number.m_lead  = std::round( ( number.m_tween.opacity( now ) - wide ) * steps_per_em ) / steps_per_em;
 		}
 	}
 

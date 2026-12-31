@@ -577,7 +577,9 @@ the edges with the picture open between them, and a slight tilt in the menus onl
   always `quadratic-out`. Screens fade in and out the same 0.12 s: a closing screen fades out over
   the one behind it. Pages of one `screen-group` cross over in place (what all of them show in
   the same place, such as Settings' navigation, has `shared-part` and moves in both at once), and a
-  page whose rows change with its sub-section has `.page-turn`. A document added as several screens tells them apart by
+  page whose rows change with its sub-section has `.page-turn`. A screen whose body has `steps-back-for` with a group's
+  name fades out while a page of that group is open over it: the pause menu under Settings, as both show the game
+  behind them. A document added as several screens tells them apart by
   its body's `p2sr-screen` attribute, the screen's id (`body[p2sr-screen="..."]`), rather than by a
   data binding all of them share (#941). Only the top open screen takes the pointer: a screen under
   it, a closing screen and the HUD take none, so a click beside a screen can't pull another one in

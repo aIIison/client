@@ -130,9 +130,9 @@ namespace p2sr::workshop {
 		// the marked map it had. false when it can't.
 		bool open_after_leaving( );
 
-		// over the pause menu of a map, with what it had when that map started. it closes when the pause ends, and what
-		// is played there tells went_on once it starts.
-		bool open_over_map( );
+		// over the pause menu of a map, with what it had when that map started, but only the maps for as many players as
+		// the session has. it closes when the pause ends, and what is played there tells went_on once it starts.
+		bool open_over_map( players_t players );
 
 		// -- the map started from here --
 

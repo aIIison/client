@@ -26,7 +26,8 @@
 		ends. Where that run can't start (partner_shown) one line stands in for
 		all of it but the choice.
 		Over a paused map (over_map: Select chamber in Practice) no takeover
-		starts.
+		starts, and only the chapters of the session's kind are there: single
+		player (sp_chapters) or coop (coop_chapters).
 		The Takeover block (takeover) is built the same way: its start choice
 		(take_over), then the point and the lead-in, each a list of one row
 		for the theme's templates. The run is always the WR, and its lines
@@ -111,9 +112,9 @@
 	<div class="row grow main screen-body stage">
 		<div class="column list tilt-list">
 			<div class="chapters browser-tools">
-				<span class="eyebrow">Chapter</span>
+				<span class="eyebrow" data-if="sp_chapters.size > 0">Chapter</span>
 				<div class="chapter" data-for="tab : sp_chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
-				<span class="eyebrow group-label">Coop</span>
+				<span class="eyebrow" data-if="coop_chapters.size > 0" data-class-group-label="sp_chapters.size > 0">Coop</span>
 				<div class="chapter" data-for="tab : coop_chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
 			</div>
 			<div class="table-head">

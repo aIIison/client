@@ -431,10 +431,14 @@ namespace p2sr::fullgame {
 			failure = "The run couldn't start";
 		}
 
-		if( !started )
-			notice( failure );
+		if( started )
+			return true;
 
-		return started;
+		if( actions.m_not_started )
+			actions.m_not_started( context );
+
+		notice( failure );
+		return false;
 	}
 
 	bool FullgameScreen::play( ) {

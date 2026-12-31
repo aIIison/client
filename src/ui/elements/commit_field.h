@@ -42,12 +42,16 @@ namespace p2sr {
 		bool         m_large;      // a page key: ten steps, as Shift
 	};
 
-	// key is RmlUi's (ui_key); steps is whether the field takes the step event.
-	field_action_t field_key( std::int32_t key, bool steps ) noexcept;
+	// key is RmlUi's (ui_key); steps is whether the field takes the step event, and sideways whether Left and Right step
+	// too: from a click on its row until the player types or clicks in the text.
+	field_action_t field_key( std::int32_t key, bool steps, bool sideways ) noexcept;
 
 	// whether a key in the field is the screen's Undo instead: Ctrl+Z while the field has no text that isn't set yet
 	// (edited, as for commit_now).
 	bool screen_undo( std::int32_t key, bool control, bool edited ) noexcept;
+
+	// the number-row an element is in, or is itself; null for none.
+	Rml::Element* number_row( Rml::Element* element );
 
 	// make the document's commit fields behave so; once per loaded document.
 	void watch_commit_fields( Rml::ElementDocument* document );

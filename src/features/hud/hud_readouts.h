@@ -37,28 +37,11 @@ namespace p2sr::hud {
 	// the em dash for no_reading.
 	void format_readout( std::int64_t steps, std::size_t decimals, char* buffer, std::size_t size ) noexcept;
 
-	// a shown number's width in characters: as wide as its text, and steady as its digits come and go. a longer text
-	// widens it at once; a shorter one narrows it only after fit_hold_seconds, so a rate flickering between 99 and 100
-	// doesn't make the panel jitter. the document turns it into a width that tweens.
-	inline constexpr double fit_hold_seconds{ 2.0 };
+	// how wide a digit is on the HUD, in em: all of them the same.
+	inline constexpr float digit_width{ 0.45f };
 
-	struct fit_t {
-		std::int32_t m_width{ };      // the document reads this one
-		std::int32_t m_length{ };     // the text's now
-		std::int32_t m_held{ };       // the longest text since it got shorter
-		double       m_narrow_at{ };  // when it narrows to m_held; 0 for no narrowing due
-	};
-
-	// the characters of UTF-8 text.
-	std::size_t text_length( const char* text ) noexcept;
-
-	// the fit for a text now length characters long at now (seconds); at
-	// once also narrows it without the wait (an option changed what shows).
-	// true when m_width changed.
-	bool fit_length( fit_t& fit, std::size_t length, double now, bool at_once = false ) noexcept;
-
-	// a narrowing that is due by now: true when m_width changed.
-	bool settle_fit( fit_t& fit, double now ) noexcept;
+	// how wide a number's UTF-8 text is there, in em: digits, and the narrower or wider signs numbers have.
+	float text_width( const char* text ) noexcept;
 
 	// a number as shown: its text, which the document reads, and the steps in it.
 	struct readout_axis_t {

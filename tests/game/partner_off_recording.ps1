@@ -18,7 +18,7 @@ param(
 # that only works when the player repeats the recording fails here. Each
 # scenario is a .cfg next to this script, run hidden through
 # scripts/game_test.ps1 with a user data folder of its own that holds the
-# chamber's world record board demos in demo_cache. The script then checks
+# chamber's world record board demos in cache/demos. The script then checks
 # the scenario's lines in logs/console.log and exits 1 when one is missing or
 # off:
 # - partner_off_recording_absent.cfg: orange waits at 726 for the player's jump
@@ -82,9 +82,9 @@ function Get-Places([string[]]$lines, [int]$player, [int]$from) {
 
 foreach ($scenario in $scenarios.Keys) {
     $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
-    New-Item -ItemType Directory -Force -Path (Join-Path $data 'demo_cache') | Out-Null
+    New-Item -ItemType Directory -Force -Path (Join-Path $data 'cache/demos') | Out-Null
     foreach ($id in $scenarios[$scenario].Boards) {
-        Copy-Item -LiteralPath (Join-Path $Demos "board_$id.dem") -Destination (Join-Path $data 'demo_cache')
+        Copy-Item -LiteralPath (Join-Path $Demos "board_$id.dem") -Destination (Join-Path $data 'cache/demos')
     }
     Write-TestSettings $data "recorded_partner_robot = `"$($scenarios[$scenario].Robot)`"`n"
     $arguments = @{

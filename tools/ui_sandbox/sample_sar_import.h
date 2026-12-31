@@ -18,9 +18,9 @@ namespace p2sr::sandbox {
 		SampleSarImport( const SampleSarImport& )            = delete;
 		SampleSarImport& operator=( const SampleSarImport& ) = delete;
 
-		// with the settings screen and the game options pages installed: opens the review over srconfigs (the tests'
-		// copy) and a big hand-made setup, or over an empty folder or a file that changes nothing (empty, nothing).
-		// expanded opens every file and section, off switches a few lines off, search searches for query.
+		// opens the review over srconfigs (the tests' copy) and a big hand-made setup, over Settings. the states:
+		// empty (no file), nothing (a file that changes nothing), expanded (every file and section open), off (a few
+		// lines off), search (for query) and aliases (all of them).
 		bool start( const std::string& state, const std::string& query );
 
 	private:
@@ -33,7 +33,7 @@ namespace p2sr::sandbox {
 		// the review's sources.
 		std::string                           folder( ) const;
 		std::vector< sar_import::cfg_file_t > find_files( ) const;
-		sar_import::plan_t                    plan( const std::vector< sar_import::cfg_file_t >& files );
+		sar_import::plan_t                    plan( const std::vector< sar_import::cfg_file_t >& files, bool all_aliases );
 
 		Ui&                         m_ui;
 		Config&                     m_config;

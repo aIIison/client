@@ -1,16 +1,20 @@
 #include "number_slider.h"
 
+#include "commit_field.h"
 #include "length_motion.h"
 
 #include <RmlUi/Core/ComputedValues.h>
 #include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/Element.h>
+#include <RmlUi/Core/ElementDocument.h>
 #include <RmlUi/Core/ElementInstancer.h>
 #include <RmlUi/Core/Event.h>
+#include <RmlUi/Core/EventListener.h>
 #include <RmlUi/Core/Factory.h>
 #include <RmlUi/Core/Property.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace p2sr {
 	namespace {
@@ -113,6 +117,77 @@ namespace p2sr {
 			bool         m_dragging{ };
 			bool         m_placed{ };  // it was shown before
 		};
+
+		// the slider of the taken row around an element; null for none.
+		Rml::Element* taken_slider( Rml::Element* element ) {
+			Rml::Element* const row    = number_row( element );
+			const bool          taken  = row && row->IsClassSet( "taken" );
+			Rml::Element* const slider = taken ? row->QuerySelector( "number-slider" ) : nullptr;
+
+			return slider && slider->IsVisible( true ) ? slider : nullptr;
+		}
+
+		// one listener for every document, in the capture phase: a turn it takes scrolls nothing.
+		class SliderWheel final : public Rml::EventListener {
+		public:
+			void ProcessEvent( Rml::Event& event ) override {
+				const Rml::Vector2f at{ event.GetParameter< float >( "mouse_x", 0.0f ),
+				                        event.GetParameter< float >( "mouse_y", 0.0f ) };
+
+				// a press: the wheel is the pressed row's from here.
+				if( event.GetId( ) == Rml::EventId::Mousedown ) {
+					m_scrolling = false;
+					m_notches   = 0.0f;
+					return;
+				}
+
+				// the middle button's scrolling.
+				if( event.GetParameter< float >( "wheel_delta_y", 0.0f ) == 0.0f )
+					return;
+
+				// a page that scrolls under a still mouse scrolls on, whatever row comes by.
+				Rml::Element* const slider = taken_slider( event.GetTargetElement( ) );
+				if( !slider || ( m_scrolling && at == m_at ) ) {
+					m_scrolling = true;
+					m_at        = at;
+					return;
+				}
+
+				turn( *slider, event );
+			}
+
+		private:
+			// a step for each notch, up for away from the player. a fine wheel's parts of a notch add up to one.
+			void turn( Rml::Element& slider, Rml::Event& event ) {
+				event.StopPropagation( );
+				m_scrolling = false;
+				m_notches -= event.GetParameter< float >( "wheel_delta_y", 0.0f );
+
+				const float whole = std::trunc( m_notches );
+				if( whole == 0.0f )
+					return;
+
+				m_notches -= whole;
+				slider.DispatchEvent(
+				    "step", { { "direction", Rml::Variant( static_cast< int >( whole ) ) },
+				              { "shift_key", Rml::Variant( event.GetParameter< bool >( "shift_key", false ) ) },
+				              { "alt_key", Rml::Variant( event.GetParameter< bool >( "alt_key", false ) ) } } );
+			}
+
+			bool          m_scrolling{ };  // the wheel scrolls a page, with the mouse at m_at
+			Rml::Vector2f m_at{ };
+			float         m_notches{ };  // of the wheel, not a whole one yet
+		};
+	}
+
+	void watch_slider_wheel( Rml::ElementDocument* document ) {
+		static SliderWheel listener;
+
+		if( !document )
+			return;
+
+		document->AddEventListener( Rml::EventId::Mousedown, &listener, true );
+		document->AddEventListener( Rml::EventId::Mousescroll, &listener, true );
 	}
 
 	void register_number_slider_element( ) {

@@ -269,6 +269,9 @@ namespace p2sr::practice {
 		bool          takeover_offered( ) const;
 		void          read_takeover_run( const char* map, bool partner, takeover_run_t& run );
 
+		// the chapters of one kind, or of both.
+		void offer_chapters( bool single_player, bool coop );
+
 		sources_t m_sources{ };
 		bool      m_over_map{ };  // bound: it is over the pause menu, not at the main menu
 
@@ -287,6 +290,8 @@ namespace p2sr::practice {
 		std::array< cm::chapter_tab_t, cm::chapter_count > m_tabs{ };
 		std::size_t                                        m_single_player_count{ };
 		std::size_t                                        m_coop_count{ };
+		std::size_t                                        m_first_chapter{ };  // of those offered
+		std::size_t                                        m_end_chapter{ };    // one past the last
 		std::size_t                                        m_chapter{ };
 		std::int32_t                                       m_chapter_value{ };
 		std::int32_t                                       m_selected{ -1 };  // into game_maps( )

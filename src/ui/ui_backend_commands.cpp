@@ -174,6 +174,8 @@ namespace p2sr {
 
 		for( ui_command_t& command : commands )
 			apply( command );
+
+		step_back( );
 	}
 
 	void UiBackend::apply( ui_command_t& command ) {
@@ -228,6 +230,9 @@ namespace p2sr {
 			break;
 		case kind_t::toast:
 			show_toast( command.m_text, command.m_value );
+			break;
+		case kind_t::progress:
+			show_progress( command.m_text, command.m_x );
 			break;
 		case kind_t::add_hud:
 			add_hud( command.m_name, command.m_text );

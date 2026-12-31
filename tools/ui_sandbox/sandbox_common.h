@@ -109,7 +109,7 @@ namespace p2sr::sandbox {
 
 		// --scaling smooth|point: the crosshair preview's Scaling in --settings.
 		std::string  m_scaling;
-		bool         m_in_map{ };          // --in-map: --settings as while a map is loaded, the Crosshair section locked
+		bool         m_in_map{ };          // --in-map: --settings over the paused game, the Crosshair section locked
 		std::int32_t m_switch_page{ -2 };  // --switch <page>: --settings opens that page (-1 the list) right before --screenshot
 
 		// --probe <screen> <action>: the UI probe on a screen a few frames
@@ -457,6 +457,7 @@ namespace p2sr::sandbox {
 		// --settings: the About rows, as the client's.
 		settings::AboutRows         m_about;
 		update_check::dev_install_t m_offer_step{ update_check::dev_install_t::idle };
+		std::int32_t                m_imported{ };  // the chambers "Import…" is at
 
 		// --pause: the pause menu over a challenge mode chamber.
 		SamplePause m_pause;

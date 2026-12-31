@@ -2,29 +2,32 @@
 <head>
 	<title>Import SAR setup</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
-	<link type="text/template" href="sar_import_line.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<link type="text/rcss" href="../../theme/dialog.rcss"/>
 	<!--
-		The SAR setup import's review, over Settings, bound to
-		the 'sar_import' data model from features/import. Seven sections,
-		each a list of lines in the p2sr-review-line template
-		(sar_import_line.rml): files (the cfg files read, in a tree by which
-		file runs which), binds, settings, actions, triggers, places (values
-		by place) and skipped. sections[n] is section n's heading: open, its
-		count ("12", "3 of 12" while searching), matched and focused (the
-		keyboard's place); fold(n) folds it, fold_line(n, i) a file that runs
-		others, toggle_line(n, i) switches a line (a file, or one change left
-		out). The search field (query; search, search_key) filters every
-		section at once, found is false when it finds nothing. notes (main) say
-		which files bind imported keys again, over the key binds. pick() adds
-		a file through the system's file picker while can_pick (picking while
-		it is open). empty is true when nothing chosen would change; summary
-		counts the chosen changes or says why there are none, show_skipped()
-		opens what can't come over and counts skipped_jumps up, which scrolls
-		the list to it, problem says why the last pick or apply
-		failed. apply() applies the chosen lines and closes, close() closes
-		with nothing changed.
+		The SAR setup import's review, over Settings, bound to the
+		'sar_import' data model from features/import. Seven sections: files
+		(the cfg files read, in a tree by which file runs which), key binds,
+		settings, custom actions, trigger sets, values by place and what is
+		skipped. All of them are one list of rows of one height, of which only
+		those in view are in the document (rows, through a row-window,
+		src/ui/elements/row_window.h): a section's heading (heading, its count
+		"12" or "3 / 12" while searching), a line of it, or a note.
+
+		press(row) folds a heading or switches a line (a file, or one change
+		left out), fold(row) folds a file that runs others, point(row) says
+		which row's whole text and cfg line stand under the list (about,
+		about_line). turn counts up when another line takes a row's place,
+		which fades it in. An empty list says why (nothing).
+
+		The search field (query; search, search_key) filters every section at
+		once, found is false when it finds nothing. aliases(n) picks whether
+		only the aliases a key runs come over or all of them. pick() adds a
+		file through the system's file picker while can_pick. empty is true
+		when nothing chosen would change; summary counts the chosen changes or
+		says why there are none, show_skipped() opens what can't come over,
+		problem says why the last pick or apply failed. apply() applies the
+		chosen lines and closes, close() closes with nothing changed.
 	-->
 	<style>
 		/* Settings stays in view behind it, darkened. */
@@ -45,56 +48,40 @@
 			align-items: center;
 		}
 
-		.lines {
-			gap: 16dp;
+		.review-bar .label {
+			margin-left: auto;
+		}
+
+		.review-list {
+			display: block;
 			min-height: 0dp;
-			flex: 1 1 auto;
+			flex: 1 1 0dp;
 			overflow-y: auto;
-			padding-right: 10dp;
 		}
 
-		.group {
-			gap: 0dp;
+		.review-rows {
+			position: relative;
 		}
 
-		/* a section's heading: its arrow, name and count; it folds the
-		   section. */
-		.review-head {
+		/* a row: its arrow, its texts, where it comes from and its switch. */
+		.review-row {
 			display: flex;
 			flex-direction: row;
 			align-items: center;
-			gap: 8dp;
-			min-height: 36dp;
-			padding: 0dp 12dp 0dp 4dp;
-			transition: background-color 0.12s quadratic-out;
+			position: absolute;
+			top: 0dp;
+			left: 0dp;
+			width: 100%;
+			height: 64dp;
+			padding: 0dp 16dp 0dp 4dp;
 		}
 
-		.review-head:hover {
-			background-color: #FFFFFF0A;
-		}
-
-		.review-head.focused {
-			background-color: #F2F4F5;
-		}
-
-		.review-head.focused .eyebrow,
-		.review-head.focused .head-count {
-			color: #0F1316;
-		}
-
-		.review-head.focused .fold-arrow,
-		.setting.selected .fold-arrow {
-			image-color: #0F1316;
-		}
-
-		.head-count {
-			font-size: 18dp;
-			color: #9AA4AB;
-			transition: color 0.12s quadratic-out;
-		}
-
-		.head-count.matched {
-			color: #6DBEFF;
+		.fold-slot {
+			display: flex;
+			flex: 0 0 28dp;
+			height: 100%;
+			align-items: center;
+			justify-content: center;
 		}
 
 		/* the arrow turns down when its section or file is open. */
@@ -103,10 +90,9 @@
 			height: 16dp;
 			image-color: #AEB6BC;
 			transform: rotate(0deg);
-			transition: transform opacity image-color 0.12s quadratic-out;
+			transition: transform image-color 0.12s quadratic-out;
 		}
 
-		.open > .fold-arrow,
 		.fold-arrow.open {
 			transform: rotate(90deg);
 		}
@@ -115,39 +101,59 @@
 			image-color: #F2F4F5;
 		}
 
-		.fold-slot {
-			display: flex;
-			flex: 0 0 24dp;
-			align-items: center;
-			justify-content: center;
-			margin-right: 4dp;
-		}
-
-		.review-line {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			padding-left: 4dp;
+		.review-row.selected .fold-arrow {
+			image-color: #0F1316;
 		}
 
 		.review-body {
 			display: flex;
 			flex-direction: row;
 			align-items: center;
-			flex: 1 1 auto;
+			flex: 1 1 0dp;
 			gap: 16dp;
+			height: 100%;
 			min-width: 0dp;
+		}
+
+		/* a long text ends in an ellipsis: all of it stands under the list. */
+		.review-row .setting-label,
+		.review-row .setting-description {
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.review-count {
+			margin-left: 10dp;
+			font-size: 20dp;
+			color: #9AA4AB;
+			transition: color 0.12s quadratic-out;
+		}
+
+		.review-count.matched {
+			color: #6DBEFF;
+		}
+
+		/* a heading and a note are one text; a heading stands on its lines. */
+		.review-row.heading .setting-description,
+		.review-row.note .setting-label {
+			display: none;
+		}
+
+		.review-row.heading .setting-label {
+			font-size: 22dp;
+			color: #AEB6BC;
 		}
 
 		/* a line switched off, or following a switch that is off, dims; a
 		   following line's switch with it. */
-		.review-line .setting-text,
-		.review-line .toggle {
+		.review-row .setting-text,
+		.review-row .toggle {
 			transition: opacity 0.12s quadratic-out;
 		}
 
-		.review-line.off .setting-text,
-		.review-line.follows .toggle {
+		.review-row.off .setting-text,
+		.review-row.follows .toggle {
 			opacity: 0.45;
 		}
 
@@ -157,31 +163,44 @@
 			background-color: #6DBEFF40;
 		}
 
-		/* where the line comes from; its tip is the cfg line itself. */
 		.where {
+			flex-shrink: 0;
 			font-size: 18dp;
 			color: #AEB6BC;
 			white-space: nowrap;
+			transition: color 0.12s quadratic-out;
 		}
 
-		.setting.selected .where,
-		.setting.selected .folded {
-			color: #0F1316B3;
-		}
-
-		.setting.selected .hit {
+		.review-row.selected .setting-label,
+		.review-row.selected .hit {
 			color: #0F1316;
 		}
 
-		.notice {
-			display: block;
-			padding: 8dp 16dp 4dp 16dp;
+		.review-row.selected .where,
+		.review-row.selected .review-count {
+			color: #0F1316B3;
 		}
 
-		.add-file {
-			gap: 12dp;
-			align-items: center;
-			padding: 8dp 16dp 0dp 32dp;
+		/* the whole text of the row under the pointer: always two lines and the cfg line high, so nothing moves. */
+		.review-about {
+			height: 76dp;
+			overflow: hidden;
+			font-size: 20dp;
+			color: #C3CACF;
+		}
+
+		.review-about-text {
+			max-height: 48dp;
+			overflow: hidden;
+		}
+
+		.review-about-line {
+			height: 26dp;
+			font-size: 18dp;
+			color: #9AA4AB;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
 		}
 
 		.review-hints {
@@ -207,80 +226,38 @@
 
 		<div class="row review-bar">
 			<input type="text" find-field="" class="text-field search" placeholder="Search keys, binds, settings and files" data-attr-value="query" data-event-change="search(ev.value)" data-event-keydown="search_key(ev.key_identifier)"/>
+			<span class="label text-3">Aliases</span>
+			<div class="segmented">
+				<div class="segment" data-class-selected="!all_aliases" data-event-click="aliases(0)">Bound to a key</div>
+				<div class="segment" data-class-selected="all_aliases" data-event-click="aliases(1)">All</div>
+			</div>
+			<span class="kbd">A</span>
+			<div class="button small" data-class-disabled="!can_pick" data-event-click="pick()">Add file…</div>
 		</div>
 
-		<div class="column lines">
-			<scroll-spy data-attr-section="skipped_jumps == 0 ? -1 : 6" data-attr-serial="skipped_jumps"/>
-			<div class="empty-state swap" data-class-hidden="found">Nothing in this setup matches your search.</div>
-
-			<div class="column group">
-				<div class="review-head" data-class-open="sections[0].open" data-class-focused="sections[0].focused" data-event-click="fold(0)">
-					<img class="fold-arrow" src="../../theme/icons/chevron-right.tga"/><span class="eyebrow">Files</span><span class="head-count" data-class-matched="sections[0].matched">{{ sections[0].count }}</span>
-				</div>
-				<div class="column swap" data-class-hidden="!sections[0].open">
-					<span class="empty-state swap" data-class-hidden="files.size != 0">No SAR setup in your cfg folder. Add a file you run yourself.</span>
-					<div data-for="line : files"><template src="p2sr-review-line"/></div>
-					<div class="row add-file">
-						<div class="button small" data-class-disabled="!can_pick" data-event-click="pick()">Add file…</div>
-						<span class="caption text-4 swap" data-class-hidden="!picking">Choose a file in the window that opened</span>
+		<div class="review-list">
+			<row-window data-attr-rows="total" data-attr-first="first" data-attr-capacity="capacity" data-attr-index="jump_row" data-attr-serial="serial" nearest="" data-event-windowchange="scroll(ev.first)" pitch="64"/>
+			<div class="review-rows">
+				<page-turn class="setting review-row" data-for="row : rows" p2sr-layout-boundary="1" data-attr-page="row.turn" data-style-top="(row.row * 64) + 'dp'" data-class-heading="row.heading" data-class-note="row.note" data-class-selected="row.focused" data-class-off="!row.on" data-class-follows="row.follows" data-event-mouseover="point(row.row)">
+					<div class="fold-slot" data-style-margin-left="(row.depth * 28) + 'dp'" data-event-click="fold(row.row)">
+						<img class="fold-arrow" data-visible="row.branch" data-class-open="row.open" src="../../theme/icons/chevron-right.tga"/>
 					</div>
-				</div>
+					<div class="review-body" data-event-click="press(row.row)">
+						<div class="setting-text">
+							<div class="setting-label"><span data-rml="row.title"/><span class="review-count" data-class-matched="row.matched">{{ row.count }}</span></div>
+							<div class="setting-description"><span data-rml="row.main"/><span data-if="row.sub != ''"> · </span><span data-rml="row.sub"/></div>
+						</div>
+						<span class="mono where" data-rml="row.where"/>
+						<div class="toggle" data-visible="row.switch" data-class-on="row.on"><div class="toggle-knob"/></div>
+					</div>
+				</page-turn>
 			</div>
+			<div class="empty-state swap" data-class-hidden="total != 0">{{ nothing }}</div>
+		</div>
 
-			<div class="column group swap" data-class-hidden="binds.size == 0">
-				<div class="review-head" data-class-open="sections[1].open" data-class-focused="sections[1].focused" data-event-click="fold(1)">
-					<img class="fold-arrow" src="../../theme/icons/chevron-right.tga"/><span class="eyebrow">Key binds</span><span class="head-count" data-class-matched="sections[1].matched">{{ sections[1].count }}</span>
-				</div>
-				<div class="column swap" data-class-hidden="!sections[1].open">
-					<div class="caption text-4 notice swap" data-for="note : notes" data-class-hidden="query != ''">{{ note.main }}</div>
-					<div data-for="line : binds"><template src="p2sr-review-line"/></div>
-				</div>
-			</div>
-
-			<div class="column group swap" data-class-hidden="settings.size == 0">
-				<div class="review-head" data-class-open="sections[2].open" data-class-focused="sections[2].focused" data-event-click="fold(2)">
-					<img class="fold-arrow" src="../../theme/icons/chevron-right.tga"/><span class="eyebrow">Settings</span><span class="head-count" data-class-matched="sections[2].matched">{{ sections[2].count }}</span>
-				</div>
-				<div class="column swap" data-class-hidden="!sections[2].open">
-					<div data-for="line : settings"><template src="p2sr-review-line"/></div>
-				</div>
-			</div>
-
-			<div class="column group swap" data-class-hidden="actions.size == 0">
-				<div class="review-head" data-class-open="sections[3].open" data-class-focused="sections[3].focused" data-event-click="fold(3)">
-					<img class="fold-arrow" src="../../theme/icons/chevron-right.tga"/><span class="eyebrow">New custom actions</span><span class="head-count" data-class-matched="sections[3].matched">{{ sections[3].count }}</span>
-				</div>
-				<div class="column swap" data-class-hidden="!sections[3].open">
-					<div data-for="line : actions"><template src="p2sr-review-line"/></div>
-				</div>
-			</div>
-
-			<div class="column group swap" data-class-hidden="triggers.size == 0">
-				<div class="review-head" data-class-open="sections[4].open" data-class-focused="sections[4].focused" data-event-click="fold(4)">
-					<img class="fold-arrow" src="../../theme/icons/chevron-right.tga"/><span class="eyebrow">New trigger sets</span><span class="head-count" data-class-matched="sections[4].matched">{{ sections[4].count }}</span>
-				</div>
-				<div class="column swap" data-class-hidden="!sections[4].open">
-					<div data-for="line : triggers"><template src="p2sr-review-line"/></div>
-				</div>
-			</div>
-
-			<div class="column group swap" data-class-hidden="places.size == 0">
-				<div class="review-head" data-class-open="sections[5].open" data-class-focused="sections[5].focused" data-event-click="fold(5)">
-					<img class="fold-arrow" src="../../theme/icons/chevron-right.tga"/><span class="eyebrow">Changed by place</span><span class="head-count" data-class-matched="sections[5].matched">{{ sections[5].count }}</span>
-				</div>
-				<div class="column swap" data-class-hidden="!sections[5].open">
-					<div data-for="line : places"><template src="p2sr-review-line"/></div>
-				</div>
-			</div>
-
-			<div class="column group swap" spy-section="6" data-class-hidden="skipped.size == 0">
-				<div class="review-head" data-class-open="sections[6].open" data-class-focused="sections[6].focused" data-event-click="fold(6)">
-					<img class="fold-arrow" src="../../theme/icons/chevron-right.tga"/><span class="eyebrow">Skipped</span><span class="head-count" data-class-matched="sections[6].matched">{{ sections[6].count }}</span>
-				</div>
-				<div class="column swap" data-class-hidden="!sections[6].open">
-					<div data-for="line : skipped"><template src="p2sr-review-line"/></div>
-				</div>
-			</div>
+		<div class="review-about">
+			<div class="review-about-text">{{ about }}</div>
+			<div class="mono review-about-line">{{ about_line }}</div>
 		</div>
 
 		<div class="hints review-hints">
@@ -294,7 +271,7 @@
 			<span class="status text-4 swap" data-class-hidden="problem != ''">{{ summary }}</span>
 			<span class="status warning-note swap" data-class-hidden="problem == ''">{{ problem }}</span>
 			<div class="row" style="gap: 8dp;">
-				<div class="button reveal" data-class-hidden="skipped.size == 0" data-event-click="show_skipped()">Show skipped</div>
+				<div class="button reveal" data-class-hidden="!can_show_skipped" data-event-click="show_skipped()">Show skipped</div>
 				<div class="button" data-event-click="close()">Cancel<span class="kbd">Esc</span></div>
 				<div class="button primary" data-class-disabled="empty" data-event-click="apply()">Apply<span class="kbd on-accent">Enter</span></div>
 			</div>

@@ -1,6 +1,7 @@
 #include "ui_backend.h"
 
 #include "elements/commit_field.h"
+#include "elements/number_slider.h"
 #include "ui_backend_documents.h"
 
 #include <RmlUi/Core.h>
@@ -40,6 +41,7 @@ namespace p2sr {
 		screen.m_style = adopt( screen.m_document );
 		watch_commit_fields( screen.m_document );
 		watch_field_keys( screen.m_document );
+		watch_slider_wheel( screen.m_document );
 	}
 
 	void UiBackend::open_screen( const std::string& id ) {
@@ -148,7 +150,8 @@ namespace p2sr {
 		// crosses over with are read as they were before.
 		const double before = ui_clock( );
 		screen.m_document->Show( );
-		screen.m_open = true;
+		screen.m_open         = true;
+		screen.m_stepped_back = false;
 		m_sounds.request( ui_sound_t::open, ui_clock( ) );
 
 		cross_over( screen, before );
@@ -184,6 +187,10 @@ namespace p2sr {
 		if( group.empty( ) )
 			return;
 
+		// one that lets the game through can't cover the one that closes: they fade in and out as any two screens do.
+		if( screen.m_document->QuerySelector( ".over-game" ) )
+			return;
+
 		// is the page that opens still whole, under the ones that covered it?
 		const bool whole = screen.m_fading && screen.m_fade.opacity( before ) >= 1.0f;
 
@@ -208,6 +215,38 @@ namespace p2sr {
 			else
 				other.m_fade.hold( other.m_fade.opacity( before ), now );
 		}
+	}
+
+	// the pause menu while Settings is open over it: the body's steps-back-for names the screen-group whose pages show
+	// the game behind them, and would show this screen too. it stays open, and is back when they close.
+	void UiBackend::step_back( ) {
+		for( screen_t& screen : m_screens ) {
+			if( !screen.m_open || !screen.m_document )
+				continue;
+
+			// is one of those pages open?
+			const Rml::String group = screen.m_document->GetAttribute< Rml::String >( "steps-back-for", "" );
+			const bool        back  = !group.empty( ) && group_open( group );
+			if( back == screen.m_stepped_back )
+				continue;
+
+			screen.m_stepped_back = back;
+
+			if( !back )
+				screen.m_document->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Visible ) );
+
+			start_fade( screen, back ? 0.0f : 1.0f );
+		}
+	}
+
+	bool UiBackend::group_open( const Rml::String& group ) const {
+		for( const screen_t& screen : m_screens ) {
+			if( screen.m_open && screen.m_document &&
+			    screen.m_document->GetAttribute< Rml::String >( "screen-group", "" ) == group )
+				return true;
+		}
+
+		return false;
 	}
 
 	// RmlUi hides a closed screen at once, so its hide handlers run and the focus moves on; then it is drawn
@@ -329,11 +368,11 @@ namespace p2sr {
 		++m_fading;
 	}
 
-	// the filter goes, and a closed screen is hidden.
+	// the filter goes, and a closed screen, or one that stepped back, is hidden.
 	void UiBackend::end_fade( screen_t& screen ) {
 		screen.m_document->RemoveProperty( Rml::PropertyId::Filter );
 
-		if( !screen.m_open ) {
+		if( !screen.m_open || screen.m_stepped_back ) {
 			screen.m_document->SetProperty( Rml::PropertyId::Visibility,
 			                                Rml::Property( Rml::Style::Visibility::Hidden ) );
 			screen.m_fade.settle( 0.0f, m_fade_now );

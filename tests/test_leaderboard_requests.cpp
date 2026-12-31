@@ -596,7 +596,7 @@ namespace p2sr::tests {
 		// the half demo of a client that was closed in the middle of the download goes at the next start.
 		bool test_board_half_demo_deleted( ) {
 			board_rig_t       rig;
-			const std::string cache = std::string{ rig.m_folder.path( ) } + "/demo_cache";
+			const std::string cache = std::string{ rig.m_folder.path( ) } + "/cache/demos";
 			const std::string half  = cache + "/board_1.dem.part";
 			const std::string whole = cache + "/board_2.dem";
 			std::error_code   error;
@@ -608,6 +608,20 @@ namespace p2sr::tests {
 			// the worker looks before its first request.
 			return rig.answers( rig.m_board.request_segments( failing_run ) ) && !fs::exists( fs::u8path( half ), error ) &&
 			       fs::exists( fs::u8path( whole ), error );
+		}
+
+		// the demos of an older version's demo_cache are in cache/demos after a start, and the old folder is gone.
+		bool test_board_old_cache_moved( ) {
+			board_rig_t       rig;
+			const std::string old_cache = std::string{ rig.m_folder.path( ) } + "/demo_cache";
+			std::error_code   error;
+			fs::create_directories( fs::u8path( old_cache ), error );
+
+			if( !write_file( old_cache + "/board_1.dem", "HL2DEMO" ) || !rig.start( ) )
+				return false;
+
+			const std::string moved = std::string{ rig.m_folder.path( ) } + "/cache/demos/board_1.dem";
+			return fs::exists( fs::u8path( moved ), error ) && !fs::exists( fs::u8path( old_cache ), error );
 		}
 
 		// a demo in the cache whose name isn't text: the cache's limit passes over it, and the download comes.
@@ -652,6 +666,7 @@ namespace p2sr::tests {
 		    { "board answer that is too large", test_board_answer_too_large },
 		    { "board demo that can't be saved", test_board_demo_not_saved },
 		    { "board half demo deleted", test_board_half_demo_deleted },
+		    { "board old cache moved", test_board_old_cache_moved },
 		    { "board demo beside one without a name", test_board_demo_beside_unnamed },
 		    { "board demo that is cancelled", test_board_demo_cancelled },
 		};

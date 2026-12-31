@@ -73,14 +73,14 @@ function Read-Attempt([string[]]$Log, [string]$Marker) {
 }
 
 $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Force -Path (Join-Path $data 'demo_cache') | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $data 'cache/demos') | Out-Null
 try {
     # the handover is a detail line.
     Write-TestSettings $data @('console_details = 1', 'takeover_lead_in = 0')
 
     $script = Join-Path $data 'takeover_retry.cfg'
     Set-Content -LiteralPath $script -Value ($lines -join "`n") -Encoding ASCII
-    if ($Demos) { Copy-Item -Path (Join-Path $Demos 'board_*.dem') -Destination (Join-Path $data 'demo_cache') }
+    if ($Demos) { Copy-Item -Path (Join-Path $Demos 'board_*.dem') -Destination (Join-Path $data 'cache/demos') }
 
     $arguments = @{ Script = $script; DataFolder = $data; TimeoutSeconds = 600; InstantSavestates = $true }
     if ($Build) { $arguments.Build = $Build }

@@ -385,7 +385,7 @@ unevenness of those.
   200 demos), and the view position in them moves in steps of its own, so a steady walk reads 8.4, 17.2,
   21.5, 10.3, 10.0, 19.0 units a packet. The view's angles don't have it: they fit the recorded ticks.
 
-`src/features/demos/demo_timing.cpp` evens both out in a copy the game plays (`demo_cache/playing_1.dem`
+`src/features/demos/demo_timing.cpp` evens both out in a copy the game plays (`cache/demos/playing_1.dem`
 and `playing_2.dem` by turns). The frames of a demo with a packet a tick get ticks that follow the
 server's. For the others it works out the ticks at which the view position was really taken (of all ways
 to shift each by up to two ticks, the one with the smallest changes of velocity), and writes the position

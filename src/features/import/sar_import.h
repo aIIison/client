@@ -42,8 +42,9 @@ namespace p2sr::sar_import {
 		static std::string        cfg_folder( );
 		std::vector< cfg_file_t > cfg_files( ) const;
 
-		plan_t import_plan( const std::string& folder, const std::vector< cfg_file_t >& files );
-		plan_t cfg_plan( const std::vector< cfg_file_t >& files );
+		// all_aliases: also those no key runs.
+		plan_t import_plan( const std::string& folder, const std::vector< cfg_file_t >& files, bool all_aliases );
+		plan_t cfg_plan( const std::vector< cfg_file_t >& files, bool all_aliases );
 
 		bool apply_import( const plan_t& plan, applied_t& result, std::string& error );
 		bool undo_import( );

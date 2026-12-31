@@ -95,6 +95,10 @@ namespace p2sr {
 		// a short message in the corner; the text is copied.
 		void toast( const char* text, toast_t kind = toast_t::info );
 
+		// what goes on for longer: a small line over a bar at the top edge, on every screen and never while playing.
+		// share is how much of it is done, 0 to 1. it stays until an empty text ends it.
+		void progress( const char* text, float share );
+
 		// the HUD layer: elements drawn over gameplay, hidden in menus and while
 		// loading. each element is one RML document positioned on the screen.
 		bool add_hud_element( const char* id, const char* document );

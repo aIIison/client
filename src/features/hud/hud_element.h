@@ -6,6 +6,7 @@
 #include "hud_options.h"
 #include "hud_readouts.h"
 #include "hud_registry.h"
+#include "screen_fade.h"
 #include "ui.h"
 
 #include <array>
@@ -121,21 +122,22 @@ namespace p2sr::hud {
 		// a value the document reads by this name.
 		void value( const char* name, bool& value );
 		void value( const char* name, std::int32_t& value );
+		void value( const char* name, float& value );
 
 		template < std::size_t size >
 		void value( const char* name, char ( &text )[ size ] ) {
 			m_values.push_back( { name, ui_value_t::text, text, size } );
 		}
 
-		// a number that tells the document its width too, as <name>_width in characters, steady while its digits come
-		// and go (fit_t). a whole number reads as one dash while the player isn't known; a text has room for least
-		// characters at least.
+		// a number that tells the document its width too, as <name>_width in em. when its text gets longer or shorter,
+		// <name>_lead tweens the room it takes there, from the same frame on. a whole number reads as one dash while
+		// the player isn't known.
 		void number( const char* name, std::int32_t& value );
 
 		template < std::size_t size >
-		void number( const char* name, char ( &text )[ size ], std::size_t least = 1 ) {
+		void number( const char* name, char ( &text )[ size ] ) {
 			value( name, text );
-			fitted( name, { nullptr, text, least } );
+			fitted( name, { nullptr, text } );
 		}
 
 		// a list the document goes through: the first count of these rows.
@@ -172,12 +174,13 @@ namespace p2sr::hud {
 		struct number_t {
 			const std::int32_t* m_value;  // else a text
 			const char*         m_text;
-			std::size_t         m_least;
-			fit_t               m_fit{ };
+			float               m_width{ };  // of its text, in em. the document reads both
+			float               m_lead{ };   // the room before it: what is missing to the width it tweens to
+			screen_fade_t       m_tween{ };
 		};
 
-		void        fitted( const char* name, const number_t& number );
-		std::size_t length( const number_t& number ) const noexcept;
+		void  fitted( const char* name, const number_t& number );
+		float width( const number_t& number ) const noexcept;
 
 		bool bind( Ui& ui );
 		bool bind( Ui& ui, value_t& value );

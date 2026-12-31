@@ -58,9 +58,9 @@
 </head>
 <body data-model="speed">
 	<div id="hud-content" class="hud-panel glide" data-class-metered="option_meter">
-		<div class="speed-line"><span class="mono strong speed-value fit" data-class-empty="!player_known" data-style-width="speed_width * 0.45 + 'em'">{{ player_known ? speed : '—' }}</span><span class="speed-unit">u/s</span></div>
+		<div class="speed-line"><span class="mono strong speed-value fit" data-class-empty="!player_known" data-style-width="speed_width + 'em'" data-style-margin-left="speed_lead + 'em'">{{ player_known ? speed : '—' }}</span><span class="speed-unit">u/s</span></div>
 		<div class="meter swap" data-class-hidden="!option_meter"><div class="meter-fill" data-style-width="fill + '%'"/></div>
-		<div class="line speed-parts text-3 swap" data-class-hidden="!option_horizontal &amp;&amp; !option_vertical"><span class="swap" data-class-hidden="!option_horizontal">Horizontal <span class="mono strong text figures fit" data-class-empty="!player_known" data-style-width="horizontal_speed_width * 0.45 + 'em'">{{ player_known ? horizontal_speed : '—' }}</span></span><span class="speed-vertical swap" data-class-hidden="!option_vertical">Vertical <span class="mono strong text figures fit" data-class-empty="!player_known" data-style-width="vertical_speed_width * 0.45 + 'em'">{{ player_known ? vertical_speed : '—' }}</span></span></div>
+		<div class="line speed-parts text-3 swap" data-class-hidden="!option_horizontal &amp;&amp; !option_vertical"><span class="swap" data-class-hidden="!option_horizontal">Horizontal <span class="mono strong text figures fit" data-class-empty="!player_known" data-style-width="horizontal_speed_width + 'em'" data-style-margin-left="horizontal_speed_lead + 'em'">{{ player_known ? horizontal_speed : '—' }}</span></span><span class="speed-vertical swap" data-class-hidden="!option_vertical">Vertical <span class="mono strong text figures fit" data-class-empty="!player_known" data-style-width="vertical_speed_width + 'em'" data-style-margin-left="vertical_speed_lead + 'em'">{{ player_known ? vertical_speed : '—' }}</span></span></div>
 	</div>
 </body>
 </rml>

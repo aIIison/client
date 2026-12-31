@@ -72,7 +72,7 @@ namespace p2sr::sar_import {
 		std::vector< triggers::trigger_set_t > m_triggers;
 		std::vector< place_change_t >          m_places;
 		std::vector< skip_t >                  m_skipped;
-		// for the review: each file that binds imported keys again, and that the client keeps them.
+		// for the review: the files that bind imported keys again, and that the client keeps them.
 		std::vector< std::string > m_notes;
 		std::vector< file_read_t > m_files;
 
@@ -104,6 +104,9 @@ namespace p2sr::sar_import {
 		bool ( *m_placeable )( void* context, const char* setting ){ };
 
 		void* m_context{ };
+
+		// also the aliases and functions no key runs, as custom actions without a key.
+		bool m_all_aliases{ };
 	};
 
 	plan_t make_plan( const script_t& script, const reader_t& reader, const plan_sources_t& sources );

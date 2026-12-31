@@ -52,14 +52,14 @@ function Read-Takeovers([string]$Map) {
     $lines += 'p2sr_mode run', 'p2sr_wait 10', 'p2sr_status', 'p2sr_pass'
 
     $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
-    New-Item -ItemType Directory -Force -Path (Join-Path $data 'demo_cache') | Out-Null
+    New-Item -ItemType Directory -Force -Path (Join-Path $data 'cache/demos') | Out-Null
     try {
         # the handover is a detail line.
         Write-TestSettings $data @('console_details = 1')
 
         $script = Join-Path $data 'takeover.cfg'
         Set-Content -LiteralPath $script -Value ($lines -join "`n") -Encoding ASCII
-        if ($Demos) { Copy-Item -Path (Join-Path $Demos 'board_*.dem') -Destination (Join-Path $data 'demo_cache') }
+        if ($Demos) { Copy-Item -Path (Join-Path $Demos 'board_*.dem') -Destination (Join-Path $data 'cache/demos') }
 
         $arguments = @{ Script = $script; DataFolder = $data }
         if ($Build) { $arguments.Build = $Build }

@@ -738,14 +738,30 @@ namespace p2sr::tests {
 			const bool alone = session.m_log == "mp_coop_race_2 alone cm;";
 			session.m_log.clear( );
 
-			// a single player chamber from there, and out of challenge mode from one that is played so.
+			// single player chapters aren't offered there, by the arrow keys either.
+			const std::size_t course = screen.chapter( );
 			screen.select_chapter( 0 );
-			screen.key( ui_key::enter );
+			screen.key( ui_key::left );
+			const bool coop_only = screen.chapter( ) == course;
+
+			// nor the courses over a single player map, whose next one starts out of challenge mode as it is played.
 			screen.key( ui_key::escape );
 			screen.open_over_map( "sp_a1_intro3", false, false );
+			screen.select_chapter( course );
 			screen.key( ui_key::down );
 			screen.key( ui_key::enter );
-			const bool single = session.m_log == "sp_a1_intro1 alone cm;sp_a1_intro4 alone;";
+			const bool single = coop_only && screen.chapter( ) == 0 && session.m_log == "sp_a1_intro4 alone;";
+
+			// a map without a chamber opens at the first of its kind, wherever the player was last.
+			screen.key( ui_key::escape );
+			screen.open_over_map( "mp_coop_lobby_3", false, false );
+			const bool hub = screen.chapter( ) == course;
+
+			// the main menu has them all.
+			screen.key( ui_key::escape );
+			screen.open( );
+			screen.select_chapter( 0 );
+			const bool both = screen.chapter( ) == 0;
 
 			// a full run goes on from the next chamber, with its partner.
 			session.m_log.clear( );
@@ -764,11 +780,12 @@ namespace p2sr::tests {
 			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
 			const bool goes = !screen.showing( );
 
-			std::printf( "    practice over a map: opened %d refused %d left %d started %d alone %d single %d "
-			             "full run %d stays %d goes %d (%s)\n",
-			             opened, refused, left, started, alone, single, full_run, stays, goes, session.m_log.c_str( ) );
+			std::printf( "    practice over a map: opened %d refused %d left %d started %d alone %d single %d hub %d "
+			             "both %d full run %d stays %d goes %d (%s)\n",
+			             opened, refused, left, started, alone, single, hub, both, full_run, stays, goes,
+			             session.m_log.c_str( ) );
 
-			return opened && refused && left && started && alone && single && full_run && stays && goes;
+			return opened && refused && left && started && alone && single && hub && both && full_run && stays && goes;
 		}
 
 		constexpr test_t tests[]{

@@ -2186,6 +2186,36 @@ fold-row {
 	flex: 1 1 0dp;
 }
 
+/* what goes on for longer (Ui::progress): a tab at the top edge, in the margin that every screen and the HUD leave free. */
+.progress-tab {
+	position: absolute;
+	top: 0dp;
+	left: 50%;
+	width: 240dp;
+	margin-left: -120dp;
+	padding-top: 5dp;
+	background-color: #171C20F2;
+	color: #F2F4F5;
+	font-size: 15dp;
+	line-height: 20dp;
+	text-align: center;
+	opacity: 0;
+	transition: opacity 0.12s quadratic-out;
+}
+
+.progress-tab.shown {
+	opacity: 1;
+}
+
+.progress-tab .meter {
+	margin-top: 5dp;
+	height: 3dp;
+}
+
+.progress-tab .meter-fill {
+	height: 3dp;
+}
+
 .toast.success .toast-mark {
 	background-color: #7FD1B9;
 }

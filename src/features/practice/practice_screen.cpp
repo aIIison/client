@@ -83,6 +83,18 @@ namespace p2sr::practice {
 	}
 
 	namespace {
+		constexpr std::size_t count_single_player( ) noexcept {
+			std::size_t count = 0;
+
+			for( const cm_chapter_t& chapter : cm_chapters )
+				count += chapter.m_mode == cm_mode_t::single_player ? 1 : 0;
+
+			return count;
+		}
+
+		// the first tabs; the coop courses follow.
+		constexpr std::size_t single_player_chapters{ count_single_player( ) };
+
 		// why the partner can't be chosen; null when it can. the WR's joins once its demo is there.
 		const char* partner_problem( const partner_run_t& run ) noexcept {
 			if( run.m_problem )
@@ -110,15 +122,9 @@ namespace p2sr::practice {
 	bool PracticeScreen::install( const sources_t& sources ) {
 		remove( );
 
-		// the chapter tabs: single player first, then the coop courses.
 		m_sources = sources;
 		cm::build_tabs( m_tabs );
-		m_single_player_count = 0;
-
-		for( const cm_chapter_t& chapter : cm_chapters )
-			m_single_player_count += chapter.m_mode == cm_mode_t::single_player ? 1 : 0;
-
-		m_coop_count = cm::chapter_count - m_single_player_count;
+		offer_chapters( true, true );
 
 		if( m_sources.m_config )
 			add_settings( *m_sources.m_config );
@@ -189,7 +195,7 @@ namespace p2sr::practice {
 		// the chapter tabs and their maps.
 		bind.list( "rows", row_fields, m_rows.data( ), m_row_count );
 		bind.list( "sp_chapters", tab_fields, m_tabs.data( ), m_single_player_count );
-		bind.list( "coop_chapters", tab_fields, m_tabs.data( ) + m_single_player_count, m_coop_count );
+		bind.list( "coop_chapters", tab_fields, m_tabs.data( ) + single_player_chapters, m_coop_count );
 
 		bind_events( bind );
 	}
@@ -286,6 +292,7 @@ namespace p2sr::practice {
 			return false;
 
 		m_over_map = false;
+		offer_chapters( true, true );
 		read_choices( );
 
 		return show( map );
@@ -298,11 +305,24 @@ namespace p2sr::practice {
 		m_over_map = true;
 		read_choices( );
 
+		// the session stays what it is, so only its own kind of chambers can be next.
+		const bool coop = cm::coop_map( map );
+		offer_chapters( !coop, coop );
+
 		// what the session plays, however it was started.
 		m_challenge      = challenge;
 		m_prefer_partner = m_prefer_partner || partner;
 
 		return show( map );
+	}
+
+	// the tabs hold the single player chapters first, then the coop courses.
+	void PracticeScreen::offer_chapters( bool single_player, bool coop ) {
+		m_first_chapter = single_player ? 0 : single_player_chapters;
+		m_end_chapter   = coop ? cm::chapter_count : single_player_chapters;
+
+		m_single_player_count = single_player ? single_player_chapters : 0;
+		m_coop_count          = coop ? cm::chapter_count - single_player_chapters : 0;
 	}
 
 	bool PracticeScreen::show( const char* map ) {
@@ -317,6 +337,10 @@ namespace p2sr::practice {
 			m_chapter  = chapter;
 			m_selected = index;
 		}
+
+		// a map without a chamber in this session: the last one may be of the other kind.
+		if( m_chapter < m_first_chapter || m_chapter >= m_end_chapter )
+			m_chapter = m_first_chapter;
 
 		build( );
 
@@ -465,7 +489,7 @@ namespace p2sr::practice {
 	}
 
 	void PracticeScreen::select_chapter( std::size_t chapter ) {
-		if( chapter >= cm::chapter_count || chapter == m_chapter )
+		if( chapter < m_first_chapter || chapter >= m_end_chapter || chapter == m_chapter )
 			return;
 
 		m_chapter = chapter;
@@ -660,7 +684,7 @@ namespace p2sr::practice {
 
 			break;
 		case ui_key::left:
-			if( m_chapter > 0 )
+			if( m_chapter > m_first_chapter )
 				select_chapter( m_chapter - 1 );
 
 			break;

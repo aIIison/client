@@ -595,7 +595,7 @@ One more than 3 ticks late is skipped.
 
 No board demo with a ping is at hand, so `tests/game/recorded_partner_pings.cfg` runs on a demo recorded
 here: a Solo Co-op run whose recording player is orange and pings and taunts, saved as the file the client
-takes for the board's download, `<data>/demo_cache/board_<id>.dem`.
+takes for the board's download, `<data>/cache/demos/board_<id>.dem`.
 
 ## Recoveries
 

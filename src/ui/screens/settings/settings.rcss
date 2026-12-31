@@ -39,6 +39,29 @@
 	height: 84%;
 }
 
+/* what the theme paints on the body, so the paused game can show instead. */
+body[screen-group="settings"] {
+	background-color: transparent;
+}
+
+.settings-base {
+	position: absolute;
+	left: 0dp;
+	top: 0dp;
+	width: 100%;
+	height: 100%;
+	background-color: #0B0F12;
+}
+
+.settings-base.over-game {
+	background-color: transparent;
+}
+
+/* over the game it is dark where the text stands, and a little everywhere, as behind the pause menu. */
+.settings-ground .backdrop-shade.over-game {
+	background-color: #070A0C33;
+}
+
 /* a page as wide as the screen (the key map) covers it. */
 .settings-cover {
 	position: absolute;
@@ -596,6 +619,13 @@
 .setting.selected .slider-fill,
 .setting.selected .slider-knob {
 	background-color: #0F1316;
+	transition: background-color 0.12s quadratic-out;
+}
+
+/* pressed: the wheel moves it. */
+.setting.taken .slider-fill,
+.setting.taken .slider-knob {
+	background-color: #1C86E0;
 }
 
 .setting.selected .kbd {

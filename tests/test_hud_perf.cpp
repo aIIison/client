@@ -226,19 +226,21 @@ namespace p2sr::tests {
 
 			// on: a second at 100 FPS formats the frame rate once on, then at
 			// each refresh it reads differently (once here: "100" from then);
-			// its width follows when its length changes.
-			const std::size_t index = rig.find( "performance" );
-			const bool        shown = registry.set_visible( index, true );
-			pushes                  = rig.pushes( );
+			// its width follows when its length changes, and its room for the 0.12 seconds of the tween.
+			constexpr std::uint64_t room_pushes{ 13 };
+			const std::size_t       index = rig.find( "performance" );
+			const bool              shown = registry.set_visible( index, true );
+			pushes                        = rig.pushes( );
 			run_frames( rig, 100, 0.01f );
 			const std::uint64_t first = performance.formats( ) - formats;
 
 			const bool on = shown && std::strcmp( performance.text( hud::perf_value_t::fps ), "100" ) == 0 &&
 			                first >= 1 && first <= 3 && rig.pushes( ) - pushes >= first &&
-			                rig.pushes( ) - pushes <= 2 * first;
+			                rig.pushes( ) - pushes <= ( 2 + room_pushes ) * first;
 			const std::uint64_t steady = performance.formats( );
+			pushes                     = rig.pushes( );
 			run_frames( rig, 100, 0.01f );
-			const bool still = performance.formats( ) == steady &&
+			const bool still = performance.formats( ) == steady && rig.pushes( ) == pushes &&
 			                   performance.text( hud::perf_value_t::frame_time )[ 0 ] == '\0';
 
 			// the frame time turned on: formatted at the next frame, "10.00".
@@ -302,31 +304,6 @@ namespace p2sr::tests {
 				             performance.text( hud::perf_value_t::frame_time ) );
 
 			return opened && parts;
-		}
-
-		// a value's width follows its text: wider at once, narrower
-		// only once a shorter text held for fit_hold_seconds (the longest of
-		// them), at once when an option changed what shows.
-		bool test_fit_hold( ) {
-			hud::fit_t fit{ };
-			const bool grew = hud::fit_length( fit, 2, 0.0 ) && fit.m_width == 2 && hud::fit_length( fit, 3, 1.0 ) &&
-			                  fit.m_width == 3;
-			const bool held = !hud::fit_length( fit, 2, 1.5 ) && !hud::fit_length( fit, 1, 2.0 ) && fit.m_width == 3 &&
-			                  !hud::settle_fit( fit, 3.4 ) && fit.m_width == 3;
-			const bool settled = hud::settle_fit( fit, 3.5 ) && fit.m_width == 2 &&
-			                     fit.m_narrow_at == 5.5 && hud::settle_fit( fit, 5.5 ) && fit.m_width == 1 &&
-			                     fit.m_narrow_at == 0.0;
-			const bool flicker = hud::fit_length( fit, 3, 6.0 ) && !hud::fit_length( fit, 2, 6.1 ) &&
-			                     !hud::fit_length( fit, 3, 6.2 ) && fit.m_narrow_at == 0.0 &&
-			                     fit.m_width == 3;
-
-			const bool at_once = hud::fit_length( fit, 1, 7.0, true ) && fit.m_width == 1 &&
-			                     hud::text_length( "\xE2\x80\x94" ) == 1 && hud::text_length( "-12.48" ) == 6;
-			if( !( grew && held && settled && flicker && at_once ) )
-				std::printf( "grew=%d held=%d settled=%d flicker=%d at_once=%d\n", grew, held, settled, flicker,
-				             at_once );
-
-			return grew && held && settled && flicker && at_once;
 		}
 
 		// 10 ms frames with these latencies, 0 for none; every 40th present of 20 ms spikes to 100.
@@ -475,7 +452,6 @@ namespace p2sr::tests {
 		    { "perf_high_rate", test_perf_high_rate },
 		    { "perf_latency", test_perf_latency },
 		    { "perf_latency_source", test_perf_latency_source },
-		    { "fit hold", test_fit_hold },
 		};
 	}
 

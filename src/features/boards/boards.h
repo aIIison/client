@@ -55,8 +55,9 @@ namespace p2sr::boards {
 		// no golds.
 		const char* m_user_data;
 
-		// the import's short messages; null: it runs without them.
+		// the import's short messages, and how far it is (Ui::progress); null: it runs without them.
 		void ( *m_toast )( void* context, const char* text, toast_t kind );
+		void ( *m_progress )( void* context, const char* text, float share );
 		void* m_toast_context;
 
 		// the least time between two of the import's requests; 0:
@@ -355,6 +356,9 @@ namespace p2sr::boards {
 		bool start_import( );
 		void cancel_import( );
 		void finish_import( import_state_t state );
+
+		// shows how far the import is, when that changed.
+		void tell_import( );
 		void toast( const char* text, toast_t kind ) const;
 
 		// call it first when a button asks the boards for something: that goes out at once.
@@ -429,11 +433,15 @@ namespace p2sr::boards {
 		setting_id_t     m_imported_setting{ invalid_setting };
 		setting_id_t     m_compared_setting{ invalid_setting };
 		BoardImport      m_import;
-		char             m_profile[ leaderboard::max_profile ]{ };
-		std::uint32_t    m_revision{ 1 };
-		std::size_t      m_pending{ };         // board requests out
-		std::int64_t     m_last_first_ask{ };  // the newest m_first_ask, until its limit
-		std::int64_t     m_last_answer{ };
+
+		// how far the import was when the player was last told.
+		static constexpr float import_over{ -1.0f };
+		float                  m_import_share{ import_over };
+		char                   m_profile[ leaderboard::max_profile ]{ };
+		std::uint32_t          m_revision{ 1 };
+		std::size_t            m_pending{ };         // board requests out
+		std::int64_t           m_last_first_ask{ };  // the newest m_first_ask, until its limit
+		std::int64_t           m_last_answer{ };
 
 		// hold( ): answers that wait, oldest first.
 		bool                          m_hold{ };
