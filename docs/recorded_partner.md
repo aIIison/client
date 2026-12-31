@@ -963,9 +963,9 @@ practice alone: the fullgame timer is off meanwhile, and nothing of the player's
   mode off it only says that a partner needs it. Without a demo (none, a failed download, or a board that
   can't be reached) Start plays alone; while the demo is on its way it starts, and P joins once it is there.
   With a partner online there is no recorded one.
-  In a session with a partner, except in a full run, the pause menu's Select chamber opens the same screen over the
-  paused map. What is chosen there is written only as a chamber starts, because a new You play would start the paused
-  one again at once.
+  In Practice, except in a full run and with a partner online, the pause menu's Select chamber opens the same screen
+  over the paused map. What is chosen there is written only as a chamber starts, because a new You play would start
+  the paused one again at once.
 - **Who was which robot:** where the board doesn't say it, the downloaded demo's sign-on does
   (`Boards::learn_robots`).
 

@@ -110,7 +110,7 @@
 </head>
 <body template="p2sr-screen" class="wide-page" held-key="tab" screen-group="settings" data-model="game_options" data-event-show="opened()" data-event-hide="left()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
 	<!-- the picture and the header, as every page has them (settings_header.rml); the key map has a search of its own -->
-	<div class="backdrop settings-ground">
+	<div class="backdrop instant settings-ground">
 		<div data-model="settings_frame">
 			<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
 			<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>

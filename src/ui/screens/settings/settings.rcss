@@ -576,6 +576,12 @@
 	background-color: #0F13161F;
 }
 
+/* a colour's popover is dark, whatever its row is. */
+.setting.selected .colour-popover .text-field {
+	background-color: #FFFFFF1F;
+	color: #F2F4F5;
+}
+
 .setting.selected .slider-track,
 .setting.selected .toggle,
 .setting.selected:hover .toggle {

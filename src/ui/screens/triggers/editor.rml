@@ -85,7 +85,8 @@
 			color: #1C6FB8;
 		}
 
-		.rule.selected .rule-kind {
+		.rule.selected .rule-kind,
+		.rule.selected .caption {
 			color: #0F1316B3;
 		}
 

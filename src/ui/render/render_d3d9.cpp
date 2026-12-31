@@ -307,6 +307,7 @@ namespace p2sr {
 		m_saved_depth.reset( );
 		m_vertex_shader.reset( );
 		m_textured_shader.reset( );
+		m_smooth_shader.reset( );
 		m_colour_shader.reset( );
 		m_hidden_shader.reset( );
 		release_still( );
@@ -322,6 +323,7 @@ namespace p2sr {
 		const auto tokens = []( const std::uint32_t* code ) { return reinterpret_cast< const DWORD* >( code ); };
 		if( SUCCEEDED( m_device->CreateVertexShader( tokens( ui_vertex_shader ), m_vertex_shader.put( ) ) ) &&
 		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_textured_shader ), m_textured_shader.put( ) ) ) &&
+		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_smooth_shader ), m_smooth_shader.put( ) ) ) &&
 		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_colour_shader ), m_colour_shader.put( ) ) ) &&
 		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_hidden_shader ), m_hidden_shader.put( ) ) ) )
 			return true;
@@ -329,6 +331,7 @@ namespace p2sr {
 		// all or none.
 		m_vertex_shader.reset( );
 		m_textured_shader.reset( );
+		m_smooth_shader.reset( );
 		m_colour_shader.reset( );
 		m_hidden_shader.reset( );
 
@@ -445,6 +448,15 @@ namespace p2sr {
 	void D3d9RenderInterface::set_filter( D3DTEXTUREFILTERTYPE filter ) {
 		m_device->SetSamplerState( 0, D3DSAMP_MINFILTER, filter );
 		m_device->SetSamplerState( 0, D3DSAMP_MAGFILTER, filter );
+	}
+
+	void D3d9RenderInterface::set_smoothing( IDirect3DTexture9* texture ) {
+		D3DSURFACE_DESC picture{ };
+		texture->GetLevelDesc( 0, &picture );
+
+		const float size[ 4 ]{ static_cast< float >( picture.Width ), static_cast< float >( picture.Height ) };
+		m_device->SetPixelShaderConstantF( 0, size, 1 );
+		m_device->SetPixelShader( m_smooth_shader.get( ) );
 	}
 
 	void D3d9RenderInterface::end_frame( ) {
@@ -578,15 +590,23 @@ namespace p2sr {
 		m_device->SetStreamSource( 0, geometry->m_vertices.get( ), 0, sizeof( ui_vertex_t ) );
 		m_device->SetIndices( geometry->m_indices.get( ) );
 
-		// a picture drawn nearest pixel, then filtered again for the rest.
+		// a picture drawn nearest pixel or smoothed, then filtered again for the rest.
 		const bool nearest = ( texture & nearest_bit ) != 0;
+		const bool smooth  = ( texture & smooth_bit ) != 0;
+
 		if( nearest )
 			set_filter( D3DTEXF_POINT );
+
+		if( smooth )
+			set_smoothing( texture_of( texture ) );
 
 		m_device->DrawIndexedPrimitive( D3DPT_TRIANGLELIST, 0, 0, geometry->m_vertex_count, 0, geometry->m_triangles );
 
 		if( nearest )
 			set_filter( D3DTEXF_LINEAR );
+
+		if( smooth )
+			m_device->SetPixelShader( m_textured_shader.get( ) );
 
 		// a layer remembers where it was drawn on; under a transform the
 		// extent isn't known here, so it counts as everywhere.
@@ -610,8 +630,10 @@ namespace p2sr {
 		if( find_ui_image( source.c_str( ), image, &nearest ) ) {
 			texture_dimensions = { image.m_shown_width ? image.m_shown_width : image.m_width, image.m_height };
 
-			if( image.m_dxt1 )
-				return m_device ? reinterpret_cast< Rml::TextureHandle >( create_block_texture( m_device, image ) ) : 0;
+			if( image.m_dxt1 ) {
+				IDirect3DTexture9* blocks = m_device ? create_block_texture( m_device, image ) : nullptr;
+				return blocks ? reinterpret_cast< Rml::TextureHandle >( blocks ) | smooth_bit : 0;
+			}
 
 			const Rml::TextureHandle texture = GenerateTexture( { image.m_pixels.data( ), image.m_pixels.size( ) },
 			                                                    { image.m_width, image.m_height } );

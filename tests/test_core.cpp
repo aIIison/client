@@ -750,37 +750,41 @@ namespace p2sr::tests {
 			return returned;
 		}
 
-		// the live latency readers: frames are timed without a trace or its buffer, each span comes out once, the same
-		// as a trace measures, and nothing is timed once they stop.
+		// the live latency readers: frames are timed without a trace or its buffer, each span comes out once, from halfway
+		// between two input reads, and nothing is timed once they stop.
 		bool test_metrics_live( ) {
-			// live only: one timed frame gives both readings, once.
 			auto metrics = std::make_unique< FrameMetrics >( );
 			metrics->set_live( true );
 			const bool on = metrics->collecting( ) && !metrics->tracing( );
 
+			// the first frame has no read before its own.
+			Qpc::tick_t before{ };
+			timed_frame( *metrics, before );
+
+			// live only: the next one gives both readings, once.
 			Qpc::tick_t       input{ };
 			const Qpc::tick_t returned = timed_frame( *metrics, input );
 			metrics->record_frame( );
 
 			latency_reading_t readings[ FrameMetrics::live_readings ]{ };
 			const std::size_t count   = metrics->take_latencies( readings, FrameMetrics::live_readings );
-			const double      present = Qpc::milliseconds( returned - input );
+			const double      present = Qpc::milliseconds( returned - ( before + input ) / 2 );
 			if( !( on && count == 2 && readings[ 0 ].m_kind == latency_kind_t::to_present &&
 			       readings[ 1 ].m_kind == latency_kind_t::to_screen &&
-			       std::fabs( readings[ 0 ].m_ms - present ) < 0.5 && readings[ 0 ].m_ms >= 1.0f &&
+			       std::fabs( readings[ 0 ].m_ms - present ) < 0.5 && readings[ 0 ].m_ms >= 2.0f &&
 			       readings[ 1 ].m_ms >= readings[ 0 ].m_ms + 1.0f &&
 			       metrics->take_latencies( readings, FrameMetrics::live_readings ) == 0 && metrics->count( ) == 0 ) )
 				return false;
 
-			// a trace alongside reads the same frames as the live readers.
+			// a trace alongside has both frames, each from its own read: the shorter span.
 			metrics->set_tracing( true );
+			timed_frame( *metrics, before );
 			timed_frame( *metrics, input );
 			metrics->record_frame( );
 			const std::size_t     traced  = metrics->take_latencies( readings, FrameMetrics::live_readings );
 			const frame_summary_t summary = metrics->summary( );
-			if( !( traced == 2 && summary.m_latency_frames == 1 &&
-			       std::fabs( summary.m_latency_p50_ms - readings[ 0 ].m_ms ) < 1e-3 && summary.m_display_frames == 1 &&
-			       std::fabs( summary.m_display_p50_ms - readings[ 1 ].m_ms ) < 1e-3 ) )
+			if( !( traced == 2 && summary.m_latency_frames == 2 && summary.m_display_frames == 2 &&
+			       summary.m_latency_p50_ms < readings[ 0 ].m_ms && summary.m_display_p50_ms < readings[ 1 ].m_ms ) )
 				return false;
 
 			metrics->set_tracing( false );

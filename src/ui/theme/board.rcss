@@ -27,6 +27,11 @@
 	background-color: #FFFFFF14;
 }
 
+/* its text is dark: it stays white under the mouse. */
+.board-row.selected:hover {
+	background-color: #F2F4F5;
+}
+
 .board-row.you {
 	background-color: #FFFFFF26;
 	color: #F2F4F5;

@@ -19,8 +19,8 @@
    The picture stays open in its middle; the fades darken it only where text sits: a list at the
    left, a panel at the right, and in the main menu three corners (.backdrop-corner-left / -right / -top). The
    shade shows only over a picture. The pause menu has no backdrop: it shows
-   the paused game. .backdrop.instant
-   switches without a crossfade (the loading screen). The main
+   the paused game. .backdrop.instant switches without a crossfade: the loading screen, and the screens whose
+   picture only changes while they are closed (Settings, Demos, Full game), which fade in as a whole. The main
    menu's .backdrop.slideshow crossfades slowly, lets each picture drift
    (data-class-drift / drift-back from backdrop_motion_a / _b, the second
    layer marked .second).

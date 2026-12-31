@@ -1,6 +1,7 @@
 // The UI's shaders. The bytecode in ui_shaders.h is built from this file:
 //   fxc /nologo /O3 /T vs_2_0 /E vs_main /Vn ui_vertex_shader /Fh vs.h ui.hlsl
 //   fxc /nologo /O3 /T ps_2_0 /E ps_textured /Vn ui_textured_shader /Fh ps_t.h ui.hlsl
+//   fxc /nologo /O3 /T ps_2_0 /E ps_smooth /Vn ui_smooth_shader /Fh ps_s.h ui.hlsl
 //   fxc /nologo /O3 /T ps_2_0 /E ps_colour /Vn ui_colour_shader /Fh ps_c.h ui.hlsl
 //   fxc /nologo /O3 /T ps_2_0 /E ps_hidden /Vn ui_hidden_shader /Fh ps_h.h ui.hlsl
 // Shaders rather than the fixed-function pipeline: the game itself only draws
@@ -13,6 +14,8 @@ sampler2D          ui_texture : register( s0 );
 // the world overlay's look where a wall hides it (#408): x the dash's period
 // and y its length in pixels, z what a fill keeps of its colour, w an edge.
 float4 hidden_look : register( c0 );
+// a smoothed picture's size in pixels.
+float2 picture_size : register( c0 );
 
 struct vertex_t {
 	float3 position : POSITION;
@@ -39,6 +42,31 @@ pixel_t vs_main( vertex_t input ) {
 
 float4 ps_textured( pixel_t input ) : COLOR0 {
 	return tex2D( ui_texture, input.uv ) * input.colour;
+}
+
+// a picture stretched over a larger screen: a cubic B-spline over 4 x 4 of its pixels instead of the sampler's straight
+// line between 2 x 2, so neither its pixels nor its compression's blocks show. each of the 4 reads lies between two
+// pixels in each direction, where the sampler mixes them in the spline's proportion.
+float4 ps_smooth( pixel_t input ) : COLOR0 {
+	const float2 place = input.uv * picture_size - 0.5f;
+	const float2 along = frac( place );
+	const float2 pixel = place - along + 0.5f;
+
+	// how much each of the 4 pixels in a direction counts.
+	const float2 left   = 1.0f - along;
+	const float2 first  = left * left * left / 6.0f;
+	const float2 second = ( 4.0f + 3.0f * along * along * ( along - 2.0f ) ) / 6.0f;
+	const float2 fourth = along * along * along / 6.0f;
+	const float2 before = first + second;
+	const float2 after  = 1.0f - before;
+
+	const float2 low  = ( pixel - 1.0f + second / before ) / picture_size;
+	const float2 high = ( pixel + 1.0f + fourth / after ) / picture_size;
+
+	const float4 top    = lerp( tex2D( ui_texture, float2( high.x, low.y ) ), tex2D( ui_texture, low ), before.x );
+	const float4 bottom = lerp( tex2D( ui_texture, high ), tex2D( ui_texture, float2( low.x, high.y ) ), before.x );
+
+	return lerp( bottom, top, before.y ) * input.colour;
 }
 
 float4 ps_colour( pixel_t input ) : COLOR0 {

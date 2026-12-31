@@ -23,9 +23,8 @@
 		timing (partner_exact), shown while the partner has its
 		setting. With the Challenge mode switch off (challenge) the start is
 		alone and one line stands in for all of it but the choice.
-		Over a paused map (over_map: Select chamber of a session with a
-		recorded partner) only the coop courses start, without a takeover.
-		The single player tabs are greyed and say why when picked.
+		Over a paused map (over_map: Select chamber in Practice) no takeover
+		starts.
 		The Takeover block (takeover) is built the same way: its start choice
 		(take_over), then the point and the lead-in, each a list of one row
 		for the theme's templates. The run is always the WR, and its lines
@@ -34,10 +33,6 @@
 	<style>
 		.main .list {
 			flex-basis: 640dp;
-		}
-
-		.chapter.greyed {
-			color: #C9CDD366;
 		}
 
 		.col-file {
@@ -115,7 +110,7 @@
 		<div class="column list tilt-list">
 			<div class="chapters browser-tools">
 				<span class="eyebrow">Chapter</span>
-				<div class="chapter" data-for="tab : sp_chapters" data-class-selected="tab.index == chapter" data-class-greyed="over_map" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
+				<div class="chapter" data-for="tab : sp_chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
 				<span class="eyebrow group-label">Coop</span>
 				<div class="chapter" data-for="tab : coop_chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
 			</div>

@@ -246,7 +246,8 @@ on gave 1200 ticks (299.6 fps, 0.99935), PASS. Over the next 10 s, with the trac
 running too, the HUD read input to screen 2.2 and 2.0 ms, 1% high 6.2 and 5.1 ms, and render
 1.8 and 1.7 ms. The trace gave input to display p50 1.770 and p99 4.988 ms, and the timings
 GPU end p50 1.641 ms. The HUD's input delay is an average over half a second, so it sits a
-little above the trace's median. Unit tests: `frame_metrics_live`, `perf_latency`,
+little above the trace's median. Since #2333 it also has the wait for the next frame's input read, half the time between two
+reads, which the trace leaves out. Unit tests: `frame_metrics_live`, `perf_latency`,
 `perf_latency_source`.
 
 **The Vulkan layer in every game, display times and a window's vsync** (#1176, #1175;

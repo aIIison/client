@@ -280,8 +280,13 @@
 			color: #0F1316;
 		}
 
-		.finish-splits .selected .split-time.target {
+		.finish-splits .selected .split-time.target,
+		.finish-splits .selected .split-delta {
 			color: #0F1316B3;
+		}
+
+		.finish-splits .selected .player-pill.muted {
+			color: #0F1316;
 		}
 
 		.finish-splits .selected .split-delta.ahead {

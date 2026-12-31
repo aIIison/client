@@ -225,19 +225,26 @@ namespace p2sr {
 			sample.m_displayed_qpc = present.m_returned;
 	}
 
-	// the same spans as sample_t's input_to_present_ms and input_to_display_ms.
+	Qpc::tick_t FrameMetrics::live_input( std::uint32_t frame ) const noexcept {
+		// a newer frame may have its place.
+		const live_frame_t& kept = m_live_frames[ frame % live_frames ];
+		return kept.m_frame == frame ? kept.m_input : 0;
+	}
+
 	void FrameMetrics::attach_live( const present_t& present ) noexcept {
-		const live_frame_t& frame = m_live_frames[ present.m_frame % live_frames ];
-
-		// a newer frame has its place, or it read no input.
-		if( frame.m_frame != present.m_frame || !frame.m_input )
+		const Qpc::tick_t before = live_input( present.m_frame - 1 );
+		const Qpc::tick_t input  = live_input( present.m_frame );
+		if( !before || !input )
 			return;
 
-		if( present.m_returned < frame.m_input || m_live_count >= live_readings )
+		if( present.m_returned < input || m_live_count >= live_readings )
 			return;
+
+		// a click comes at any moment between two reads and waits for the second: half the time between them on average.
+		const Qpc::tick_t made = before + ( input - before ) / 2;
 
 		latency_reading_t& reading = m_live_readings[ m_live_count++ ];
-		reading.m_ms               = static_cast< float >( Qpc::milliseconds( present.m_returned - frame.m_input ) );
+		reading.m_ms               = static_cast< float >( Qpc::milliseconds( present.m_returned - made ) );
 		reading.m_kind             = present.m_called ? latency_kind_t::to_present : latency_kind_t::to_screen;
 	}
 

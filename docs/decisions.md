@@ -24,6 +24,20 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · In Practice, Select chamber is the Practice screen
+**Decision:** the pause menu's Select chamber opens the Practice screen over the paused map in every practice session, not
+only in one with a recorded partner. Nobody has to leave for the main menu to get there.
+**Means:** [#2333](https://github.com/aIIison/client/issues/2333): single player chambers start from there too, also out of a
+coop session played alone. The menu's own list stays in Run mode, with a partner online and in a whole AMC run, and a
+workshop map keeps the Workshop page. A takeover still starts from the main menu only. This widens "With a recorded partner,
+Select chamber is the Practice screen" of 2026-12-29 and replaces what "Select chamber never leaves the map" of 2026-12-26 says
+about Practice. [recorded_partner.md](recorded_partner.md).
+
+### 2026-12-31 · maintainer · The HUD's input delay counts from the press
+**Decision:** the number has to show what the FPS cap and the latency settings do to the delay a player feels.
+**Means:** [#2333](https://github.com/aIIison/client/issues/2333): it now includes the wait until the game next reads the
+input, on average half a frame, which the cap decides. [re/latency.md](re/latency.md), [verification.md](verification.md).
+
 ### 2026-12-30 · betsruner · Work through the Linux queue
 **Decision:** check every open Linux issue on the real machine and submit fixes for review.
 **Means:** verify the benchmark display in #2227 before comparing the modes in #2234, report

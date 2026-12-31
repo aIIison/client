@@ -219,6 +219,7 @@
 
 /* the chosen key. */
 .map-key.chosen,
+.map-key.bound.chosen,
 .map-key.known.chosen:hover {
 	border-color: #F2F4F5;
 	background-color: #F2F4F5;
@@ -676,6 +677,10 @@
 .action-row.focused .action-none,
 .action-row.focused .action-more {
 	color: #0F13168C;
+}
+
+.action-row.focused .action-keys.waiting {
+	background-color: #1C86E0;
 }
 
 .action-row.focused .action-keys.waiting .action-none {

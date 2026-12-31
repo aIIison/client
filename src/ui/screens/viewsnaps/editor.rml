@@ -121,6 +121,29 @@
 			color: #0F1316;
 		}
 
+		.route.open .button.small {
+			background-color: #0F13161F;
+			color: #0F1316;
+		}
+
+		.route.open .button.small:hover {
+			background-color: #0F131633;
+		}
+
+		.route.open .button.small.primary {
+			background-color: #1C86E0;
+			color: #FFFFFF;
+		}
+
+		.route.open .button.small.icon-button.ghost {
+			background-color: transparent;
+		}
+
+		.route.open .kbd {
+			border-color: #0F131680;
+			color: #0F1316;
+		}
+
 		.route.open .button.small.icon-button.ghost img {
 			image-color: #0F1316;
 		}

@@ -60,11 +60,11 @@ namespace p2sr::pause {
 	enum class picker_t : std::uint8_t {
 		list,      // the menu's own list
 		workshop,  // the Workshop page, for the maps that aren't in the list
-		practice,  // the Practice screen, which has a recorded partner's options
+		practice,  // the Practice screen
 	};
 
-	// partner: the session has a recorded one, chosen chamber by chamber.
-	picker_t picker_for( const game_state_t& state, bool partner ) noexcept;
+	// practice: the session is in Practice, and its player picks each chamber.
+	picker_t picker_for( const game_state_t& state, bool practice ) noexcept;
 
 	// Go to hub shows here, on the maps where the game's own pause menu has it: in coop, but not in a workshop map
 	// or in the hub. in challenge mode the game has it too, the client doesn't.

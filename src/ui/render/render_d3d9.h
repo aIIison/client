@@ -212,6 +212,7 @@ namespace p2sr {
 		void set_ui_state( );
 		void set_viewport( std::int32_t width, std::int32_t height );
 		void set_filter( D3DTEXTUREFILTERTYPE filter );
+		void set_smoothing( IDirect3DTexture9* texture );
 
 		// RmlUi's scissor region again, after a draw with one of its own.
 		void restore_scissor( );
@@ -271,12 +272,12 @@ namespace p2sr {
 		void draw_scene_triangles( const screen_frame_t& frame, bool tested );
 		void release_scene( ) noexcept;
 
-		// a texture's handle with its lowest bit set draws nearest pixel (a
-		// picture added so, ui_images.h): textures are aligned, so the
-		// bit is free.
+		// how a texture is drawn, in its handle's lowest bits, which are free as textures are aligned: nearest pixel (a
+		// picture added so, ui_images.h), or smoothed (one of the game's, which are stretched far).
 		static constexpr Rml::TextureHandle nearest_bit{ 1 };
+		static constexpr Rml::TextureHandle smooth_bit{ 2 };
 		static IDirect3DTexture9*           texture_of( Rml::TextureHandle handle ) noexcept {
-            return reinterpret_cast< IDirect3DTexture9* >( handle & ~nearest_bit );
+            return reinterpret_cast< IDirect3DTexture9* >( handle & ~( nearest_bit | smooth_bit ) );
 		}
 
 		IDirect3DDevice9* m_device{ };
@@ -289,6 +290,7 @@ namespace p2sr {
 
 		ComPtr< IDirect3DVertexShader9 > m_vertex_shader;
 		ComPtr< IDirect3DPixelShader9 >  m_textured_shader;
+		ComPtr< IDirect3DPixelShader9 >  m_smooth_shader;
 		ComPtr< IDirect3DPixelShader9 >  m_colour_shader;
 		ComPtr< IDirect3DPixelShader9 >  m_hidden_shader;
 
