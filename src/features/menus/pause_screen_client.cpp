@@ -148,11 +148,7 @@ namespace p2sr::pause {
 	}
 
 	picker_t PauseScreen::session_picker( ) const {
-		// a full run's partner goes from level to level by itself.
-		const bool full_run = get< recorded_partner::RecordedPartner >( ).full_run( );
-		const bool practice = client( ).mode( ) == run_mode_t::practice && !full_run;
-
-		return picker_for( client( ).game_state( ), practice );
+		return picker_for( client( ).game_state( ), client( ).mode( ) == run_mode_t::practice );
 	}
 
 	const char* PauseScreen::picker_name( ) const {

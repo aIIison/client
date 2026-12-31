@@ -196,12 +196,12 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		bool start_card_partner( void* context, const char* ) {
+		const char* start_card_partner( void* context, const char*, bool ) {
 			++static_cast< partner_card_t* >( context )->m_partner_starts;
-			return true;
+			return nullptr;
 		}
 
-		void retry_card_partner( void* context ) {
+		void retry_card_partner( void* context, bool ) {
 			auto& card = *static_cast< partner_card_t* >( context );
 			++card.m_retries;
 			card.m_demo = recorded_partner::demo_state_t::downloading;
@@ -211,7 +211,7 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		void card_partner_run( void* context, const char* map, practice::partner_run_t& run ) {
+		void card_partner_run( void* context, const char* map, bool, practice::partner_run_t& run ) {
 			auto& card = *static_cast< partner_card_t* >( context );
 			card.m_log += std::string( map ) + ( run.m_player == robot_t::orange ? " orange;" : ";" );
 			run.m_demo  = card.m_demo;
@@ -254,7 +254,7 @@ namespace p2sr::tests {
 			++card.m_revision;
 			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
 			const bool failed = !screen.start_with_partner( ) && !screen.set_start_partner( true );
-			screen.retry_partner( );
+			screen.download_partner( );
 			const bool retried = card.m_retries == 1 &&
 			                     screen.partner_run( ).m_demo == recorded_partner::demo_state_t::downloading &&
 			                     screen.set_start_partner( true );
@@ -287,7 +287,7 @@ namespace p2sr::tests {
 			sources.m_config                     = &config;
 			sources.m_actions                    = { &practice_nothing, &card };
 			sources.m_actions.m_start_partner    = &start_card_partner;
-			sources.m_actions.m_retry_partner    = &retry_card_partner;
+			sources.m_actions.m_download_partner = &retry_card_partner;
 			sources.m_actions.m_partner_offered  = &partner_offered;
 			sources.m_actions.m_partner_run      = &card_partner_run;
 			sources.m_actions.m_player_robot     = &card_robot;
@@ -335,11 +335,12 @@ namespace p2sr::tests {
 			return single && doors && orange && idle && ready && choice && words;
 		}
 
-		// what the screen started and asked for.
+		// what the screen started and asked for, and what the full run says of its demos.
 		struct starts_t {
-			std::string   m_log;
-			int           m_asked{ };
-			std::uint32_t m_revision{ };
+			std::string                    m_log;
+			std::uint32_t                  m_revision{ };
+			const char*                    m_problem{ };
+			recorded_partner::demo_state_t m_full_run{ recorded_partner::demo_state_t::ready };
 		};
 
 		bool log_start( void* context, const char*, bool challenge ) {
@@ -347,14 +348,27 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		bool log_partner_start( void* context, const char* ) {
-			static_cast< starts_t* >( context )->m_log += "partner;";
-			return true;
+		const char* log_partner_start( void* context, const char*, bool challenge ) {
+			static_cast< starts_t* >( context )->m_log += challenge ? "partner;" : "full run;";
+			return nullptr;
 		}
 
-		void ready_partner_run( void* context, const char*, practice::partner_run_t& run ) {
-			++static_cast< starts_t* >( context )->m_asked;
+		void log_download( void* context, bool challenge ) {
+			static_cast< starts_t* >( context )->m_log += challenge ? "download WR;" : "download run;";
+		}
+
+		// the WR's demo is there.
+		void answer_partner_run( void* context, const char*, bool challenge, practice::partner_run_t& run ) {
+			const starts_t& starts = *static_cast< starts_t* >( context );
+			copy_text( run.m_runners, challenge ? "the WR's" : "the full run's" );
 			run.m_demo = recorded_partner::demo_state_t::ready;
+
+			if( challenge )
+				return;
+
+			run.m_demo        = starts.m_full_run;
+			run.m_problem     = starts.m_problem;
+			run.m_to_download = starts.m_full_run == recorded_partner::demo_state_t::unknown;
 		}
 
 		std::uint32_t starts_revision( void* context ) {
@@ -468,10 +482,11 @@ namespace p2sr::tests {
 			       !answers.m_partner;
 		}
 
-		// a recorded partner plays only in challenge mode: with the switch off a
-		// coop map starts alone by Start, Enter or Tab first, nothing asks for
-		// the partner's demo, and the remembered choice comes back with the switch.
-		bool test_practice_partner_needs_challenge( ) {
+		// with the Challenge mode switch off the partner is the full run's. while that can't start the map starts alone,
+		// and the remembered choice comes back with the partner.
+		bool test_practice_full_run_partner( ) {
+			using recorded_partner::demo_state_t;
+
 			// the screen with a partner offered and ready.
 			Ui       ui;
 			Config   config;
@@ -484,51 +499,60 @@ namespace p2sr::tests {
 			sources.m_actions                    = { &log_start, &starts };
 			sources.m_actions.m_start_partner    = &log_partner_start;
 			sources.m_actions.m_partner_offered  = &partner_offered;
-			sources.m_actions.m_partner_run      = &ready_partner_run;
+			sources.m_actions.m_partner_run      = &answer_partner_run;
 			sources.m_actions.m_partner_revision = &starts_revision;
+			sources.m_actions.m_download_partner = &log_download;
 			screen.use( { &events, &config, nullptr, &ui } );
 
 			if( !screen.install( sources ) )
 				return false;
 
-			// on, as it is at first: with the partner, then alone or with them, as chosen.
+			// on, as it is at first: with the WR's partner, then alone or with them, as chosen.
 			const bool on = screen.open_at( "mp_coop_doors" ) && screen.start( ) && screen.set_start_partner( false ) &&
 			                screen.start( ) && screen.set_start_partner( true ) && screen.start( ) &&
 			                starts.m_log == "partner;cm;partner;";
 
-			// off: always alone and out of challenge mode; the choice is kept.
+			// off: the same choice, out of challenge mode.
 			starts.m_log.clear( );
-			starts.m_asked = 0;
 			screen.set_challenge( false );
-			const bool refused = !screen.start_with_partner( ) && screen.start( ) &&
-			                     !screen.set_start_partner( true ) && screen.start( );
-			screen.key( ui_key::tab );
-			screen.key( ui_key::enter );
-			const bool off = refused && !screen.start_with_partner( ) && starts.m_log == "story;story;story;" &&
-			                 config.toggle( config.find( practice::PracticeScreen::with_partner_setting ) );
+			const bool off = screen.start_with_partner( ) && screen.start( ) && screen.set_start_partner( false ) &&
+			                 screen.start( ) && screen.set_start_partner( true ) && !screen.challenge( ) &&
+			                 text_is( screen.partner_run( ).m_runners, "the full run's" ) &&
+			                 starts.m_log == "full run;story;";
+
+			// its demos aren't here: alone, until D has them downloaded.
+			starts.m_log.clear( );
+			starts.m_full_run = demo_state_t::unknown;
+			starts.m_problem  = "not all here";
+			++starts.m_revision;
 			game_state_t state{ };
+			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
+			const bool missing = !screen.start_with_partner( ) && !screen.set_start_partner( true ) && screen.start( );
+			screen.key( ui_key::d );
+			starts.m_full_run = demo_state_t::ready;
+			starts.m_problem  = nullptr;
 			++starts.m_revision;
 			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
-			screen.select_map( map_index( "mp_coop_race_2" ) );
-			const bool quiet = starts.m_asked == 0;
+			screen.key( ui_key::d );
+			const bool here = missing && screen.start_with_partner( ) && starts.m_log == "story;download run;";
 
-			// on again: the partner as it was, asked for now.
+			// a chamber it can't start in: alone there, and the partner again in the next.
 			starts.m_log.clear( );
-			screen.set_challenge( true );
-			const bool back = screen.start_with_partner( ) && starts.m_asked == 1 && screen.start( ) &&
-			                  starts.m_log == "partner;";
-
-			// a start with the partner is one in challenge mode, so the switch says so.
-			screen.set_challenge( false );
-			const bool agrees = screen.start_map( "mp_coop_doors", true ) && screen.challenge( ) &&
-			                    starts.m_log == "partner;partner;";
+			starts.m_full_run = demo_state_t::no_demo;
+			screen.select_map( map_index( "mp_coop_race_2" ) );
+			screen.key( ui_key::p );
+			const bool elsewhere = !screen.start_with_partner( ) && screen.start( ) && starts.m_log == "story;" &&
+			                       screen.partner_run( ).m_player != robot_t::orange;
+			starts.m_full_run = demo_state_t::ready;
+			screen.select_map( map_index( "mp_coop_doors" ) );
+			const bool back = screen.start_with_partner( );
 			screen.remove( );
 
-			if( !on || !off || !quiet || !back || !agrees )
-				std::printf( "    practice partner needs challenge: on %d off %d (%s) quiet %d back %d agrees %d\n", on,
-				             off, starts.m_log.c_str( ), quiet, back, agrees );
+			if( !on || !off || !here || !elsewhere || !back )
+				std::printf( "    practice full run partner: on %d off %d here %d elsewhere %d back %d (%s)\n", on, off,
+				             here, elsewhere, back, starts.m_log.c_str( ) );
 
-			return on && off && quiet && back && agrees;
+			return on && off && here && elsewhere && back;
 		}
 
 		// a client that notes what the Practice screen starts.
@@ -542,16 +566,16 @@ namespace p2sr::tests {
 				return true;
 			}
 
-			bool start_partner( const char* ) {
+			const char* start_partner( const char*, bool ) {
 				m_log += "partner;";
-				return true;
+				return nullptr;
 			}
 
 			bool partner_offered( ) {
 				return m_offered;
 			}
 
-			void partner_run( const char*, practice::partner_run_t& run ) {
+			void partner_run( const char*, bool, practice::partner_run_t& run ) {
 				run.m_demo = m_demo;
 			}
 		};
@@ -610,16 +634,17 @@ namespace p2sr::tests {
 				return true;
 			}
 
-			bool start_partner( const char* map ) {
-				m_log += std::string( map ) + ( m_player == robot_t::orange ? " as orange;" : " as blue;" );
-				return true;
+			const char* start_partner( const char* map, bool challenge ) {
+				m_log += std::string( map ) + ( m_player == robot_t::orange ? " as orange" : " as blue" );
+				m_log += challenge ? ";" : " in the full run;";
+				return nullptr;
 			}
 
 			bool partner_offered( ) {
 				return true;
 			}
 
-			void partner_run( const char*, practice::partner_run_t& run ) {
+			void partner_run( const char*, bool, practice::partner_run_t& run ) {
 				run.m_demo = recorded_partner::demo_state_t::ready;
 			}
 
@@ -722,6 +747,14 @@ namespace p2sr::tests {
 			screen.key( ui_key::enter );
 			const bool single = session.m_log == "sp_a1_intro1 alone cm;sp_a1_intro4 alone;";
 
+			// a full run goes on from the next chamber, with its partner.
+			session.m_log.clear( );
+			screen.key( ui_key::escape );
+			screen.open_over_map( "mp_coop_doors", false, true );
+			screen.key( ui_key::down );
+			screen.key( ui_key::enter );
+			const bool full_run = session.m_log == "mp_coop_race_2 as blue in the full run;";
+
 			// it stays while the map is paused, and goes with the pause.
 			game_state_t state{ };
 			copy_text( state.m_map, "mp_coop_doors" );
@@ -731,11 +764,11 @@ namespace p2sr::tests {
 			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
 			const bool goes = !screen.showing( );
 
-			std::printf( "    practice over a map: opened %d refused %d left %d started %d alone %d single %d stays %d "
-			             "goes %d (%s)\n",
-			             opened, refused, left, started, alone, single, stays, goes, session.m_log.c_str( ) );
+			std::printf( "    practice over a map: opened %d refused %d left %d started %d alone %d single %d "
+			             "full run %d stays %d goes %d (%s)\n",
+			             opened, refused, left, started, alone, single, full_run, stays, goes, session.m_log.c_str( ) );
 
-			return opened && refused && left && started && alone && single && stays && goes;
+			return opened && refused && left && started && alone && single && full_run && stays && goes;
 		}
 
 		constexpr test_t tests[]{
@@ -744,7 +777,7 @@ namespace p2sr::tests {
 		    { "practice screen return to its chamber", test_practice_return },
 		    { "practice screen partner card", test_practice_partner_card },
 		    { "practice screen takeover", test_practice_takeover },
-		    { "practice partner needs challenge mode", test_practice_partner_needs_challenge },
+		    { "practice partner of the full run", test_practice_full_run_partner },
 		    { "practice partner by default", test_practice_partner_default },
 		    { "practice screen over a map", test_practice_over_map },
 		};

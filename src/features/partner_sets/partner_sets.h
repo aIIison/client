@@ -72,6 +72,11 @@ namespace p2sr::partner_sets {
 		const char*            m_problem{ };
 		bool                   m_downloaded{ };
 		bool                   m_ready{ };  // both replays can be taken
+
+		// a try to download them failed. demos that are there but can't be read keep their level.
+		bool failed( ) const noexcept {
+			return m_problem && !m_downloaded;
+		}
 	};
 
 	class PartnerSets : public SelfAdding< PartnerSets, Component > {

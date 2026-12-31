@@ -7,7 +7,10 @@
 #   skip                    the Hub 5 skip
 #   course                  the Calibration Course, the first hub and Course 1
 #                           to its last exit
-#   again                   a savestate, both restarts and a picked level
+#   again                   a savestate and both restarts
+#   practice                a start at Doors from the Practice screen out of
+#                           challenge mode, then Select chamber: Escape, the
+#                           next levels with the partner, and one without
 #   screen                  a start at Course 1 from the client's own screens
 #   lobby                   a coop lobby, an invite and a match session end the
 #                           run and leave its map first; none of them is real
@@ -201,12 +204,30 @@ function Test-Course {
 
 function Test-Again {
     $lines = @(Get-PartLog 'again' 'amc_session_again.cfg')
-    Test-Levels 'again' $lines 'mp_coop_doors 0', 'mp_coop_laser_2 0'
+    Test-Levels 'again' $lines @('mp_coop_doors 0')
     foreach ($marker in 'MARK loaded', 'MARK restarted', 'MARK reloaded') {
         Test-Plays 'again' $lines $marker 'mp_coop_doors'
     }
-    Test-Plays 'again' $lines 'MARK picked' 'mp_coop_laser_2'
     Test-Practice 'again' $lines
+}
+
+function Test-PracticeScreen {
+    Write-TestSettings (Join-Path $folder 'practice') @('practice.last_map = "mp_coop_doors"',
+        'practice.challenge_mode = 0', 'practice.with_partner = 1')
+    $lines = @(Get-PartLog 'practice' 'amc_session_practice.cfg')
+    Test-Levels 'practice' $lines 'mp_coop_doors 0', 'mp_coop_laser_2 0'
+    foreach ($marker in 'MARK running', 'MARK left') {
+        Test-Plays 'practice' $lines $marker 'mp_coop_doors'
+    }
+    Test-Plays 'practice' $lines 'MARK picked' 'mp_coop_laser_2'
+
+    $lists = @($lines | Where-Object { $_ -match 'ui probe\s+practice isn.t open' })
+    Test-Reading 'practice: Select chamber is the Practice screen each time' ($lists.Count -eq 0) "$($lists.Count) times not"
+    $starts = @($lines | Where-Object { $_ -match 'partner_session: a full run from' })
+    Test-Reading 'practice: the pick stays in the session' ($starts.Count -eq 1) "$($starts.Count) sessions"
+    $alone = @($lines | Select-Object -Skip ([array]::IndexOf($lines, 'MARK alone')) | Where-Object { $_ -match $plays })
+    Test-Reading 'practice: None plays without the partner' ($alone.Count -eq 0) "$($alone.Count) readings"
+    Test-Practice 'practice' $lines
 }
 
 function Test-Lobby {
@@ -235,6 +256,7 @@ $parts = [ordered]@{
     skip        = { Test-Skip }
     course      = { Test-Course }
     again       = { Test-Again }
+    practice    = { Test-PracticeScreen }
     screen      = { Test-Screen }
     lobby       = { Test-Lobby }
 }

@@ -6,6 +6,9 @@
 #include "client_callbacks.h"
 #include "console.h"
 #include "menus/game_menu.h"
+#include "partner_session/partner_session.h"
+#include "partner_sets/partner_sets.h"
+#include "partner_sets/progress.h"
 #include "recorded_partner/recorded_partner.h"
 #include "run/map_start.h"
 #include "takeover/takeover.h"
@@ -75,7 +78,7 @@ namespace p2sr::practice {
 		actions.m_partner_revision = component_callback< &PracticeScreen::partner_revision >;
 		actions.m_player_robot     = component_callback< &recorded_partner::RecordedPartner::player_robot >;
 		actions.m_set_player_robot = component_callback< &recorded_partner::RecordedPartner::set_player_robot >;
-		actions.m_retry_partner    = component_callback< &boards::Boards::retry_partner_demo >;
+		actions.m_download_partner = component_callback< &PracticeScreen::download_demos >;
 
 		actions.m_takeover = takeover_actions( );
 
@@ -137,18 +140,31 @@ namespace p2sr::practice {
 		return false;
 	}
 
-	// a session that follows its chamber changes.
-	bool PracticeScreen::practise_with_partner( const char* map ) {
+	// a session that follows its chamber changes. out of challenge mode it is a full run from there.
+	const char* PracticeScreen::practise_with_partner( const char* map, bool challenge ) {
 		get< cm::CmFinishScreen >( ).set_chamber_list( cm::chamber_list_t::practice );
 		get< takeover::Takeover >( ).stop( );
 
-		return get< recorded_partner::RecordedPartner >( ).start( map );
+		recorded_partner::RecordedPartner& partner = get< recorded_partner::RecordedPartner >( );
+
+		if( challenge )
+			return partner.start( map ) ? nullptr : "The chamber couldn't start with a recorded partner";
+
+		partner_session::start_point_t from{ };
+		from.m_map = map;
+
+		return get< partner_session::PartnerSession >( ).start( partner.player_robot( ), from );
 	}
 
 	// -- the cards --
 
-	// the run the partner would play: the WR.
-	void PracticeScreen::read_partner_run( const char* map, partner_run_t& run ) {
+	// the run the partner would play: the WR, or the full run's level.
+	void PracticeScreen::read_partner_run( const char* map, bool challenge, partner_run_t& run ) {
+		if( !challenge ) {
+			read_full_run( map, run );
+			return;
+		}
+
 		run.m_demo = get< recorded_partner::RecordedPartner >( ).demo( map, run.m_player );
 
 		// its time and players, once the boards know them.
@@ -157,6 +173,54 @@ namespace p2sr::practice {
 
 		run.m_ticks = board.m_ticks;
 		copy_text( run.m_runners, board.m_label );
+	}
+
+	void PracticeScreen::read_full_run( const char* map, partner_run_t& run ) {
+		using partner_sets::phase_t;
+		using recorded_partner::demo_state_t;
+
+		// never from a hub or Art Therapy.
+		const partner_session::start_point_t* const point = partner_session::find_start_point( map );
+		if( !point ) {
+			run.m_demo    = demo_state_t::no_demo;
+			run.m_problem = "All Main Courses can't start in this chamber";
+			return;
+		}
+
+		// who plays it, how fast, and how far it goes on.
+		const partner_sets::PartnerSets& sets  = get< partner_sets::PartnerSets >( );
+		const partner_sets::state_t      state = sets.state( );
+		const partner_sets::level_t      level = sets.level( map );
+
+		run.m_ticks = level.m_segment ? level.m_segment->m_ticks : no_time;
+		copy_text( run.m_runners, partner_sets::runners_text( level ) );
+		copy_text( run.m_goes_on, partner_session::goes_on_text( *point ) );
+
+		// are the demos of every level it goes through here?
+		run.m_problem = get< partner_session::PartnerSession >( ).blocked( *point );
+		if( !run.m_problem ) {
+			run.m_demo = demo_state_t::ready;
+			return;
+		}
+
+		const bool idle = state.m_phase == phase_t::idle || state.m_phase == phase_t::cancelled;
+
+		if( idle && level.failed( ) ) {
+			run.m_demo = demo_state_t::failed;
+			return;
+		}
+
+		run.m_demo        = state.m_phase == phase_t::downloading ? demo_state_t::downloading : demo_state_t::unknown;
+		run.m_to_download = idle;
+		copy_text( run.m_demos, partner_sets::progress_text( state ) );
+	}
+
+	// the WR's after it failed, or the full run's that are missing.
+	void PracticeScreen::download_demos( bool challenge ) {
+		if( challenge )
+			get< boards::Boards >( ).retry_partner_demo( );
+		else
+			get< partner_sets::PartnerSets >( ).download( );
 	}
 
 	// in run mode too: starting it switches to practice.
@@ -169,7 +233,10 @@ namespace p2sr::practice {
 	}
 
 	std::uint32_t PracticeScreen::partner_revision( ) const {
-		return get< boards::Boards >( ).revision( ) + get< boards::Boards >( ).runs_revision( );
+		const boards::Boards&       boards = get< boards::Boards >( );
+		const partner_sets::state_t demos  = get< partner_sets::PartnerSets >( ).state( );
+
+		return boards.revision( ) + boards.runs_revision( ) + partner_sets::revision_of( demos );
 	}
 
 	// in run mode too: starting it switches to practice.

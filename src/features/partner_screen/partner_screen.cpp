@@ -2,12 +2,9 @@
 
 #include "display_format.h"
 #include "menus/menu_screen.h"
+#include "partner_sets/progress.h"
 #include "screen_input.h"
 #include "text.h"
-
-#include <algorithm>
-#include <cstdio>
-#include <string>
 
 // the screen's values and events, the level picked in it, and what its buttons do.
 namespace p2sr::partner_screen {
@@ -24,11 +21,6 @@ namespace p2sr::partner_screen {
 		    { "ready", ui_value_t::toggle, offsetof( level_row_t, m_ready ), 0 },
 		    { "missing", ui_value_t::toggle, offsetof( level_row_t, m_missing ), 0 },
 		};
-
-		// a try to download them failed. demos that are there but can't be read keep their level.
-		bool failed( const partner_sets::level_t& level ) noexcept {
-			return level.m_problem && !level.m_downloaded;
-		}
 
 		const char* demos_text( const partner_sets::level_t& level ) noexcept {
 			if( level.m_downloaded )
@@ -85,7 +77,7 @@ namespace p2sr::partner_screen {
 		// its demos, and Start.
 		bind.value( "download_state", m_download );
 		bind.value( "download_text", m_download_text );
-		bind.value( "bar", m_progress.m_percent );
+		bind.value( "bar", m_percent );
 		bind.value( "again", m_again );
 		bind.value( "trouble", m_trouble );
 		bind.value( "why", m_why );
@@ -131,36 +123,13 @@ namespace p2sr::partner_screen {
 
 		// the demos come in on their own thread.
 		const partner_sets::state_t state = m_actions.m_state( m_actions.m_context );
-		if( !( progress_of( state ) == m_progress ) )
+		if( partner_sets::revision_of( state ) != m_revision )
 			build( );
 		else if( picture )
 			publish( );
 	}
 
 	// -- what it shows --
-
-	bool PartnerScreen::progress_t::operator==( const progress_t& other ) const noexcept {
-		const bool same_runs = m_runs == other.m_runs && m_finished == other.m_finished;
-
-		return same_runs && m_phase == other.m_phase && m_downloaded == other.m_downloaded &&
-		       m_percent == other.m_percent;
-	}
-
-	// each run counts the same: a folder's size isn't known before its files are.
-	PartnerScreen::progress_t PartnerScreen::progress_of( const partner_sets::state_t& state ) noexcept {
-		progress_t progress{ state.m_phase, state.m_downloaded, state.m_runs, state.m_finished, 0 };
-		if( state.m_phase != phase_t::downloading || state.m_runs == 0 )
-			return progress;
-
-		const double current = state.m_total == 0 ? 0.0
-		                                          : static_cast< double >( state.m_received ) /
-		                                                static_cast< double >( state.m_total );
-		const double done    = static_cast< double >( state.m_finished ) + ( std::min )( current, 1.0 );
-		const double share   = 100.0 * done / static_cast< double >( state.m_runs );
-
-		progress.m_percent = static_cast< std::int32_t >( ( std::min )( share, 100.0 ) );
-		return progress;
-	}
 
 	const start_point_t* PartnerScreen::selected_level( ) const noexcept {
 		const std::vector< start_point_t >& points = start_points( );
@@ -194,7 +163,7 @@ namespace p2sr::partner_screen {
 			copy_text( row.m_name, points[ index ].m_name );
 			copy_text( row.m_demos, demos_text( level ) );
 			row.m_ready   = level.m_downloaded && !level.m_problem;
-			row.m_missing = failed( level );
+			row.m_missing = level.failed( );
 		}
 	}
 
@@ -206,26 +175,13 @@ namespace p2sr::partner_screen {
 			return;
 
 		// where it is, and how far the run goes from there.
-		const bool whole = point->m_course == 0;
 		copy_text( m_name, point->m_name );
-
-		if( whole ) {
-			copy_text( m_subtitle, "The whole run" );
-			copy_text( m_goes_on, "Goes through the hub and all five courses, to the end of the run." );
-		}
-		else {
-			copy_text( m_subtitle, point->m_course_name );
-			std::snprintf( m_goes_on, sizeof( m_goes_on ), "Goes on to the end of %s.", point->m_course_name );
-		}
+		copy_text( m_subtitle, point->m_course == 0 ? "The whole run" : point->m_course_name );
+		copy_text( m_goes_on, partner_session::goes_on_text( *point ) );
 
 		// the runners of its run: the partner is one of them.
 		const partner_sets::level_t level = actions.m_level( actions.m_context, point->m_map, 0 );
-		std::string                 names;
-
-		if( level.m_run ) {
-			for( const auto& runner : level.m_run->m_runners )
-				names += ( names.empty( ) ? "" : " & " ) + runner.m_name;
-		}
+		const std::string           names = partner_sets::runners_text( level );
 
 		copy_text( m_runners, names.empty( ) ? display::missing_text : names.c_str( ) );
 		display::format_time( level.m_segment ? level.m_segment->m_ticks : no_time, m_time, sizeof( m_time ) );
@@ -234,7 +190,7 @@ namespace p2sr::partner_screen {
 		m_backdrop.select( point->m_map );
 
 		// whether it can start there.
-		const char* const why = failed( level ) ? level.m_problem : actions.m_blocked( actions.m_context, *point );
+		const char* const why = level.failed( ) ? level.m_problem : actions.m_blocked( actions.m_context, *point );
 		m_can_start           = !why;
 		copy_text( m_why, why ? why : "" );
 	}
@@ -245,7 +201,7 @@ namespace p2sr::partner_screen {
 
 		for( const start_point_t& point : start_points( ) ) {
 			const partner_sets::level_t level = actions.m_level( actions.m_context, point.m_map, 0 );
-			if( !failed( level ) )
+			if( !level.failed( ) )
 				continue;
 
 			if( count++ == 0 )
@@ -262,40 +218,20 @@ namespace p2sr::partner_screen {
 		const char*                 trouble = "";
 		const std::size_t           missing = missing_levels( trouble );
 
-		m_progress = progress_of( state );
+		m_revision = partner_sets::revision_of( state );
+		m_percent  = partner_sets::percent_of( state );
 		m_again    = missing > 0;
 		copy_text( m_trouble, trouble );
+		copy_text( m_download_text, partner_sets::progress_text( state, missing ) );
 
-		if( state.m_phase == phase_t::checking ) {
-			m_download = static_cast< std::int32_t >( download_t::checking );
-			copy_text( m_download_text, "Looking for the demos on this PC" );
-			return;
-		}
+		download_t download = state.m_runs == 0 ? download_t::ready : download_t::needed;
 
-		if( state.m_phase == phase_t::downloading ) {
-			m_download = static_cast< std::int32_t >( download_t::downloading );
-			std::snprintf( m_download_text, sizeof( m_download_text ), "Run %zu of %zu%s%d%%",
-			               ( std::min )( state.m_finished + 1, state.m_runs ), state.m_runs, display::middle_dot,
-			               m_progress.m_percent );
-			return;
-		}
+		if( state.m_phase == phase_t::checking )
+			download = download_t::checking;
+		else if( state.m_phase == phase_t::downloading )
+			download = download_t::downloading;
 
-		if( state.m_runs == 0 ) {
-			m_download = static_cast< std::int32_t >( download_t::ready );
-			copy_text( m_download_text, "All demos are on this PC" );
-			return;
-		}
-
-		// what is left, and how big it is.
-		char size[ 24 ];
-		display::format_size( static_cast< std::int64_t >( state.m_bytes ), size, sizeof( size ) );
-
-		const std::string left = missing > 0
-		                             ? display::count_text( missing, "level", "levels" ) + " couldn't be downloaded"
-		                             : display::count_text( state.m_runs, "run", "runs" ) + " to download";
-
-		m_download = static_cast< std::int32_t >( download_t::needed );
-		copy_text( m_download_text, ( left + display::middle_dot + size ).c_str( ) );
+		m_download = static_cast< std::int32_t >( download );
 	}
 
 	// -- where the run starts --

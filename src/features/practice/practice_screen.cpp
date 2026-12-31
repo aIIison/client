@@ -82,6 +82,23 @@ namespace p2sr::practice {
 		}
 	}
 
+	namespace {
+		// why the partner can't be chosen; null when it can. the WR's joins once its demo is there.
+		const char* partner_problem( const partner_run_t& run ) noexcept {
+			if( run.m_problem )
+				return run.m_problem;
+
+			switch( run.m_demo ) {
+			case recorded_partner::demo_state_t::no_demo:
+				return "This run has no demo of the partner's robot";
+			case recorded_partner::demo_state_t::failed:
+				return "The partner's demo couldn't be downloaded: Retry download tries again";
+			default:
+				return nullptr;
+			}
+		}
+	}
+
 	PracticeScreen::PracticeScreen( ) : Screen{ screen_id } {
 		needs< menu::MenuScreen >( );
 	}
@@ -159,6 +176,10 @@ namespace p2sr::practice {
 		bind.value( "partner_state", m_partner_state );
 		bind.value( "with_partner", m_with_partner );
 		bind.value( "partner_usable", m_partner_usable );
+		bind.value( "partner_shown", m_partner_shown );
+		bind.value( "partner_goes_on", m_partner_goes_on );
+		bind.value( "download_offered", m_download_offered );
+		bind.value( "download_label", m_download_label );
 		bind.value( "partner_exact", m_partner_exact );
 		bind.value( "partner_timing_offered", m_timing_offered );
 
@@ -179,7 +200,7 @@ namespace p2sr::practice {
 		bind.event< &PracticeScreen::start >( "start" );
 		bind.event< &PracticeScreen::edit_triggers >( "edit_triggers" );
 		bind.event< &PracticeScreen::pick_start >( "start_with" );
-		bind.event< &PracticeScreen::retry_partner >( "retry" );
+		bind.event< &PracticeScreen::download_partner >( "download" );
 		bind.event< &PracticeScreen::pick_robot >( "robot" );
 		bind.event< &PracticeScreen::pick_timing >( "timing" );
 		bind.event< &PracticeScreen::toggle_challenge >( "toggle_challenge" );
@@ -387,7 +408,7 @@ namespace p2sr::practice {
 	}
 
 	// the partner's run on the selected map: who, how fast, and its demo.
-	// kept while no partner is offered, so the card fades out unchanged.
+	// kept while there is no partner, so the card fades out unchanged.
 	void PracticeScreen::build_partner( ) {
 		const practice_actions_t& actions = m_sources.m_actions;
 		if( m_partner == 0 || !actions.m_partner_run )
@@ -395,15 +416,28 @@ namespace p2sr::practice {
 
 		m_partner_revision = actions.m_partner_revision ? actions.m_partner_revision( actions.m_context ) : 0;
 
-		// out of challenge mode there is no partner, and asking for its run would download its demo.
-		if( !m_challenge ) {
-			m_with_partner = 0;
-			return;
-		}
-
 		// ask for the run.
-		m_partner_run = { m_partner_run.m_player, recorded_partner::demo_state_t::unknown, no_time, {} };
-		actions.m_partner_run( actions.m_context, game_maps( )[ m_selected ].m_file, m_partner_run );
+		partner_run_t run{ };
+		run.m_player = m_partner_run.m_player;
+		run.m_ticks  = no_time;
+		actions.m_partner_run( actions.m_context, game_maps( )[ m_selected ].m_file, m_challenge, run );
+
+		// can it be chosen?
+		const recorded_partner::demo_state_t demo   = run.m_demo;
+		const bool                           failed = demo == recorded_partner::demo_state_t::failed;
+
+		m_partner_problem  = partner_problem( run );
+		m_partner_usable   = !m_partner_problem;
+		m_with_partner     = m_partner_usable && m_prefer_partner ? 1 : 0;
+		m_download_offered = failed || run.m_to_download;
+
+		// the full run can't start everywhere.
+		m_partner_shown = m_challenge || demo != recorded_partner::demo_state_t::no_demo;
+		if( !m_partner_shown )
+			return;
+
+		m_partner_run    = run;
+		m_timing_offered = m_challenge && m_timing_setting != invalid_setting;
 
 		// who plays it, and how fast.
 		m_partner_known = m_partner_run.m_runners[ 0 ] != 0;
@@ -414,16 +448,20 @@ namespace p2sr::practice {
 		display::format_time( m_partner_run.m_ticks, m_partner_time, sizeof( m_partner_time ) );
 
 		// which robot it plays, and how its demo is doing.
-		const recorded_partner::demo_state_t demo = m_partner_run.m_demo;
-
 		m_player_orange = m_partner_run.m_player == robot_t::orange;
-		copy_text( m_partner_demo, demo_text( demo, m_player_orange ? robot_t::blue : robot_t::orange ) );
 		m_partner_state = static_cast< std::int32_t >( demo );
 
-		// it can be chosen unless its demo is missing or failed.
-		m_partner_usable = demo != recorded_partner::demo_state_t::no_demo &&
-		                   demo != recorded_partner::demo_state_t::failed;
-		m_with_partner = m_partner_usable && m_prefer_partner ? 1 : 0;
+		if( m_partner_run.m_demos[ 0 ] )
+			copy_text( m_partner_demo, m_partner_run.m_demos );
+		else
+			copy_text( m_partner_demo, demo_text( demo, m_player_orange ? robot_t::blue : robot_t::orange ) );
+
+		// these fade out as they were.
+		if( m_download_offered )
+			copy_text( m_download_label, failed ? "Retry download" : "Download" );
+
+		if( !m_challenge )
+			copy_text( m_partner_goes_on, m_partner_run.m_goes_on );
 	}
 
 	void PracticeScreen::select_chapter( std::size_t chapter ) {
@@ -497,7 +535,6 @@ namespace p2sr::practice {
 
 		// the partner adds this one, while there is one.
 		m_timing_setting = config->find( recorded_partner::timing_setting );
-		m_timing_offered = m_timing_setting != invalid_setting;
 		m_partner_exact  = std::strcmp( config->text( m_timing_setting ), "strict" ) == 0;
 	}
 
@@ -551,13 +588,11 @@ namespace p2sr::practice {
 
 		keep_choices( );
 
-		if( !actions.m_start_partner( actions.m_context, map->m_file ) ) {
-			toast( "The chamber couldn't start with a recorded partner" );
+		if( const char* const why = actions.m_start_partner( actions.m_context, map->m_file, m_challenge ) ) {
+			toast( why );
 			return false;
 		}
 
-		// it started in challenge mode, whatever the switch said.
-		set_challenge( true );
 		remember_map( );
 
 		return true;
@@ -578,19 +613,8 @@ namespace p2sr::practice {
 	}
 
 	bool PracticeScreen::set_start_partner( bool partner ) {
-		// a partner plays in challenge mode only.
-		if( partner && !m_challenge ) {
-			toast( recorded_partner::needs_challenge_mode );
-			return false;
-		}
-
-		// and only with a demo.
-		if( partner && !m_partner_usable ) {
-			const bool failed = m_partner_state ==
-			                    static_cast< std::int32_t >( recorded_partner::demo_state_t::failed );
-
-			toast( failed ? "The partner's demo couldn't be downloaded: Retry download tries again"
-			              : "This run has no demo of the partner's robot" );
+		if( partner && m_partner_problem ) {
+			toast( m_partner_problem );
 			return false;
 		}
 
@@ -608,12 +632,12 @@ namespace p2sr::practice {
 		choices_changed( );
 	}
 
-	void PracticeScreen::retry_partner( ) {
+	void PracticeScreen::download_partner( ) {
 		const practice_actions_t& actions = m_sources.m_actions;
-		if( m_partner == 0 || !m_challenge || !actions.m_retry_partner )
+		if( m_partner == 0 || !m_download_offered || !actions.m_download_partner )
 			return;
 
-		actions.m_retry_partner( actions.m_context );
+		actions.m_download_partner( actions.m_context, m_challenge );
 		build_choices( );
 		publish( );
 	}
@@ -656,19 +680,15 @@ namespace p2sr::practice {
 			toggle_challenge( );
 			break;
 		case ui_key::p:
-			if( m_partner != 0 && m_challenge )
+			if( m_partner != 0 && m_partner_shown )
 				set_player_robot( m_player_orange ? robot_t::blue : robot_t::orange );
 
 			break;
 		case ui_key::e:
-			if( m_challenge )
-				set_partner_exact( !m_partner_exact );
-
+			set_partner_exact( !m_partner_exact );
 			break;
 		case ui_key::d:
-			if( m_partner_run.m_demo == recorded_partner::demo_state_t::failed )
-				retry_partner( );
-
+			download_partner( );
 			break;
 		case ui_key::escape:
 			close( );

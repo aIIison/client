@@ -6,15 +6,6 @@
 
 namespace p2sr::partner_session {
 	namespace {
-		const start_point_t* find_point( const char* map ) noexcept {
-			for( const start_point_t& point : start_points( ) ) {
-				if( std::strcmp( point.m_map, map ) == 0 )
-					return &point;
-			}
-
-			return nullptr;
-		}
-
 		run_level_t first_level( std::int32_t course ) noexcept {
 			for( const start_point_t& point : start_points( ) ) {
 				if( point.m_first && point.m_course == course )
@@ -46,7 +37,7 @@ namespace p2sr::partner_session {
 		if( std::strcmp( map, hub_map ) == 0 )
 			return hub_loaded( );
 
-		const start_point_t* const point = find_point( map );
+		const start_point_t* const point = find_start_point( map );
 		if( !point )
 			return loaded_t::over;
 
@@ -87,7 +78,7 @@ namespace p2sr::partner_session {
 		if( m_level.hub( ) )
 			return first_level( m_course + 1 );
 
-		const start_point_t* const point = m_level.m_map ? find_point( m_level.m_map ) : nullptr;
+		const start_point_t* const point = find_start_point( m_level.m_map );
 		if( !point )
 			return { };
 

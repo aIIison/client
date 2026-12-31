@@ -16,7 +16,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the Practice screen the main menu opens, and the pause menu of a session with a recorded partner: every official map
+// the Practice screen the main menu opens, and the pause menu of a session in practice: every official map
 // by chapter (data/game_maps.h), started in practice mode, in challenge mode or not as its switch says. It remembers
 // what was last started. While it is closed no frame reaches it. Everything on the game thread.
 namespace p2sr::practice {
@@ -39,12 +39,18 @@ namespace p2sr::practice {
 	bool find_map( const char* map, std::size_t& chapter, std::int32_t& index ) noexcept;
 
 	// the run a recorded partner would play on a map, as the card
-	// shows it.
+	// shows it: the WR in challenge mode, else the level of the full run (partner_session/).
 	struct partner_run_t {
 		robot_t                        m_player;          // You play, as chosen on the card; the partner plays the other
-		recorded_partner::demo_state_t m_demo;            // how far its demo got
+		recorded_partner::demo_state_t m_demo;            // how far its demo got; no_demo where the full run can't start
 		std::int32_t                   m_ticks;           // the run's time; no_time while unknown
 		char                           m_runners[ 160 ];  // "a & b (WR)"; empty while unknown
+
+		// the full run's alone. its demos come all at once, and only when the player asks.
+		char        m_demos[ 96 ];    // how they are doing; empty: as m_demo says
+		char        m_goes_on[ 96 ];  // where the partner's run ends
+		const char* m_problem;        // why it can't start now; null: nothing is in the way
+		bool        m_to_download;    // some are still to be asked for
 	};
 
 	// how the card says a partner's demo is doing.
@@ -57,14 +63,14 @@ namespace p2sr::practice {
 		bool ( *m_start )( void* context, const char* map, bool challenge );
 		void* m_context;
 
-		// the same for a coop map with a recorded partner, always in
-		// challenge mode; null, or m_partner_offered false: not offered.
-		bool ( *m_start_partner )( void* context, const char* map ){ };
+		// the same for a coop map with a recorded partner: null once it is on its way, else why it can't start. null
+		// itself, or m_partner_offered false: not offered.
+		const char* ( *m_start_partner )(void* context, const char* map, bool challenge){ };
 		bool ( *m_partner_offered )( void* context ){ };
 
 		// the partner's run on a map beside a player with run's robot; null
-		// shows none. asking may start its demo's download.
-		void ( *m_partner_run )( void* context, const char* map, partner_run_t& run ){ };
+		// shows none. asking may start the WR's download.
+		void ( *m_partner_run )( void* context, const char* map, bool challenge, partner_run_t& run ){ };
 
 		// You play, as the client has it: the partner plays the other robot.
 		robot_t ( *m_player_robot )( void* context ){ };
@@ -73,9 +79,8 @@ namespace p2sr::practice {
 		// moves when the partner's run or demo may have changed; null never.
 		std::uint32_t ( *m_partner_revision )( void* context ){ };
 
-		// downloads the partner's demo again after a failed download;
-		// null: no Retry download.
-		void ( *m_retry_partner )( void* context ){ };
+		// downloads the WR's demo again after a failed download, or what is missing of the full run's; null: neither.
+		void ( *m_download_partner )( void* context, bool challenge ){ };
 
 		// start the map as m_start does, then open its trigger editor; null: no button.
 		bool ( *m_edit_triggers )( void* context, const char* map, bool challenge ){ };
@@ -129,41 +134,39 @@ namespace p2sr::practice {
 		void set_badge( const run_mode::badge_t& badge ) override;
 
 		// keyboard: the arrows pick the chamber and chapter, C is the Challenge mode switch, Enter starts, Escape goes
-		// back. for a recorded partner Tab picks the start, P the robot you play, E its timing, and D downloads a
-		// failed demo again. the takeover has its own (TakeoverCard::key).
+		// back. for a recorded partner Tab picks the start, P the robot you play, E its timing, and D downloads its
+		// demos. the takeover has its own (TakeoverCard::key).
 		void key( std::int32_t key );
 
 		void select_chapter( std::size_t chapter );
 		void select_map( std::int32_t index );
 
-		// the selected map the way the card says: with a recorded partner when it is chosen and offered and the
-		// Challenge mode switch is on, else alone. a chosen takeover goes on as the level starts; while its run can't
-		// be played nothing starts.
+		// the selected map the way the card says: with a recorded partner when it is chosen and offered, else alone. a
+		// chosen takeover goes on as the level starts; while its run can't be played nothing starts.
 		bool start( );
 
 		// the selected map alone, in practice.
 		bool start_alone( );
 
-		// the selected coop map with a recorded partner, in challenge
-		// mode: the switch goes on with it.
+		// the selected coop map with a recorded partner.
 		bool start_partner( );
 
 		// the start choice: with a recorded partner or alone. the
-		// partner can't be chosen while its demo is missing or failed or the
-		// Challenge mode switch is off; false then.
+		// partner can't be chosen while its demo is missing or failed, or while the
+		// full run can't start there; false then.
 		bool set_start_partner( bool partner );
 		bool start_with_partner( ) const noexcept {
 			return m_with_partner != 0;
 		}
 
-		// Retry download, after the partner's demo failed.
-		void retry_partner( );
+		// Download, or Retry download after the partner's demo failed.
+		void download_partner( );
 
 		// You play: the player's robot with a recorded partner.
 		void set_player_robot( robot_t robot );
 
 		// Partner timing: Exact, or Adaptive, while the
-		// partner has the setting.
+		// partner has the setting. a full run's is always adaptive.
 		void set_partner_exact( bool exact );
 
 		const partner_run_t& partner_run( ) const noexcept {
@@ -176,7 +179,7 @@ namespace p2sr::practice {
 		}
 
 		// the Challenge mode switch: maps start in challenge mode while on.
-		// off, coop maps start alone; the start choice comes back with it.
+		// off, a coop map's recorded partner is the full run's.
 		void set_challenge( bool challenge );
 		bool challenge( ) const noexcept {
 			return m_challenge;
@@ -257,8 +260,10 @@ namespace p2sr::practice {
 		// the starts, and what the cards say of the recorded partner and the takeover.
 		bool          start_practice( const char* map, bool challenge );
 		bool          start_with_triggers( const char* map, bool challenge );
-		bool          practise_with_partner( const char* map );
-		void          read_partner_run( const char* map, partner_run_t& run );
+		const char*   practise_with_partner( const char* map, bool challenge );
+		void          read_partner_run( const char* map, bool challenge, partner_run_t& run );
+		void          read_full_run( const char* map, partner_run_t& run );
+		void          download_demos( bool challenge );
 		std::uint32_t partner_revision( ) const;
 		bool          partner_offered( ) const;
 		bool          takeover_offered( ) const;
@@ -303,13 +308,18 @@ namespace p2sr::practice {
 		std::uint32_t m_partner_revision{ };
 		bool          m_player_orange{ };  // You play
 		bool          m_partner_timed{ };
-		bool          m_partner_known{ };   // the run's runners are known
-		std::int32_t  m_partner_state{ };   // m_partner_run.m_demo, bound
-		std::int32_t  m_with_partner{ };    // the start choice: 1 with a recorded partner
-		bool          m_partner_usable{ };  // its demo isn't missing or failed
-		bool          m_timing_offered{ };  // the partner's Partner timing setting is there
-		bool          m_partner_exact{ };   // and Exact
+		bool          m_partner_known{ };    // the run's runners are known
+		std::int32_t  m_partner_state{ };    // m_partner_run.m_demo, bound
+		std::int32_t  m_with_partner{ };     // the start choice: 1 with a recorded partner
+		const char*   m_partner_problem{ };  // why it can't be chosen; null when it can
+		bool          m_partner_usable{ };   // bound: there is none
+		bool          m_partner_shown{ };    // out of challenge mode: the full run can start here
+		bool          m_timing_offered{ };   // the partner's Partner timing setting is there
+		bool          m_partner_exact{ };    // and Exact
+		bool          m_download_offered{ };
+		char          m_download_label[ 24 ]{ };
 		char          m_partner_time[ 16 ]{ };
-		char          m_partner_demo[ 64 ]{ };
+		char          m_partner_demo[ 96 ]{ };
+		char          m_partner_goes_on[ 96 ]{ };
 	};
 }

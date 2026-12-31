@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · Out of challenge mode the Practice screen's partner plays the full game route
+**Decision:** a coop chamber started from the Practice screen without challenge mode gets the recorded partner of the All
+Main Courses run instead of none. Select chamber opens the Practice screen in a full run with a recorded partner, too.
+**Means:** [#2335](https://github.com/aIIison/client/issues/2335): the start is a full run's session from that chamber, so it
+goes on to the end of the course, and its demos are downloaded on a press. It is the default as in challenge mode, once the
+demos are here. The entry below no longer leaves the menu's own list to an AMC run.
+[recorded_partner.md](recorded_partner.md), "A full run".
+
 ### 2026-12-31 · maintainer · In Practice, Select chamber is the Practice screen
 **Decision:** the pause menu's Select chamber opens the Practice screen over the paused map in every practice session, not
 only in one with a recorded partner. Nobody has to leave for the main menu to get there.

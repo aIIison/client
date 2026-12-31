@@ -590,6 +590,30 @@ namespace p2sr::tests {
 			return !game.m_session.active( ) && game.m_recorded.session( ) && !game.m_recorded.full_run( );
 		}
 
+		// a level started with the same robot stays in the session, so a whole run goes on to the hub after it. the other
+		// robot starts one of its own, which ends with the course.
+		bool test_start_in_session( ) {
+			TempFolder  folder{ "full_run_pick" };
+			game_t      game;
+			const char* level = "mp_coop_fan";
+
+			if( !write_run( folder ) || !game.install( folder ) || game.m_session.start( robot_t::blue, from( calibration ) ) )
+				return false;
+
+			if( !game.plays( calibration ) || game.m_session.start( robot_t::blue, from( level ) ) || !game.plays( level ) )
+				return false;
+
+			if( !game.plays( hub_map ) || game.m_finished.back( ) != 2 || game.m_changes.size( ) != 1 )
+				return false;
+
+			if( game.m_session.start( robot_t::orange, from( level ) ) || !game.plays( level ) )
+				return false;
+
+			game.load( hub_map );
+
+			return !game.m_session.active( ) && game.m_levels == std::vector< std::string >{ calibration, level, level };
+		}
+
 		// with drive on, the player gets the other half of each level's run.
 		bool test_driven( ) {
 			TempFolder folder{ "full_run_driven" };
@@ -763,6 +787,7 @@ namespace p2sr::tests {
 		    { "full run again", test_again },
 		    { "full run late start", test_late_start },
 		    { "full run without partner", test_without },
+		    { "full run started again in its session", test_start_in_session },
 		    { "full run driven player", test_driven },
 		    { "full run lobby waits for the menu", test_lobby_waits },
 		    { "full run invite waits for the menu", test_invite_waits },
