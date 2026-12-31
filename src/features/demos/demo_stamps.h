@@ -333,6 +333,11 @@ namespace p2sr::demos {
 			return m_recording;
 		}
 
+		// whether a file wants what happens in the level: from when it opens, also before its first tick.
+		bool watching( ) const noexcept {
+			return m_recording || m_file_waits;
+		}
+
 	private:
 		struct segment_t {
 			char         m_name[ 64 ];
