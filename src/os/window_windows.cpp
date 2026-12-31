@@ -16,6 +16,9 @@ namespace p2sr::os {
 		std::atomic< void* >      g_context{ };
 		bool                      g_suspended{ };  // out of the chain until resume
 
+		// the mouse buttons the game holds, as MK_ flags.
+		WPARAM g_game_buttons{ };
+
 		// where the game has the cursor it wants (keep_window_cursor).
 		std::atomic< void* const* > g_cursor{ };
 
@@ -257,6 +260,33 @@ namespace p2sr::os {
 			}
 		}
 
+		constexpr WPARAM every_button{ MK_LBUTTON | MK_RBUTTON | MK_MBUTTON | MK_XBUTTON1 | MK_XBUTTON2 };
+
+		// the MK_ flag of the button that a press or release is about.
+		WPARAM button_flag( const input_event_t& event ) noexcept {
+			constexpr WPARAM flags[]{ MK_LBUTTON, MK_RBUTTON, MK_MBUTTON, MK_XBUTTON1, MK_XBUTTON2 };
+
+			return flags[ event.m_button ];
+		}
+
+		// whether a mouse button that the game holds comes up. it has to hear of that: it drops the next press of a button
+		// that it still holds.
+		bool game_button_up( const input_event_t& event ) noexcept {
+			return event.m_kind == input_kind_t::mouse_up && ( g_game_buttons & button_flag( event ) ) != 0;
+		}
+
+		// a mouse message goes to the game. it names every button that is held, and the game takes one it doesn't know for a
+		// press. but Windows also names those that went down on a screen, and some that are up again
+		// (docs/re/raw_mouse.md, "A button's release"): only its own message presses a button.
+		WPARAM pass_buttons( const input_event_t& event, WPARAM wparam ) noexcept {
+			if( event.m_kind == input_kind_t::mouse_down )
+				g_game_buttons |= button_flag( event );
+
+			g_game_buttons &= wparam;
+
+			return ( wparam & ~every_button ) | g_game_buttons;
+		}
+
 		LRESULT CALLBACK window_procedure( HWND window, UINT message, WPARAM wparam, LPARAM lparam ) {
 			// Windows asks for a cursor: the game's (keep_window_cursor).
 			void* const* const cursor = g_cursor.load( std::memory_order_relaxed );
@@ -270,9 +300,15 @@ namespace p2sr::os {
 			input_event_t    event;
 
 			if( listener && translate( message, wparam, lparam, event ) ) {
-				const bool taken = listener( g_context.load( std::memory_order_relaxed ), event );
-				if( taken && !always_reaches_game( event.m_kind ) )
+				const bool taken   = listener( g_context.load( std::memory_order_relaxed ), event );
+				const bool reaches = always_reaches_game( event.m_kind ) || game_button_up( event );
+				if( taken && !reaches )
 					return 0;
+
+				if( message >= WM_MOUSEFIRST && message <= WM_MOUSELAST )
+					wparam = pass_buttons( event, wparam );
+				else if( event.m_kind == input_kind_t::focus_lost )
+					g_game_buttons = 0;  // the game lets go of everything too
 			}
 
 			return CallWindowProcW( g_previous.load( std::memory_order_acquire ), window, message, wparam, lparam );
@@ -297,6 +333,21 @@ namespace p2sr::os {
 
 			g_previous.store( reinterpret_cast< WNDPROC >( previous ), std::memory_order_release );
 			return true;
+		}
+
+		// a mouse button's message says which one it is, and all that are held after it. a mouse move follows the release and
+		// names the button still, as Windows does when the mouse thread took the release (docs/re/raw_mouse.md).
+		bool post_mouse4( HWND window, key_post_t post ) noexcept {
+			constexpr WPARAM down = MAKEWPARAM( MK_XBUTTON1, XBUTTON1 );
+			constexpr WPARAM up   = MAKEWPARAM( 0, XBUTTON1 );
+
+			if( post != key_post_t::release && !PostMessageW( window, WM_XBUTTONDOWN, down, 0 ) )
+				return false;
+
+			if( post == key_post_t::press )
+				return true;
+
+			return PostMessageW( window, WM_XBUTTONUP, up, 0 ) && PostMessageW( window, WM_MOUSEMOVE, MK_XBUTTON1, 0 );
 		}
 
 		// the embedded pixels as a 32-bit bitmap with alpha; null when it can't be made.
@@ -368,8 +419,9 @@ namespace p2sr::os {
 			return false;
 		}
 
-		g_window    = handle;
-		g_suspended = false;
+		g_window       = handle;
+		g_suspended    = false;
+		g_game_buttons = 0;
 
 		return true;
 	}
@@ -437,6 +489,9 @@ namespace p2sr::os {
 	bool post_test_key( void* window, char character, key_post_t post ) noexcept {
 		if( !window || !postable_key( character ) )
 			return false;
+
+		if( character == mouse4_character )
+			return post_mouse4( static_cast< HWND >( window ), post );
 
 		// the virtual key of a letter is its capital; lParam holds a repeat
 		// count of 1 and the scan code, and a release sets bits 30 and 31.
