@@ -441,6 +441,9 @@ namespace p2sr::tests {
 			                   std::strcmp( stats_of.distance_text( ), "50.0" ) == 0 &&
 			                   std::strcmp( stats_of.height_text( ), "8.0" ) == 0 &&
 			                   std::strcmp( sync_of.text( ), "67%" ) == 0;
+
+			// once the numbers have their room, a tick that changes nothing sends nothing.
+			rig.settle( );
 			const std::uint64_t before = stats_of.pushes( ) + sync_of.pushes( );
 			play_tick( rig, recorded_jump[ 5 ] );
 			const bool quiet = stats_of.pushes( ) + sync_of.pushes( ) == before;

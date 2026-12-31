@@ -226,19 +226,21 @@ namespace p2sr::tests {
 
 			// on: a second at 100 FPS formats the frame rate once on, then at
 			// each refresh it reads differently (once here: "100" from then);
-			// its width follows when its length changes.
-			const std::size_t index = rig.find( "performance" );
-			const bool        shown = registry.set_visible( index, true );
-			pushes                  = rig.pushes( );
+			// its width follows when its length changes, and its room for the 0.12 seconds of the tween.
+			constexpr std::uint64_t room_pushes{ 13 };
+			const std::size_t       index = rig.find( "performance" );
+			const bool              shown = registry.set_visible( index, true );
+			pushes                        = rig.pushes( );
 			run_frames( rig, 100, 0.01f );
 			const std::uint64_t first = performance.formats( ) - formats;
 
 			const bool on = shown && std::strcmp( performance.text( hud::perf_value_t::fps ), "100" ) == 0 &&
 			                first >= 1 && first <= 3 && rig.pushes( ) - pushes >= first &&
-			                rig.pushes( ) - pushes <= 2 * first;
+			                rig.pushes( ) - pushes <= ( 2 + room_pushes ) * first;
 			const std::uint64_t steady = performance.formats( );
+			pushes                     = rig.pushes( );
 			run_frames( rig, 100, 0.01f );
-			const bool still = performance.formats( ) == steady &&
+			const bool still = performance.formats( ) == steady && rig.pushes( ) == pushes &&
 			                   performance.text( hud::perf_value_t::frame_time )[ 0 ] == '\0';
 
 			// the frame time turned on: formatted at the next frame, "10.00".
