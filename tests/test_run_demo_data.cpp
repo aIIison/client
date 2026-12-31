@@ -53,7 +53,7 @@ namespace p2sr::tests {
 			}
 
 			bool ready( ) override {
-				return m_open;
+				return m_open && m_ticks;
 			}
 
 			bool write( const void* data, std::size_t size ) override {
@@ -91,6 +91,8 @@ namespace p2sr::tests {
 					m_demos.m_opened( m_demos.m_context );
 			}
 
+			bool m_ticks{ true };  // false: the open file's first tick is still to come
+
 		private:
 			void close( bool continues ) {
 				if( m_stamps.m_closing )
@@ -127,10 +129,12 @@ namespace p2sr::tests {
 			file_listener_t             m_stamps{ };
 		};
 
-		// when a load's file opens: before the client hears of the map, as in the game, or after.
+		// when a load's file opens: before the client hears of the map, as in the game, or after. or before it, with its
+		// first tick only after the level's start.
 		enum class file_opens_t {
 			before_map,
-			after_map
+			after_map,
+			late_tick
 		};
 
 		std::int64_t g_run_start{ };
@@ -173,8 +177,9 @@ namespace p2sr::tests {
 				m_game.m_state.m_loading = true;
 				m_game.frame( 7 );
 				m_recorder.sign_on_new( );
+				m_recorder.m_ticks = m_opens != file_opens_t::late_tick;
 
-				if( m_opens == file_opens_t::before_map )
+				if( m_opens != file_opens_t::after_map )
 					m_recorder.full_update( );
 
 				std::snprintf( m_game.m_state.m_map, sizeof( m_game.m_state.m_map ), "%s", map );
@@ -185,6 +190,7 @@ namespace p2sr::tests {
 				m_game.m_state.m_loading = false;
 				m_game.m_events.dispatch( level_start_event_t{ map, tick } );
 				m_recorder.full_update( );
+				m_recorder.m_ticks = true;
 				m_game.frame( tick );
 			}
 
@@ -342,7 +348,8 @@ namespace p2sr::tests {
 		}
 
 		bool test_moon_shot_told( ) {
-			return moon_shot_told( file_opens_t::before_map ) && moon_shot_told( file_opens_t::after_map );
+			return moon_shot_told( file_opens_t::before_map ) && moon_shot_told( file_opens_t::after_map ) &&
+			       moon_shot_told( file_opens_t::late_tick );
 		}
 
 		// a chapter's run is over once the next map loads. a death's reload in it is no reset.

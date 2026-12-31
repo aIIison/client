@@ -372,6 +372,7 @@ namespace p2sr::demos {
 
 		// a demo file from its start to its end.
 		void file_ready( );
+		void start_file( );
 		void file_closing( bool level_over );
 		void file_rewound( );
 		void file_closed( const char* path, bool continues );
@@ -485,6 +486,9 @@ namespace p2sr::demos {
 		stamps_sources_t m_sources{ };
 		bool             m_installed{ };
 		bool             m_hears_game{ };  // the game's listeners are its own
+
+		// a file is open and hasn't had its first tick yet.
+		bool m_file_waits{ };
 
 		// a recording runs (m_recording), and its file takes data now, until its last message (m_ended).
 		bool m_recording{ };

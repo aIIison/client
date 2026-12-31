@@ -167,6 +167,7 @@ namespace p2sr::demos {
 		// back to the state from before install.
 		m_sources        = { };
 		m_installed      = false;
+		m_file_waits     = false;
 		m_recording      = false;
 		m_stamping       = false;
 		m_held           = { };
@@ -257,6 +258,19 @@ namespace p2sr::demos {
 	// -- a demo file --
 
 	void DemoStamps::file_ready( ) {
+		m_file_waits = true;
+		m_ended      = false;
+
+		start_file( );
+	}
+
+	// what a file starts with, once it takes data: at once, or at a later frame's tick.
+	void DemoStamps::start_file( ) {
+		if( !m_file_waits || !m_sources.m_sink->ready( ) )
+			return;
+
+		m_file_waits = false;
+
 		// a recording that goes through a level change has a file per level.
 		const bool continued = m_recording;
 		write_inputs( );
@@ -266,7 +280,6 @@ namespace p2sr::demos {
 
 		m_recording     = true;
 		m_stamping      = true;
-		m_ended         = false;
 		m_opening       = true;
 		m_badge_written = false;
 		m_record.clear( );
@@ -412,12 +425,13 @@ namespace p2sr::demos {
 	void DemoStamps::recording_ended( ) {
 		m_sources.m_sink->set_variable_listener( nullptr, nullptr );
 
-		// what waited for its next file is stale. what waits for a first one stays.
-		if( m_recording )
+		// what waited for its next file, or for this one's first tick, is stale. what waits for a first one stays.
+		if( m_recording || m_file_waits )
 			m_held = { };
 
 		m_inputs.clear( );
-		m_recording = false;
+		m_file_waits = false;
+		m_recording  = false;
 	}
 
 	// the signature is appended on the worker the demos move files on, before any move.
@@ -653,6 +667,8 @@ namespace p2sr::demos {
 		// what is done in the menu belongs to no level, up to the frame that a level begins to load after.
 		if( !state.m_map[ 0 ] && !state.m_loading )
 			restart_history( "the game left the menu" );
+
+		start_file( );
 
 		// what the demo didn't take the last time.
 		if( takes_data( ) )
