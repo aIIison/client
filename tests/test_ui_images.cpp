@@ -303,8 +303,8 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// a plain box gets its soft edge half a pixel to each side; a picture stays as it is.
-		bool test_soft_box( ) {
+		// a box or a border of straight sides gets soft edges half a pixel to each side; anything else stays as it is.
+		bool test_soft_shape( ) {
 			const Rml::ColourbPremultiplied white( 255, 255 );
 			const int                       indices[]{ 0, 3, 1, 1, 3, 2 };
 			Rml::Vertex                     plain[]{ { { 10, 20 }, white, {} },
@@ -312,13 +312,51 @@ namespace p2sr::tests {
 			                                         { { 60, 21 }, white, {} },
 			                                         { { 10, 21 }, white, {} } };
 
-			const std::optional< soft_box_t > box = soft_box( { plain, 4 }, { indices, 6 } );
-			plain[ 2 ].tex_coord                  = { 1.0f, 1.0f };
+			const std::optional< soft_shape_t > box = soft_shape( { plain, 4 }, { indices, 6 } );
 
-			return box && box->m_vertices[ 0 ].position == Rml::Vector2f( 10.5f, 20.5f ) &&
-			       box->m_vertices[ 6 ].position == Rml::Vector2f( 60.5f, 21.5f ) &&
-			       box->m_vertices[ 0 ].colour == white && box->m_vertices[ 6 ].colour.alpha == 0 &&
-			       !soft_box( { plain, 4 }, { indices, 6 } );
+			const bool soft = box && box->m_indices.size( ) == 30 &&
+			                  box->m_vertices[ 0 ].position == Rml::Vector2f( 10.5f, 20.5f ) &&
+			                  box->m_vertices[ 6 ].position == Rml::Vector2f( 60.5f, 21.5f ) &&
+			                  box->m_vertices[ 0 ].colour == white && box->m_vertices[ 6 ].colour.alpha == 0;
+
+			plain[ 2 ].tex_coord = { 1.0f, 1.0f };
+			const bool picture   = !soft_shape( { plain, 4 }, { indices, 6 } );
+
+			plain[ 2 ].tex_coord = { };
+			plain[ 2 ].colour    = Rml::ColourbPremultiplied( 0, 255 );
+			const bool gradient  = !soft_shape( { plain, 4 }, { indices, 6 } );
+
+			plain[ 2 ].colour     = white;
+			plain[ 2 ].position.x = 58.0f;
+			const bool slanted    = !soft_shape( { plain, 4 }, { indices, 6 } );
+
+			// a bar at 0% has no width.
+			for( Rml::Vertex& vertex : plain )
+				vertex.position.x = 10.0f;
+
+			const bool empty = !soft_shape( { plain, 4 }, { indices, 6 } );
+
+			return soft && picture && gradient && slanted && empty;
+		}
+
+		// the box around a key, as RmlUi makes it: four corners, the inner and the outer point of each, a pixel apart. its
+		// lines fade to both sides, and the seams at its corners don't.
+		bool test_soft_border( ) {
+			const Rml::ColourbPremultiplied white( 255, 255 );
+			const int                       indices[]{ 0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5, 4, 6, 5, 5, 6, 7, 6, 0, 7, 7, 0, 1 };
+			const Rml::Vertex               border[]{ { { 11, 21 }, white, {} }, { { 10, 20 }, white, {} }, { { 29, 21 }, white, {} }, { { 30, 20 }, white, {} }, { { 29, 39 }, white, {} }, { { 30, 40 }, white, {} }, { { 11, 39 }, white, {} }, { { 10, 40 }, white, {} } };
+
+			const std::optional< soft_shape_t > shape = soft_shape( { border, 8 }, { indices, 24 } );
+			if( !shape || shape->m_indices.size( ) != 24 + 8 * 6 )
+				return false;
+
+			// both points of a corner meet in the middle of the line, where it is full.
+			const std::vector< Rml::Vertex >& soft = shape->m_vertices;
+			const Rml::Vector2f               middle( 10.5f, 20.5f );
+
+			return soft[ 0 ].position == middle && soft[ 1 ].position == middle && soft[ 0 ].colour == white &&
+			       soft[ 8 ].position == Rml::Vector2f( 11.5f, 21.5f ) && soft[ 9 ].position == Rml::Vector2f( 9.5f, 19.5f ) &&
+			       soft[ 8 ].colour.alpha == 0 && soft[ 9 ].colour.alpha == 0;
 		}
 
 		bool test_premultiply( ) {
@@ -569,7 +607,8 @@ namespace p2sr::tests {
 		    { "ui projection", test_projection },
 		    { "ui transform projection", test_transform_projection },
 		    { "ui clip planes", test_clip_planes },
-		    { "ui soft box", test_soft_box },
+		    { "ui soft shape", test_soft_shape },
+		    { "ui soft border", test_soft_border },
 		    { "ui colour", test_colour },
 		    { "ui world label order", test_label_order },
 		};
