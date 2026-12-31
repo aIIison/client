@@ -7,7 +7,6 @@
 #include "render/world_labels.h"
 #include "test_support.h"
 #include "tests.h"
-#include "vtf/vtf.h"
 
 #include <RmlUi/Core/Core.h>
 #include <RmlUi/Core/FileInterface.h>
@@ -484,43 +483,6 @@ namespace p2sr::tests {
 			return order[ 0 ] == 2 && order[ 1 ] == 1 && order[ 2 ] == 3 && order[ 3 ] == 0;
 		}
 
-		// a game texture stays in its blocks: the last level in the file is the full picture. kept as an image it comes back
-		// whole, with the shape it is drawn in.
-		bool test_game_texture( ) {
-			sdk::VTFFileHeaderV7_2_t header{ };
-			std::memcpy( header.fileTypeString, "VTF", 4 );
-			header.width       = 8;
-			header.height      = 4;
-			header.numFrames   = 1;
-			header.imageFormat = sdk::IMAGE_FORMAT_DXT1;
-
-			// a smaller level of one block, then the picture's two.
-			std::string file{ reinterpret_cast< const char* >( &header ), sizeof( header ) };
-			file += std::string( 8, 's' ) + std::string( 8, 'l' ) + std::string( 8, 'r' );
-			const auto decode = []( const std::string& bytes, image_t& out ) {
-				return decode_vtf( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), out );
-			};
-
-			image_t    picture;
-			const bool whole = decode( file, picture ) && picture.m_dxt1 && picture.m_width == 8 &&
-			                   picture.m_height == 4 && picture.m_pixels.size( ) == 16 &&
-			                   picture.m_pixels.front( ) == 'l' && picture.m_pixels.back( ) == 'r';
-
-			picture.m_shown_width = 7;
-			image_t    kept;
-			const bool stored = add_ui_image( "game-texture", picture ) && !add_ui_image( "empty", image_t{ } ) &&
-			                    find_ui_image( "?p2sr/image/game-texture", kept ) && kept.m_dxt1 &&
-			                    kept.m_shown_width == 7 && kept.m_pixels == picture.m_pixels;
-			remove_ui_image( "game-texture" );
-
-			// cut short, in another format, or not a texture at all.
-			const bool  cut                                            = !decode( file.substr( 0, sizeof( header ) + 15 ), picture ) && picture.m_pixels.empty( );
-			std::string other                                          = file;
-			other[ offsetof( sdk::VTFFileHeaderV7_2_t, imageFormat ) ] = sdk::IMAGE_FORMAT_BGRA8888;
-
-			return whole && stored && cut && !decode( other, picture ) && !decode( "VTF", picture );
-		}
-
 		// one picture, "there.tga", read from memory.
 		class OnePicture final : public Rml::FileInterface {
 		public:
@@ -566,26 +528,55 @@ namespace p2sr::tests {
 			std::size_t                 m_at{ };
 		};
 
-		// a picture's file is read beside the frames: it isn't there when it is asked for, then it is, and it is taken once.
+		// a picture's file is read beside the frames. it is ready once it is on the graphics card, and is read again after a
+		// document took it.
 		bool test_picture_reader( ) {
 			const OnePicture files;
 			PictureReader    reader;
+			std::string      file;
 			image_t          picture;
 			checks_t         check;
 
 			// stop( ) lets it finish what it was asked for.
-			check( !reader.ready( "there.tga" ) );
+			check( !reader.next( file, picture ) && !reader.ready( "there.tga" ) );
 			reader.stop( );
-			check( reader.ready( "there.tga" ) && !reader.take( "other.tga", picture ) );
-			check( reader.take( "there.tga", picture ) && picture.m_width == 1 && picture.m_pixels[ 0 ] == 30 );
-			check( !reader.take( "there.tga", picture ) );
+			check( !reader.ready( "there.tga" ) && reader.next( file, picture ) );
+			check( file == "there.tga" && picture.m_width == 1 && picture.m_pixels[ 0 ] == 30 );
 
-			// a file that isn't there keeps nobody waiting, and the one asked for last counts.
-			reader.ready( "there.tga" );
+			// it goes to the graphics card once.
+			check( !reader.next( file, picture ) && !reader.ready( "there.tga" ) );
+			reader.sent( "there.tga" );
+			check( reader.ready( "there.tga" ) );
+			reader.forget( "there.tga" );
+			check( !reader.ready( "there.tga" ) );
+
+			// a file that isn't there keeps nobody waiting, nor does it cost the one asked for before it.
 			reader.ready( "missing.tga" );
 			reader.stop( );
-			check( reader.ready( "missing.tga" ) && !reader.take( "missing.tga", picture ) );
-			check( !reader.take( "there.tga", picture ) );
+			check( reader.ready( "missing.tga" ) && reader.next( file, picture ) && file == "there.tga" );
+			check( !reader.next( file, picture ) );
+
+			// a third one does.
+			reader.ready( "other.tga" );
+			reader.sent( "there.tga" );
+			check( !reader.ready( "there.tga" ) );
+
+			// one that was made at run time goes the same way.
+			image_t made;
+			made.m_width = made.m_height = 1;
+			made.m_pixels                = { 1, 2, 3, 255 };
+			char source[ 48 ];
+
+			check( add_ui_image( "large", std::move( made ) ) && ui_image_source( "large", source, sizeof( source ) ) );
+			reader.ready( source );
+			reader.stop( );
+			check( reader.next( file, picture ) && file == source && picture.m_pixels[ 2 ] == 3 );
+			remove_ui_image( "large" );
+
+			// the graphics card lost everything.
+			reader.stop( );
+			reader.forget_all( );
+			check( !reader.next( file, picture ) && !reader.ready( "missing.tga" ) );
 
 			return check.m_passed;
 		}
@@ -598,7 +589,6 @@ namespace p2sr::tests {
 		    { "ui jpeg quadrants", test_jpeg_quadrants },
 		    { "ui jpeg restart and grey", test_jpeg_restart_and_grey },
 		    { "ui jpeg rejects", test_jpeg_rejects },
-		    { "ui game texture", test_game_texture },
 		    { "ui premultiply", test_premultiply },
 		    { "ui blur", test_blur },
 		    { "ui run time images", test_run_time_images },

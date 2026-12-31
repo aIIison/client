@@ -11,6 +11,8 @@
 # . (Join-Path $PSScriptRoot 'lib/run_saves.ps1')
 # Works in Windows PowerShell 5.1 and PowerShell 7.
 
+. (Join-Path $PSScriptRoot 'pinned_file.ps1')
+
 $runSavesRepository = 'aIIison/client'
 $runSavesRelease = 'run-saves'
 
@@ -35,14 +37,6 @@ $runSaves = @(
     }
 )
 
-# The public release has stable download links. Check each file against its pinned hash below.
-function Get-RunSaveAsset([string]$Asset, [string]$Folder) {
-    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $ProgressPreference = 'SilentlyContinue'
-    $url = "https://github.com/$runSavesRepository/releases/download/$runSavesRelease/$Asset"
-    Invoke-WebRequest -Uri $url -OutFile (Join-Path $Folder $Asset) -UseBasicParsing
-}
-
 # the one .sav in a downloaded zip, extracted into $Folder.
 function Get-RunSaveFile([string]$Download, [string]$Folder) {
     if (Test-Path -LiteralPath $Folder) { Remove-Item -LiteralPath $Folder -Recurse -Force }
@@ -62,22 +56,14 @@ function Copy-BundledRunSaves {
         [Parameter(Mandatory)][string]$ClientFolder
     )
     $cache = Join-Path $Repository '.tools/run_saves'
-    New-Item -ItemType Directory -Force $cache | Out-Null
     $target = Join-Path $ClientFolder 'saves'
     New-Item -ItemType Directory -Force $target | Out-Null
 
     $note = @('The approved run saves for P2SR Client, from speedrun.com''s Portal 2 resources.', '')
     foreach ($save in $runSaves) {
         $download = Join-Path $cache $save.Asset
-        if (-not (Test-Path -LiteralPath $download) -or (Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash -ne $save.Hash) {
-            Write-Host "Downloading the $($save.Title) from the $runSavesRelease release..."
-            Get-RunSaveAsset $save.Asset $cache
-        }
-        $actual = (Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash
-        if ($actual -ne $save.Hash) {
-            Remove-Item -LiteralPath $download -Force
-            throw "the $($save.Title) SHA-256 $actual does not match the pinned $($save.Hash): the file changed. Check the new one before pinning it."
-        }
+        $uri = "https://github.com/$runSavesRepository/releases/download/$runSavesRelease/$($save.Asset)"
+        Get-PinnedFile -Uri $uri -Path $download -Hash $save.Hash
 
         $file = Get-RunSaveFile $download (Join-Path $cache $save.Name)
         Copy-Item -LiteralPath $file -Destination (Join-Path $target "$($save.Name).sav") -Force

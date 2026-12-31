@@ -319,8 +319,9 @@ loading screen shows the same for a workshop map: it reads the `thumb<item>.jpg`
 of the game's in both places. `ChamberBackdrop` crossfades them like the chambers' pictures.
 
 Behind the main menu, `GamePictures` shows the game's own menu and loading pictures, and `game_picture( )` is the one that
-shows now, for every other screen that isn't about a map. A worker reads them from the game's `pak01` one ahead and gives
-their DXT1 blocks more contrast and colour, and the renderer hands the blocks to the graphics card as they are (`ui_vtf.cpp`).
+shows now, for every other screen that isn't about a map. They are files of the theme like the chambers' pictures, made by
+`scripts/menu_pictures.py` and put into a client folder by `scripts/lib/menu_pictures.ps1`. `PictureReader` reads each of
+these files on a thread of its own before it shows, and `PictureUpload` hands it to the graphics card over a few frames.
 
 `LocalMaps` (`local_maps.cpp`) knows the workshop maps on this PC, for one player and for two. Its worker reads
 `maps/workshop/` in the game's folder and in `<user data>/workshop/` whenever the page asks for a list, and reads each new map's
