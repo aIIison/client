@@ -2473,6 +2473,28 @@ sends the game's own command `go_to_hub`: no signature, address or hook.
   the guest and by the host (`tests/game/coop_go_to_hub_host.cfg`). **Linux:** inferred, since the game's files weren't
   at hand.
 
+### The taunt that ends the game (#2413)
+
+- **Seen:** when a level makes both robots taunt together, the host's game goes back to the main menu within half a
+  second after the partner's accept. Three of a player's demos end there, twice as the host and once as the guest.
+- **The sender** (`client.dll` `0x1027e380`, the local player's think in every frame): while the player's
+  `m_nTeamTauntState` is 1 and a partner in range (`0x10276e70`) stands in a taunt of the same name (`m_szTauntForce`,
+  `+0x2058`), it sends `taunt team_accept` (`0x107bb3a8`) through `IVEngineClient::ClientCmd` (slot 7), without any limit
+  until the server's answer changes the state. In a forced taunt both robots play the same one, so both clients send.
+- **The limit** (`engine.dll` `0x101298f0`): past `sv_quota_stringcmdspersecond` (40) in one second it calls `0x10166d30`
+  with `#GameUI_Disconnect_TooManyCommands` and drops the client. That call broadcasts `OnEngineDisconnectReason` in the
+  host's own process, on which `client.dll` (`0x1030db10`, `0x102ffb30`) runs `startupmenu`. So the host lands in the
+  menu whichever of the two sent too much.
+- **Why only online and at high frame rates:** the answer takes a round trip, which at some 1000 fps is more than 40
+  frames even for the host's own player. In split screen on one machine it comes at once.
+- **Used by:** `src/fixes/coop/taunt_accepts.cpp` (slot 7 of the engine's table), one accept every two ticks for each
+  player.
+- **How found:** the uses of the strings `taunt team_accept` and `sv_quota_stringcmdspersecond`, and of
+  `OnEngineDisconnectReason` in `client.dll`.
+- **Confidence:** the code is observed. That it is what ended these three games is inferred: a demo holds no command that
+  goes to the server. **Status:** not seen in a game yet. **Linux:** inferred, `ClientCmd` is slot 7 there as well, as
+  `GetPlayerInfo` is slot 8 on both.
+
 ---
 
 ## Unverified, and how to check it
