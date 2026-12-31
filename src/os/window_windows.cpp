@@ -16,7 +16,7 @@ namespace p2sr::os {
 		std::atomic< void* >      g_context{ };
 		bool                      g_suspended{ };  // out of the chain until resume
 
-		// the mouse buttons the game holds, as MK_ flags: those of the last mouse message it got.
+		// the mouse buttons the game holds, as MK_ flags.
 		WPARAM g_game_buttons{ };
 
 		// where the game has the cursor it wants (keep_window_cursor).
@@ -262,20 +262,29 @@ namespace p2sr::os {
 
 		constexpr WPARAM every_button{ MK_LBUTTON | MK_RBUTTON | MK_MBUTTON | MK_XBUTTON1 | MK_XBUTTON2 };
 
+		// the MK_ flag of the button that a press or release is about.
+		WPARAM button_flag( const input_event_t& event ) noexcept {
+			constexpr WPARAM flags[]{ MK_LBUTTON, MK_RBUTTON, MK_MBUTTON, MK_XBUTTON1, MK_XBUTTON2 };
+
+			return flags[ event.m_button ];
+		}
+
 		// whether a mouse button that the game holds comes up. it has to hear of that: it drops the next press of a button
 		// that it still holds.
-		bool game_button_up( input_kind_t kind, WPARAM wparam ) noexcept {
-			return kind == input_kind_t::mouse_up && ( g_game_buttons & ~wparam ) != 0;
+		bool game_button_up( const input_event_t& event ) noexcept {
+			return event.m_kind == input_kind_t::mouse_up && ( g_game_buttons & button_flag( event ) ) != 0;
 		}
 
 		// a mouse message goes to the game. it names every button that is held, and the game takes one it doesn't know for a
-		// press: a message that a screen took leaves out those that went down on the screen.
-		WPARAM pass_buttons( WPARAM wparam, bool taken ) noexcept {
-			if( taken )
-				wparam &= ~every_button | g_game_buttons;
+		// press. but Windows also names those that went down on a screen, and some that are up again
+		// (docs/re/raw_mouse.md, "A button's release"): only its own message presses a button.
+		WPARAM pass_buttons( const input_event_t& event, WPARAM wparam ) noexcept {
+			if( event.m_kind == input_kind_t::mouse_down )
+				g_game_buttons |= button_flag( event );
 
-			g_game_buttons = wparam & every_button;
-			return wparam;
+			g_game_buttons &= wparam;
+
+			return ( wparam & ~every_button ) | g_game_buttons;
 		}
 
 		LRESULT CALLBACK window_procedure( HWND window, UINT message, WPARAM wparam, LPARAM lparam ) {
@@ -292,12 +301,14 @@ namespace p2sr::os {
 
 			if( listener && translate( message, wparam, lparam, event ) ) {
 				const bool taken   = listener( g_context.load( std::memory_order_relaxed ), event );
-				const bool reaches = always_reaches_game( event.m_kind ) || game_button_up( event.m_kind, wparam );
+				const bool reaches = always_reaches_game( event.m_kind ) || game_button_up( event );
 				if( taken && !reaches )
 					return 0;
 
 				if( message >= WM_MOUSEFIRST && message <= WM_MOUSELAST )
-					wparam = pass_buttons( wparam, taken );
+					wparam = pass_buttons( event, wparam );
+				else if( event.m_kind == input_kind_t::focus_lost )
+					g_game_buttons = 0;  // the game lets go of everything too
 			}
 
 			return CallWindowProcW( g_previous.load( std::memory_order_acquire ), window, message, wparam, lparam );
@@ -324,7 +335,8 @@ namespace p2sr::os {
 			return true;
 		}
 
-		// a mouse button's message says which one it is, and all that are held after it.
+		// a mouse button's message says which one it is, and all that are held after it. a mouse move follows the release and
+		// names the button still, as Windows does when the mouse thread took the release (docs/re/raw_mouse.md).
 		bool post_mouse4( HWND window, key_post_t post ) noexcept {
 			constexpr WPARAM down = MAKEWPARAM( MK_XBUTTON1, XBUTTON1 );
 			constexpr WPARAM up   = MAKEWPARAM( 0, XBUTTON1 );
@@ -332,7 +344,10 @@ namespace p2sr::os {
 			if( post != key_post_t::release && !PostMessageW( window, WM_XBUTTONDOWN, down, 0 ) )
 				return false;
 
-			return post == key_post_t::press || PostMessageW( window, WM_XBUTTONUP, up, 0 );
+			if( post == key_post_t::press )
+				return true;
+
+			return PostMessageW( window, WM_XBUTTONUP, up, 0 ) && PostMessageW( window, WM_MOUSEMOVE, MK_XBUTTON1, 0 );
 		}
 
 		// the embedded pixels as a 32-bit bitmap with alpha; null when it can't be made.

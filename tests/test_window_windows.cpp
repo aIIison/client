@@ -90,8 +90,35 @@ namespace p2sr::tests {
 			return game.gets( WM_XBUTTONDOWN, side | MK_XBUTTON1, side | MK_XBUTTON1 );
 		}
 
+		// Windows can go on naming a button that is up: only the button's own message is a press for the game.
+		bool test_move_is_no_press( ) {
+			constexpr WPARAM side = MAKEWPARAM( 0, XBUTTON1 );
+
+			GameWindow game;
+			if( !game.m_heard || !game.gets( WM_MOUSEMOVE, MK_XBUTTON1 | MK_SHIFT, MK_SHIFT ) )
+				return false;
+
+			// held, it stays held, also when another button goes down.
+			if( !game.gets( WM_XBUTTONDOWN, side | MK_XBUTTON1, side | MK_XBUTTON1 ) ||
+			    !game.gets( WM_MOUSEMOVE, MK_XBUTTON1, MK_XBUTTON1 ) ||
+			    !game.gets( WM_LBUTTONDOWN, MK_XBUTTON1 | MK_LBUTTON, MK_XBUTTON1 | MK_LBUTTON ) )
+				return false;
+
+			// up, no other message brings it back.
+			if( !game.gets( WM_XBUTTONUP, side | MK_LBUTTON, side | MK_LBUTTON ) ||
+			    !game.gets( WM_MOUSEMOVE, MK_XBUTTON1 | MK_LBUTTON, MK_LBUTTON ) ||
+			    !game.gets( WM_LBUTTONUP, MK_XBUTTON1, 0 ) )
+				return false;
+
+			// and the game lets go of everything when it loses the focus.
+			game.sends( WM_XBUTTONDOWN, side | MK_XBUTTON1 );
+			game.sends( WM_KILLFOCUS, 0 );
+			return game.gets( WM_MOUSEMOVE, MK_XBUTTON1, 0 );
+		}
+
 		constexpr test_t tests[]{
 		    { "window_release_over_a_screen", &test_release_over_a_screen },
+		    { "window_move_is_no_press", &test_move_is_no_press },
 		};
 	}
 
