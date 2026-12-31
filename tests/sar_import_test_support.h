@@ -115,13 +115,15 @@ namespace p2sr::tests {
 		}
 
 		// the plan for files in a cfg folder, as the client makes it.
-		plan_t plan( const std::string& cfg, const std::vector< cfg_file_t >& files ) {
+		plan_t plan( const std::string& cfg, const std::vector< cfg_file_t >& files, bool all_aliases = false ) {
 			const std::vector< custom_actions::step_row_t > found = custom_actions::step_rows( m_config, m_options );
 			plan_sources_t                                  sources;
 			sources.m_rows      = &found;
 			sources.m_context   = this;
 			sources.m_binding   = &bound_command;
 			sources.m_placeable = &row_placeable;
+
+			sources.m_all_aliases = all_aliases;
 
 			return plan_setup( cfg, files, sources );
 		}

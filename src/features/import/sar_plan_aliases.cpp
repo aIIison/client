@@ -4,6 +4,9 @@
 #include "settings/settings_keys.h"
 #include "text.h"
 
+#include <algorithm>
+#include <sstream>
+
 // the player's own aliases and functions, pressed to see what they do.
 namespace p2sr::sar_import {
 	namespace {
@@ -367,5 +370,94 @@ namespace p2sr::sar_import {
 			return values_part( hold ? bind_kind_t::hold_second : bind_kind_t::values, step.m_row, back, step.m_value );
 
 		return skipped( "The client binds only on/off and number rows to a key." );
+	}
+
+	// -- the aliases no key runs --
+
+	void Planner::plan_unbound( ) {
+		// what a key runs is over already, in the key's own change.
+		std::set< std::string > over;
+		for( const bound_key_t& key : m_keys )
+			add_run( key.m_bind, over );
+
+		// the ones another of them runs.
+		std::set< std::string > inner;
+		for( const auto& [ name, definition ] : m_script.m_definitions ) {
+			if( !over.count( name ) )
+				add_run( definition.m_body, inner );
+		}
+
+		// they go last: one comes over inside the alias that runs it, and on its own when that one can't.
+		for( const bool last : { false, true } ) {
+			for( const auto& [ name, definition ] : m_script.m_definitions ) {
+				const bool own = !definition.m_srconfigs && name[ 0 ] != '-';
+				if( !own || over.count( name ) || ( inner.count( name ) != 0 ) != last )
+					continue;
+
+				if( plan_alias( name, definition ) )
+					add_run( definition.m_body, over );
+			}
+		}
+	}
+
+	// false when nothing of it came over.
+	bool Planner::plan_alias( const std::string& name, const definition_t& definition ) {
+		const std::string from = origin_text( definition.m_origin );
+
+		if( definition.m_function && definition.m_body.find( "$1" ) != std::string::npos ) {
+			skip( name, "It takes words from the key that runs it, and no key does.", from );
+			return false;
+		}
+
+		part_t part = convert( { name }, 0, settings::only_in::anywhere, 0 );
+
+		// the game's own alias keeps working.
+		if( part.m_kind == part_t::kind_t::keep )
+			return false;
+
+		if( part.m_kind == part_t::kind_t::replace )
+			part = as_action( part );
+
+		if( part.m_kind != part_t::kind_t::action ) {
+			skip( name, part.m_why.empty( ) ? "It runs commands a custom action can't hold; bind it to a key to bring it over." : part.m_why, from );
+			return false;
+		}
+
+		for( const setting_change_t& side : part.m_side )
+			add_change( side );
+
+		// it goes by the alias's name, as the player knows it.
+		const std::string known       = name[ 0 ] == '+' ? name.substr( 1 ) : name;
+		part.m_action.m_action.m_name = known.substr( 0, custom_actions::CustomActions::max_name );
+		part.m_action.m_from          = from;
+		m_plan.m_actions.push_back( part.m_action );
+
+		return true;
+	}
+
+	void Planner::add_run( const std::string& commands, std::set< std::string >& run ) const {
+		// every word, however deep in quotes; only the ones that are a definition's name count.
+		std::string flat = lowercase( commands );
+		std::replace_if( flat.begin( ), flat.end( ), []( char letter ) { return letter == '"' || letter == ';'; }, ' ' );
+
+		std::istringstream words{ flat };
+		std::string        before;
+		std::string        word;
+
+		while( words >> word ) {
+			// the name right after alias is made there, not run.
+			const bool made = before == "alias" || before == "sar_alias" || before == "sar_function";
+			before          = word;
+
+			const auto found = m_script.m_definitions.find( word );
+			if( made || found == m_script.m_definitions.end( ) || !run.insert( word ).second )
+				continue;
+
+			add_run( found->second.m_body, run );
+
+			// a held one is let go of too.
+			if( word[ 0 ] == '+' )
+				add_run( "-" + word.substr( 1 ), run );
+		}
 	}
 }

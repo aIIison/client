@@ -104,6 +104,10 @@ namespace p2sr::sandbox {
 		    "svar_set fov_wide 0\n"
 		    "sar_function fov_flip \"conds ?fov_wide=0 $'cl_fov 110; svar_set fov_wide 1$' $'cl_fov 90; svar_set "
 		    "fov_wide 0$'\"\n"
+		    "sar_alias +zoom \"cl_fov 45\"\n"
+		    "sar_alias -zoom \"cl_fov 90\"\n"
+		    "alias wide \"cl_fov 120; cl_viewmodelfov 70\"\n"
+		    "sar_function set_fov \"cl_fov $1\"\n"
 		    "bind f fb\n"
 		    "bind v fov_flip\n"
 		    "bind h \"sar_hud_velocity 0\"\n"
@@ -223,7 +227,7 @@ namespace p2sr::sandbox {
 		return sar_import::find_cfg_files( m_folder );
 	}
 
-	sar_import::plan_t SampleSarImport::plan( const std::vector< sar_import::cfg_file_t >& files ) {
+	sar_import::plan_t SampleSarImport::plan( const std::vector< sar_import::cfg_file_t >& files, bool all_aliases ) {
 		const std::vector< custom_actions::step_row_t > rows =
 		    custom_actions::step_rows( m_config, m_options.screen( ).model( ) );
 
@@ -231,6 +235,8 @@ namespace p2sr::sandbox {
 		plan.m_rows      = &rows;
 		plan.m_binding   = &bound_to;
 		plan.m_placeable = []( void*, const char* ) { return true; };
+
+		plan.m_all_aliases = all_aliases;
 
 		return sar_import::plan_setup( m_folder, files, plan );
 	}
@@ -244,6 +250,11 @@ namespace p2sr::sandbox {
 
 		else if( state == "search" )
 			m_screen.search( query.c_str( ) );
+
+		else if( state == "aliases" ) {
+			m_screen.fold_section( sar_import::section_t::files );
+			m_screen.pick_aliases( true );
+		}
 	}
 
 	// every file open, every section too.

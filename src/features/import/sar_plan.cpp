@@ -61,6 +61,10 @@ namespace p2sr::sar_import {
 		// the binds first, then what runs outside of them.
 		read_binds( );
 		plan_binds( );
+
+		if( m_sources.m_all_aliases )
+			plan_unbound( );
+
 		plan_cvars( );
 		plan_svars( );
 		plan_loads( );
