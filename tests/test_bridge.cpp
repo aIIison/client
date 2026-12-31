@@ -13,6 +13,7 @@
 #include "bridge/held_buttons.h"
 #include "bridge/held_input.h"
 #include "opcodes.h"
+#include "report.h"
 #include "savestates/arena.h"
 #include "savestates/kept_memory.h"
 #include "pattern.h"
@@ -866,6 +867,66 @@ namespace p2sr::tests {
 			return loads && waits && idle && back && at_once && on( );
 		}
 
+		// a demo says what the engine reads, not only that the threads were asked to be off. a variable that isn't there is
+		// no 0.
+		bool test_engine_threads_told( ) {
+			ConsoleCommandRegistry commands;
+			sdk::ICvar* const      engine = fake_cvar_t::start( );
+			sdk::ConVar            queue  = fake_variable( "mat_queue_mode", 2.0f, 0 );
+			sdk::ConVar            host   = fake_variable( "host_thread_mode", 1.0f, 0 );
+			sdk::ConVar            sound  = fake_variable( "snd_mix_async", 1.0f, 0 );
+			sdk::ConVar            net    = fake_variable( "net_queued_packet_thread", 1.0f, 0 );
+
+			// what a demo has of it.
+			const auto told = []( const EngineThreads& threads ) {
+				Report      report;
+				std::string text;
+
+				report.start( []( void* context, const char*, const char* now ) { *static_cast< std::string* >( context ) = now; },
+				              &text );
+				report.state( "threads", "now" );
+				threads.report( report );
+				report.finish( );
+
+				return text;
+			};
+
+			const std::string stays = "now threads_off=off mat_queue_mode=2 host_thread_mode=1 snd_mix_async=1 "
+			                          "net_queued_packet_thread=1";
+
+			// all four: before, while a savestate waits, and after it. their texts don't change.
+			fake_cvar_t::m_registered = { &queue, &host, &sound, &net };
+			commands.connect( engine );
+			EngineThreads all;
+			all.connect( commands );
+
+			bool passed = told( all ) == stays;
+			all.go_idle( true );
+			passed = passed && told( all ) == "now threads_off=on mat_queue_mode=0 host_thread_mode=0 snd_mix_async=0 "
+			                                  "net_queued_packet_thread=0";
+			all.back_on( );
+			passed = passed && told( all ) == stays;
+
+			// without one of them, and without any.
+			fake_cvar_t::m_registered = { &queue, &sound, &net };
+			ConsoleCommandRegistry fewer;
+			fewer.connect( engine );
+			EngineThreads some;
+			some.connect( fewer );
+			some.go_idle( true );
+			passed = passed && told( some ) == "now threads_off=on mat_queue_mode=0 host_thread_mode=missing snd_mix_async=0 "
+			                                   "net_queued_packet_thread=0";
+			some.back_on( );
+
+			EngineThreads none;
+			none.go_idle( true );
+			passed = passed && told( none ) == "now threads_off=on mat_queue_mode=missing host_thread_mode=missing "
+			                                   "snd_mix_async=missing net_queued_packet_thread=missing";
+
+			fake_cvar_t::m_registered.clear( );
+			return passed;
+		}
+
 		constexpr test_t tests[]{
 		    { "bridge_layouts", test_bridge_layouts },
 		    { "bridge_signatures", test_bridge_signatures },
@@ -890,6 +951,7 @@ namespace p2sr::tests {
 		    { "held_input_merge", test_held_input_merge },
 		    { "button_call", test_button_call },
 		    { "engine_threads", test_engine_threads },
+		    { "engine_threads_told", test_engine_threads_told },
 		};
 	}
 

@@ -9,6 +9,7 @@
 namespace p2sr {
 
 	class ConsoleCommandRegistry;
+	class Report;
 
 	// the engine's own threads, which a savestate waits for: one that is caught halfway through one of its lock-free
 	// structures would leave it inconsistent. they are switched off by their variables' values, and back on.
@@ -37,6 +38,9 @@ namespace p2sr {
 		bool off( ) const noexcept {
 			return m_off;
 		}
+
+		// threads_off: whether they are asked to be, then each variable's value as the engine reads it.
+		void report( Report& report ) const;
 
 	private:
 		struct variable_t {
