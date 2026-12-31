@@ -72,6 +72,7 @@ namespace p2sr::fullgame {
 
 		// start a run.
 		actions.m_run_mode    = component_callback< &run_mode::RunMode::play_in_run_mode >;
+		actions.m_not_started = component_callback< &run_mode::RunMode::end_visit >;
 		actions.m_start       = component_callback< &FullgameScreen::play_fullgame >;
 		actions.m_load        = component_callback< &FullgameScreen::play_run_save >;
 		actions.m_coop_lobby  = component_callback< &FullgameScreen::play_coop_fullgame >;
@@ -93,7 +94,7 @@ namespace p2sr::fullgame {
 	// a category starts at its first map, out of challenge mode, so the fullgame timer starts with it.
 	bool FullgameScreen::play_fullgame( const char* map, bool practice ) {
 		if( practice )
-			client( ).set_mode( run_mode_t::practice );
+			get< run_mode::RunMode >( ).practise_until_menu( );
 
 		return get< preflight::PreflightScreen >( ).start_checked( component_callback< &FullgameScreen::start_run >, map );
 	}
@@ -105,7 +106,7 @@ namespace p2sr::fullgame {
 	// the full game or its first chapter from one of the client's run saves.
 	bool FullgameScreen::play_run_save( const char* save, bool practice ) {
 		if( practice )
-			client( ).set_mode( run_mode_t::practice );
+			get< run_mode::RunMode >( ).practise_until_menu( );
 
 		return get< preflight::PreflightScreen >( ).start_checked( component_callback< &FullgameScreen::start_run_save >, save );
 	}
@@ -133,15 +134,10 @@ namespace p2sr::fullgame {
 	}
 
 	bool FullgameScreen::play_coop_fullgame( const char* map, const char* category, bool practice ) {
-		if( !practice )
-			return get< preflight::PreflightScreen >( ).start_checked( component_callback< &FullgameScreen::start_coop_run >, map, category );
+		if( practice )
+			get< run_mode::RunMode >( ).practise_until_menu( );
 
-		// practice skips the check, and switches the mode once the start worked.
-		if( !start_coop_run( map, category ) )
-			return false;
-
-		client( ).set_mode( run_mode_t::practice );
-		return true;
+		return get< preflight::PreflightScreen >( ).start_checked( component_callback< &FullgameScreen::start_coop_run >, map, category );
 	}
 
 	bool FullgameScreen::start_coop_run( const char* map, const char* category ) {
@@ -162,7 +158,7 @@ namespace p2sr::fullgame {
 			return false;
 
 		if( practice )
-			client( ).set_mode( run_mode_t::practice );
+			get< run_mode::RunMode >( ).practise_until_menu( );
 
 		return get< preflight::PreflightScreen >( ).start_checked( component_callback< &FullgameScreen::start_solo_coop_run >, map );
 	}

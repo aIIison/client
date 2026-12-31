@@ -620,6 +620,7 @@ namespace p2sr::settings {
 		bind.value( "about_does", m_about_does );
 		bind.value( "about_resets", m_about_resets );
 		bind.value( "about_menu", m_about_menu );
+		bind.value( "over_game", m_over_game );
 		bind.also( m_backdrop.bind( m_ui, m_frame ) );
 
 		return bind.m_bound;
@@ -853,8 +854,14 @@ namespace p2sr::settings {
 	}
 
 	void SettingsScreen::show_picture( ) {
-		if( m_backdrop.show( nullptr ) )
-			publish_frame( );
+		m_over_game = m_in_map && m_in_map( m_in_map_context );
+
+		if( m_over_game )
+			m_backdrop.clear( );
+		else
+			m_backdrop.show( nullptr );
+
+		publish_frame( );
 	}
 
 	bool SettingsScreen::open_list( ) {

@@ -112,7 +112,8 @@ namespace p2sr::sandbox {
 	void Sandbox::start_screen( ) {
 		// the screens with the profile box in their top bar.
 		if( m_options.m_cm || m_options.m_fullgame_menu || m_options.m_practice || m_options.m_demos ||
-		    m_options.m_pause || m_options.m_coop_lobby || !m_options.m_workshop.empty( ) || !m_options.m_partner.empty( ) )
+		    m_options.m_pause || m_options.m_in_map || m_options.m_coop_lobby || !m_options.m_workshop.empty( ) ||
+		    !m_options.m_partner.empty( ) )
 			start_player( );
 
 		// one screen: the first the options ask for, else the document.
@@ -399,9 +400,12 @@ namespace p2sr::sandbox {
 
 	// the headings' buttons the client adds; here they only say what they'd do.
 	void Sandbox::add_heading_buttons( ) {
-		// --in-map: a map is loaded, so the Crosshair section is locked.
-		if( m_options.m_in_map )
+		// --in-map: a map is loaded, so the Crosshair section is locked, and the paused game shows behind Settings.
+		if( m_options.m_in_map ) {
 			m_feature_settings.set_locked_section( crosshair::section, crosshair::map_lock_note );
+			m_settings.set_in_map( []( void* ) { return true; }, nullptr );
+			start_pause( );
+		}
 
 		// a development build's way back, with the client's labels.
 		m_settings.set_heading_button(

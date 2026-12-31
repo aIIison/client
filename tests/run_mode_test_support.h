@@ -64,10 +64,18 @@ namespace p2sr::tests {
 		std::size_t      m_badges{ };
 		game_state_t     m_state{ };
 		std::uint64_t    m_frame{ };
+		const bool*      m_lobby{ };  // the coop lobby is open
+		run_mode_t       m_mode{ run_mode_t::run };
 
 		static void set_mode( void* context, run_mode_t mode ) {
-			auto& rig = *static_cast< run_rig_t* >( context );
+			auto& rig  = *static_cast< run_rig_t* >( context );
+			rig.m_mode = mode;
 			rig.m_run_mode.update( mode, rig.m_values, rig.m_available );
+		}
+
+		static bool in_lobby( void* context ) {
+			const auto& rig = *static_cast< const run_rig_t* >( context );
+			return rig.m_lobby && *rig.m_lobby;
 		}
 
 		static void count_badge( void* context, const badge_t& ) {
@@ -80,6 +88,7 @@ namespace p2sr::tests {
 			sources.m_context  = this;
 			sources.m_set_mode = set_mode;
 			sources.m_badge    = count_badge;
+			sources.m_in_lobby = in_lobby;
 
 			if( !m_run_mode.install( sources ) )
 				return false;

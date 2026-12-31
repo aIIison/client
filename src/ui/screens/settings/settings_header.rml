@@ -1,6 +1,7 @@
 <!--
 	Template for what a Settings page starts with (p2sr-settings-header): the
-	picture behind it (features/menus/chamber_backdrop.h), then the header
+	picture behind it (features/menus/chamber_backdrop.h), or the paused
+	game in a map (over_game), then the header
 	with the way back, the client's version and the search over all of
 	Settings. Inject it first with an inline template element whose src is
 	p2sr-settings-header, in a model that has SettingsScreen::bind_search and
@@ -13,9 +14,10 @@
 </head>
 <body>
 	<div class="backdrop instant settings-ground" data-model="settings_frame">
+		<div class="settings-base" data-class-over-game="over_game"/>
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
-		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left"/><div class="backdrop-corner-right"/><div class="backdrop-corner-top"/></div>
+		<div class="backdrop-shade" data-class-shown="backdrop_pictured || over_game" data-class-over-game="over_game"><div class="backdrop-fade-left"/><div class="backdrop-corner-right"/><div class="backdrop-corner-top"/></div>
 	</div>
 	<div class="row spread screen-header">
 		<div class="row" style="gap: 16dp;">

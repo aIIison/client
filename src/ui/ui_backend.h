@@ -488,6 +488,9 @@ namespace p2sr {
 			// taking no input, until it has faded out.
 			screen_fade_t m_fade;
 			bool          m_fading{ };
+
+			// open, but faded out while a page of the group it names is open over it (step_back).
+			bool m_stepped_back{ };
 		};
 
 		struct hud_t {
@@ -626,6 +629,8 @@ namespace p2sr {
 		void      cross_over( const screen_t& screen, double before );
 		void      hide_screen( screen_t& screen );
 		bool      behind_loading( const screen_t& screen ) const;
+		void      step_back( );
+		bool      group_open( const Rml::String& group ) const;
 		void      drop_screen( screen_t& screen );
 		void      route_pointer( );
 		screen_t* top_screen( const screen_t* below = nullptr );  // the open screen in front, or the one under below
