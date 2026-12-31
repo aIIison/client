@@ -68,48 +68,7 @@ namespace p2sr {
 				return nullptr;
 			}
 
-			// red and blue change places, a whole pixel at a time: the compiler does several of those at once.
-			for( std::int32_t y = 0; y < height; ++y ) {
-				const std::uint8_t* source = rgba + static_cast< std::size_t >( y ) * width * 4;
-				auto*               target = static_cast< std::uint8_t* >( locked.pBits ) +
-				               static_cast< std::size_t >( y ) * locked.Pitch;
-
-				for( std::int32_t x = 0; x < width; ++x ) {
-					std::uint32_t pixel;
-					std::memcpy( &pixel, source + x * 4, sizeof( pixel ) );
-
-					pixel = ( pixel & 0xFF00FF00u ) | ( pixel >> 16 & 0xFFu ) | ( pixel & 0xFFu ) << 16;
-					std::memcpy( target + x * 4, &pixel, sizeof( pixel ) );
-				}
-			}
-
-			texture->UnlockRect( 0 );
-
-			return texture;
-		}
-
-		// a texture of a picture's DXT1 blocks, a row of blocks at a time.
-		IDirect3DTexture9* create_block_texture( IDirect3DDevice9* device, const image_t& picture ) {
-			IDirect3DTexture9* texture{ };
-
-			if( FAILED( device->CreateTexture( static_cast< UINT >( picture.m_width ),
-			                                   static_cast< UINT >( picture.m_height ), 1, 0, D3DFMT_DXT1,
-			                                   D3DPOOL_MANAGED, &texture, nullptr ) ) )
-				return nullptr;
-
-			D3DLOCKED_RECT locked{ };
-			if( FAILED( texture->LockRect( 0, &locked, nullptr, 0 ) ) ) {
-				texture->Release( );
-				return nullptr;
-			}
-
-			const std::size_t rows      = static_cast< std::size_t >( picture.m_height ) / 4;
-			const std::size_t row_bytes = picture.m_pixels.size( ) / rows;
-
-			for( std::size_t row = 0; row < rows; ++row )
-				std::memcpy( static_cast< std::uint8_t* >( locked.pBits ) + row * locked.Pitch,
-				             picture.m_pixels.data( ) + row * row_bytes, row_bytes );
-
+			copy_rows( rgba, width, height, locked );
 			texture->UnlockRect( 0 );
 
 			return texture;
@@ -246,12 +205,13 @@ namespace p2sr {
 			} );
 		}
 
-		// the first vertex with the same place and colour stands for all of them.
+		// the first vertex with the same place and colour stands for all of them, itself at the latest: a picture that
+		// didn't load has no size, and its corners are at NaN, which equals nothing.
 		int shared_vertex( Rml::Span< const Rml::Vertex > vertices, int index ) {
 			const Rml::Vertex& vertex = vertices[ index ];
 			int                first  = 0;
 
-			while( vertices[ first ].position != vertex.position || vertices[ first ].colour != vertex.colour )
+			while( first < index && ( vertices[ first ].position != vertex.position || vertices[ first ].colour != vertex.colour ) )
 				++first;
 
 			return first;
@@ -401,14 +361,24 @@ namespace p2sr {
 		m_saved_depth.reset( );
 		m_vertex_shader.reset( );
 		m_textured_shader.reset( );
-		m_smooth_shader.reset( );
 		m_tilted_shader.reset( );
 		m_colour_shader.reset( );
 		m_hidden_shader.reset( );
 		release_still( );
 		release_picture( );
 		release_scene( );
+		release_pictures( );
 		m_in_frame = false;
+	}
+
+	void D3d9RenderInterface::release_pictures( ) {
+		// RmlUi hands each texture back, which takes it off the list (ReleaseTexture), and loads it again when it draws it.
+		const std::vector< loaded_picture_t > lost = m_pictures;
+		for( const loaded_picture_t& picture : lost )
+			Rml::ReleaseTexture( picture.m_file, this );
+
+		m_upload.release( );
+		m_reader.forget_all( );
 	}
 
 	bool D3d9RenderInterface::create_shaders( ) {
@@ -418,7 +388,6 @@ namespace p2sr {
 		const auto tokens = []( const std::uint32_t* code ) { return reinterpret_cast< const DWORD* >( code ); };
 		if( SUCCEEDED( m_device->CreateVertexShader( tokens( ui_vertex_shader ), m_vertex_shader.put( ) ) ) &&
 		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_textured_shader ), m_textured_shader.put( ) ) ) &&
-		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_smooth_shader ), m_smooth_shader.put( ) ) ) &&
 		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_tilted_shader ), m_tilted_shader.put( ) ) ) &&
 		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_colour_shader ), m_colour_shader.put( ) ) ) &&
 		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_hidden_shader ), m_hidden_shader.put( ) ) ) )
@@ -427,7 +396,6 @@ namespace p2sr {
 		// all or none.
 		m_vertex_shader.reset( );
 		m_textured_shader.reset( );
-		m_smooth_shader.reset( );
 		m_tilted_shader.reset( );
 		m_colour_shader.reset( );
 		m_hidden_shader.reset( );
@@ -563,9 +531,6 @@ namespace p2sr {
 		if( texture == 0 )
 			return m_colour_shader.get( );
 
-		if( ( texture & smooth_bit ) != 0 )
-			return m_smooth_shader.get( );
-
 		// text and icons stay sharp in a tilt.
 		const bool nearest = ( texture & nearest_bit ) != 0;
 
@@ -694,8 +659,8 @@ namespace p2sr {
 
 		set_shader( shader_for( texture ) );
 
-		// these two count in the texture's pixels.
-		if( m_shader == m_smooth_shader.get( ) || m_shader == m_tilted_shader.get( ) ) {
+		// this one counts in the texture's pixels.
+		if( m_shader == m_tilted_shader.get( ) ) {
 			D3DSURFACE_DESC picture{ };
 			texture_of( texture )->GetLevelDesc( 0, &picture );
 
@@ -732,16 +697,26 @@ namespace p2sr {
 
 	Rml::TextureHandle D3d9RenderInterface::LoadTexture( Rml::Vector2i&     texture_dimensions,
 	                                                     const Rml::String& source ) {
+		// a large one may be on the graphics card already (picture_upload.h).
+		ComPtr< IDirect3DTexture9 > sent;
+		if( m_upload.take( source, sent ) ) {
+			m_reader.forget( source );
+
+			D3DSURFACE_DESC size{ };
+			sent->GetLevelDesc( 0, &size );
+			texture_dimensions = { static_cast< int >( size.Width ), static_cast< int >( size.Height ) };
+
+			// RmlUi's from here on.
+			const auto handle = reinterpret_cast< Rml::TextureHandle >( sent.detach( ) );
+			m_pictures.push_back( { handle, source } );
+			return handle;
+		}
+
 		// a picture made at run time (ui_images.h).
 		image_t image;
 		bool    nearest{ };
 		if( find_ui_image( source.c_str( ), image, &nearest ) ) {
-			texture_dimensions = { image.m_shown_width ? image.m_shown_width : image.m_width, image.m_height };
-
-			if( image.m_dxt1 ) {
-				IDirect3DTexture9* blocks = m_device ? create_block_texture( m_device, image ) : nullptr;
-				return blocks ? reinterpret_cast< Rml::TextureHandle >( blocks ) | smooth_bit : 0;
-			}
+			texture_dimensions = { image.m_width, image.m_height };
 
 			const Rml::TextureHandle texture = GenerateTexture( { image.m_pixels.data( ), image.m_pixels.size( ) },
 			                                                    { image.m_width, image.m_height } );
@@ -749,8 +724,8 @@ namespace p2sr {
 			return texture && nearest ? texture | nearest_bit : texture;
 		}
 
-		// a file of the theme, which may be read already.
-		if( !m_reader.take( source, image ) && !read_image( source, image ) )
+		// a file of the theme.
+		if( !read_image( source, image ) )
 			return 0;
 
 		texture_dimensions = { image.m_width, image.m_height };
@@ -771,8 +746,15 @@ namespace p2sr {
 	}
 
 	void D3d9RenderInterface::ReleaseTexture( Rml::TextureHandle texture ) {
-		if( texture )
-			texture_of( texture )->Release( );
+		if( !texture )
+			return;
+
+		const auto released = std::find_if( m_pictures.begin( ), m_pictures.end( ),
+		                                    [ texture ]( const loaded_picture_t& picture ) { return picture.m_handle == texture; } );
+		if( released != m_pictures.end( ) )
+			m_pictures.erase( released );
+
+		texture_of( texture )->Release( );
 	}
 
 	// -- what RmlUi sets between draws --

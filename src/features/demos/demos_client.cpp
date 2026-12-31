@@ -1,5 +1,6 @@
 #include "demos.h"
 
+#include "board_submit/board_submit.h"
 #include "client.h"
 #include "client_callbacks.h"
 #include "console.h"
@@ -53,6 +54,9 @@ namespace p2sr::demos {
 		// which ones can be a PB: a chamber's attempt or a run that counts.
 		sources.m_counts     = component_callback< &timer::Timer::counts >;
 		sources.m_run_counts = component_callback< &fullgame::Timer::counts >;
+
+		// a run goes to the boards with its own demo.
+		sources.m_attempt_filed = component_callback< &board_submit::BoardSubmit::demo_filed >;
 
 		// only the demo requested with the level can set its first tick.
 		sources.m_level_demo = component_callback< &fullgame::Timer::expect_level_demo >;

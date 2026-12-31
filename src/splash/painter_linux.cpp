@@ -49,7 +49,7 @@ void main( ) {
 }
 )";
 
-		// what splash.hlsl does. the picture is scaled here, though, and OpenGL counts the window's rows from below.
+		// what splash.hlsl does, but OpenGL counts the window's rows from below.
 		constexpr const char* film_text = R"(#version 120
 uniform sampler2D luma;
 uniform sampler2D chroma_u;
@@ -64,12 +64,43 @@ uniform float with_hole;  // 1 where the film can have a hole
 const vec2 picture_size = vec2( 1920.0, 1080.0 );
 const vec2 stored_size  = vec2( 1920.0, 1620.0 );
 
+// the brightness at a place in the picture: a cubic curve over 4 x 4 pixels that keeps edges sharp on a larger screen,
+// where the sampler's straight line blurs them. the middle of a pixel gives that pixel as it is. the 4 corners count for
+// next to nothing, so they aren't read.
+float sharp_luma( vec2 place ) {
+	vec2 along = fract( place - 0.5 );
+	vec2 pixel = place - along;
+
+	// how much each of the 4 pixels in a direction counts. the outer two take away.
+	vec2 left   = 1.0 - along;
+	vec2 first  = -along * left * left;
+	vec2 fourth = -along * along * left;
+	vec2 middle = 1.0 - first - fourth;
+	vec2 third  = along * along * ( 3.0 - 2.0 * along ) - first;
+
+	// what is stored below the picture isn't read.
+	vec2 last   = picture_size - 0.5;
+	vec2 low    = ( pixel - 1.0 ) / stored_size;
+	vec2 centre = min( pixel + third / middle, last ) / stored_size;
+	vec2 high   = min( pixel + 2.0, last ) / stored_size;
+
+	float light = texture2D( luma, centre ).r * ( middle.x * middle.y );
+	light += texture2D( luma, vec2( low.x, centre.y ) ).r * ( first.x * middle.y );
+	light += texture2D( luma, vec2( high.x, centre.y ) ).r * ( fourth.x * middle.y );
+	light += texture2D( luma, vec2( centre.x, low.y ) ).r * ( middle.x * first.y );
+	light += texture2D( luma, vec2( centre.x, high.y ) ).r * ( middle.x * fourth.y );
+
+	float counted = middle.x * middle.y + ( first.x + fourth.x ) * middle.y + middle.x * ( first.y + fourth.y );
+
+	return light / counted;
+}
+
 void main( ) {
 	vec2 position = vec2( gl_FragCoord.x, height - gl_FragCoord.y );
-	vec2 pixel    = clamp( ( position - corner ) / scale, vec2( 0.5 ), picture_size - 0.5 );
+	vec2 pixel    = ( position - corner ) / scale;
 
 	// BT.709 in the range a film uses, to RGB.
-	float y      = ( texture2D( luma, pixel / stored_size ).r * 255.0 - 16.0 ) / 219.0;
+	float y      = ( sharp_luma( pixel ) * 255.0 - 16.0 ) / 219.0;
 	vec2  at     = vec2( pixel.x, min( pixel.y, picture_size.y - 1.0 ) ) / stored_size;
 	float u      = ( texture2D( chroma_u, at ).r * 255.0 - 128.0 ) / 224.0;
 	float v      = ( texture2D( chroma_v, at ).r * 255.0 - 128.0 ) / 224.0;

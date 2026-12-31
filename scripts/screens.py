@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Photographs the client's screens in ui_sandbox, to look at a change or compare it with docs/design.md.
 
-usage: python scripts/screens.py FOLDER [text] [--size 1280x1024] [--game "<Portal 2 folder>"]
+usage: python scripts/screens.py FOLDER [text] [--size 1280x1024]
 
-One PNG a screen, only the screens whose arguments contain the text (check_jumps.py has the list). With --game the screens show
-the game's own pictures. Needs a build (scripts/build.ps1). Nothing shows on the desktop. Takes a few seconds.
+One PNG a screen, only the screens whose arguments contain the text (check_jumps.py has the list). Needs a build
+(scripts/build.ps1); it stays dark behind the menus without lib/menu_pictures.ps1's pictures in it. Nothing shows on the desktop. Takes a few seconds.
 """
 import argparse
 import concurrent.futures
@@ -23,13 +23,12 @@ MORE_SCREENS = """
 """
 
 
-def photograph(sandbox, screen, folder, size, game):
+def photograph(sandbox, screen, folder, size):
     """the UI's warnings for this screen."""
     picture = folder / (screen.replace("--", "").replace(" ", "_") + ".png")
     width, height = size.split("x")
 
     arguments = ["--hidden", "--width", width, "--height", height, "--wait", "1.6", "--screenshot", str(picture)]
-    arguments += ["--game", game] if game else []
 
     result = run_sandbox(sandbox, *screen.split(), *arguments)
     warnings = [line for line in result.stdout.splitlines() if line.startswith("ui: ")]
@@ -42,7 +41,6 @@ def main():
     parser.add_argument("folder", type=pathlib.Path)
     parser.add_argument("text", nargs="?", default="")
     parser.add_argument("--size", default="1920x1080")
-    parser.add_argument("--game", default="")
     options = parser.parse_args()
 
     screens = [screen for screen in (SCREENS + MORE_SCREENS).split("\n") if screen and options.text in screen]
@@ -52,7 +50,7 @@ def main():
     copy_ui(sandbox)
 
     with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
-        pictures = {screen: pool.submit(photograph, sandbox, screen, options.folder.resolve(), options.size, options.game)
+        pictures = {screen: pool.submit(photograph, sandbox, screen, options.folder.resolve(), options.size)
                     for screen in screens}
 
     for screen, warnings in pictures.items():

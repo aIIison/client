@@ -65,6 +65,13 @@ namespace p2sr {
 			}
 		}
 
+		// hand the object over: whoever takes it releases it.
+		interface_t* detach( ) noexcept {
+			interface_t* const pointer = m_pointer;
+			m_pointer                  = nullptr;
+			return pointer;
+		}
+
 	private:
 		interface_t* m_pointer{ };
 	};

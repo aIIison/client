@@ -2,6 +2,7 @@
 #include "board_submit/board_submit.h"
 #include "callback.h"
 #include "config.h"
+#include "demo_recording_test_support.h"
 #include "events.h"
 #include "leaderboard.h"
 #include "store.h"
@@ -186,6 +187,7 @@ namespace p2sr::tests {
 			std::vector< std::string >  m_opened;
 			std::string                 m_clipboard;
 			std::size_t                 m_pastes{ };
+			std::uint32_t               m_attempts{ };
 
 			// its callbacks.
 			os::http_response_t post( const os::http_post_t& post ) {
@@ -312,8 +314,9 @@ namespace p2sr::tests {
 				return path;
 			}
 
-			// a finished run that counts.
+			// a finished run that counts, with its demo there already, or on its way when the path is empty.
 			const char* finish( std::int32_t ticks );
+			const char* finish( std::int32_t ticks, const std::string& demo_path );
 
 			std::size_t requests( ) {
 				const std::lock_guard lock{ m_mutex };
@@ -358,7 +361,11 @@ namespace p2sr::tests {
 		}
 
 		const char* rig_t::finish( std::int32_t ticks ) {
-			return m_submit.submit( counting( ), { map, ticks, interval, demo( ) } );
+			return finish( ticks, demo( ) );
+		}
+
+		const char* rig_t::finish( std::int32_t ticks, const std::string& demo_path ) {
+			return m_submit.submit( counting( ), { map, ticks, interval, ++m_attempts, demo_path } );
 		}
 
 		// -- the parts --
@@ -745,12 +752,16 @@ namespace p2sr::tests {
 
 			// on, it waits for its demo to be in place, then goes.
 			rig.m_submit.toggle( );
-			if( rig.finish( 565 ) || !same( rig.m_submit.finish_line( ), "Sending it to portal2.sr" ) ||
+			if( rig.finish( 565, "" ) || !same( rig.m_submit.finish_line( ), "Sending it to portal2.sr" ) ||
 			    !same( rig.m_submit.history_label( map, 565 ), "sending" ) )
 				return false;
 
-			rig.settle( );
-			if( rig.submits( ) != 0 || !rig.pass( 2 ) || rig.submits( ) != 1 )
+			rig.pass( 60 );
+			if( rig.submits( ) != 0 )
+				return false;
+
+			rig.m_submit.demo_filed( rig.m_attempts, rig.demo( ) );
+			if( !rig.settle( ) || rig.submits( ) != 1 )
 				return false;
 
 			// with the chamber, the time in hundredths and the whole demo.
@@ -775,6 +786,89 @@ namespace p2sr::tests {
 				return false;
 
 			return same( rig.m_submit.history_label( map, 400 ), "not sent" ) && rig.m_submit.waiting_runs( ) == 0;
+		}
+
+		// a run waits for its own demo only: neither another attempt's nor none at all sends it.
+		bool test_wrong_demo( ) {
+			rig_t rig{ "board_submit_wrong_demo" };
+			if( !rig.start( ) || !rig.link( ) )
+				return false;
+
+			rig.switch_on( );
+			checks_t check;
+
+			// the second one's demo couldn't be saved, and a third attempt's is no help.
+			check( !rig.finish( 565, "" ) && !rig.finish( 560, "" ) );
+			rig.m_submit.demo_filed( 2, "" );
+			rig.m_submit.demo_filed( 3, rig.demo( ) );
+			rig.pass( 60 );
+
+			check( same( rig.m_submit.history_label( map, 560 ), "not sent" ) );
+			check( same( rig.m_submit.finish_line( ), "It couldn't be submitted to portal2.sr" ) );
+			check( rig.m_submit.waiting_runs( ) == 1 && rig.submits( ) == 0 );
+
+			// the next start knows nothing of the first: its attempts have the same numbers again.
+			check( rig.file( BoardSubmit::queue_file ).empty( ) && rig.restart( ) );
+			rig.m_submit.demo_filed( 1, rig.demo( ) );
+			rig.pass( 60 );
+			check( rig.m_submit.waiting_runs( ) == 0 && rig.submits( ) == 0 );
+
+			return check.m_passed;
+		}
+
+		// an attempt from the level's start to its finish, as the client offers it.
+		const char* finish_in_game( rig_t& rig, recording_rig_t& game, std::int32_t ticks ) {
+			game.m_recorder.full_update( );
+			game.m_events.dispatch( level_start_event_t{ map, 100 } );
+			game.m_events.dispatch( cm_timer_stop_event_t{ 100 + ticks, ticks, true } );
+
+			return rig.m_submit.submit( counting( ), { map, ticks, interval, game.m_demos.finished_attempt( ), "" } );
+		}
+
+		// another demo has the name an attempt's was meant to get: the attempt's own goes to the boards, under its own
+		// name, or none when it couldn't be saved.
+		bool test_name_taken( ) {
+			rig_t           rig{ "board_submit_name_taken" };
+			recording_rig_t game{ "board_submit_name_taken_demos" };
+			checks_t        check;
+
+			demos::demos_sources_t sources{ };
+			sources.m_events        = &game.m_events;
+			sources.m_store         = &game.m_store;
+			sources.m_recorder      = &game.m_recorder;
+			sources.m_folder        = game.m_user + "/demos";
+			sources.m_unix_time     = []( ) { return g_clock; };
+			sources.m_attempt_filed = member_callback< &BoardSubmit::demo_filed >;
+			sources.m_context       = &rig.m_submit;
+
+			if( !rig.start( ) || !rig.link( ) || !game.m_store.open( game.m_user.c_str( ) ) || !game.m_demos.install( sources ) )
+				return false;
+
+			rig.switch_on( );
+
+			// an older demo that is whole has the name.
+			const std::string older = "HL2DEMO" + std::string( 2000, '\0' ) + "older";
+			const std::string taken = sources.m_folder + "/sp_a1_intro3_20231114-221320_9-41.dem";
+			check( put_file( taken, older ) && !finish_in_game( rig, game, 565 ) );
+
+			game.m_demos.flush( );
+			rig.settle( );
+
+			const std::string own = game.m_demos.finished_demo( );
+			check( game.m_demos.finished_filed( ) && own != taken && rig.submits( ) == 1 );
+			check( rig.m_board.m_submitted.back( ).m_file_name == "sp_a1_intro3_20231114-221320_9-41_2.dem" );
+			check( value_of( rig.m_board.m_submitted, "demoFile" ) == read_text( own ) && read_text( taken ) == older );
+
+			// the next one's can't be moved: something else has the demos folder's name.
+			std::error_code error;
+			std::filesystem::remove_all( std::filesystem::u8path( sources.m_folder ), error );
+			check( put_file( sources.m_folder, "in the way" ) && !finish_in_game( rig, game, 500 ) );
+
+			game.m_demos.flush( );
+			rig.pass( 60 );
+			check( rig.submits( ) == 1 && same( rig.m_submit.history_label( map, 500 ), "not sent" ) );
+
+			return check.m_passed;
 		}
 
 		// the boards away: a run waits, is tried again later and later, survives a restart, and goes in the end.
@@ -875,6 +969,8 @@ namespace p2sr::tests {
 		    { "board_submit_link_paste", test_link_paste },
 		    { "board_submit_addresses_used", test_addresses_used },
 		    { "board_submit_send", test_submit },
+		    { "board_submit_wrong_demo", test_wrong_demo },
+		    { "board_submit_name_taken", test_name_taken },
 		    { "board_submit_retry_and_restart", test_retry_and_restart },
 		    { "board_submit_give_up_and_unlink", test_give_up_and_unlink },
 		    { "board_submit_key_replaced", test_key_replaced },

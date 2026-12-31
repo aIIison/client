@@ -201,7 +201,7 @@ namespace p2sr::workshop {
 		std::vector< Pictures::wanted_t > wanted;
 
 		if( const map_t* chosen = map( m_marked ) )
-			wanted.push_back( { chosen->m_id, chosen->m_picture } );
+			wanted.push_back( { chosen->m_id, chosen->m_picture, true } );
 
 		for( std::int32_t row = m_first; row < m_first + static_cast< std::int32_t >( m_row_count ); ++row ) {
 			if( row != m_marked )

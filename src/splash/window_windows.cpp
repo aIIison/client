@@ -36,7 +36,10 @@ namespace p2sr::splash {
 		struct constants_t {
 			float m_shown;
 			float m_with_hole;
-			float m_unused[ 2 ];
+			float m_left;
+			float m_top;
+			float m_scale;
+			float m_unused[ 3 ];
 		};
 
 		double seconds_now( ) {
@@ -191,9 +194,13 @@ namespace p2sr::splash {
 		    FAILED( adapter->GetParent( IID_PPV_ARGS( &factory ) ) ) )
 			return false;
 
+		// the game's window may be minimised and have no size yet.
+		RECT client{ };
+		GetClientRect( m_window, &client );
+
 		DXGI_SWAP_CHAIN_DESC1 description{ };
-		description.Width            = picture_width;
-		description.Height           = picture_height;
+		description.Width            = static_cast< UINT >( std::max( client.right, 1L ) );
+		description.Height           = static_cast< UINT >( std::max( client.bottom, 1L ) );
 		description.Format           = DXGI_FORMAT_B8G8R8A8_UNORM;
 		description.SampleDesc.Count = 1;
 		description.BufferUsage      = DXGI_USAGE_RENDER_TARGET_OUTPUT;
@@ -211,20 +218,20 @@ namespace p2sr::splash {
 		m_next_draw = m_swap_chain->GetFrameLatencyWaitableObject( );
 
 		ComPtr< IDCompositionVisual > all;
+		ComPtr< IDCompositionVisual > film;
 		if( FAILED( DCompositionCreateDevice( dxgi_device.Get( ), IID_PPV_ARGS( &m_composition ) ) ) ||
 		    FAILED( m_composition->CreateTargetForHwnd( m_window, TRUE, &m_composition_target ) ) ||
-		    FAILED( m_composition->CreateVisual( &all ) ) || FAILED( m_composition->CreateVisual( &m_visual ) ) )
+		    FAILED( m_composition->CreateVisual( &all ) ) || FAILED( m_composition->CreateVisual( &film ) ) )
 			return false;
 
-		m_visual->SetContent( m_swap_chain.Get( ) );
-		m_visual->SetBitmapInterpolationMode( DCOMPOSITION_BITMAP_INTERPOLATION_MODE_LINEAR );
-		all->AddVisual( m_visual.Get( ), FALSE, nullptr );
+		film->SetContent( m_swap_chain.Get( ) );
+		all->AddVisual( film.Get( ), FALSE, nullptr );
 		m_composition_target->SetRoot( all.Get( ) );
 
 		// where one can't be made the film plays without its text.
-		m_caption.make( m_composition.Get( ), all.Get( ), m_visual.Get( ) );
+		m_caption.make( m_composition.Get( ), all.Get( ), film.Get( ) );
 
-		IDCompositionVisual* below = m_visual.Get( );
+		IDCompositionVisual* below = film.Get( );
 		for( Layer& layer : m_question_layers ) {
 			if( m_options.m_asks && !layer.make( m_composition.Get( ), all.Get( ), below ) )
 				return false;
@@ -232,29 +239,41 @@ namespace p2sr::splash {
 			below = layer.visual( );
 		}
 
+		m_composition->Commit( );
 		fit( );
+
 		return true;
 	}
 
-	// the picture fills the window, whatever its shape: what is too much is cut off on both sides.
+	// everything is drawn for the window's own size.
 	void Window::fit( ) {
 		RECT client{ };
-		if( !m_visual || !GetClientRect( m_window, &client ) || client.right <= 0 || client.bottom <= 0 )
+		if( !m_swap_chain || !GetClientRect( m_window, &client ) || client.right <= 0 || client.bottom <= 0 )
 			return;
 
-		const float scale = std::max( static_cast< float >( client.right ) / picture_width,
-		                              static_cast< float >( client.bottom ) / picture_height );
-
-		D2D_MATRIX_3X2_F matrix{ };
-		matrix._11 = scale;
-		matrix._22 = scale;
-		matrix._31 = ( static_cast< float >( client.right ) - scale * picture_width ) / 2.0f;
-		matrix._32 = ( static_cast< float >( client.bottom ) - scale * picture_height ) / 2.0f;
-		m_visual->SetTransform( matrix );
-		m_composition->Commit( );
-
+		resize_film( static_cast< UINT >( client.right ), static_cast< UINT >( client.bottom ) );
 		draw_text( );
 		draw_question_parts( );
+	}
+
+	void Window::resize_film( UINT width, UINT height ) {
+		DXGI_SWAP_CHAIN_DESC1 current{ };
+		m_swap_chain->GetDesc1( &current );
+		if( width == current.Width && height == current.Height )
+			return;
+
+		// a buffer that is still drawn to can't be replaced.
+		m_context->OMSetRenderTargets( 0, nullptr, nullptr );
+
+		// a film of the wrong size is worse than none.
+		if( FAILED( m_swap_chain->ResizeBuffers( current.BufferCount, width, height, current.Format, current.Flags ) ) ) {
+			m_over = true;
+			return;
+		}
+
+		// the new buffers are empty.
+		if( m_player )
+			draw( );
 	}
 
 	// -- the text --
@@ -509,21 +528,32 @@ namespace p2sr::splash {
 	}
 
 	void Window::draw_picture( const picture_t& picture, float shown ) {
-		ComPtr< ID3D11Texture2D > back;
-		m_target.Reset( );
+		ComPtr< ID3D11Texture2D >        back;
+		ComPtr< ID3D11RenderTargetView > target;
 		if( FAILED( m_swap_chain->GetBuffer( 0, IID_PPV_ARGS( &back ) ) ) ||
-		    FAILED( m_device->CreateRenderTargetView( back.Get( ), nullptr, &m_target ) ) )
+		    FAILED( m_device->CreateRenderTargetView( back.Get( ), nullptr, &target ) ) )
 			return;
+
+		D3D11_TEXTURE2D_DESC size{ };
+		back->GetDesc( &size );
+		const auto across = static_cast< float >( size.Width );
+		const auto down   = static_cast< float >( size.Height );
+
+		// the picture fills the window, whatever its shape: what is too much is cut off on both sides.
+		const float scale = std::max( across / picture_width, down / picture_height );
 
 		constants_t constants{ };
 		constants.m_shown     = shown;
 		constants.m_with_hole = picture.m_step.m_part == part_t::hit ? 1.0f : 0.0f;
+		constants.m_left      = ( across - scale * picture_width ) / 2.0f;
+		constants.m_top       = ( down - scale * picture_height ) / 2.0f;
+		constants.m_scale     = scale;
 		m_context->UpdateSubresource( m_constants.Get( ), 0, nullptr, &constants, 0, 0 );
 
-		const D3D11_VIEWPORT            viewport{ 0.0f, 0.0f, picture_width, picture_height, 0.0f, 1.0f };
+		const D3D11_VIEWPORT            viewport{ 0.0f, 0.0f, across, down, 0.0f, 1.0f };
 		ID3D11ShaderResourceView* const planes[]{ picture.m_luma.Get( ), picture.m_chroma.Get( ) };
 
-		m_context->OMSetRenderTargets( 1, m_target.GetAddressOf( ), nullptr );
+		m_context->OMSetRenderTargets( 1, target.GetAddressOf( ), nullptr );
 		m_context->RSSetViewports( 1, &viewport );
 		m_context->IASetPrimitiveTopology( D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST );
 		m_context->VSSetShader( m_vertex_shader.Get( ), nullptr, 0 );

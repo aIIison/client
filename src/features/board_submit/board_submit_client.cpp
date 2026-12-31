@@ -177,7 +177,12 @@ namespace p2sr::board_submit {
 		const auto      board = known ? stats.m_board_pb_ticks : no_time;
 		check.m_faster        = board == no_time || event.m_ticks < board;
 
-		const run_t run{ map, event.m_ticks, event.m_interval_per_tick, get< demos::Demos >( ).finished_demo( ) };
+		// its demo is on its way into the demos folder, or there.
+		const demos::Demos& demos = get< demos::Demos >( );
+		run_t               run{ map, event.m_ticks, event.m_interval_per_tick, demos.finished_attempt( ), "" };
+		if( demos.finished_filed( ) )
+			run.m_demo = demos.finished_demo( );
+
 		const char* why = submit( check, run );
 
 		if( why && enabled( ) )

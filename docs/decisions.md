@@ -32,6 +32,31 @@ so players move from the betas to full releases, and the Linux one-step install 
 Submitting runs to the boards stays held back until the maintainer allows that separately.
 [releasing.md](releasing.md), [verification.md](verification.md), [board_submit.md](board_submit.md).
 
+### 2026-12-31 · maintainer · Workshop maps' backgrounds are as sharp as their pictures allow
+**Decision:** the picture behind the Workshop page and a workshop map's load may not look low in quality: it comes in a
+better size where there is one, and is blurred where there isn't.
+**Means:** the background has its own copy of the picture, up to 1920 pixels wide instead of 512. Maps from the game's own
+editor only have 555 x 312, so a picture under 1600 pixels is softened, more the smaller it is. A small one saved beside a
+downloaded map is replaced when the map is marked. One condition in the vendored stb_image is changed: it refused some of
+the JPEGs that Steam sends. [map.md](map.md), [#2348](https://github.com/aIIison/client/issues/2348).
+
+### 2026-12-31 · maintainer · Menu pictures are upscaled, and nothing is overbrightened
+**Decision:** the game's own pictures behind the menus are upscaled with AI, as they looked bad on a large screen, and ship
+as files instead of being read from the game. They aren't in the repository but beside the startup film. The adjustment of
+brightness and colour, which made some pictures too bright, is redone the way colour grading is done, for these and for the
+challenge mode chambers.
+**Means:** [#2349](https://github.com/aIIison/client/issues/2349). `scripts/menu_pictures.py` makes the 11 pictures and
+`scripts/lib/menu_pictures.ps1` adds them to packages and installs. Both sets share one grade (`scripts/lib/picture_grade.py`): a
+dark picture stays dark, highlights keep their detail, and only muted colours get richer. The client no longer changes a
+picture while it runs. This replaces how the entries of 2026-12-27 and 2026-12-28 got theirs. Back in the main menu, the
+next picture fades in as soon as it is read.
+
+### 2026-12-31 · maintainer · The startup film is sharp on every screen
+**Decision:** the startup film doesn't look blurry on a screen larger than its own 1920 x 1080.
+**Means:** the player draws it at its window's real size with a sharp filter (`sharp_luma` in `src/splash/splash.hlsl`, and
+the same for Linux in `painter_linux.cpp`), where Windows stretched the finished picture before. The film's files stay as they
+are, and at 1920 x 1080 every pixel is the same as before. [#2346](https://github.com/aIIison/client/issues/2346).
+
 ### 2026-12-31 · maintainer · The Full game screen's pictures change by themselves and fit the category
 **Decision:** the picture behind the Full game screen fades to the next one on its own, not when another category is
 selected. Single player categories show only single player pictures, coop ones only coop pictures.

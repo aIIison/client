@@ -9,8 +9,6 @@
 #include "menus/chamber_backdrop.h"
 #include "menus/game_pictures.h"
 #include "menus/menu_screen.h"
-#include "modpacks/vpk.h"
-#include "render/ui_image.h"
 #include "render/ui_images.h"
 #include "run/attempts.h"
 #include "run/restart.h"
@@ -22,11 +20,11 @@
 #include "tests.h"
 #include "text.h"
 #include "ui.h"
-#include "vtf/vtf.h"
 
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -697,154 +695,80 @@ namespace p2sr::tests {
 			return first && quick && settled && others && sourced && held && next && let_go;
 		}
 
-		// the game's pack with two of its pictures, a broken one between them, and a file that is none.
-		bool write_game_pack( const TempFolder& folder ) {
-			sdk::VTFFileHeaderV7_2_t header{ };
-			std::memcpy( header.fileTypeString, "VTF", 4 );
-			header.width       = 4;
-			header.height      = 4;
-			header.numFrames   = 1;
-			header.imageFormat = sdk::IMAGE_FORMAT_DXT1;
-
-			// a pale blue and a dark red, and the four places in every row.
-			const std::string block{ "\x5F\x86\x00\x78\xE4\xE4\xE4\xE4", 8 };
-			const std::string picture = std::string{ reinterpret_cast< const char* >( &header ), sizeof( header ) } + block;
-
-			constexpr const char* names[]{ "materials/vgui/backgrounds/background04_widescreen.vtf",
-			                               "materials/vgui/loading_screens/loadingscreen_a2_3_widescreen.vtf",
-			                               "materials/vgui/loading_screens/loadingscreen_coop_1_widescreen.vtf",
-			                               "materials/vgui/backgrounds/background04.vtf" };
-
-			std::vector< modpacks::vpk_file_t > files;
-			std::string                         archive;
-
-			for( const char* name : names ) {
-				const std::string bytes = files.size( ) == 1 ? std::string( picture.size( ), 'x' ) : picture;
-
-				modpacks::vpk_file_t file{ };
-				file.m_path   = name;
-				file.m_size   = static_cast< std::uint32_t >( bytes.size( ) );
-				file.m_offset = static_cast< std::uint32_t >( archive.size( ) );
-				files.push_back( file );
-				archive += bytes;
-			}
-
-			return write_file( folder.file( "pak01_dir.vpk" ), modpacks::write_vpk_directory( files ) ) &&
-			       write_file( folder.file( "pak01_000.vpk" ), archive );
-		}
-
-		// lets the main menu go on by a few pictures.
-		void show_slides( ChamberBackdrop& backdrop, GamePictures& pictures, int count ) {
-			for( int slide = 0; slide < count; ++slide ) {
-				pictures.wait( );
-				backdrop.tick( ChamberBackdrop::slide_seconds );
-			}
-		}
-
-		// the main menu shows the game's own pictures one after the other, passes over one it can't read, and lets each
-		// drift only while it cycles.
+		// the main menu shows the game's own pictures one after the other, each only once in a round, and lets each drift
+		// only while it cycles.
 		bool test_game_pictures( ) {
-			TempFolder folder{ "game_pictures" };
-			if( !write_game_pack( folder ) )
-				return false;
+			checks_t        check;
+			GamePictures    pictures;
+			ChamberBackdrop backdrop;
+			pictures.start( 3 );
 
-			checks_t          check;
-			const std::size_t kept = ui_image_count( );
-			GamePictures      pictures;
-			ChamberBackdrop   backdrop;
-
-			// the menu opened before the first one was read.
+			// nothing was read before the menu opens the first time, so it doesn't start with another screen's.
+			std::set< std::string > shown;
 			backdrop.start_slideshow( pictures );
-			check( !backdrop.tick( 0.1f ) && !run_time_source( backdrop.shown( ) ) );
 
-			pictures.start( folder.path( ), 3 );
-			pictures.wait( );
-			check( backdrop.tick( 0.1f ) && text_is( backdrop.shown( ), game_picture( ) ) );
-			check( run_time_source( backdrop.shown( ) ) && backdrop.motion( backdrop.front( ) ) != 0 );
-
-			image_t image;
-			check( find_ui_image( backdrop.shown( ), image ) && image.m_dxt1 && image.m_shown_width == 7 );
-
-			// more light and colour: the red is now the larger one, so the two change places, and every pixel's with them.
-			check( image.m_pixels[ 1 ] >> 3 > 15 && image.m_pixels[ 0 ] == 0 && image.m_pixels[ 4 ] == 0xB1 );
-
-			// each slide is another one, drifting the other way, and only the last three are kept.
-			for( int slide = 0; slide < 5; ++slide ) {
-				const std::string  before{ backdrop.shown( ) };
+			for( std::size_t slide = 0; slide < GamePictures::count; ++slide ) {
 				const std::int32_t layer = backdrop.front( ) == 0 ? 1 : 0;
 				const std::int32_t drift = backdrop.motion( layer );
 
-				pictures.wait( );
-				check( backdrop.tick( ChamberBackdrop::slide_seconds ) && before != backdrop.shown( ) );
+				check( backdrop.tick( ChamberBackdrop::slide_seconds ) && shown.insert( backdrop.shown( ) ).second );
 				check( backdrop.front( ) == layer && backdrop.motion( layer ) != 0 && backdrop.motion( layer ) != drift );
+				check( text_is( backdrop.shown( ), game_picture( ) ) && !backdrop.tick( 0.1f ) );
 			}
 
-			check( ui_image_count( ) == kept + 3 && find_ui_image( backdrop.shown( ), image ) );
+			check( text_is( backdrop.decorator( backdrop.front( ) ),
+			                ( "image( " + std::string{ game_picture( ) } + " cover center center )" ).c_str( ) ) );
 
-			// another screen shows the menu's. stopped, nothing moves.
-			ChamberBackdrop settings;
-			check( settings.show( nullptr ) && text_is( settings.shown( ), backdrop.shown( ) ) );
+			// another screen shows the menu's, and keeps it while the menu goes on behind it.
+			ChamberBackdrop   settings;
+			const std::string behind{ game_picture( ) };
 
-			// it keeps that one while the menu goes on behind it, until it has shown two others.
-			const std::string behind{ settings.shown( ) };
+			check( settings.show( nullptr ) && behind == settings.shown( ) );
+			check( backdrop.tick( ChamberBackdrop::slide_seconds ) && backdrop.tick( ChamberBackdrop::slide_seconds ) );
+			check( !backdrop.holds( behind.c_str( ) ) && ChamberBackdrop::held_by_any( behind.c_str( ) ) );
 
-			show_slides( backdrop, pictures, 5 );
-			check( find_ui_image( behind.c_str( ), image ) && ui_image_count( ) == kept + 4 );
-
-			check( settings.show( nullptr ) && settings.show( "sp_a1_intro3" ) );
-			show_slides( backdrop, pictures, 3 );
-			check( !find_ui_image( behind.c_str( ), image ) );
-
+			// stopped, nothing moves.
 			check( backdrop.stop( ) && backdrop.motion( 0 ) == 0 && backdrop.motion( 1 ) == 0 && !backdrop.tick( 60.0f ) );
 
-			pictures.wait( );
-			check( backdrop.start_slideshow( pictures ) && !settings.holds( backdrop.shown( ) ) );
+			// back in the menu, another one comes as soon as it is read.
+			const std::string left{ backdrop.shown( ) };
+			check( backdrop.start_slideshow( pictures ) && left == backdrop.shown( ) );
+			check( backdrop.tick( 0.01f ) && left != backdrop.shown( ) );
 
 			return check.m_passed;
 		}
 
-		// a screen about one of the two games asks for that one's pictures only. the menu goes to one as soon as it is
-		// read, and the screen in front fades to it.
+		// a screen about one of the two games asks for that one's pictures only. the menu goes to one at once, and the
+		// screen in front fades to it.
 		bool test_game_picture_kinds( ) {
-			TempFolder folder{ "game_picture_kinds" };
-			if( !write_game_pack( folder ) )
-				return false;
-
 			checks_t        check;
 			GamePictures    pictures;
 			ChamberBackdrop menu;
 			ChamberBackdrop screen;
 
-			pictures.start( folder.path( ), 3 );
-			pictures.wait( );
+			pictures.start( 3 );
 			menu.start_slideshow( pictures );
+			menu.tick( 0.1f );
 
 			// opening takes over the menu's without a crossfade.
 			const std::int32_t opened = screen.front( );
 			check( screen.place( nullptr ) && screen.front( ) == opened && text_is( screen.shown( ), menu.shown( ) ) );
 			check( !screen.show( nullptr ) );
 
-			int changes = 0;
-
 			for( const picture_kind_t kind : { picture_kind_t::coop, picture_kind_t::single_player, picture_kind_t::coop } ) {
 				pictures.show_only( kind );
 				const bool fitted = pictures.fits( );
 
-				// the one read ahead may be of the other kind.
-				for( int frame = 0; frame < 2; ++frame ) {
-					pictures.wait( );
-					menu.tick( 0.1f );
-				}
+				check( menu.tick( 0.1f ) != fitted && screen.show( nullptr ) != fitted && pictures.fits( ) );
 
-				const bool faded = screen.show( nullptr );
-				changes += faded ? 1 : 0;
-
-				check( pictures.fits( ) && faded != fitted && text_is( screen.shown( ), menu.shown( ) ) );
+				const bool coop = std::strstr( menu.shown( ), "coop" ) != nullptr;
+				check( coop == ( kind == picture_kind_t::coop ) && text_is( screen.shown( ), menu.shown( ) ) );
 				check( !menu.tick( 0.1f ) );
-			}
 
-			// the first kind may have been there already.
-			check( changes >= 2 );
+				// it stays with that kind.
+				menu.tick( ChamberBackdrop::slide_seconds );
+				check( pictures.fits( ) && screen.show( nullptr ) );
+			}
 
 			// any goes again: what shows stays until the next one is due.
 			pictures.show_only( picture_kind_t::any );

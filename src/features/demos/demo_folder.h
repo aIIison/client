@@ -23,17 +23,20 @@ namespace p2sr::demos {
 	// one worker calls everything here but open( ) and take( ), which are the game thread's.
 	class DemoFolder {
 	public:
+		// what became of an attempt's recording.
+		struct filed_attempt_t {
+			std::uint32_t m_attempt;  // the number it was filed with
+			std::string   m_file;     // the name it got, empty when it couldn't be moved
+		};
+
 		// what the worker did and the index doesn't know yet: only the game thread changes the store.
 		struct changes_t {
 			std::vector< std::string > m_gone;   // no longer there, under this name
 			std::vector< demo_t >      m_filed;  // there now
 			std::vector< demo_t >      m_found;  // there without a row; whether one is a PB is still open
 
-			// the last attempt's demo: the name it was meant to get, and its own, empty when it couldn't be moved.
-			std::string m_wanted;
-			std::string m_given;
-
-			bool m_stuck{ };  // a recording couldn't be moved, and waits
+			std::vector< filed_attempt_t > m_attempts;
+			bool                           m_stuck{ };  // a recording couldn't be moved, and waits
 		};
 
 		// before anything is recorded: looks up what an earlier game left where it recorded, for file_left( ). true when
@@ -41,7 +44,7 @@ namespace p2sr::demos {
 		bool open( const std::string& folder, print_fn_t print );
 
 		// an attempt's recording gets the name in demo, or that one with a number when another demo has it.
-		void file_attempt( const std::string& source, demo_t demo );
+		void file_attempt( const std::string& source, demo_t demo, std::uint32_t attempt );
 
 		// a run's recording goes into the run's folder, which its first one takes. its row waits for the run's end.
 		void file_run_demo( const std::string& source, demo_t demo );

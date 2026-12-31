@@ -24,8 +24,9 @@ with `-p2sr_ui_test`) to see every component in every state.
 | `finish.rcss` | A finished attempt's panel over the paused game: the dimmed ground, the name, the status line, the times and the row of buttons (`.chamber-name`, `.result-status`, `.clock`, `.finish-foot`), shared by the CM finish screen and the panel at a workshop map's end |
 | `player_card.rcss` | The player card and the profile box: `player_card.rml` is the card's content, `profile_box.rml` the box in a screen's top bar that shows the card on hover |
 | `dialog.rcss` | A dialog over the menus: the overlay over the whole window and the card's colour |
-| `backdrop.rcss` | The backdrop: a sharp picture behind a screen, dark where text sits (#228). The map's picture where a player picks one and while it loads, the game's own pictures everywhere else, read from the player's game (`features/menus/game_pictures.h`) |
-| `chambers/` | One 1920x1080 JPEG per chamber, `<board id>.jpg`, with more contrast and colour and a lens's blur, made by `scripts/chamber_images.py` |
+| `backdrop.rcss` | The backdrop: a sharp picture behind a screen, dark where text sits (#228). The map's picture where a player picks one and while it loads, the game's own pictures everywhere else (`features/menus/game_pictures.h`) |
+| `chambers/` | One 1920x1080 JPEG per chamber, `<board id>.jpg`, colour graded and with a lens's blur, made by `scripts/chamber_images.py` |
+| `game/` | Not in the repository: the game's own pictures, enlarged and colour graded by `scripts/menu_pictures.py`. A package and an install have them; `Copy-BundledMenuPictures` (`scripts/lib/menu_pictures.ps1`) adds them to a build for `ui_sandbox` |
 
 Each icon has one meaning everywhere (#877): `timer` challenge mode, `flag` fullgame, `target`
 practice (on a row: go to what it means), `demo` demos, `sliders` settings, `play` resume or start, `restart` restart, `chambers`
@@ -267,5 +268,5 @@ a screen fades as it opens or closes (a layer composited with a changing opacity
 backdrop crossfades and the main menu drifts slowly. All of these animate opacity, colour, a
 transform or the toggle knob's absolute `left`, never anything that reflows, and run only while something changes, so a still screen costs nothing
 per frame and static content is laid out once. HUD readouts don't transition. What the backdrop's pictures
-need in contrast and colour is worked into them before they show, for the same reason. Nothing is blurred: that would cost a
-full-screen pass every frame. The pause menu stands over the paused game as it is, and the HUD fades out behind it.
+need in contrast, colour and softness is worked into them before they show, for the same reason. Nothing is blurred as it
+is drawn: that would cost a full-screen pass every frame. The pause menu stands over the paused game as it is, and the HUD fades out behind it.
