@@ -1,6 +1,7 @@
 #include "sample_practice.h"
 
 #include "callback.h"
+#include "partner_session/partner_session.h"
 #include "run/instant_restart.h"
 #include "sandbox_common.h"
 #include "takeover/takeover.h"
@@ -61,7 +62,7 @@ namespace p2sr::sandbox {
 		if( !install_screen( !partner.empty( ) ) )
 			return false;
 
-		// both need challenge mode; --probe practice "toggle_challenge()" shows it off.
+		// the takeover needs challenge mode; --probe practice "toggle_challenge()" shows the full run's partner.
 		m_config.set_toggle( m_config.find( practice::TakeoverCard::start_setting ), !takeover.empty( ) );
 		m_screen.set_challenge( !partner.empty( ) || !takeover.empty( ) );
 		m_screen.set_badge( sample_badge( badge, sample_mode( badge ) ) );
@@ -85,6 +86,7 @@ namespace p2sr::sandbox {
 			sources.m_actions.m_partner_run      = member_callback< &SamplePractice::partner_run >;
 			sources.m_actions.m_player_robot     = member_callback< &SamplePractice::player_robot >;
 			sources.m_actions.m_set_player_robot = member_callback< &SamplePractice::set_player_robot >;
+			sources.m_actions.m_download_partner = []( void*, bool ) {};
 			m_config.add( recorded_partner::timing_setting_info( ) );
 		}
 
@@ -121,19 +123,53 @@ namespace p2sr::sandbox {
 		return say( m_ui, "The game would switch to practice and start %s now", map );
 	}
 
-	bool SamplePractice::start_partner( const char* map ) {
-		return say( m_ui, "The game would start %s in Solo Co-op with a recorded partner now", map );
+	const char* SamplePractice::start_partner( const char* map, bool challenge ) {
+		say( m_ui,
+		     challenge ? "The game would start %s in Solo Co-op with a recorded partner now"
+		               : "The game would start a full run with a recorded partner at %s now",
+		     map );
+
+		return nullptr;
 	}
 
 	// Doors' WR on the public boards (2026-12), as the sandbox's Board tab has it.
-	void SamplePractice::partner_run( const char*, practice::partner_run_t& run ) {
+	void SamplePractice::partner_run( const char* map, bool challenge, practice::partner_run_t& run ) {
 		run.m_demo = m_demo;
+
+		if( !challenge ) {
+			if( partner_session::find_start_point( map ) )
+				full_run( run );
+			else
+				run.m_demo = recorded_partner::demo_state_t::no_demo;
+
+			return;
+		}
 
 		if( m_demo == recorded_partner::demo_state_t::unknown )
 			return;
 
 		run.m_ticks = 374;  // 6.23
 		copy_text( run.m_runners, "Luke & RealCreative (WR)" );
+	}
+
+	// Doors in the All Main Courses run. "unknown" is a player who has none of its demos yet.
+	void SamplePractice::full_run( practice::partner_run_t& run ) const {
+		using recorded_partner::demo_state_t;
+
+		run.m_ticks = 1080;  // 18.00
+		copy_text( run.m_runners, "Led_Astray & Rattlery" );
+		copy_text( run.m_goes_on, "Goes on to the end of Team Building." );
+
+		if( m_demo == demo_state_t::ready )
+			return;
+
+		run.m_problem     = "The run's demos aren't all downloaded yet";
+		run.m_to_download = m_demo == demo_state_t::unknown;
+
+		if( m_demo == demo_state_t::unknown )
+			copy_text( run.m_demos, "5 runs to download \xC2\xB7 249.0 MB" );
+		else if( m_demo == demo_state_t::downloading )
+			copy_text( run.m_demos, "Run 2 of 5 \xC2\xB7 30%" );
 	}
 
 	void SamplePractice::takeover_run( const char*, bool, practice::takeover_run_t& run ) {

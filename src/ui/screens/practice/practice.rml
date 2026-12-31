@@ -16,13 +16,15 @@
 		map list, which rows and the panel share. The selected map's picture
 		sits behind it all (backdrop). On a coop map with a recorded
 		partner offered (partner), the panel shows the start choice
-		(with_partner: 0 alone, 1 with the partner), You play and the
-		partner's run: its runners, time and demo (partner_state is
-		recorded_partner::demo_state_t: 2 ready, 3 no demo, 4 failed, when
-		Retry download shows; partner_usable is off for 3 and 4), and Partner
-		timing (partner_exact), shown while the partner has its
-		setting. With the Challenge mode switch off (challenge) the start is
-		alone and one line stands in for all of it but the choice.
+		(with_partner: 0 alone, 1 with the partner, which partner_usable
+		allows), You play and the partner's run: its runners, time and demo
+		(partner_state is recorded_partner::demo_state_t: 2 ready, 3 no demo,
+		4 failed) with the button that downloads it (download_offered), and
+		Partner timing (partner_exact), shown while the partner has its
+		setting. With the Challenge mode switch off (challenge) it is the full
+		run's partner, always adaptive, and partner_goes_on says where its run
+		ends. Where that run can't start (partner_shown) one line stands in for
+		all of it but the choice.
 		Over a paused map (over_map: Select chamber in Practice) no takeover
 		starts.
 		The Takeover block (takeover) is built the same way: its start choice
@@ -146,11 +148,12 @@
 						<span class="run-label">Partner<span class="kbd">Tab</span></span>
 						<div class="row">
 							<div class="segment" data-class-selected="with_partner == 0" data-event-click="start_with(0)">None</div>
-							<div class="segment" data-class-selected="with_partner == 1" data-class-disabled="!partner_usable || !challenge" data-event-click="start_with(1)">Recorded</div>
+							<div class="segment" data-class-selected="with_partner == 1" data-class-disabled="!partner_usable" data-event-click="start_with(1)">Recorded</div>
 						</div>
 					</div>
-					<span class="note swap" data-class-hidden="challenge">A recorded partner needs challenge mode.</span>
-					<div class="column swap" data-class-hidden="!challenge">
+					<span class="note swap" data-class-hidden="partner_shown">Without challenge mode the partner plays All Main Courses, which can't start here.</span>
+					<div class="column swap" data-class-hidden="!partner_shown">
+						<span class="note swap" data-class-hidden="challenge">It plays All Main Courses. {{ partner_goes_on }}</span>
 						<div class="run-compare">
 							<span class="run-label">You play<span class="kbd">P</span></span>
 							<div class="row">
@@ -176,10 +179,9 @@
 								<span>Demo</span>
 								<div class="row" style="gap: 12dp;">
 									<span class="demo-state" data-class-ready="partner_state == 2" data-class-trouble="partner_state &gt;= 3">{{ partner_demo }}</span>
-									<div class="button compact swap" data-class-hidden="partner_state != 4" data-event-click="retry()"><span class="kbd">D</span>Retry download</div>
+									<div class="button compact swap" data-class-hidden="!download_offered" data-event-click="download()"><span class="kbd">D</span>{{ download_label }}</div>
 								</div>
 							</div>
-							<span class="note">Compare on the chamber's board picks another run.</span>
 						</div>
 					</div>
 				</div>

@@ -120,7 +120,7 @@ namespace p2sr::partner_screen {
 		}
 
 		std::int32_t percent( ) const noexcept {
-			return m_progress.m_percent;
+			return m_percent;
 		}
 
 		// why Start is off; empty while it isn't.
@@ -129,19 +129,6 @@ namespace p2sr::partner_screen {
 		}
 
 	private:
-		// what of the download the screen shows: it is built again when one of these changes.
-		struct progress_t {
-			partner_sets::phase_t m_phase{ };
-			std::size_t           m_downloaded{ };
-			std::size_t           m_runs{ };
-			std::size_t           m_finished{ };
-			std::int32_t          m_percent{ };
-
-			bool operator==( const progress_t& other ) const noexcept;
-		};
-
-		static progress_t progress_of( const partner_sets::state_t& state ) noexcept;
-
 		void bind_values( model_binder_t& bind ) override;
 		void frame( const frame_event_t& event ) override;
 		void pick_robot( std::int32_t orange );
@@ -174,13 +161,14 @@ namespace p2sr::partner_screen {
 		bool m_orange{ };
 
 		// the download, and whether the run can start.
-		progress_t   m_progress;
-		std::int32_t m_download{ };
-		bool         m_again{ };  // some of it failed before
-		char         m_download_text[ 96 ]{ };
-		char         m_trouble[ 160 ]{ };  // why
-		char         m_why[ 128 ]{ };
-		bool         m_can_start{ };
+		std::uint32_t m_revision{ };  // of the demos as they are shown (partner_sets::revision_of)
+		std::int32_t  m_percent{ };
+		std::int32_t  m_download{ };
+		bool          m_again{ };  // some of it failed before
+		char          m_download_text[ 96 ]{ };
+		char          m_trouble[ 160 ]{ };  // why
+		char          m_why[ 128 ]{ };
+		bool          m_can_start{ };
 
 		ChamberBackdrop m_backdrop;
 	};

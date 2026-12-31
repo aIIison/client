@@ -881,8 +881,8 @@ which only the unit tests cover.
   A chamber without a demo of P's robot says so and plays without a partner.
 - **Next chamber** on the run-finished panel leaves the map for the menu first, which ends a session, so
   it starts the next chamber with a partner again (`left_to_menu`).
-- **It needs challenge mode**, except in a full run (below). With the Practice screen's Challenge mode switch off a coop
-  chamber starts alone, and nothing downloads. The Session settings switch is locked in such a chamber.
+- **It needs challenge mode**, except in a full run (below), which is what the Practice screen starts with its Challenge
+  mode switch off. In a coop chamber played alone out of challenge mode the Session settings switch is locked.
 - **It ends** when a single-player map, a level out of challenge mode or the menu loads, the mode goes to
   Run or the feature is turned off.
 - **You play** (Blue or Orange): P plays the other robot. The setting holds P's robot
@@ -899,7 +899,8 @@ which only the unit tests cover.
 ### A full run
 
 The Full game screen opens `partner_screen::PartnerScreen` for All Main Courses: the player's robot, where the run starts,
-the download of its demos (`partner_sets/`) and Start.
+the download of its demos (`partner_sets/`) and Start. The Practice screen starts one at the picked chamber when its
+Challenge mode switch is off.
 
 `partner_session::PartnerSession` plays Cooperative: All Main Courses level after level, out of challenge mode. It is
 practice alone: the fullgame timer is off meanwhile, and nothing of the player's saved coop progress is written.
@@ -909,8 +910,10 @@ practice alone: the fullgame timer is off meanwhile, and nothing of the player's
   never an instant one.
 - **Where it ends:** a session from a course ends as the hub loads, one from the Calibration Course as the credits do.
   Any other map, the menu and Run mode end it too.
-- **A pick in the chamber list** goes on from there. In a session of one course, a level of another course goes on as if
+- **A pick with Select chamber**, on the Practice screen, goes on from there while You play stays the same
+  (`PartnerSession::start`). In a session of one course, a level of another course goes on as if
   the session had started there, so it ends with that course. In a whole run the hub then opens the course after it.
+  With the other robot it is a new session, None plays the chamber alone, and Challenge mode has the WR's partner.
 - **Its partner** is always adaptive and may go back in its run. You play, Partner timing and the boards aren't read:
   the session hands each level's demo over (`RecordedPartner::expect_level`, `play`).
 - **The demos** of a level and the next one are in memory. One that isn't read when its level starts holds the run's
@@ -959,11 +962,14 @@ practice alone: the fullgame timer is off meanwhile, and nothing of the player's
 - **Session settings > Recorded partner:** the partner's switch (`tool_recorded_partner`), You play and Partner
   timing.
 - **The Practice screen** has a Recorded partner part on a coop map: You play, Partner timing, the run it
-  plays with its runners and time, and its demo's state. Showing it starts the download. With Challenge
-  mode off it only says that a partner needs it. Without a demo (none, a failed download, or a board that
-  can't be reached) Start plays alone; while the demo is on its way it starts, and P joins once it is there.
-  With a partner online there is no recorded one.
-  In Practice, except in a full run and with a partner online, the pause menu's Select chamber opens the same screen
+  plays with its runners and time, and its demo's state. Showing it starts the download. Without a demo (none, a failed
+  download, or a board that can't be reached) Start plays alone; while the demo is on its way it starts, and P joins once
+  it is there. With a partner online there is no recorded one.
+  With Challenge mode off the part is about the full run's level: its runners and time, how far the run goes on, and the
+  download of the run's demos, which only a press starts. Start plays alone until every level it goes on through is
+  here. Partner timing is gone, as that partner is always adaptive. In the hubs and in Art Therapy, where the run can't
+  start, one line says so.
+  In Practice, except with a partner online, the pause menu's Select chamber opens the same screen
   over the paused map. What is chosen there is written only as a chamber starts, because a new You play would start
   the paused one again at once.
 - **Who was which robot:** where the board doesn't say it, the downloaded demo's sign-on does

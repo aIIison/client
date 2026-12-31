@@ -29,6 +29,12 @@ namespace p2sr::partner_session {
 	// every one in the run's order: the Calibration Course, then the levels of courses 1 to 5. never the hub.
 	const std::vector< start_point_t >& start_points( );
 
+	// the one on this map; null for a map a session can't start on.
+	const start_point_t* find_start_point( const char* map ) noexcept;
+
+	// how far a session from there goes, for the player: "Goes on to the end of Team Building."
+	std::string goes_on_text( const start_point_t& from );
+
 	// a level whose demos aren't read yet waits this long after its start, in server ticks.
 	inline constexpr std::int32_t longest_wait{ 300 };
 
@@ -89,9 +95,9 @@ namespace p2sr::partner_session {
 
 		bool install( const sources_t& sources );
 
-		// starts the level with the player as robot and the partner as the other one. null once it is on its way,
-		// otherwise one line for the player that says why it can't. the segments have to be downloaded before.
-		// one that starts in a course ends at that course's last exit, one at the Calibration Course with the run.
+		// starts the level with the player as robot: null once it is on its way, else why it can't, for the player. one
+		// from a course ends with that course, one from the Calibration Course with the run. while a session with the
+		// same robot goes, the level is a pick in it: a whole run stays one.
 		const char* start( robot_t robot, const start_point_t& from );
 
 		// why a run can't start there now, in one line for the player; null when nothing it can know of is in the way.

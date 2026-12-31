@@ -51,18 +51,30 @@ namespace p2sr::partner_session {
 		return points;
 	}
 
+	const start_point_t* find_start_point( const char* map ) noexcept {
+		if( !map )
+			return nullptr;
+
+		for( const start_point_t& point : start_points( ) ) {
+			if( std::strcmp( point.m_map, map ) == 0 )
+				return &point;
+		}
+
+		return nullptr;
+	}
+
+	std::string goes_on_text( const start_point_t& from ) {
+		if( from.m_course == 0 )
+			return "Goes through the hub and all five courses, to the end of the run.";
+
+		return std::string{ "Goes on to the end of " } + from.m_course_name + ".";
+	}
+
 	namespace {
 		// the lines GLaDOS has said, which the coop progress reset clears before a run. the hub's reveals are among them.
 		constexpr const char* reveals_said{ "glados_spoken_flags2" };
 
-		const start_point_t* listed( const start_point_t& from ) noexcept {
-			for( const start_point_t& point : start_points( ) ) {
-				if( from.m_map && std::strcmp( point.m_map, from.m_map ) == 0 )
-					return &point;
-			}
-
-			return nullptr;
-		}
+		constexpr const char* not_started{ "The game couldn't start the level" };
 	}
 
 	// -- set up --
@@ -150,7 +162,7 @@ namespace p2sr::partner_session {
 	}
 
 	const char* PartnerSession::blocked( const start_point_t& from ) const {
-		const start_point_t* const point = listed( from );
+		const start_point_t* const point = find_start_point( from.m_map );
 
 		if( !m_sources.m_partner )
 			return "The recorded partner couldn't start with the client";
@@ -162,7 +174,7 @@ namespace p2sr::partner_session {
 		if( const char* const why = blocked( from ) )
 			return why;
 
-		const start_point_t* const point = listed( from );
+		const start_point_t* const point = find_start_point( from.m_map );
 		if( !point || robot == robot_t::none )
 			return "A full run can't start there";
 
@@ -174,6 +186,10 @@ namespace p2sr::partner_session {
 
 		if( const char* const why = m_sources.m_leave_lobby( m_sources.m_context ) )
 			return why;
+
+		// the session that goes takes the level as it loads.
+		if( m_active && robot == m_robot )
+			return m_sources.m_start_map( m_sources.m_context, point->m_map ) ? nullptr : not_started;
 
 		stop( );
 
@@ -191,7 +207,7 @@ namespace p2sr::partner_session {
 
 		if( !m_sources.m_start_map( m_sources.m_context, point->m_map ) ) {
 			stop( );
-			return "The game couldn't start the level";
+			return not_started;
 		}
 
 		console_print( "[p2sr] partner_session: a full run from %s, the player is %s\n", point->m_map,
