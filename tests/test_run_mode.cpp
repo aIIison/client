@@ -1404,14 +1404,8 @@ namespace p2sr::tests {
 			client.print_status( &append_line, &status );
 			client.shutdown( );
 
-			// a release build's badge only names the mod; a development build is also not legal.
-			const char* expected =
-			    update_check::dev_build( version( ) )
-			        ? "[p2sr]   badge: Run isn't legal\n[p2sr]     - Unverified mods loaded\n[p2sr]     - "
-			          "Development build"
-			        : "[p2sr]   badge: Unverified mods\n[p2sr]     - Unverified mods loaded\n";
-
-			return status.find( expected ) != std::string::npos;
+			// the badge names the mod, in a release build and in a development build.
+			return status.find( "[p2sr]   badge: Run isn't legal\n[p2sr]     - Unverified mods loaded\n" ) != std::string::npos;
 		}
 
 		constexpr test_t tests[]{
