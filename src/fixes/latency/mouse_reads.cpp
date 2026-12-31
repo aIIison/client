@@ -1,6 +1,7 @@
 #include "mouse_reads.h"
 
 #include "fixes.h"
+#include "game_display.h"
 #include "report.h"
 
 #include <cstdio>
@@ -33,7 +34,7 @@ namespace p2sr {
 	}
 
 	void MouseReads::on_level_start( const level_start_event_t& ) {
-		m_mouse.level_started( );
+		m_mouse.level_started( get< GameDisplay >( ).render( ) );
 	}
 
 	std::string MouseReads::status( ) const {

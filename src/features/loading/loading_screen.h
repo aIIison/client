@@ -113,6 +113,11 @@ namespace p2sr::loading {
 
 			// ends the session for the main menu: the Leave button of a coop load that hangs. null: there is none.
 			void ( *m_leave )( void* context ){ };
+
+			// the pictures shown so far, and whether one has shown since there were so many (RenderHook). null together:
+			// the first frame after a close counts as one.
+			std::uint32_t ( *m_pictures )( void* context ){ };
+			bool ( *m_shown_since )( void* context, std::uint32_t before ){ };
 		};
 
 		LoadingScreen( );
@@ -167,16 +172,11 @@ namespace p2sr::loading {
 			return m_open;
 		}
 
-		// open, or closed a moment ago: the UI applies a close at a later
-		// present, and the first frames after a load may not present at all,
-		// so it still counts as an open screen for a while.
+		// open, or closed and still on screen: the UI applies a close in the next picture, and a level runs for up to
+		// 0.3 s before its first one.
 		bool covering( ) const noexcept {
-			return m_open || m_settle_frames > 0;
+			return m_open || m_closing;
 		}
-
-		// frames covering( ) stays true after the screen closes, about half
-		// a second.
-		static constexpr std::uint32_t settle_frames{ 30 };
 
 		const load_timing_t& timing( ) const noexcept {
 			return m_timing;
@@ -247,6 +247,7 @@ namespace p2sr::loading {
 		void start_listening( );
 
 		void close( );
+		bool close_shown( ) const;
 		void advance( std::int64_t now_us, std::uint32_t presents );
 		void offer_leave( bool offered );
 		void end_wait( );
@@ -262,9 +263,10 @@ namespace p2sr::loading {
 		// where the screen is.
 		bool          m_installed{ };
 		bool          m_open{ };
-		bool          m_held{ };       // up for a map that doesn't load yet
-		bool          m_listening{ };  // to frames and level starts
-		std::uint32_t m_settle_frames{ };
+		bool          m_held{ };             // up for a map that doesn't load yet
+		bool          m_listening{ };        // to frames and level starts
+		bool          m_closing{ };          // closed, but no picture has shown since
+		std::uint32_t m_closing_picture{ };  // the pictures shown by then
 
 		// the load.
 		bool          m_finished{ };

@@ -6,9 +6,10 @@
 #include "typed_hook.h"
 
 #include <cstdint>
-#include <utility>
 
 namespace p2sr {
+	class RenderHook;
+
 	namespace sdk {
 		class ICvar;
 		class IVEngineClient;
@@ -155,8 +156,8 @@ namespace p2sr {
 	}
 
 	// a level starts with the view it gives, whatever the hand did under the loading screen: from the map's load on
-	// every poll's sums are dropped, up to the first poll after the start, whose sums are from before the level's first
-	// picture. game thread only.
+	// every poll's sums are dropped, until the level's first picture shows. the level runs for up to 0.3 s before that.
+	// game thread only.
 	class LoadMoves {
 	public:
 		void map_loaded( ) noexcept {
@@ -169,10 +170,13 @@ namespace p2sr {
 			m_started = true;
 		}
 
-		// asked once at each poll: its sums are dropped.
-		bool drops_poll( ) noexcept {
-			const bool first = std::exchange( m_started, false );
-			return first || m_loads;
+		// asked once at each poll: its sums are dropped. shown: a picture has shown since the start. the sums of the poll
+		// that finds one are from before it.
+		bool drops_poll( bool shown ) noexcept {
+			const bool drops = m_loads || m_started;
+			m_started        = m_started && !shown;
+
+			return drops;
 		}
 
 	private:
@@ -247,9 +251,8 @@ namespace p2sr {
 			drop_moves( );
 		}
 
-		void level_started( ) noexcept {
-			m_load_moves.level_started( );
-		}
+		// render counts the pictures, up to the level's first.
+		void level_started( const RenderHook& render ) noexcept;
 
 		// reads( ) when the last map loaded.
 		std::uint64_t map_read( ) const noexcept {
@@ -294,8 +297,10 @@ namespace p2sr {
 		RawMouseLatch      m_latch;
 		CountDivider       m_divider;
 		LoadMoves          m_load_moves;
-		bool               m_wanted{ };   // the row is on
-		bool               m_running{ };  // the thread holds the mouse
+		const RenderHook*  m_render{ };          // null before the first level
+		std::uint32_t      m_start_pictures{ };  // its pictures( ) as the level started
+		bool               m_wanted{ };          // the row is on
+		bool               m_running{ };         // the thread holds the mouse
 		bool               m_start_failed{ };
 
 		// where the client's two dropped reads return to (Windows).

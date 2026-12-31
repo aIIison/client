@@ -183,23 +183,24 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// what the hand did in a load is dropped at every poll up to the first one after the level's start, and nothing
-		// after that. an instant restart has a start only.
+		// what the hand did in a load is dropped at every poll up to the one that finds the level's first picture, and
+		// nothing after that. an instant restart has a start only.
 		bool test_load_moves( ) {
 			LoadMoves moves;
-			if( moves.drops_poll( ) )
+			if( moves.drops_poll( false ) || moves.drops_poll( true ) )
 				return false;
 
+			// pictures of the loading screen don't end it.
 			moves.map_loaded( );
-			if( !moves.drops_poll( ) || !moves.drops_poll( ) )
+			if( !moves.drops_poll( false ) || !moves.drops_poll( true ) )
 				return false;
 
 			moves.level_started( );
-			if( !moves.drops_poll( ) || moves.drops_poll( ) )
+			if( !moves.drops_poll( false ) || !moves.drops_poll( true ) || moves.drops_poll( true ) )
 				return false;
 
 			moves.level_started( );
-			return moves.drops_poll( ) && !moves.drops_poll( );
+			return moves.drops_poll( true ) && !moves.drops_poll( false );
 		}
 
 		// the counts x, y come out of the divider as want_x, want_y.

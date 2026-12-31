@@ -6,6 +6,7 @@
 #include "game_modules.h"
 #include "interface_factory.h"
 #include "launcher/sdl_manager.h"
+#include "render_hook.h"
 #include "vstdlib/cvar.h"
 
 #include <cstddef>
@@ -107,6 +108,7 @@ namespace p2sr {
 		m_raw_input      = nullptr;
 		m_taken_return   = nullptr;
 		m_cleared_return = nullptr;
+		m_render         = nullptr;
 
 		if( m_instance != this )
 			return;
@@ -163,16 +165,24 @@ namespace p2sr {
 			m_launcher->m_nMouseX = m_launcher->m_nMouseY = 0;
 	}
 
+	void RawMouse::level_started( const RenderHook& render ) noexcept {
+		m_render         = &render;
+		m_start_pictures = render.pictures( );
+		m_load_moves.level_started( );
+	}
+
 	void RawMouse::PollInputState( sdk::IInputSystem* input ) {
 		m_PollInputState.original( input );
 
-		if( !m_instance )
+		RawMouse* const mouse = m_instance;
+		if( !mouse )
 			return;
 
-		m_instance->after_poll( );
+		mouse->after_poll( );
 
-		if( m_instance->m_load_moves.drops_poll( ) )
-			m_instance->drop_moves( );
+		const bool shown = mouse->m_render && mouse->m_render->shown_since( mouse->m_start_pictures );
+		if( mouse->m_load_moves.drops_poll( shown ) )
+			mouse->drop_moves( );
 	}
 
 	void RawMouse::after_poll( ) {

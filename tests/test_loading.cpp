@@ -321,6 +321,17 @@ namespace p2sr::tests {
 
 		int g_settled{ };
 
+		// the pictures the game has shown.
+		std::uint32_t g_pictures{ };
+
+		std::uint32_t count_pictures( void* ) {
+			return g_pictures;
+		}
+
+		bool shown_since( void*, std::uint32_t before ) {
+			return g_pictures != before;
+		}
+
 		void count_settled( void* ) {
 			++g_settled;
 		}
@@ -350,7 +361,7 @@ namespace p2sr::tests {
 			// this load stays open while it is loading.
 			state.m_loading = true;
 
-			for( std::uint32_t frame = 0; frame <= loading::LoadingScreen::settle_frames; ++frame )
+			for( std::uint32_t frame = 0; frame < 40; ++frame )
 				events.dispatch( frame_event_t{ 20 + frame, 0.016f, &state } );
 
 			const bool stays = screen.showing( ) && events.listener_count( event_t::frame ) == 1;
@@ -376,17 +387,21 @@ namespace p2sr::tests {
 			const bool closing = !screen.showing( ) && screen.covering( ) &&
 			                     !ui.showing( loading::LoadingScreen::screen_id ) && closed == 1;
 
-			// it covers a few more frames, until the UI has applied the close,
-			// and listens until the bar has glided to 100 as it fades.
-			for( std::uint32_t frame = 0; frame < loading::LoadingScreen::settle_frames; ++frame )
-				events.dispatch( frame_event_t{ 10 + frame, 0.016f, &state } );
+			// it covers however many frames run until a picture shows, in which the UI applies the close.
+			for( std::uint32_t frame = 0; frame < 40; ++frame )
+				events.dispatch( frame_event_t{ 10 + frame, 0.001f, &state } );
+
+			const bool covers = screen.covering( );
+			++g_pictures;
+
+			// then it listens until the bar has glided to 100 as it fades.
 
 			for( std::uint32_t frame = 0; frame < 40 && events.listener_count( event_t::frame ) != 0; ++frame ) {
 				std::this_thread::sleep_for( std::chrono::milliseconds( 20 ) );
 				events.dispatch( frame_event_t{ 50 + frame, 0.02f, &state } );
 			}
 
-			const bool done = !screen.covering( ) && screen.progress_bar( ).full( ) && g_settled == 1 &&
+			const bool done = covers && !screen.covering( ) && screen.progress_bar( ).full( ) && g_settled == 1 &&
 			                  events.listener_count( event_t::frame ) == 0 &&
 			                  events.listener_count( event_t::level_start ) == 0;
 
@@ -404,6 +419,9 @@ namespace p2sr::tests {
 			loading::LoadingScreen            screen;
 			loading::LoadingScreen::sources_t sources{ &ui, &events, &count_close, &closed, &count_present,
 			                                           &run_time, &count_settled, nullptr };
+			sources.m_pictures    = &count_pictures;
+			sources.m_shown_since = &shown_since;
+
 			g_presents = 0;
 			g_settled  = 0;
 
