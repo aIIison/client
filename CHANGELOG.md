@@ -12,6 +12,9 @@ it after the install steps, and a tag without a section fails the release.
 since 0.1.0-beta.19.
 
 **New**
+- **The client can submit your runs to the boards**, with their demos: single player challenge mode, when a run beats your
+  time there. Link your account and turn on *Submit runs to the boards* in *Settings > Demos & boards*. Set it up in the
+  checklist before? Then it's on as soon as your account is linked.
 - **Practise the full co-op run from any chamber.** With *Challenge mode* off, the Practice screen's recorded partner plays
   that route with you, on to the end of the course.
 - In practice, *Select chamber* opens the Practice screen in single player and without a recorded partner too.
@@ -35,8 +38,7 @@ since 0.1.0-beta.19.
 - **The menus' backgrounds are sharp and have new colours.** The chambers' pictures have the new colours too.
 - The *Full game* screen's background changes by itself and fits the category. The *Moving background* setting is gone.
 - A workshop map with a large picture has a sharp background. One with only a small picture has a soft one.
-- **Linked your boards account before? Link it again.** It takes a key from board.portal2.sr now, and the client still
-  doesn't submit runs.
+- **Linked your boards account before? Link it again.** It takes a key from board.portal2.sr now.
 - The message after an instant save says how long it took.
 - Linux: the first instant save takes a third of the time.
 

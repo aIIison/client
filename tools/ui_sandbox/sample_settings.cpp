@@ -401,7 +401,7 @@ namespace p2sr::sandbox {
 
 		const char* locked_reason( void*, const char* setting ) {
 			if( std::strcmp( setting, board_submit::submit_setting ) == 0 )
-				return board_submit::approval_note;
+				return "Link your account first";
 
 			return !sample_challenge_mode && std::strcmp( setting, recorded_partner::row_setting ) == 0
 			           ? recorded_partner::needs_challenge_mode

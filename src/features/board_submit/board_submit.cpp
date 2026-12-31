@@ -72,7 +72,7 @@ namespace p2sr::board_submit {
 		if( !add_settings( *sources.m_config ) )
 			return false;
 
-		// nothing goes anywhere before the boards approve the client, except in a test with its fake board.
+		// nothing goes anywhere without the boards' approval, except in a test with its fake board.
 		m_open = submitting_approved || !m_test_url.empty( );
 
 		// the first frame asks for the files: only then is the game's folder known.
@@ -136,9 +136,6 @@ namespace p2sr::board_submit {
 		if( std::string_view{ setting } != submit_setting )
 			return nullptr;
 
-		if( !m_open )
-			return approval_note;
-
 		// without an account it can only be switched off.
 		return m_row.m_state == link_state_t::linked || enabled( ) ? nullptr : "Link your account first";
 	}
@@ -155,9 +152,6 @@ namespace p2sr::board_submit {
 		// a run it doesn't take leaves nothing on the panel.
 		m_finish_id        = 0;
 		m_finish_line[ 0 ] = '\0';
-
-		if( !m_open )
-			return approval_note;
 
 		// a key the boards didn't answer about is asked about again, for the next run.
 		if( enabled( ) && m_row.m_state == link_state_t::unreached )

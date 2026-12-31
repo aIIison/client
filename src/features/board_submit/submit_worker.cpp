@@ -97,7 +97,7 @@ namespace p2sr::board_submit {
 		return false;
 	}
 
-	// the only way out of the queue: nothing leaves it before the boards approve the client. under m_mutex.
+	// the only way out of the queue: nothing leaves it without the boards' approval. under m_mutex.
 	const queued_run_t* BoardSubmit::due_run( ) const {
 		if( !m_open || !m_sends || m_account.m_host != host_of( m_place.m_base ) )
 			return nullptr;
@@ -117,7 +117,7 @@ namespace p2sr::board_submit {
 		const std::string host = host_of( job.m_place.m_base );
 		std::string       text;
 
-		// the queue first, so its runs are known once the account is. until the boards approve the client, no run waits.
+		// the queue first, so its runs are known once the account is. without the boards' approval no run waits.
 		const std::string queue_path = user_file( queue_file );
 		if( m_open && read_file( queue_path, text ) ) {
 			std::vector< queued_run_t > runs;
@@ -320,7 +320,7 @@ namespace p2sr::board_submit {
 		if( job.m_account.m_key.empty( ) || job.m_account.m_host != host_of( job.m_place.m_base ) )
 			return { outcome_t::unreached, 0, {} };
 
-		// the last door, whoever asks: before the boards approve the client, they are only ever asked whose key it is.
+		// the last door, whoever asks: without the boards' approval they are only ever asked whose key it is.
 		const bool about_a_run = std::strcmp( endpoint, "validate-user" ) != 0;
 		if( about_a_run && !runs_may_go_to( job.m_place.m_base ) )
 			return { outcome_t::unreached, 0, {} };

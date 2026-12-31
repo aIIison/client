@@ -142,8 +142,7 @@ namespace p2sr::menu {
 		board_submit::BoardSubmit& submit  = get< board_submit::BoardSubmit >( );
 		const link_state_t         account = submit.state( );
 		const bool                 wanted  = config( ).toggle( config( ).find( board_submit::submit_setting ) );
-		const std::string          when    = submit.open( ) ? "Your runs go there by themselves."
-		                                                    : "Runs go there from a later version on.";
+		const std::string          when    = "Your runs go there by themselves.";
 
 		checklist_state_t state{ submit.installed( ) };
 
@@ -226,7 +225,7 @@ namespace p2sr::menu {
 			ui( ).toast( "The SAR setup import can't open right now. Settings > Import has it too.", toast_t::warning );
 	}
 
-	// links the account, and turns submitting on for when it may start: BoardSubmit::open holds every run back until then.
+	// links the account, and turns submitting on.
 	void RunnerChecklist::set_up_auto_submit( ) {
 		config( ).set_toggle( config( ).find( board_submit::submit_setting ), true );
 

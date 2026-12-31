@@ -7,15 +7,13 @@
 
 // which runs the client submits to the boards, and what the boards' answers mean.
 namespace p2sr::board_submit {
-	// the boards' verifiers have approved the client for submitting runs. until then nothing is sent and no run is kept
+	// the boards' verifiers have approved the client for submitting runs. with false nothing is sent and no run is kept
 	// for later, whatever a settings file says; only a scripted test with its fake board on this computer gets past it.
-	inline constexpr bool submitting_approved{ false };
+	inline constexpr bool submitting_approved{ true };
 
-	// whether anything about a run may be sent to the board at this address: until then only to a test's fake one.
+	// whether anything about a run may be sent to the board at this address: without the approval only to a test's fake
+	// one.
 	bool runs_may_go_to( const std::string& base ) noexcept;
-
-	// what the row in Settings says until then.
-	inline constexpr const char* approval_note{ "This version of the client doesn't submit runs yet" };
 
 	// what decides whether a finished attempt goes to the boards.
 	struct run_check_t {

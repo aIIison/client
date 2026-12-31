@@ -205,8 +205,8 @@ namespace p2sr::sandbox {
 			         "Import…" };
 		case menu::checklist_step_t::auto_submit:
 			return { true, done, false,
-			         done ? "Linked as RunnerName. Runs go there from a later version on."
-			              : "Uses SAR's key. Runs go there from a later version on.",
+			         done ? "Linked as RunnerName. Your runs go there by themselves."
+			              : "Uses SAR's key. Your runs go there by themselves.",
 			         done ? "" : "Use SAR's key" };
 		case menu::checklist_step_t::speedrun_name:
 			return { true, done, false,

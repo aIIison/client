@@ -714,61 +714,6 @@ namespace p2sr::tests {
 
 		// -- submitting --
 
-		// a player's client while the boards haven't approved it: whatever the files say, no run goes and none waits.
-		bool test_hold( ) {
-			// once they have, there is nothing to hold back.
-			if constexpr( submitting_approved )
-				return true;
-
-			// no run is sent to the real boards, whatever else goes wrong.
-			for( const char* boards : { "https://preview.portal2.sr", "https://board.portal2.sr", "https://portal2.sr", "" } ) {
-				if( runs_may_go_to( boards ) )
-					return false;
-			}
-
-			rig_t rig{ "board_submit_hold" };
-
-			// files edited by hand: submitting on, a fake board, an account, and a run that is due.
-			queued_run_t due{ };
-			due.m_id      = 1;
-			due.m_map     = map;
-			due.m_map_id  = "47458";
-			due.m_ticks   = 565;
-			due.m_score   = 941;
-			due.m_demo    = rig.demo( );
-			due.m_profile = rig.m_board.m_profile;
-
-			const std::string queue = write_queue( { due } );
-			put_file( rig.m_folder.file( BoardSubmit::queue_file ), queue );
-			put_file( rig.m_folder.file( BoardSubmit::account_file ),
-			          write_account( { "board.portal2.sr", fake_key, rig.m_board.m_profile } ) );
-			put_file( rig.m_folder.file( "settings.ini" ),
-			          std::string{ "version = 3\n\n[general]\nboard_submit = on\n\n[other]\nboard_submit.test_url = \"" } +
-			              fake_url + "\"\n" );
-
-			// the file really says it is on, and the account is linked.
-			rig.m_config.load( rig.m_folder.path( ) );
-			const bool ready = rig.start( false ) && rig.m_submit.state( ) == link_state_t::linked &&
-			                   rig.m_config.toggle( rig.m_config.find( submit_setting ) );
-			if( !ready || rig.m_submit.open( ) || rig.m_submit.enabled( ) )
-				return false;
-
-			// the row is locked and says why, and its switch does nothing.
-			rig.m_submit.toggle( );
-			if( !same( rig.m_submit.row_lock( submit_setting ), approval_note ) || rig.m_submit.enabled( ) )
-				return false;
-
-			// a finished run goes nowhere and leaves no trace.
-			rig.switch_on( );
-			const char* why = rig.finish( 500 );
-			rig.pass( 60 * 60 );
-
-			const bool silent = same( why, approval_note ) && rig.m_submit.finish_line( )[ 0 ] == '\0' &&
-			                    rig.m_submit.waiting_runs( ) == 0 && !rig.m_submit.history_label( map, 500 );
-
-			return silent && rig.requests( ) == 0 && rig.file( BoardSubmit::queue_file ) == queue;
-		}
-
 		// only a scripted test has a fake board, and only on this computer.
 		bool test_addresses_used( ) {
 			rig_t rig{ "board_submit_addresses" };
@@ -930,7 +875,6 @@ namespace p2sr::tests {
 		    { "board_submit_link_gives_up", test_link_gives_up },
 		    { "board_submit_link_sar", test_link_sar },
 		    { "board_submit_link_paste", test_link_paste },
-		    { "board_submit_hold", test_hold },
 		    { "board_submit_addresses_used", test_addresses_used },
 		    { "board_submit_send", test_submit },
 		    { "board_submit_retry_and_restart", test_retry_and_restart },

@@ -51,7 +51,7 @@ src/
     challenge_mode/    the chamber browser, the chamber panel and the run-finished panel
     workshop/          workshop maps: what ends one, an attempt's time and PB, the panel at its end, the maps on this PC,
                        their download, and the Workshop page with its pictures and its questions to Steam
-    board_submit/      linking the player's account on the boards, and submitting runs, which is held back
+    board_submit/      linking the player's account on the boards, and submitting runs
     boards/            leaderboard data, watching a run from the boards, the playback controls
     triggers/          split triggers: files, matching, editor, page and the sets we ship
     viewsnaps/         viewsnap routes: files, editor, page and the routes we ship
