@@ -1,6 +1,7 @@
 #include "ui_backend.h"
 
 #include "elements/commit_field.h"
+#include "elements/number_slider.h"
 #include "ui_backend_documents.h"
 
 #include <RmlUi/Core.h>
@@ -40,6 +41,7 @@ namespace p2sr {
 		screen.m_style = adopt( screen.m_document );
 		watch_commit_fields( screen.m_document );
 		watch_field_keys( screen.m_document );
+		watch_slider_wheel( screen.m_document );
 	}
 
 	void UiBackend::open_screen( const std::string& id ) {

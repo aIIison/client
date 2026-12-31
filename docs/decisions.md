@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · A clicked row takes the wheel and the arrow keys
+**Decision:** a slider steps with the mouse wheel and the arrow keys, in the same steps as the number rows, finer where the
+value is small. Both only work on a row that was clicked, so scrolling through a page changes no setting by accident.
+**Means:** a click takes the row, and its slider turns blue. Then the wheel (slider rows) and Left and Right (slider and − + rows)
+step it. The mouse on another row lets go of it. A row the mouse is only on does nothing: the wheel scrolls the page. Without a
+mouse nothing changes: Up and Down pick a row, Left and Right step it. After such a click Left and Right step the number until
+something is typed into it; then they move the text cursor. The volumes step in 1% up to 10% and in 5% above.
+[#2382](https://github.com/aIIison/client/issues/2382).
+
 ### 2026-12-31 · maintainer · HUD numbers tween their room at once, and a long name keeps its place
 **Decision:** when a HUD number gets shorter or longer, everything around it moves in the same moment, tweened. A long name the
 timer compares against is cut before the place after it: "MilkyFrenchT… (WR)".

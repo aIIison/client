@@ -4,6 +4,7 @@
 #include "elements/number_steps.h"
 #include "keyboard_layout_sdl.h"
 #include "screen_input.h"
+#include "settings/row_steps.h"
 
 #include "test_support.h"
 #include "tests.h"
@@ -210,13 +211,18 @@ namespace p2sr::tests {
 			                  close_to( stepped( 3.0, 0.1, 0.0, 1.0, 1.0 ), 4.0 );
 
 			// in the field: what it keeps, what the screen gets too.
-			const field_action_t up = field_key( ui_key::up, true ), page = field_key( ui_key::page_down, true );
+			const field_action_t up   = field_key( ui_key::up, true, false );
+			const field_action_t page = field_key( ui_key::page_down, true, false );
+			const field_action_t left = field_key( ui_key::left, true, true );
 			const bool           keys = up.m_key == field_key_t::stepped && up.m_direction == 1 && !up.m_large &&
 			                  page.m_direction == -1 && page.m_large &&
-			                  field_key( ui_key::up, false ).m_key == field_key_t::typing &&
-			                  field_key( ui_key::escape, true ).m_key == field_key_t::cancel &&
-			                  field_key( ui_key::del, true ).m_key == field_key_t::typing &&
-			                  field_key( ui_key::f1, true ).m_key == field_key_t::passed;
+			                  field_key( ui_key::up, false, true ).m_key == field_key_t::typing &&
+			                  field_key( ui_key::escape, true, false ).m_key == field_key_t::cancel &&
+			                  field_key( ui_key::del, true, true ).m_key == field_key_t::typing &&
+			                  left.m_key == field_key_t::stepped && left.m_direction == -1 && !left.m_large &&
+			                  field_key( ui_key::right, true, false ).m_key == field_key_t::typing &&
+			                  field_key( ui_key::right, false, true ).m_key == field_key_t::typing &&
+			                  field_key( ui_key::f1, true, false ).m_key == field_key_t::passed;
 
 			return asked && plainly && large && fine && keys;
 		}
@@ -235,6 +241,7 @@ namespace p2sr::tests {
 
 			const step_policy_t scaled = scaled_steps( 0.01 );
 			const step_policy_t fine   = scaled_steps( 0.01, 0.1 );
+			const step_policy_t volume = settings::row_steps( "volume" );
 			const case_t        cases[]{
                 // the decade edges, both ways.
                 { 1.0, -1.0, 0.9, scaled, 0.0, 1000.0, 0.01 },
@@ -272,6 +279,11 @@ namespace p2sr::tests {
                 { 0.5, 1.0, 0.51, fine, 0.01, 20.0, 0.01 },
                 { 1.0, -1.0, 0.99, fine, 0.01, 20.0, 0.01 },
                 { 2.5, 1.0, 2.6, fine, 0.01, 20.0, 0.01 },
+                // a volume: 1s up to 10, 5s above.
+                { 0.0, 1.0, 1.0, volume, 0.0, 100.0, 1.0 },
+                { 10.0, -1.0, 9.0, volume, 0.0, 100.0, 1.0 },
+                { 10.0, 1.0, 15.0, volume, 0.0, 100.0, 1.0 },
+                { 100.0, -1.0, 95.0, volume, 0.0, 100.0, 1.0 },
                 // automatic: scaled, never more than crosses the range in 30
                 { 4.0, 1.0, 5.0, step_policy_t{ }, 0.0, 1000.0, 1.0 },
                 { 100.0, 1.0, 150.0, step_policy_t{ }, 0.0, 1000.0, 1.0 },
