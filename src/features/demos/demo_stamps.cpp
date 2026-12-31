@@ -215,8 +215,11 @@ namespace p2sr::demos {
 	}
 
 	bool DemoStamps::put( const stamp::MessageWriter& message, stream_t stream ) {
-		// without a recording only a run's own messages wait for one.
-		if( !m_recording && stream != stream_t::run && stream != stream_t::timer )
+		// without a recording only a run's own messages wait for one, and once its file is open, the level's.
+		const bool of_run   = stream == stream_t::run || stream == stream_t::timer;
+		const bool of_level = stream == stream_t::entity_inputs || stream == stream_t::gameplay;
+
+		if( !m_recording && !of_run && !( of_level && m_file_waits ) )
 			return false;
 
 		if( !message.ok( ) ) {
@@ -269,11 +272,12 @@ namespace p2sr::demos {
 		if( !m_file_waits || !m_sources.m_sink->ready( ) )
 			return;
 
+		// what came before the first tick waits with the rest.
+		write_inputs( );
 		m_file_waits = false;
 
 		// a recording that goes through a level change has a file per level.
 		const bool continued = m_recording;
-		write_inputs( );
 
 		if( !continued )
 			m_told_incomplete = false;
@@ -426,7 +430,7 @@ namespace p2sr::demos {
 		m_sources.m_sink->set_variable_listener( nullptr, nullptr );
 
 		// what waited for its next file, or for this one's first tick, is stale. what waits for a first one stays.
-		if( m_recording || m_file_waits )
+		if( watching( ) )
 			m_held = { };
 
 		m_inputs.clear( );
@@ -713,8 +717,10 @@ namespace p2sr::demos {
 		attempt_left( );
 
 		// a run's messages between two files wait for the next one.
-		if( !m_recording )
+		if( !m_recording ) {
 			m_held = { };
+			m_inputs.clear( );
+		}
 
 		restart_history( "the level before it ended" );
 	}

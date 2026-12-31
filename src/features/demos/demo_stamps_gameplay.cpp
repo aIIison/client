@@ -41,7 +41,7 @@ namespace p2sr::demos {
 	// -- entity inputs --
 
 	void DemoStamps::entity_input( const seen_input_t& input ) {
-		if( !m_recording || m_inputs.add( input ) )
+		if( !watching( ) || m_inputs.add( input ) )
 			return;
 
 		write_inputs( );

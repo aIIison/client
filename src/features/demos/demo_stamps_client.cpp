@@ -267,7 +267,7 @@ namespace p2sr::demos {
 	// what happens in the level.
 	void DemoStamps::listen_to_gameplay( ) {
 		GameplayWatch::listener_t listener{ };
-		listener.m_listens    = member_callback< &DemoStamps::recording >;
+		listener.m_listens    = member_callback< &DemoStamps::watching >;
 		listener.m_input      = member_callback< &DemoStamps::entity_input >;
 		listener.m_portal     = member_callback< &DemoStamps::portal_seen >;
 		listener.m_crouch_fly = member_callback< &DemoStamps::crouch_fly_seen >;
