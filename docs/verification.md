@@ -1084,7 +1084,7 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F124 | `hud_jump_stats` | `0x37 hud_jump_stats` | `hidden` |
 | F125 | `hud_strafe_sync` | `0x37 hud_strafe_sync` | `hidden` |
 | F126 | `hud_coop_connection` | `0x37 hud_coop_connection` | `hidden` |
-| F127 | `instant_savestate_support` | `0x37 instant_savestate_support` | `installed threads_off=off mat_queue_mode=2 host_thread_mode=0 snd_mix_async=1 net_queued_packet_thread=1`: whether a savestate that waits asks for the game's threads to be off, then what the engine reads; `missing` for a variable that the client didn't find |
+| F127 | `instant_savestate_support` | `0x37 instant_savestate_support` | `installed threads_off=off mat_queue_mode=2 host_thread_mode=0 snd_mix_async=0 net_queued_packet_thread=1`: whether a savestate that waits asks for the game's threads to be off, then what the engine reads; `missing` for a variable that the client didn't find |
 | F130 | `recorded_partner_timing` | `0x37 recorded_partner_timing` | `on blue=off orange=adaptive` |
 | F132 | `server_plugin_block` | `0x37 server_plugin_block`, `0x00` | `installed blocked=1`: no plugin loads from here on, and how many tried. `unavailable`: they load as in the stock game. `unknown`: the engine wasn't seen; every server plugin that is loaded |
 | F134 | `cvar_access_overrides` | `0x37 cvar_access_overrides`, `0x37 cvar_access_fixes` (loading), `0x37 cvar_access_display` | `changed cl_forwardspeed=16384 …`: the engine flags that the client took off, by who did; also when what they were for couldn't start. `none`: nothing is off. `restored`: all are back. `unavailable`: it never reached the console |
