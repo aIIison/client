@@ -20,7 +20,7 @@ namespace p2sr::sandbox {
 		    "  --timeline FILE             script for --record\n"
 		    "  --jumps                     press every switch of the screen, print what moves or appears in one frame\n"
 		    "  --wait S, --width W, --height H   capture delay and window size\n"
-		    "  --game DIR                  Portal 2 folder: the pictures behind the menu (Linux: also P2SR_GAME)\n"
+		    "  --game DIR                  Linux: the Portal 2 folder, whose DXVK-native and SDL2 it uses (also P2SR_GAME)\n"
 		    "  --mid WHAT                  change just before the capture: dropdown|toast|hover X Y|close|section "
 		    "NAME|keys LIST|menu NAME [X]|row NAME\n"
 		    "  --hud [layout|coop|long]    the HUD; --hud-editor [state]; --hud-option A B C; --hud-element DOC\n"

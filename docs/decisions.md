@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-31 · maintainer · Menu pictures are upscaled, and nothing is overbrightened
+**Decision:** the game's own pictures behind the menus are upscaled with AI, as they looked bad on a large screen, and ship
+as files instead of being read from the game. They aren't in the repository but beside the startup film. The adjustment of
+brightness and colour, which made some pictures too bright, is redone the way colour grading is done, for these and for the
+challenge mode chambers.
+**Means:** [#2349](https://github.com/aIIison/client/issues/2349). `scripts/menu_pictures.py` makes the 11 pictures and
+`scripts/lib/menu_pictures.ps1` adds them to packages and installs. Both sets share one grade (`scripts/lib/picture_grade.py`): a
+dark picture stays dark, highlights keep their detail, and only muted colours get richer. The client no longer changes a
+picture while it runs. This replaces how the entries of 2026-12-27 and 2026-12-28 got theirs. Back in the main menu, the
+next picture fades in as soon as it is read.
+
 ### 2026-12-31 · maintainer · The startup film is sharp on every screen
 **Decision:** the startup film doesn't look blurry on a screen larger than its own 1920 x 1080.
 **Means:** the player draws it at its window's real size with a sharp filter (`sharp_luma` in `src/splash/splash.hlsl`, and

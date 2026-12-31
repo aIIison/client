@@ -27,6 +27,7 @@ in the files named in each section.
 | srconfigs viewsnap routes (data) | commit `e27e63b` | `src/features/viewsnaps/base/` | Unlicense (public domain) |
 | Chamber pictures (images) | P2SR wiki, 2026-12-28 | `src/ui/theme/chambers/` | Portal 2 screenshots: content by Valve, not under the GPL |
 | Run saves (data) | Vault Save (Mlugg), Container Ride Save (Canteven) | fetched by `scripts/lib/run_saves.ps1`, never committed; ships as `saves/` | save files from speedrun.com's Portal 2 resources, approved for runs |
+| Menu pictures (images) | Portal 2's own, made larger 2026-12-31 | fetched by `scripts/lib/menu_pictures.ps1`, never committed; ships as `ui/theme/game/` | content by Valve, not under the GPL |
 | Startup film (video, sound) | made for the client, 2026-12 | fetched by `scripts/lib/startup_film.ps1`, never committed; ships as `splash/` | shows models and plays sounds of Portal 2: content by Valve, not under the GPL |
 
 To update a library, download the new official archive, verify it the same way, replace the
@@ -301,8 +302,21 @@ GPL-3.0 license.
   (https://wiki.portal2.sr, `File:Map_<map>.jpg`), used with its operators' permission as the maintainer
   states. The originals are not in the repository.
 - **Content:** Portal 2 and everything shown in it are by Valve Corporation.
-- **Bundled:** `src/ui/theme/chambers/<board id>.jpg`, each at 1920x1080 with more
-  contrast and colour and a lens's blur, by `scripts/chamber_images.py`; the script is the only way they are made.
+- **Bundled:** `src/ui/theme/chambers/<board id>.jpg`, each at 1920x1080, colour graded and with a lens's
+  blur, by `scripts/chamber_images.py`; the script is the only way they are made.
+
+## Menu pictures (images)
+
+The pictures behind the menus (#2349). These aren't code and aren't covered by the client's GPL-3.0 license.
+
+- **Source:** 11 stills Portal 2 shows in its menu and while it loads, from the game's `pak01`. They and everything
+  shown in them are by Valve Corporation.
+- **Changed:** `scripts/menu_pictures.py` makes them larger with Real-ESRGAN (v0.2.5.0, BSD-3-Clause, a tool that isn't
+  part of the client) and grades their colours.
+- **Fetched from:** this repository's prerelease `startup-film`, `menu_pictures.zip`; `scripts/lib/menu_pictures.ps1` pins its
+  SHA-256 and refuses another file.
+- **Bundled:** never committed; `scripts/package.ps1` and `scripts/install.ps1` put them into the client folder's
+  `ui/theme/game/`.
 
 ## ChocolateLoading (adapted code)
 

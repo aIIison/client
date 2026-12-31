@@ -6,6 +6,8 @@
 # . (Join-Path $PSScriptRoot 'lib/startup_film.ps1')
 # Works in Windows PowerShell 5.1 and PowerShell 7.
 
+. (Join-Path $PSScriptRoot 'pinned_file.ps1')
+
 $startupFilmUri = 'https://github.com/aIIison/client/releases/download/startup-film'
 
 # a changed file is refused: src/splash/film.h has to fit the film, so both change together.
@@ -22,23 +24,13 @@ function Copy-BundledStartupFilm {
         [Parameter(Mandatory)][string]$Repository,
         [Parameter(Mandatory)][string]$ClientFolder
     )
-    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $ProgressPreference = 'SilentlyContinue'
     $cache = Join-Path $Repository '.tools/startup_film'
     $target = Join-Path $ClientFolder 'splash'
-    New-Item -ItemType Directory -Force $cache, $target | Out-Null
+    New-Item -ItemType Directory -Force $target | Out-Null
 
     foreach ($file in $startupFilmFiles) {
         $download = Join-Path $cache $file.Name
-        if (-not (Test-Path -LiteralPath $download) -or (Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash -ne $file.Hash) {
-            Write-Host "Downloading the startup film's $($file.Name)..."
-            Invoke-WebRequest -Uri "$startupFilmUri/$($file.Name)" -OutFile $download -UseBasicParsing
-        }
-        $actual = (Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash
-        if ($actual -ne $file.Hash) {
-            Remove-Item -LiteralPath $download -Force
-            throw "the startup film's $($file.Name) has the SHA-256 $actual, not the pinned $($file.Hash)"
-        }
+        Get-PinnedFile -Uri "$startupFilmUri/$($file.Name)" -Path $download -Hash $file.Hash
         Copy-Item -LiteralPath $download -Destination (Join-Path $target $file.Name) -Force
     }
     Write-Host 'Added the startup film as splash/'

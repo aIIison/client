@@ -65,9 +65,8 @@ namespace p2sr::menu {
 			fail( "the UI refused its document or data" );
 	}
 
-	// the client starts before the engine, whose place tells where the game's pictures are.
 	void MenuScreen::first_frame( ) {
-		m_pictures.start( Client::game_root( ) + "/portal2", static_cast< std::uint32_t >( unix_time( ) ) );
+		m_pictures.start( static_cast< std::uint32_t >( unix_time( ) ) );
 
 		game( ).add_command( "p2sr_menu", "Print the main menu's Continue card and recent PBs.", &menu_command );
 	}

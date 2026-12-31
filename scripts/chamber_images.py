@@ -5,8 +5,8 @@
 
 The sources are the P2SR wiki's screenshots of the maps (https://wiki.portal2.sr, File:Map_<map>.jpg),
 1280x720 for single player and 1920x1080 for coop, saved under each chamber's board (Steam map) id.
-Each gets one size, more contrast and colour and the soft look of a photo out of focus, as they are too
-small for a large screen. They are saved as baseline JPEG, the quickest to read. The originals are never committed; only the output and this script are.
+Each gets one size, the colour grade of the menu pictures (lib/picture_grade.py) and the soft look of a photo out of
+focus, as they are too small for a large screen. They are saved as baseline JPEG, the quickest to read. The originals are never committed; only the output and this script are.
 
 Needs Python 3 and Pillow 10.3 or newer. The output is the same for the same sources, so re-running it only
 changes files whose source changed.
@@ -16,19 +16,15 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageEnhance, ImageFilter, ImageMath
+from PIL import Image, ImageChops, ImageMath
+
+from lib.picture_grade import graded
 
 ROOT = Path(__file__).resolve().parent.parent
 
 WIDTH = 1920
 HEIGHT = 1080
 
-LOCAL_CONTRAST = 0.35    # how much further each part stands out from what is around it
-SATURATION = 1.35
-LIFT = 0.72              # below 1 brings up what is dark, before the smoothstep curve
-HIGHLIGHTS = 0.001       # the share of a picture that may reach WHITE
-DIMMEST = 0.65           # one darker than this isn't brightened further, so night stays night
-WHITE = 235              # the brightest a picture gets, below the white of the text over it
 QUALITY = 90
 
 BOKEH_RADIUS = 6         # pixels: a point of light becomes a disc of this radius
@@ -40,42 +36,7 @@ def make_background(source: Path) -> Image.Image:
     with Image.open(source) as opened:
         picture = opened.convert("RGB")
 
-    return lens_blur(boost(picture.resize((WIDTH, HEIGHT), Image.LANCZOS)))
-
-
-def boost(picture: Image.Image) -> Image.Image:
-    surroundings = picture.filter(ImageFilter.GaussianBlur(HEIGHT / 12))
-    picture = Image.blend(surroundings, picture, 1 + LOCAL_CONTRAST)
-
-    # each picture uses the whole range.
-    white = brightest(picture)
-    picture = picture.point([tone(min(value / 255 / white, 1)) for value in range(256)] * 3)
-
-    return ImageEnhance.Color(picture).enhance(SATURATION)
-
-
-def brightest(picture: Image.Image) -> float:
-    """What all but the picture's highlights stay below, 0 to 1."""
-    counts = picture.convert("L").histogram()
-    left = sum(counts) * HIGHLIGHTS
-
-    for value in range(255, -1, -1):
-        left -= counts[value]
-        if left < 0:
-            return max(value / 255, DIMMEST)
-
-    return 1.0
-
-
-def tone(value: float) -> int:
-    value = value ** LIFT
-    smooth = value * value * (3 - 2 * value)
-
-    # the dark half gets the whole curve, the bright one a third of it: a white wall keeps its lines.
-    if value > 0.5:
-        smooth = value + (smooth - value) / 3
-
-    return round(smooth * WHITE)
+    return lens_blur(graded(picture.resize((WIDTH, HEIGHT), Image.LANCZOS)))
 
 
 def lens_blur(picture: Image.Image) -> Image.Image:

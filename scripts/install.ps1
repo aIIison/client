@@ -237,6 +237,16 @@ if ($source -ne $target) {
             Write-Warning "The run saves weren't added: $_"
         }
     }
+    # nor the pictures behind the menus, which stay dark without them.
+    $picturesScript = Join-Path $PSScriptRoot 'lib/menu_pictures.ps1'
+    if (-not (Test-Path -LiteralPath (Join-Path $source 'ui/theme/game')) -and (Test-Path -LiteralPath $picturesScript)) {
+        . $picturesScript
+        try {
+            Copy-BundledMenuPictures -Repository $repo -ClientFolder $target
+        } catch {
+            Write-Warning "The pictures behind the menus weren't added: $_"
+        }
+    }
     # nor the startup film. without it the build still installs, and the boot screen shows.
     $filmScript = Join-Path $PSScriptRoot 'lib/startup_film.ps1'
     $filmMissing = (Test-Path -LiteralPath (Join-Path $source $splash)) -and -not (Test-Path -LiteralPath (Join-Path $source 'splash'))

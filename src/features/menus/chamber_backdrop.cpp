@@ -62,18 +62,27 @@ namespace p2sr {
 	}
 
 	namespace {
-		// the game's own stands in for a map without a picture, and for none.
-		const char* one_that_shows( const char* picture ) noexcept {
-			char chamber[ 48 ];
+		// what documents load for a picture: a chamber goes by its map, the others by their file or source. false and empty
+		// for a map without one.
+		bool picture_source( const char* picture, char ( &source )[ 48 ] ) noexcept {
+			const bool names_itself = picture && ( picture[ 0 ] == '/' || run_time_source( picture ) );
+			if( !names_itself )
+				return chamber_picture( picture, source, sizeof( source ) );
 
-			const bool own = picture && ( run_time_source( picture ) || chamber_picture( picture, chamber, sizeof( chamber ) ) );
-			return own ? picture : game_picture( );
+			copy_text( source, picture );
+			return true;
 		}
 
-		// a chamber's picture takes 8 MB while it is loaded, so none stays after it showed. one made at run time is its
+		// the game's own stands in for a map without a picture, and for none.
+		const char* one_that_shows( const char* picture ) noexcept {
+			char source[ 48 ];
+			return picture_source( picture, source ) ? picture : game_picture( );
+		}
+
+		// a file's picture takes 8 to 15 MB while it is loaded, so none stays after it showed. one made at run time is its
 		// owner's to remove.
-		void free_chamber( const char* picture ) {
-			if( picture[ 0 ] && !run_time_source( picture ) )
+		void free_file( const char* picture ) {
+			if( picture[ 0 ] && !run_time_source( picture ) && !ChamberBackdrop::held_by_any( picture ) )
 				release_ui_texture( picture );
 		}
 	}
@@ -82,14 +91,8 @@ namespace p2sr {
 		char before[ sizeof( layer.m_picture ) ];
 		copy_text( before, layer.m_picture );
 
-		// a picture made at run time is its own source.
-		if( run_time_source( picture ) )
-			copy_text( layer.m_picture, picture );
-		else
-			chamber_picture( picture, layer.m_picture, sizeof( layer.m_picture ) );
-
-		if( !holds( before ) )
-			free_chamber( before );
+		picture_source( picture, layer.m_picture );
+		free_file( before );
 
 		m_pictured = layer.m_picture[ 0 ] != '\0';
 		if( m_pictured )
@@ -162,25 +165,21 @@ namespace p2sr {
 	}
 
 	bool ChamberBackdrop::loaded( const char* picture ) const {
-		char file[ 48 ];
-		if( run_time_source( picture ) || !chamber_picture( picture, file, sizeof( file ) ) )
+		char source[ 48 ];
+		if( !picture_source( picture, source ) || run_time_source( source ) )
 			return true;
 
-		return holds( file ) || UiBackend::instance( ).picture_ready( file );
+		return held_by_any( source ) || UiBackend::instance( ).picture_ready( source );
 	}
 
 	bool ChamberBackdrop::clear( ) {
-		for( layer_t& layer : m_layers ) {
-			free_chamber( layer.m_picture );
-			layer.m_picture[ 0 ] = '\0';
-			layer.m_motion       = 0;
-			copy_text( layer.m_decorator, "none" );
-		}
-
-		m_shown[ 0 ]  = '\0';
-		m_pictured    = false;
 		m_has_pending = false;
 		m_pictures    = nullptr;
+
+		for( layer_t& layer : m_layers ) {
+			fill( layer, "" );
+			layer.m_motion = 0;
+		}
 
 		return true;
 	}
@@ -207,10 +206,11 @@ namespace p2sr {
 	bool ChamberBackdrop::start_slideshow( GamePictures& pictures ) {
 		m_pictures    = &pictures;
 		m_has_pending = false;
-		m_slide       = 0.0f;
 
-		// forced: coming back to the menu restarts the drift even with the same picture.
-		pictures.next( );
+		// coming back to the menu, another one follows as soon as it is read.
+		m_slide = m_shown[ 0 ] ? slide_seconds : 0.0f;
+
+		// forced: the drift starts again even with the same picture.
 		return apply( game_picture( ), true );
 	}
 
@@ -230,12 +230,12 @@ namespace p2sr {
 		if( !m_pictures )
 			return changed;
 
-		// time for the next slide? the first one may still have been on its way.
+		// time for the next slide? it comes once it is read.
 		m_slide += seconds;
+		const bool due = m_slide >= slide_seconds || !m_shown[ 0 ] || !m_pictures->fits( );
 
-		if( m_slide >= slide_seconds || !m_shown[ 0 ] || !m_pictures->fits( ) ) {
+		if( due && m_pictures->next( ) ) {
 			m_slide = 0.0f;
-			m_pictures->next( );
 			changed = apply( game_picture( ), false ) || changed;
 		}
 

@@ -7,25 +7,16 @@ $innoVersion = '7.1.1'
 $innoUri = "https://github.com/jrsoftware/issrc/releases/download/is-$($innoVersion -replace '\.', '_')/innosetup-$innoVersion-x64.exe"
 $innoHash = '8A5A6711C3766A6E5FB74F280BA0E3551E719CE94538D901FDBD1F8F9920B3F0'
 
+. (Join-Path $PSScriptRoot 'pinned_file.ps1')
+
 # the path of ISCC.exe, Inno Setup's command line compiler.
 function Get-InnoCompiler([string]$Repository) {
     $folder = Join-Path $Repository ".tools/inno/$innoVersion"
     $compiler = Join-Path $folder 'ISCC.exe'
     if (Test-Path -LiteralPath $compiler) { return $compiler }
 
-    New-Item -ItemType Directory -Force (Split-Path -Parent $folder) | Out-Null
     $download = "$folder.exe"
-    Write-Host "Downloading $(Split-Path -Leaf $innoUri) from GitHub..."
-    # Windows PowerShell 5.1 may still default to TLS 1.0, which GitHub refuses.
-    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $ProgressPreference = 'SilentlyContinue'
-    Invoke-WebRequest -Uri $innoUri -OutFile $download -UseBasicParsing
-
-    $actual = (Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash
-    if ($actual -ne $innoHash) {
-        Remove-Item -LiteralPath $download -Force
-        throw "Inno Setup's SHA-256 $actual does not match the pinned $innoHash"
-    }
+    Get-PinnedFile -Uri $innoUri -Path $download -Hash $innoHash
 
     $arguments = '/PORTABLE=1', '/CURRENTUSER', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$folder`""
     $process = Start-Process -FilePath $download -ArgumentList $arguments -PassThru -Wait

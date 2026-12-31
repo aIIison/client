@@ -19,22 +19,13 @@ $dxvkNativeArchiveUri = "https://github.com/doitsujin/dxvk/releases/download/v$d
 $dxvkNativeArchiveHash = '4A11CCF93B2D325F44D710AE86EB630721D3C232A3C333E76581ADC4913112D3'
 $dxvkNativeLibraryHash = '1D6E2AD75E8AF66A4292D04555E9DBA8AE3BC3B50B78F564C1FF42B617E0AB8D'
 
+. (Join-Path $PSScriptRoot 'pinned_file.ps1')
+
 # downloads one pinned archive into $Cache once, checks its hash and extracts
 # one member; the member's path comes back.
 function Get-DxvkMember([string]$Cache, [string]$Uri, [string]$ArchiveHash, [string]$Member) {
     $archive = Join-Path $Cache (Split-Path -Leaf $Uri)
-    if (-not (Test-Path -LiteralPath $archive) -or (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $ArchiveHash) {
-        Write-Host "Downloading $(Split-Path -Leaf $Uri) from GitHub..."
-        # Windows PowerShell 5.1 may still default to TLS 1.0, which GitHub refuses.
-        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-        $ProgressPreference = 'SilentlyContinue'
-        Invoke-WebRequest -Uri $Uri -OutFile $archive -UseBasicParsing
-    }
-    $actual = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
-    if ($actual -ne $ArchiveHash) {
-        Remove-Item -LiteralPath $archive -Force
-        throw "$(Split-Path -Leaf $archive) SHA-256 $actual does not match the pinned $ArchiveHash"
-    }
+    Get-PinnedFile -Uri $Uri -Path $archive -Hash $ArchiveHash
 
     # relative paths, because GNU tar (Git's, when it comes first in PATH)
     # reads "E:" as a host.
