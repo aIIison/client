@@ -111,9 +111,11 @@ folder's files with the same selection, and update its section here.
 - **Source:** https://github.com/nothings/stb, `stb_image.h` at commit
   `6b5799bae8a1fe3792691ef4b72ae26434c3e799` (stb has no release archives; the file is taken from
   that commit).
-- **SHA-256 of `stb_image.h`:** `dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020`
+- **SHA-256 of upstream's `stb_image.h`:** `dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020`
   (278,442 bytes)
-- **Vendored:** `stb_image.h`, unmodified. `stb_image.c` is ours: it holds the implementation.
+- **Vendored:** `stb_image.h` with one condition changed (marked `P2SR:`): upstream skips a progressive JPEG's last
+  blocks once it has read the marker after them, and then refuses some whole pictures (#2348). `stb_image.c` is ours: it
+  holds the implementation.
 - **Built as:** static library `stb_image` with `STBI_ONLY_PNG`, `STBI_ONLY_JPEG`, `STBI_NO_STDIO`,
   `STBI_NO_HDR`, `STBI_NO_LINEAR`, `STBI_MAX_DIMENSIONS=8192` and `STBI_NO_FAILURE_STRINGS`. The
   crosshair and quickhud images (#781) and the Workshop page's pictures (#1906) use it.
