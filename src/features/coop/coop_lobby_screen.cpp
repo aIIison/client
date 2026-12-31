@@ -98,21 +98,24 @@ namespace p2sr::coop_lobby {
 
 		// the progress reset.
 		reset_actions_t reset{ };
-		reset.m_command    = actions.m_command;
-		reset.m_leave_map  = actions.m_leave_map;
-		reset.m_set_global = actions.m_set_global;
-		reset.m_send       = actions.m_send_reset;
-		reset.m_confirmed  = actions.m_reset_confirmed;
-		reset.m_context    = actions.m_context;
-		reset.m_progress   = actions.m_progress;
+		reset.m_command     = actions.m_command;
+		reset.m_leave_map   = actions.m_leave_map;
+		reset.m_restart_run = actions.m_restart_run;
+		reset.m_set_global  = actions.m_set_global;
+		reset.m_send        = actions.m_send_reset;
+		reset.m_confirmed   = actions.m_reset_confirmed;
+		reset.m_context     = actions.m_context;
+		reset.m_progress    = actions.m_progress;
 		m_reset.set_actions( reset );
 
 		// a map loading outside a reset pass starts play: progress moves on.
 		if( Events* events = m_sources.m_events ) {
 			const auto mode_changed = member_callback< &CoopLobbyScreen::on_mode_changed >;
 			const auto map_loaded   = member_callback< &CoopLobbyScreen::on_map_loaded >;
+			const auto both_in      = member_callback< &CoopLobbyScreen::on_both_in >;
 			if( !events->add_listener< mode_changed_event_t >( mode_changed, this ) ||
-			    !events->add_listener< map_loaded_event_t >( map_loaded, this ) )
+			    !events->add_listener< map_loaded_event_t >( map_loaded, this ) ||
+			    !events->add_listener< coop_level_resume_event_t >( both_in, this ) )
 				return false;
 		}
 

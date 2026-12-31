@@ -353,7 +353,7 @@
 					<span>{{ reset_status }}</span>
 					<div class="button swap" data-class-hidden="confirm_reset" data-class-disabled="!can_reset" data-event-click="reset()">Reset progress</div>
 					<div class="column confirm swap" data-class-hidden="!confirm_reset">
-						<span class="body-s text">This resets the coop progress of everyone in this game, your partner included: every course and taunt is locked again. It can't be undone.</span>
+						<span class="body-s text">This resets the coop progress of everyone in this game, your partner included: every course and taunt is locked again. It can't be undone. A run with your partner starts right after.</span>
 						<div class="row" style="gap: 10dp;">
 							<div class="button" data-event-click="cancel_reset()">Cancel<span class="kbd">Esc</span></div>
 							<div class="button swap" data-class-hidden="!start_waits" data-event-click="start_anyway()">Start anyway</div>

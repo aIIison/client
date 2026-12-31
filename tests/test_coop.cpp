@@ -657,6 +657,15 @@ namespace p2sr::tests {
 			const bool kept = host.m_link.send_reset( 3 ) && pair.deliver( 1 ) && guest.m_resets == 2 &&
 			                  !host.m_link.reset_confirmed( 3 );
 
+			// both answer with the shared timer off, too.
+			host.m_link.switch_to( false );
+			guest.m_link.switch_to( false );
+			guest.m_cleared = true;
+			const bool off  = host.m_link.send_reset( 4 ) && pair.deliver( 2 ) && guest.m_resets == 3 &&
+			                 host.m_link.reset_confirmed( 4 );
+			host.m_link.switch_to( true );
+			guest.m_link.switch_to( true );
+
 			// a guest never sends one, and a host's line reaches no host.
 			const bool one_way =
 			    !guest.m_link.send_reset( 1 ) &&
@@ -675,7 +684,7 @@ namespace p2sr::tests {
 			                    !stock.m_host.m_link.reset_confirmed( 1 ) &&
 			                    !stock.deliver_text( "reset_progress 7 1" ) && stock.m_guest.m_resets == 0;
 
-			return formatted && sent && waiting && taken && answer && kept && one_way && silent;
+			return formatted && sent && waiting && taken && answer && kept && off && one_way && silent;
 		}
 
 		// the guest's synced final time is the official one: recorded coop board times (centiseconds) show

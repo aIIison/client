@@ -39,6 +39,11 @@ namespace p2sr::tests {
 			game.m_coop_role = coop_role_t::none;
 		}
 
+		// the partner is done loading, too.
+		void both_in( Events& events ) {
+			events.dispatch( coop_level_resume_event_t{ "mp_coop_start", 0 } );
+		}
+
 		// frames of seconds each, as the game would send them.
 		void run_frames( Events& events, game_state_t& game, std::size_t count, float seconds ) {
 			for( std::size_t frame = 0; frame < count; ++frame )
@@ -200,15 +205,22 @@ namespace p2sr::tests {
 			                        { "MP.complete.mp_coop_start", field_t::DB_TD2, field_t::single_bit, 8 },
 			                        { "MP.complete.mp_coop_doors", field_t::DB_TD2, field_t::single_bit, 17 },
 			                        { "MP.taunt", field_t::DB_TD2, field_t::single_bit, 9 },
+			                        { "MP.complete.mp_coop_credits", field_t::DB_TD2, field_t::single_bit, 18 },
+			                        { "MP.complete.mp_coop_lobby_3", field_t::DB_TD2, field_t::single_bit, 19 },
 			                        {} };
 
 			const bool none = MatchLobby::maps_complete( fields, local ) == 0 && player.m_slot == 5 &&
 			                  player.m_argument == reinterpret_cast< void* >( static_cast< std::uintptr_t >( 1 ) );
 			block[ 1 ]       = 0x02;
 			const bool other = MatchLobby::maps_complete( fields, local ) == 0;
-			block[ 1 ]       = 0x01;
-			block[ 2 ]       = 0x02;
-			const bool both  = MatchLobby::maps_complete( fields, local ) == 2;
+
+			// the credits and the hub stay complete through the game's own reset, so they don't count.
+			block[ 2 ]         = 0x0c;
+			const bool outside = MatchLobby::maps_complete( fields, local ) == 0;
+
+			block[ 1 ]      = 0x01;
+			block[ 2 ]      = 0x02;
+			const bool both = MatchLobby::maps_complete( fields, local ) == 2;
 
 			// no description, player or fields: unknown.
 			const field_t without[]{ { "CFG.sys.volume", field_t::DB_TD1, field_t::DT_U8, 0 }, {} };
@@ -219,7 +231,7 @@ namespace p2sr::tests {
 			                     MatchLobby::maps_complete( wide, local ) == -1;
 			player.m_results[ 5 ] = nullptr;
 
-			return none && other && both && unknown && MatchLobby::maps_complete( fields, local ) == -1;
+			return none && other && outside && both && unknown && MatchLobby::maps_complete( fields, local ) == -1;
 		}
 
 		// leaving and sending are logged.
@@ -492,7 +504,7 @@ namespace p2sr::tests {
 			const bool started    = screen.reset_progress( ) && !screen.confirming( ) && log.m_log == "start " &&
 			                     !screen.can_reset( ) && screen.progress( ).active( ) &&
 			                     text_is( screen.reset_status( ),
-			                              "Resetting: the run's first map loads, then the lobby comes back" );
+			                              "Resetting: the run's first map loads" );
 			const bool once = !screen.reset_progress( );
 
 			return confirm && cancelled && escaped && asks_again && started && once;
@@ -510,6 +522,9 @@ namespace p2sr::tests {
 			run_frames( events, game, 2, 0.1f );
 			host_map( game, "mp_coop_start", true );
 			log.m_state.m_phase = lobby_phase_t::game;
+			run_frames( events, game, 20, 0.1f );
+			const bool waits = log.m_log == "start ";
+			both_in( events );
 			run_frames( events, game, 1, 0.1f );
 			const bool ran  = log.m_log == "start cmd:mp_mark_all_maps_incomplete cmd:mp_lock_all_taunts ";
 			log.m_confirmed = true;
@@ -543,7 +558,7 @@ namespace p2sr::tests {
 			const bool refuse = !screen.start_anyway( ) && !screen.reset_progress( ) && !screen.start_anyway( );
 			screen.leave( );
 
-			return ran && asked && again && start && fresh && asks && anyway && refuse;
+			return waits && ran && asked && again && start && fresh && asks && anyway && refuse;
 		}
 
 		// alone it resets in a splitscreen game.
@@ -590,6 +605,7 @@ namespace p2sr::tests {
 			// the host's server resets both, and Atlas confirms.
 			log.m_confirmed = true;
 			host_map( rig.m_game, "mp_coop_start", true );
+			both_in( rig.m_events );
 			run_frames( rig.m_events, rig.m_game, 15, 0.1f );
 			at_menu( rig.m_game );
 			run_frames( rig.m_events, rig.m_game, 1, 0.1f );
@@ -634,6 +650,7 @@ namespace p2sr::tests {
 			screen.reset_progress( );
 			screen.reset_progress( );
 			host_map( rig.m_game, "mp_coop_start", true );
+			both_in( rig.m_events );
 			run_frames( rig.m_events, rig.m_game, 15, 0.1f );
 			at_menu( rig.m_game );
 			run_frames( rig.m_events, rig.m_game, 1, 0.1f );
@@ -644,6 +661,57 @@ namespace p2sr::tests {
 			screen.leave( );
 
 			return open_part && start;
+		}
+
+		bool log_restart( void* context ) {
+			lobby_log_t::of( context ).m_log += "restart ";
+			return true;
+		}
+
+		// a run with a partner starts again in the session it has: no menu, and nobody is invited again.
+		bool test_reset_in_session( ) {
+			screen_rig_t rig;
+			auto         actions  = rig.m_log.actions( );
+			actions.m_restart_run = &log_restart;
+
+			rig.m_screen.switch_to( true );
+			if( !rig.m_screen.install( { &rig.m_ui, &rig.m_events, &rig.m_game, actions, nullptr } ) )
+				return false;
+
+			// the run's lobby, with Atlas in it.
+			lobby_log_t&                 log    = rig.m_log;
+			coop_lobby::CoopLobbyScreen& screen = rig.m_screen;
+			screen.open( "mp_coop_start", "Cooperative: All Main Courses" );
+			log.m_state.m_partner       = true;
+			log.m_state.m_partner_ready = true;
+			copy_text( log.m_state.m_partner_name, "Atlas" );
+			screen.changed( );
+
+			// the map loads, and the run starts again once Atlas is in, too.
+			log.m_log = "";
+			screen.reset_progress( );
+			screen.reset_progress( );
+			host_map( rig.m_game, "mp_coop_start", true );
+			run_frames( rig.m_events, rig.m_game, 20, 0.1f );
+			const bool waits = log.m_log == "start " && screen.progress( ).active( );
+			both_in( rig.m_events );
+			run_frames( rig.m_events, rig.m_game, 20, 0.1f );
+			const bool restarts = log.m_log == "start restart " && !screen.progress( ).active( );
+
+			// alone it resets in a splitscreen game, and the lobby comes back.
+			at_menu( rig.m_game );
+			log.m_state = { };
+			screen.open( "mp_coop_start", "Cooperative: All Main Courses" );
+			log.m_log = "";
+			screen.reset_progress( );
+			screen.reset_progress( );
+			host_map( rig.m_game, "mp_coop_start", false );
+			run_frames( rig.m_events, rig.m_game, 20, 0.1f );
+			const bool alone = log.m_log.find( "restart " ) == std::string::npos &&
+			                   log.m_log.find( "menu " ) != std::string::npos;
+			screen.remove( );
+
+			return waits && restarts && alone;
 		}
 
 		// a guest can't reset; its host's shows on it.
@@ -708,6 +776,7 @@ namespace p2sr::tests {
 
 			// on the map, and back at the menu, where a wait for the partner ends first.
 			host_map( rig.m_game, "mp_coop_start", true );
+			both_in( rig.m_events );
 			run_frames( rig.m_events, rig.m_game, 130, 0.1f );
 			at_menu( rig.m_game );
 			run_frames( rig.m_events, rig.m_game, 2, 0.1f );
@@ -873,6 +942,7 @@ namespace p2sr::tests {
 		    { "coop maps complete", &test_maps_complete },
 		    { "coop progress reset calls", &test_reset_progress_calls },
 		    { "coop lobby resets progress", &test_screen_reset },
+		    { "coop lobby reset goes on in the session", &test_reset_in_session },
 		    { "coop dialogue reset in demos", &test_dialogue_in_demos },
 		    { "coop progress reset in demos", &test_progress_in_demos },
 		};

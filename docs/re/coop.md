@@ -1186,15 +1186,15 @@ own taunts. It doesn't check the game rules, but without a server there is nobod
   dispatcher `engine.dll` `0x10158fd0` has an `FCVAR_GAMEDLL` branch at `0x1015912d`) wasn't
   settled statically; the client never relies on it. A guest is reset by its host's command, or
   alone by running a coop game of its own (splitscreen) and resetting there.
-- **Is a session restart needed:** yes. The match session holds its own copy of the calibration
+- **Is a session restart needed:** only for a start that names no map; the client's starts all name theirs (#1343,
+  #2409: "Is a fresh session needed for Restart" below). The match session holds its own copy of the calibration
   progress, `game/mp_coop_start`, set from the player's title data when the session's settings
   are made (`matchmaking.dll` `0x100037fe`, the key `0x1003ffb0`), so a reset inside a session
   doesn't change where that session's campaign starts. The server's global states (the
   `glados_spoken_flags0..3` and `have_seen_dlc_tubes_reveal` dialogue flags SAR also clears,
   reference only) are untouched by the commands; the reset clears them itself since #1343 ("Coop
-  dialogue flags" below). Back at the menu, a new
-  session and a new server start from the reset progress: that is the rules' "back to the main
-  menu, invite the partner again".
+  dialogue flags" below). The rules' own steps, done by hand, go back to the main menu and invite the
+  partner again, for a new session and a new server.
 - **Cheats and stats:** the session refuses stat writes other than `GI.lesson.`, `CFG.` and
   `DLC.` keys once `game/sv_cheats` is set, or without a session ("Stats and achievements are
   disabled: cheats turned on in this app session", `matchmaking.dll` `0x10003110`, slot 15 of the
@@ -1209,7 +1209,10 @@ map this game hosts already, at once. A partner on the client answers the coop l
 ordered stream, by setting `p2sr_coop_reset` = `<session>.<request>`; the host reads it with
 `GetClientConVarValue` (one setting per reset). A stock partner can't answer, so it shows as reset
 by the host's game but unconfirmed; a client without the line's kind refuses it and never answers
-the same way. Then the client leaves to the menu, the lobby hosts the run again and invites the
+the same way. A full game run with a partner in run mode doesn't take that path since #2409: once the map
+runs for both (`coop_level_resume`), the lobby hands over to Restart's own reset, which starts the run
+again in the same session ("Is a fresh session needed for Restart" below). In every other case the
+client leaves to the menu, the lobby hosts the run again and invites the
 partner again (found by name among the friends). The player's own progress isn't restored
 afterwards: the reset is what the rules ask for, and the game keeps no copy to restore from.
 - **Evidence:** REA `ev_d2d039a3cec7` (the command names in `server.dll`), `ev_09dad7d1d3a6`
@@ -1266,6 +1269,25 @@ before 0.1 s, as with nothing to clear the count can't show that the messages we
 nothing can answer it is the lobby's old times: 1 s for a stock partner or values that can't be
 read or don't change (a session that refuses stats), 12 s for a partner on the client. Restart
 then starts the course; a level end before that drops the start.
+
+### What a reset leaves (#2409)
+
+`matchmaking.dll` describes 53 `MP.complete.*` values, and `mp_mark_all_maps_incomplete` clears 49: the 48 maps of the six
+courses and `mp_coop_start`. **`mp_coop_lobby_2`, `mp_coop_lobby_3`, `mp_coop_credits` and `mp_coop_community_hub` stay.**
+The game sets them itself: `RealTransitionFromMap` in its `mp_coop_transition_list.nut` runs `MarkMapComplete( GetMapName( ) )`,
+and `mp_coop_credits.bsp` calls it. Whoever has seen the coop credits keeps that value for good.
+
+`maps_complete` counted all 53. Such a player never read as cleared: as a guest their client didn't confirm, and as a host
+Restart refused to start the run. Now it leaves those four out.
+
+- **Where** (`server.dll` `012cfbc85e21...`): `0x10351380` marks every map, the six courses through `0x10350e90` and then
+  `mp_coop_start`; `0x103512b0` is `MarkMapComplete`, which marks one map by its name (`0x10351070`, `MP.complete.%s` at
+  `0x1066c8c8`) whatever that is.
+- **A partner who still loads isn't left out:** `engine.dll` (`a9c3aa414a06...`) `ClientCommandKeyValues` (`0x10140bf0`) sends
+  to any connected client, and the client's side (`0x100698a0`) takes it without looking at how far its sign-on is.
+- **Evidence:** REA `ev_be627327b90f` (`0x1000f3c0`), `ev_a8aab70e708f` (`0x10003110`), `ev_fdebe5387c69` (`0x10007120`); the
+  rest by disassembling the same files, and from the game's scripts. **Confidence:** observed (static). **Not seen in a game:**
+  an account with one of the four set.
 
 ### Whose progress a reset reaches (#2147)
 
@@ -1346,8 +1368,7 @@ player's title data when the session's settings are made; `0x10003640` turns it 
 `Near/game:mp_coop_start` term of a quick match search; and `0x10002ec0`, when a coop session in
 the `lobby` state starts on the map `default`, picks `mp_coop_start` (calibration not done) or
 `mp_coop_lobby_3`. Nothing reads it during play. Restart starts the run by `changelevel
-<first map>`, a named map, so the session's copy never matters there; the lobby path, whose
-session start may resolve `default`, keeps its fresh session.
+<first map>`, a named map, so the session's copy never matters there. The lobby starts its runs the same way (#2409).
 
 **As built.** `coop_lobby::reset_progress` is the one reset both paths run on the host's server:
 the two commands, then every one of the five states' counters set to 0 through
