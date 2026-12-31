@@ -116,9 +116,9 @@ namespace p2sr::run_mode {
 	// "legal", "unverified", "not-legal" or "practice".
 	const char* level_class( badge_level_t level ) noexcept;
 
-	// the reasons that keep an attempt from being saved or submitted. the others only show on the badge: unverified
-	// fixes, content mods and modpacks (the run submits, unverified), test mode (cm::may_upload keeps it off the boards),
-	// a development build, which keeps saving, and Practice earlier in the run, which the timers remember themselves.
+	// the reasons that keep an attempt from being saved. with the others it still counts, and test mode (cm::may_upload)
+	// and Practice earlier in the run, which the timers remember, have rules of their own. the client itself submits no
+	// run that had any reason at all (board_submit).
 	constexpr std::uint32_t counting_reasons( std::uint32_t reasons ) noexcept {
 		return reasons & ~( reason_bit( reason_t::practice_earlier ) | reason_bit( reason_t::content_mods ) |
 		                    reason_bit( reason_t::fixes ) | reason_bit( reason_t::modpacks ) |
@@ -217,7 +217,9 @@ namespace p2sr::run_mode {
 		// a run's timer goes: a challenge mode attempt or a fullgame run, in either mode.
 		bool timer_running( ) const;
 
-		// why an attempt or a fullgame run doesn't count, as reason bits. without run mode nothing vouches for one.
+		// every reason the badge has for an attempt, and those that keep an attempt or a fullgame run from counting, as
+		// reason bits. without run mode nothing vouches for one.
+		std::uint32_t attempt_reasons( ) const noexcept;
 		std::uint32_t attempt_not_legal( ) const noexcept;
 		std::uint32_t fullgame_not_legal( ) const noexcept;
 
@@ -273,9 +275,9 @@ namespace p2sr::run_mode {
 			return m_badge;
 		}
 
-		// why the attempt or run of this timer doesn't count, also while the badge is about the other one.
-		std::uint32_t not_counting( timer_kind_t timer ) const noexcept {
-			return counting_reasons( m_runs[ static_cast< std::size_t >( timer ) ].m_reasons );
+		// every reason the badge has for the attempt or run of this timer, also while it is about the other one.
+		std::uint32_t reasons( timer_kind_t timer ) const noexcept {
+			return m_runs[ static_cast< std::size_t >( timer ) ].m_reasons;
 		}
 
 		// a game test run (-p2sr_test): not legal for the whole session.

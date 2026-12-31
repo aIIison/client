@@ -36,8 +36,8 @@ namespace p2sr::tests {
 			m_state.m_interval_per_tick = default_interval_per_tick;
 			m_state.m_challenge_mode    = true;
 			timer::timer_sources_t sources{ &m_events, &m_store, &fixed_clock };
-			sources.m_not_legal = read_not_legal;
-			sources.m_context   = this;
+			sources.m_reasons = read_not_legal;
+			sources.m_context = this;
 
 			return m_store.open( folder ) && m_timer.install( sources );
 		}

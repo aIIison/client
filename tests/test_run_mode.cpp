@@ -48,10 +48,6 @@ namespace p2sr::tests {
 		using run_mode::same_badge;
 		using run_mode::setup_run_status;
 
-		bool shows_legal( const badge_t& badge ) {
-			return shows( badge, badge_level_t::legal, "Run is legal" );
-		}
-
 		// the game's own settings (sv_cheats, host_timescale, plugins) and what each makes of the badge.
 		bool game_setting_badges( const feature_values_t& values ) {
 			const feature_flags_t available = all_available( );
@@ -801,58 +797,6 @@ namespace p2sr::tests {
 			return menu && chamber && practised && restarted && finished && next && left && over;
 		}
 
-		std::uint32_t attempt_reasons( void* context ) {
-			return static_cast< const RunMode* >( context )->not_counting( timer_kind_t::challenge_mode );
-		}
-
-		// the cm timer asks run mode: an attempt with sv_cheats on and off again isn't stored, and the next attempt,
-		// started straight after the finish, isn't marked by what the last one had.
-		bool test_timer_reads_memory( ) {
-			const TempFolder temp{ "run_mode_timer" };
-			run_rig_t        rig;
-			Store            store;
-			timer::Timer     timer;
-
-			if( !rig.install( ) || !store.open( temp.path( ) ) )
-				return false;
-
-			timer::timer_sources_t sources{ &rig.m_events, &store, nullptr };
-			sources.m_not_legal = attempt_reasons;
-			sources.m_context   = &rig.m_run_mode;
-
-			if( !timer.install( sources ) )
-				return false;
-
-			sdk::ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
-			sdk::ConVar timescale = variable( "host_timescale", "1", 1.0f );
-			rig.m_run_mode.watch( &cheats, &timescale );
-			rig.m_state.m_interval_per_tick = default_interval_per_tick;
-			rig.m_state.m_challenge_mode    = true;
-			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "sp_a1_intro3" );
-			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro3" } );
-			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro3", 0 } );
-
-			// an attempt with sv_cheats on for a moment.
-			rig.m_events.dispatch( cm_timer_start_event_t{ 100 } );
-			cheats.m_nValue = 1;
-			rig.frames( 1 );
-			cheats.m_nValue = 0;
-			rig.frames( 3 );
-			rig.m_events.dispatch( cm_timer_stop_event_t{ 300, 200, true } );
-			const bool cheated = timer.state( ) == timer::timer_state_t::finished && !timer.counts( ) &&
-			                     !timer.saved( ) && shows_not_legal( rig.m_run_mode.badge( ) );
-
-			// a clean one right after.
-			rig.m_events.dispatch( cm_timer_start_event_t{ 400 } );
-			rig.frames( 3 );
-			rig.m_events.dispatch( cm_timer_stop_event_t{ 600, 200, true } );
-			const bool clean = timer.counts( ) && timer.saved( ) && shows_legal( rig.m_run_mode.badge( ) );
-			timer.remove( );
-			store.close( );
-
-			return cheated && clean;
-		}
-
 		// p2sr_mode switches and prints the mode and the badge; anything else prints the usage.
 		bool test_mode_command( ) {
 			run_rig_t rig;
@@ -1426,7 +1370,6 @@ namespace p2sr::tests {
 		    { "run_mode_solo_coop_not_remembered", &test_solo_coop_not_remembered },
 		    { "run_mode_practice_remembered", &test_practice_remembered },
 		    { "run_mode_practice_of_each", &test_practice_of_each },
-		    { "run_mode_timer_reads_memory", &test_timer_reads_memory },
 		    { "run_mode_command", &test_mode_command },
 		    { "run_mode_hud_badge", &test_hud_badge },
 		    { "run_mode_screen_badge", &test_screen_badge },

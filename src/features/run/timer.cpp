@@ -41,8 +41,8 @@ namespace p2sr::timer {
 		sources.m_view_board_run = component_callback< &boards::Boards::view_run >;
 		sources.m_board_revision = component_callback< &boards::Boards::runs_revision >;
 
-		// an attempt counts only while its run badge is legal.
-		sources.m_not_legal = component_callback< &run_mode::RunMode::attempt_not_legal >;
+		// what the run badge says while the attempt goes: whether it counts, and whether it may be submitted.
+		sources.m_reasons = component_callback< &run_mode::RunMode::attempt_reasons >;
 
 		if( !install( sources ) )
 			fail( "there is no room for its listeners" );
@@ -312,7 +312,7 @@ namespace p2sr::timer {
 		snapshot.m_start_tick  = m_start_tick;
 		snapshot.m_ticks       = m_ticks;
 		snapshot.m_started_at  = m_started_at;
-		snapshot.m_not_legal   = m_not_legal;
+		snapshot.m_reasons     = m_reasons;
 		snapshot.m_following   = m_following;
 		snapshot.m_held_finish = m_held_finish;
 
@@ -332,7 +332,7 @@ namespace p2sr::timer {
 		m_start_tick  = snapshot.m_start_tick;
 		m_ticks       = snapshot.m_ticks;
 		m_started_at  = snapshot.m_started_at;
-		m_not_legal   = snapshot.m_not_legal;
+		m_reasons     = snapshot.m_reasons;
 		m_following   = snapshot.m_following;
 		m_held_finish = snapshot.m_held_finish;
 		m_split_count = snapshot.m_splits.size( );
@@ -361,7 +361,7 @@ namespace p2sr::timer {
 		m_started_at  = m_sources.m_unix_time ? m_sources.m_unix_time( ) : 0;
 		m_practice    = m_practice_mode;
 		m_golds_shown = !m_practice_mode;
-		m_not_legal   = 0;
+		m_reasons     = 0;
 		m_saved       = false;
 		m_following   = false;
 		m_held_finish = no_time;
@@ -443,8 +443,12 @@ namespace p2sr::timer {
 	}
 
 	void Timer::check_legal( ) {
-		if( m_sources.m_not_legal )
-			m_not_legal |= m_sources.m_not_legal( m_sources.m_context );
+		if( m_sources.m_reasons )
+			m_reasons |= m_sources.m_reasons( m_sources.m_context );
+	}
+
+	std::uint32_t Timer::not_legal( ) const noexcept {
+		return run_mode::counting_reasons( m_reasons );
 	}
 
 	void Timer::end_running( ) {

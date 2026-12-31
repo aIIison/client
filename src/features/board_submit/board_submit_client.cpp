@@ -162,12 +162,14 @@ namespace p2sr::board_submit {
 		const bool own      = !client( ).game_state( ).m_demo_playback && !timer.following( );
 
 		run_check_t check{ };
-		check.m_finished  = finished && own;
-		check.m_practice  = timer.practice( );
-		check.m_not_legal = timer.not_legal( );
-		check.m_verified  = client( ).run_status( ) == run_status_t::allowed;
-		check.m_saved     = timer.saved( );
-		check.m_coop      = cm::coop_map( map );
+		check.m_finished = finished && own;
+		check.m_practice = timer.practice( );
+		check.m_saved    = timer.saved( );
+		check.m_coop     = cm::coop_map( map );
+
+		// any reason the badge had keeps it back. a scripted test always has one, and only a fake board: there it's enough
+		// that the run counts.
+		check.m_reasons = client( ).test_mode( ) ? timer.not_legal( ) : timer.reasons( );
 
 		// is it faster than the time on the boards? they are asked again before it goes.
 		chamber_stats_t stats{ };

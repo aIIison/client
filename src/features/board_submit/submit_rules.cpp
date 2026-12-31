@@ -18,15 +18,12 @@ namespace p2sr::board_submit {
 		if( !check.m_linked )
 			return "no account is linked";
 
-		// the attempt has to count.
+		// the attempt has to count, with nothing on that isn't approved.
 		if( !check.m_finished )
 			return "it isn't your finished run";
 
-		if( const char* reason = cm::not_counted_reason( check.m_practice, check.m_not_legal ) )
+		if( const char* reason = cm::not_counted_reason( check.m_practice, check.m_reasons ) )
 			return reason;
-
-		if( !check.m_verified )
-			return "something that isn't verified was on";
 
 		if( !check.m_saved )
 			return "it wasn't saved";

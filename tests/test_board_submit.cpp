@@ -351,7 +351,6 @@ namespace p2sr::tests {
 		run_check_t counting( ) {
 			run_check_t check{ };
 			check.m_finished  = true;
-			check.m_verified  = true;
 			check.m_saved     = true;
 			check.m_board_map = true;
 			check.m_faster    = true;
@@ -472,7 +471,6 @@ namespace p2sr::tests {
 			    { &run_check_t::m_linked, false, "no account is linked" },
 			    { &run_check_t::m_finished, false, "it isn't your finished run" },
 			    { &run_check_t::m_practice, true, "practice mode was on" },
-			    { &run_check_t::m_verified, false, "something that isn't verified was on" },
 			    { &run_check_t::m_saved, false, "it wasn't saved" },
 			    { &run_check_t::m_has_demo, false, "no demo was recorded" },
 			    { &run_check_t::m_board_map, false, "the boards don't list this chamber" },
@@ -499,7 +497,7 @@ namespace p2sr::tests {
 			}
 
 			// a reason of run mode's.
-			allowed.m_not_legal = 1u << 1;
+			allowed.m_reasons = 1u << 1;
 			return same( refusal( allowed ), "cheats were on" );
 		}
 

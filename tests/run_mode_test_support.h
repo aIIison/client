@@ -50,6 +50,10 @@ namespace p2sr::tests {
 		return { { name, "", 0 }, nullptr, nullptr, value, nullptr, 0, number, static_cast< int >( number ) };
 	}
 
+	inline bool shows_legal( const badge_t& badge ) {
+		return shows( badge, badge_level_t::legal, "Run is legal" );
+	}
+
 	inline bool shows_not_legal( const badge_t& badge ) {
 		return shows( badge, badge_level_t::not_legal, "Run isn't legal" );
 	}

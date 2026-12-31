@@ -22,10 +22,9 @@ namespace p2sr::board_submit {
 		bool m_linked;
 
 		// the attempt.
-		bool          m_finished;   // the player's own challenge mode attempt, not a demo's or a coop host's
-		bool          m_practice;   // the timer's practice( )
-		std::uint32_t m_not_legal;  // the timer's not_legal( )
-		bool          m_verified;   // every feature that was on is approved for runs
+		bool          m_finished;  // the player's own challenge mode attempt, not a demo's or a coop host's
+		bool          m_practice;  // the timer's practice( )
+		std::uint32_t m_reasons;   // the timer's reasons( ): anything the run badge had to say at any point of the run
 		bool          m_saved;
 		bool          m_has_demo;
 

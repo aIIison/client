@@ -136,12 +136,16 @@ namespace p2sr::run_mode {
 		return attempt || run;
 	}
 
+	std::uint32_t RunMode::attempt_reasons( ) const noexcept {
+		return m_installed ? reasons( timer_kind_t::challenge_mode ) : reason_bit( reason_t::game_unknown );
+	}
+
 	std::uint32_t RunMode::attempt_not_legal( ) const noexcept {
-		return m_installed ? not_counting( timer_kind_t::challenge_mode ) : reason_bit( reason_t::game_unknown );
+		return counting_reasons( attempt_reasons( ) );
 	}
 
 	std::uint32_t RunMode::fullgame_not_legal( ) const noexcept {
-		return m_installed ? not_counting( timer_kind_t::fullgame ) : reason_bit( reason_t::game_unknown );
+		return m_installed ? counting_reasons( reasons( timer_kind_t::fullgame ) ) : reason_bit( reason_t::game_unknown );
 	}
 
 	// -- development commands --

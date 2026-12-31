@@ -107,7 +107,7 @@ namespace p2sr::timer {
 		std::int32_t                m_start_tick;
 		std::int32_t                m_ticks;
 		std::int64_t                m_started_at;
-		std::uint32_t               m_not_legal;
+		std::uint32_t               m_reasons;
 		bool                        m_following;
 		std::int32_t                m_held_finish;
 		std::vector< live_split_t > m_splits;
@@ -145,10 +145,10 @@ namespace p2sr::timer {
 		// set_comparison( ) picks another.
 		Config* m_config{ };
 
-		// what keeps the setup from counting right now, as run mode's reason bits (features/run); 0 when it is legal.
-		// asked at the start, every frame of the attempt and at its end, so a setting changed for a moment still marks
-		// the attempt. null: every attempt counts (the tests' rigs; the client always connects run mode).
-		std::uint32_t ( *m_not_legal )( void* context ){ };
+		// every reason the run badge has right now, as run mode's bits (features/run); 0 when the run is legal. asked at
+		// the start, every frame of the attempt and at its end, so a setting changed for a moment still marks the
+		// attempt. null: every attempt counts (the tests' rigs; the client always connects run mode).
+		std::uint32_t ( *m_reasons )( void* context ){ };
 
 		// the board run a comparison measures against on a map: the WR, the run chosen on the Board tab, or for
 		// personal_best the player's own, which is the PB when it beats the local one (board_run_t). asking never
@@ -383,17 +383,19 @@ namespace p2sr::timer {
 			return m_practice;
 		}
 
-		// every reason (m_not_legal's bits) the setup had at any point of the
-		// running (or last) attempt; 0 when it stayed legal throughout.
-		std::uint32_t not_legal( ) const noexcept {
-			return m_not_legal;
+		// every reason the run badge had at any point of the running (or last) attempt, also those that only show there.
+		std::uint32_t reasons( ) const noexcept {
+			return m_reasons;
 		}
+
+		// those of them that keep the attempt from counting.
+		std::uint32_t not_legal( ) const noexcept;
 
 		// the running (or last) attempt counts: legal from start to finish and never in practice mode. one that
 		// doesn't is never stored, so it can't be a PB, a gold or a finished attempt, and never goes to the boards
 		// (frontend/leaderboard_guard). a watched demo's run (watch( )) is never the player's.
 		bool counts( ) const noexcept {
-			return !m_practice && m_not_legal == 0 && !m_watching;
+			return !m_practice && not_legal( ) == 0 && !m_watching;
 		}
 
 		// golds and what is built from them (a split's gold, a new gold, the sum of best) show only outside practice:
@@ -543,7 +545,7 @@ namespace p2sr::timer {
 		bool            m_practice{ };       // this attempt touched practice mode
 		bool            m_practice_mode{ };  // the mode right now is practice
 		bool            m_golds_shown{ };    // the running (or last) attempt started outside practice: shows_golds( )
-		std::uint32_t   m_not_legal{ };      // every reason this attempt had (counts( ))
+		std::uint32_t   m_reasons{ };        // every reason this attempt had (reasons( ))
 		bool            m_saved{ };          // the last attempt that ended was stored
 		bool            m_coop{ };
 

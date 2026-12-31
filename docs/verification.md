@@ -92,7 +92,8 @@ off, in single player and for a coop host ([docs/re/coop.md](re/coop.md#the-sess
 
 **What each reason on the badge means for the run.** A run that doesn't count is never a PB, and the
 client blocks the game's upload of it. Some reasons only show (`counting_reasons` in
-`src/features/run/run_mode.h`):
+`src/features/run/run_mode.h`). The client itself submits no run that had any of them
+([board_submit.md](board_submit.md)):
 
 | Reason | Badge | The run counts |
 |---|---|---|

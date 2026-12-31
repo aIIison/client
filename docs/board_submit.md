@@ -71,9 +71,11 @@ file, so neither in an export nor in a demo; mods can't ask for it. `p2sr_status
 ## Submitting
 
 **Which runs.** Only a run that counts (`submit_rules.cpp`, and any doubt is a refusal): the row is on and the account
-linked; the player's own finished single player attempt, in Run mode, legal and saved, with nothing on that isn't
-verified; on a chamber the boards know, with its demo; and faster than the player's time there, as far as the client
-knows it.
+linked; the player's own finished single player attempt, saved, and with **Run is legal** on the badge from start to
+finish; on a chamber the boards know, with its demo; and faster than the player's time there, as far as the client knows
+it. So an unapproved modpack or mod, another server plugin and a development build keep a run back, even one that was on
+for a moment only. The timer remembers it with the run, so what changes before the run is sent doesn't matter. The
+run-finished panel names the reason.
 
 **Sending.** Each run goes into `<user data>/board_submit.json`, which survives a restart. The leaderboard's network
 worker sends it, never the game thread: `current-pb` once more, then `auto-submit` with the demo when the run is faster.
