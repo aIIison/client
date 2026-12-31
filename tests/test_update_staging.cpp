@@ -188,9 +188,10 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// assets come from the repo's release downloads, or a test's 127.0.0.1 origin.
+		// assets come from the repo's release downloads, before and after its move, or a test's 127.0.0.1 origin.
 		bool asset_hosts_checked( ) {
 			if( !( asset_allowed( "https://github.com/aIIison/client/releases/download/v0.2.0/x.zip", nullptr ) &&
+			       asset_allowed( "https://github.com/p2sr/client/releases/download/v0.2.0/x.zip", nullptr ) &&
 			       !asset_allowed( "https://github.com/someone/client/releases/download/v0.2.0/x.zip", nullptr ) &&
 			       !asset_allowed( "https://example.com/aIIison/client/releases/download/x.zip", nullptr ) &&
 			       !asset_allowed( "http://github.com/aIIison/client/releases/download/v0.2.0/x.zip", nullptr ) &&

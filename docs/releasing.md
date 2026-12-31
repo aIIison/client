@@ -85,8 +85,8 @@ default):
 
 1. **Download.** The client fetches `SHA256SUMS.txt.sig`, `SHA256SUMS.txt` and this OS's
    package, only from the release's own asset URLs under
-   `https://github.com/aIIison/client/releases/download/` (`os::http_get` follows GitHub's
-   redirect to its asset host). Nothing runs per frame.
+   `https://github.com/aIIison/client/releases/download/`, or `p2sr/client` once the repository has
+   moved there (`os::http_get` follows GitHub's redirect to its asset host). Nothing runs per frame.
 2. **Checks.** The signature must be the release key's (below) over the message
    `p2sr-update-v1 <SHA-256 of SHA256SUMS.txt as 64 lowercase hex digits>`, stored as 128 hex
    digits. The prefix keeps an update signature and a demo signature from passing for each
@@ -181,6 +181,19 @@ shell, outside the repository:
 **Changing the key** (if it leaks): make a new pair, replace the secret and the committed public
 key. Demos signed with the old key then read "invalid"; keep a list of old public keys in
 `trusted_keys( )` first if they should still verify.
+
+## Moving the repository
+
+It is going to move to the `p2sr` organization (#2406). GitHub moves issues, pull requests, releases, the wiki and the
+secrets along, and sends the old address on to the new one.
+
+- **Not before 1.0.0 is out.** Older clients take updates from `aIIison/client` only: they see a new version after the
+  move, but the player has to download it by hand once.
+- **The name stays `client`.** Installed clients take updates from `aIIison/client` and `p2sr/client`, nowhere else.
+- **Never make a repository `aIIison/client` again.** That ends GitHub's forwarding, and with it every client's updates.
+- **Whoever moves it** needs the right to create repositories in the organization, and *Admin* on this one afterwards.
+- **Afterwards:** check that `P2SR_DEMO_SIGNING_KEY` is still there, that Actions may run and that `betsruner` can still
+  push; then replace `aIIison/client` in the code, scripts, docs and wiki. A test version shows that updates still arrive.
 
 ## CI builds and the compiler cache
 

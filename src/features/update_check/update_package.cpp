@@ -215,7 +215,7 @@ namespace p2sr::update_check {
 		if( !os::web_url( url.c_str( ) ) )
 			return false;
 
-		if( starts_with( url, assets_prefix ) )
+		if( starts_with( url, assets_prefix ) || starts_with( url, moved_assets_prefix ) )
 			return true;
 
 		return test_origin && test_origin[ 0 ] && starts_with( url, test_origin );
