@@ -240,11 +240,14 @@ namespace p2sr {
 		return queue( board_request_t::changelog, std::string{ profile } + "/" + map );
 	}
 
-	board_request_id_t Leaderboard::request_segments( std::int64_t changelog_id ) {
+	board_request_id_t Leaderboard::request_segments( std::int64_t changelog_id, std::int64_t since ) {
 		if( changelog_id <= 0 )
 			return invalid_board_request;
 
-		return queue( board_request_t::segments, std::to_string( changelog_id ) );
+		job_t job   = new_job( board_request_t::segments, std::to_string( changelog_id ) );
+		job.m_since = since;
+
+		return add_job( std::move( job ) );
 	}
 
 	board_request_id_t Leaderboard::request_demo( std::int64_t demo_id, leaderboard::source_t source ) {
@@ -610,10 +613,12 @@ namespace p2sr {
 
 		// a fresh cached answer means no request at all.
 		const std::int64_t current = now( );
-		const bool         fresh   = leaderboard::cache_fresh( cached.m_fetched_at, current, query.m_ttl );
+		const bool         recent  = job.m_since != 0 && cached.m_fetched_at >= job.m_since;
+		const bool         fresh   = recent || leaderboard::cache_fresh( cached.m_fetched_at, current, query.m_ttl );
 		if( cached.m_found && fresh && parse( query.m_source, cached.m_body, result ) ) {
 			result.m_status     = board_status_t::ok;
 			result.m_fetched_at = cached.m_fetched_at;
+			result.m_kept       = true;
 
 			return true;
 		}

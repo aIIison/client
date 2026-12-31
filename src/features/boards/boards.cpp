@@ -71,6 +71,11 @@ namespace p2sr::boards {
 			                            "The account whose times, golds and PB history were imported from the boards.",
 			                            setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 
+			m_begun_setting =
+			    find_or_add( *config, { begun_setting, "client", "Leaderboards", "Unfinished import",
+			                            "The account whose import from the boards isn't finished, and when it began.",
+			                            setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
+
 			m_compared_setting =
 			    find_or_add( *config, { compared_setting, "client", "Leaderboards", "Compared runs",
 			                            "The run picked with Compare on each chamber's board.", setting_type_t::text, 0.0,
@@ -143,6 +148,7 @@ namespace p2sr::boards {
 		m_installed        = false;
 		m_steam_id_setting = invalid_setting;
 		m_imported_setting = invalid_setting;
+		m_begun_setting    = invalid_setting;
 		m_compared_setting = invalid_setting;
 		m_profile[ 0 ]     = '\0';
 		m_sources          = { };
