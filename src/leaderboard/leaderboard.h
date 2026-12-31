@@ -51,6 +51,7 @@ namespace p2sr {
 		board_status_t                            m_status{ };
 		leaderboard::source_t                     m_source{ };
 		std::int64_t                              m_fetched_at{ };  // unix seconds of the answer used; 0 for none
+		bool                                      m_kept{ };        // from the cache, without asking the boards
 		std::string                               m_key;            // what was asked: the map, profile or demo id
 		std::vector< leaderboard::board_entry_t > m_entries;
 		std::string                               m_demo_path;  // demo: the cached .dem, UTF-8
@@ -132,8 +133,8 @@ namespace p2sr {
 		board_request_id_t request_changelog( const char* profile, const char* map );
 
 		// a run's mtrigger segments, by its changelog id on the new boards; fresh for segments_ttl. an empty
-		// answer means the boards have none.
-		board_request_id_t request_segments( std::int64_t changelog_id );
+		// answer means the boards have none. one that came since then (unix seconds) is fresh however old it is.
+		board_request_id_t request_segments( std::int64_t changelog_id, std::int64_t since = 0 );
 
 		// download a run's demo into the demo cache (or find it there). from the new boards demo_id is the
 		// run's demo id; from the old boards it is the changelog id.
@@ -180,7 +181,8 @@ namespace p2sr {
 			std::uint64_t         m_demo_cache_limit;
 			leaderboard::source_t m_source;
 			bool                  m_cache_only;
-			task_fn_t             m_task;  // run_task: runs instead of a board request
+			std::int64_t          m_since;  // a cached answer from then on is fresh; 0: as long as its time to live
+			task_fn_t             m_task;   // run_task: runs instead of a board request
 			void*                 m_task_context;
 			bool                  m_waits;  // the same thing was tried a moment ago
 		};

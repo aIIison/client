@@ -25,7 +25,7 @@ namespace p2sr {
 		void start( std::uint32_t seed );
 
 		// the next one shows from now on, once its file is read. false until then: ask again. a screen keeps the picture it
-		// has.
+		// has. it is never the one that shows already, which another screen's order may have come to.
 		bool next( );
 
 		// a screen about one of the two games shows only that one's, from the next one on.
@@ -39,6 +39,9 @@ namespace p2sr {
 		}
 
 	private:
+		// not one of the wanted game, or the one that shows.
+		bool skips( std::size_t place ) const noexcept;
+
 		// the pictures by their place in the list, and which comes next.
 		std::array< std::size_t, count > m_order{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
 		std::size_t                      m_next{ };

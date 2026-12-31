@@ -32,6 +32,13 @@ so players move from the betas to full releases, and the Linux one-step install 
 Submitting runs to the boards stays held back until the maintainer allows that separately.
 [releasing.md](releasing.md), [verification.md](verification.md), [board_submit.md](board_submit.md).
 
+### 2026-12-31 · maintainer · An import from the boards goes on where it stopped
+**Decision:** quitting the game, or boards that can't be reached, doesn't throw away an import that isn't finished: the next
+start goes on with it, also with one the player started from Settings.
+**Means:** `leaderboards.import_begun` holds whose import it is and when it began, until it is whole. The splits that came
+in since then aren't asked for again, for 7 days at most. Scores and changelogs are, so no new run is missed. Nothing is
+written to the store before everything is in, as before (#2393).
+
 ### 2026-12-31 · maintainer · Downloaded demos are in cache/demos
 **Decision:** the demos the client downloads from the boards belong with its other caches.
 **Means:** `<user data>/cache/demos` instead of `<user data>/demo_cache`. The next start moves what the old folder has and removes
