@@ -35,6 +35,7 @@ since 0.1.0-beta.19.
 - **The menus' backgrounds are sharp and have new colours.** The chambers' pictures have the new colours too.
 - The *Full game* screen's background changes by itself and fits the category. The *Moving background* setting is gone.
 - A workshop map with a large picture has a sharp background. One with only a small picture has a soft one.
+- A full game run always has the game's portal funneling on, also when your own setting is off.
 - **Linked your boards account before? Link it again.** It takes a key from board.portal2.sr now, and the client still
   doesn't submit runs.
 - The message after an instant save says how long it took.
