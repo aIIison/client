@@ -143,14 +143,10 @@ namespace p2sr::board_submit {
 		return m_row.m_state == link_state_t::linked || enabled( ) ? nullptr : "Link your account first";
 	}
 
-	// a scripted test never reaches the real boards, and a key never goes anywhere but there.
+	// runs go to the old boards, though the times are read from the new ones, which take none yet. a scripted test never
+	// reaches them, and a key never goes anywhere but there.
 	std::string BoardSubmit::base_url( ) const {
-		if( m_sources.m_test_mode )
-			return m_test_url;
-
-		const std::string url = m_sources.m_leaderboard->base_url( );
-
-		return real_board( url ) ? url : std::string{ };
+		return m_sources.m_test_mode ? m_test_url : Leaderboard::old_base_url;
 	}
 
 	// -- a finished run --

@@ -109,18 +109,7 @@ namespace p2sr::board_submit {
 		if( host.empty( ) )
 			return { };
 
-		return base.substr( 0, scheme_length( base ) ) + host + "/more/settings?tab=account";
-	}
-
-	bool real_board( const std::string& url ) {
-		constexpr std::string_view domain{ ".portal2.sr" };
-
-		// "portal2.sr" itself ends so too with the dot before it.
-		const std::string host = "." + host_of( url );
-		const bool        ours = host.size( ) >= domain.size( ) &&
-		                  host.compare( host.size( ) - domain.size( ), domain.size( ), domain ) == 0;
-
-		return ours && url.compare( 0, 8, "https://" ) == 0;
+		return base.substr( 0, scheme_length( base ) ) + host + "/editprofile";
 	}
 
 	bool fake_board( const std::string& url ) noexcept {

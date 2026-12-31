@@ -365,7 +365,7 @@ that lets mods use the API under any license. This needs the maintainer's sign-o
 | Board | Base | Status | Use |
 |---|---|---|---|
 | **New boards** | `https://preview.portal2.sr/api/v1` (moving to `board.portal2.sr` at launch) | Live JSON API (portal2-cm-boards-v2) | Primary source |
-| **Old boards** | `https://board.portal2.sr` | Live until retired | Fallback only, until the new boards launch |
+| **Old boards** | `https://board.portal2.sr` | Live until retired | Submitting runs (#2338); for reading a fallback only, until the new boards launch |
 
 The base URL is a setting, not a constant, because the new boards change domain at launch.
 The new boards' server is the portal2-cm-boards-v2 project, which this project's maintainer also
