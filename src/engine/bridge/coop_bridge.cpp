@@ -329,8 +329,12 @@ namespace p2sr {
 		if( !bridge || !bridge->m_primary_fullscreen || sdk::ConVar::of( variable ) != bridge->m_primary_fullscreen )
 			return;
 
-		if( bridge->m_coop_level.fullscreen( bridge->m_primary_fullscreen->GetInt( ), bridge->coop_level_timed( ) ) )
-			bridge->m_events->dispatch( coop_level_resume_event_t{ bridge->m_level.map( ), bridge->current_tick( ) } );
+		if( !bridge->m_coop_level.fullscreen( bridge->m_primary_fullscreen->GetInt( ), bridge->coop_level_timed( ) ) )
+			return;
+
+		// the guest is in: the host asks at once what it runs.
+		bridge->m_host_poll = 0;
+		bridge->m_events->dispatch( coop_level_resume_event_t{ bridge->m_level.map( ), bridge->current_tick( ) } );
 	}
 
 	void EngineBridge::coop_frame( bool playing ) {

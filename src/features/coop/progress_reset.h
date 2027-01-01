@@ -245,6 +245,9 @@ namespace p2sr::coop_lobby {
 		// a run started with this partner: progress isn't reset any more.
 		void run_started( std::uint64_t partner ) noexcept;
 
+		// a run is in its next level: the last reset was for one before it.
+		void run_goes_on( ) noexcept;
+
 		bool active( ) const noexcept {
 			return m_phase != reset_phase_t::idle;
 		}

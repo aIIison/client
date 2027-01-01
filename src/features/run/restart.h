@@ -168,6 +168,10 @@ namespace p2sr::restart {
 		// key works.
 		bool request_reload( );
 
+		// the coop lobby's progress reset, in the run's first map that just loaded for both: as request( ), but without the
+		// second load where the run starts later in the level, and both games confirm their reset before that.
+		bool reset_before_start( );
+
 		// what request( ) would do now; the pause menu names its entry by it.
 		reset_plan_t plan( ) const noexcept;
 
@@ -210,6 +214,7 @@ namespace p2sr::restart {
 		// course starts once it arrived.
 		bool reset_coop( const char* map );
 		void wait_for_reset( float frame_time );
+		bool run_can_start_here( ) const;
 
 		// who the partner is now (lobby_state_t::m_partner_id).
 		std::uint64_t partner_now( ) const;
@@ -237,8 +242,9 @@ namespace p2sr::restart {
 		reset_kind_t m_wait_kind{ reset_kind_t::host_level };
 		float        m_waited{ };
 
-		// a coop run's reset under way: the map that starts after it, else null.
+		// a coop run's reset under way: the map that starts after it, else null. the run may start in this level instead.
 		const char*           m_reset_map{ };
+		bool                  m_start_here{ };
 		coop_lobby::ResetWait m_reset_wait{ };
 		coop_lobby::LastReset m_last_reset;  // for the demos
 	};

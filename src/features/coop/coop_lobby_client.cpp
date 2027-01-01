@@ -63,6 +63,7 @@ namespace p2sr::coop_lobby {
 		actions.m_command     = member_callback< &Client::run_command >;
 		actions.m_leave_map   = component_callback< &menu::GameMenu::leave_map >;
 		actions.m_restart_run = component_callback< &CoopLobbyScreen::restart_run >;
+		actions.m_in_run      = component_callback< &CoopLobbyScreen::in_run >;
 		actions.m_set_global  = engine_callback< &EngineBridge::set_server_global >;
 		actions.m_partner     = engine_callback< &EngineBridge::coop_partner >;
 		actions.m_progress    = component_callback< &CoopLobbyScreen::saved_progress >;
@@ -155,7 +156,11 @@ namespace p2sr::coop_lobby {
 		if( plan.m_kind != restart::reset_kind_t::coop_map || std::strcmp( plan.m_target, map ) != 0 )
 			return false;
 
-		return restart.request( );
+		return m_reset_at_load ? restart.reset_before_start( ) : restart.request( );
+	}
+
+	bool CoopLobbyScreen::in_run( ) const {
+		return get< fullgame::Timer >( ).state( ) == timer::timer_state_t::running;
 	}
 
 	// the loading screen hides a host swap, and nothing else may show then.

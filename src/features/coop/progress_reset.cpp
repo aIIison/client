@@ -376,6 +376,11 @@ namespace p2sr::coop_lobby {
 		m_last.level_loaded( partner );
 	}
 
+	void ProgressReset::run_goes_on( ) noexcept {
+		clear_marks( );
+		m_last.begin( no_partner );
+	}
+
 	void ProgressReset::clear_marks( ) noexcept {
 		m_you     = reset_mark_t::none;
 		m_partner = reset_mark_t::none;

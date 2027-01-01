@@ -770,14 +770,17 @@ namespace p2sr::tests {
 			       reset_by_the_host( rig );
 		}
 
-		// what a guest's game shows after its host's reset.
+		// what a guest's game shows after its host's reset, and whether the host's run goes on.
 		coop_lobby::coop_progress_t guest_progress{ };
+		bool                        guest_in_run{ };
 
-		// a guest hears of its host's reset once its game shows it, or at the last look.
+		// a guest hears of its host's reset once its game shows it, or at the last look. the run that began in that level
+		// takes nothing of it along into the next one.
 		bool test_guest_reset( ) {
 			screen_rig_t rig;
 			auto         actions = rig.m_log.actions( );
 			actions.m_progress   = []( void* ) { return guest_progress; };
+			actions.m_in_run     = []( void* ) { return guest_in_run; };
 			rig.m_screen.switch_to( true );
 
 			if( !rig.m_screen.install( { &rig.m_ui, &rig.m_events, &rig.m_game, actions, nullptr } ) )
@@ -796,8 +799,13 @@ namespace p2sr::tests {
 			const bool cleared = screen.reset_by_host( false ) &&
 			                     states_of( screen )[ "coop_progress_reset" ] == "idle own=reset partner=unknown failed=off";
 
+			// the next level of the run that began there.
+			guest_in_run = true;
+			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_lobby_3" } );
+			const bool later = states_of( screen )[ "coop_progress_reset" ] == "idle own=unknown partner=unknown failed=off";
+
 			screen.remove( );
-			return waits && too_old && cleared;
+			return waits && too_old && cleared && later;
 		}
 
 		// a lobby for a campaign run, with a setter that refuses one flag, no setter or one that takes all.

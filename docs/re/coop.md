@@ -1217,8 +1217,8 @@ the line, which runs as a command the server sent, the engine refuses `setinfo`,
 real partner's answer ever left. A stock partner can't answer, so it shows as reset
 by the host's game but unconfirmed; a client without the line's kind refuses it and never answers
 the same way. A full game run with a partner in run mode doesn't take that path since #2409: once the map
-runs for both (`coop_level_resume`), the lobby hands over to Restart's own reset, which starts the run
-again in the same session ("Is a fresh session needed for Restart" below). In every other case the
+runs for both (`coop_level_resume`), the lobby hands over to Restart's own reset, and the run begins in
+that same level ("An online run starts with one load" below). In every other case the
 client leaves to the menu, the lobby hosts the run again and invites the
 partner again (found by name among the friends). The player's own progress isn't restored
 afterwards: the reset is what the rules ask for, and the game keeps no copy to restore from.
@@ -1278,6 +1278,22 @@ its own count for up to 2 s before it stays silent (#2450). Where
 nothing can answer it is the lobby's old times: 1 s for a stock partner or values that can't be
 read or don't change (a session that refuses stats), 12 s for a partner on the client. Restart
 then starts the course; a level end before that drops the start.
+
+### An online run starts with one load
+
+Until now a start loaded the first map twice: once for both to be in it, and again after the reset. The second load
+is only needed when something in the level already used the old progress, or when the run began.
+- **What `mp_coop_start` reads:** nothing of it. Its entities call `EarnTaunt(1)`, `MapPostLoaded()`,
+  `TransitionFromMap()` and `OrangeConnected()` in the shipped scripts, and none of the four reads a complete map or a
+  `glados_spoken_flags` state. Those are read in the hub, at a level's end and by GLaDOS's lines on other maps.
+- **When the run begins:** the map's `teleport_start` gets `Enable` about 2.2 s after P-body's spawn (two relays of 1 s
+  each, then the intro movie, which the client ends at once). `coop_level_resume` comes about 2 ticks after the spawn.
+- **Confidence:** observed (static) in the scripts and the map's entities. **Not run in a game** with two players.
+
+**As built.** `Restart::reset_before_start` runs the normal reset at the resume. The run begins in that level when its
+start rule is an input there, `maps_complete` is 0 and the partner confirmed, all before that input. Otherwise, with a
+later answer, none, or a start as the level resumes (one course), the map loads again as before. The Restart key always
+loads: by then the players have moved.
 
 ### What a reset leaves (#2409)
 
