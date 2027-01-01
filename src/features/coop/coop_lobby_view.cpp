@@ -15,6 +15,8 @@ namespace p2sr::coop_lobby {
 				std::snprintf( view.m_status, sizeof( view.m_status ),
 				               view.m_campaign ? "Waiting for %s to start the run" : "Waiting for %s to start",
 				               coop::partner_inside( state.m_partner_name ) );
+			else if( !state.m_partner && view.m_goes_on )
+				copy_text( view.m_status, "Invite your partner back: the run goes on once they're in and ready" );
 			else if( !state.m_partner )
 				std::snprintf( view.m_status, sizeof( view.m_status ),
 				               "Invite a friend: the %s starts once they're in and ready", what );
@@ -63,7 +65,7 @@ namespace p2sr::coop_lobby {
 		}
 	}
 
-	void build_view( const lobby_state_t& state, bool campaign, lobby_view_t& view, bool workshop ) {
+	void build_view( const lobby_state_t& state, bool campaign, lobby_view_t& view, bool workshop, bool goes_on ) {
 		const lobby_role_t  role  = state.m_role;
 		const lobby_phase_t phase = state.m_phase;
 
@@ -73,6 +75,7 @@ namespace p2sr::coop_lobby {
 		view.m_phase      = static_cast< std::int32_t >( phase );
 		view.m_in_session = role != lobby_role_t::none;
 		view.m_campaign   = role == lobby_role_t::guest ? campaign_session( state ) : campaign;
+		view.m_goes_on    = role != lobby_role_t::guest && campaign && goes_on;
 		view.m_workshop   = role == lobby_role_t::guest ? workshop_session( state ) : workshop;
 
 		// the two players.

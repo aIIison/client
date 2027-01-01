@@ -1,6 +1,7 @@
 #include "sar_planner.h"
 
 #include "cfg_text.h"
+#include "game_options/old_keys.h"
 #include "settings/settings_keys.h"
 #include "text.h"
 
@@ -309,6 +310,8 @@ namespace p2sr::sar_import {
 	}
 
 	void Planner::plan_binds( ) {
+		bool restarts_imported{ };
+
 		for( const bound_key_t& key : m_keys ) {
 			bind_change_t change;
 			change.m_code                          = key.m_code;
@@ -339,6 +342,8 @@ namespace p2sr::sar_import {
 			std::stable_partition( change.m_parts.begin( ), change.m_parts.end( ),
 			                       []( const std::string& part ) { return !part.empty( ) && part[ 0 ] != '+'; } );
 
+			restarts_imported = restarts_imported || restart;
+
 			// say what the key does now.
 			for( std::size_t index = 0; index < whats.size( ); ++index )
 				change.m_what += ( index ? "; " : "" ) + whats[ index ];
@@ -350,6 +355,10 @@ namespace p2sr::sar_import {
 			change.m_line = key.m_line;
 			m_plan.m_binds.push_back( std::move( change ) );
 		}
+
+		// a key that restarted only the level starts a whole run again from now on.
+		if( restarts_imported )
+			m_plan.m_notes.emplace_back( game_options::restart_moved_text );
 	}
 
 	// the player's svars and cvars, for reading a condition.

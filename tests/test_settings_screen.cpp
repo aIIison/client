@@ -379,7 +379,7 @@ namespace p2sr::tests {
 			bool passed = ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting &&
 			              config.find( "feature_settings_screen" ) == invalid_setting &&
 			              config.find( "feature_pause_menu" ) == invalid_setting &&
-			              client.m_applied == static_cast< int >( listed ) && listed == feature_count( ) - 32;
+			              client.m_applied == static_cast< int >( listed ) && listed == feature_count( ) - 33;
 			const setting_info_t* rate_info = config.info( rate );
 
 			passed = passed && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 &&
@@ -410,7 +410,8 @@ namespace p2sr::tests {
 			         config.find( "feature_hide_cm_popup" ) == invalid_setting &&
 			         config.find( "feature_coop_lobby" ) == invalid_setting &&
 			         config.find( "feature_fix_viewmodel" ) == invalid_setting &&
-			         config.find( "feature_send_heavy_entities" ) == invalid_setting;
+			         config.find( "feature_send_heavy_entities" ) == invalid_setting &&
+			         config.find( "feature_keep_funnel_beams" ) == invalid_setting;
 
 			// the two fixes the speedrun moderators want switchable.
 			for( const char* fix : { "feature_keep_steam_logon", "feature_frametime_uncap" } ) {

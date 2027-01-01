@@ -363,7 +363,8 @@ namespace p2sr::sandbox {
 
 		void read_coop_lobby( options_t& options, arguments_t& arguments ) {
 			options.m_coop_lobby = true;
-			arguments.take_one_of( { "host", "campaign", "guest", "stars", "workshop", "workshop-guest" }, options.m_coop_lobby_screen );
+			arguments.take_one_of( { "host", "campaign", "dropped", "guest", "stars", "workshop", "workshop-guest" },
+			                       options.m_coop_lobby_screen );
 		}
 
 		void read_mid( options_t& options, arguments_t& arguments ) {

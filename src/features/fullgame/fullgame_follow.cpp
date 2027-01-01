@@ -119,6 +119,11 @@ namespace p2sr::fullgame {
 		return true;
 	}
 
+	void Timer::follow_reconnect( ) noexcept {
+		if( running( ) && m_following )
+			m_reconnected = true;
+	}
+
 	bool Timer::follow_stop( std::int32_t ticks, bool finished, const char* why ) {
 		if( !running( ) || !m_following )
 			return false;

@@ -1,4 +1,4 @@
-# Server fixes: heavy entities, Steam logon, entity serials
+# Server fixes: heavy entities, Steam logon, entity serials, funnel beams
 
 Issue #547 ports three of SourceAutoRecord's server fixes: always sending heavy entities to a
 coop partner, keeping a partner connected when Steam can't confirm their logon, and entity slot
@@ -59,6 +59,14 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
   16384 at the removal that would reach 16383 → 16384, so the slot skips it. custom_ehm, a
   practice tool, stores the requested serial less one, so the slot ends at exactly that serial
   after the game's own increment.
+- **keep_funnel_beams** (#2483). A funnel is two entities for the client: its beam
+  (`CProjectedTractorBeamEntity`), a point at the emitter or portal, and its trigger
+  (`CTrigger_TractorBeam`), a box as long as the funnel, owned by the beam. When the client gets
+  the trigger it reads the beam's force and direction without testing the owner, so a trigger
+  without its beam is an access violation. The beam marks itself as always sent when it is
+  projected, but doesn't override `UpdateTransmitState`: a loaded save works that out again with
+  the base entity's, and from then on the beam is sent only while its point is in view. The row
+  makes the beam's own answer "always", as on a fresh map.
 
 ---
 
@@ -141,6 +149,37 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 - **Confidence:** observed.
 - **Status:** verified (static); the game test shows it taking effect.
 - **Risks:** a game update: both rows fail closed and serials count as the game has them.
+
+### CProjectedTractorBeamEntity's UpdateTransmitState, IServerUnknown::GetNetworkable
+
+- **Declared in:** `src/source_sdk/server/projected_tractor_beam.h` (the class),
+  `src/source_sdk/server/entities.h` (`CBaseEntity::UpdateTransmitState`, `GetNetworkable`).
+- **Module:** `server.dll` (`012cfbc85e21...`, build 27196539); the crash is in `client.dll`.
+- **Function:** slot 21 of the beam's vtable (`0x10698544`), which holds the base entity's
+  `0x100e11c0`: it sets the edict to DONTSEND (`0x10`), ALWAYS (`0x8`) or PVSCHECK (`0x20`) through
+  `0x100e1170` and returns the edict's flags. Slot 4 is `GetNetworkable`, the entity's
+  `CServerNetworkProperty`.
+- **Used by:** `src/fixes/stability/funnel_beams.cpp` (vtable slot replaced), #2483.
+- **Signature:** none; the vtable is found by its class name (RTTI), and only the beam's own entry
+  is replaced.
+- **How found:** from two crash dumps of `sp_a4_finale3`, both at `client.dll` `+0x3af7ad`. That
+  function (`+0x3af730`) is in the vtable whose data map names `CTrigger_TractorBeam`; it makes the
+  trigger's motion controller and then calls the owner `+0x4c320` returns, which reads
+  `m_hOwnerEntity` (`+0x140`) and is null. On the server, the beam's projection (`0x103f8ac0`)
+  makes the trigger (`0x103f88f0`, `trigger_tractorbeam`) and ends with the edict set to ALWAYS
+  (`0x8`). `ShouldTransmit` (slot 20, `0x100e12b0`) calls slot 21 when the state is stale.
+- **Seen in game:** `cl_find_ent tractor` lists the beam everywhere on a fresh map, and after a
+  loaded save only where it is in view. The map's visibility data gives the places that see the
+  trigger but not the beam's point; those a player gets to are around the gel pipe
+  (`-960 120 -192`). Going there after a load crashes the game, without the client's fixes
+  (`-p2sr_safe`) too, and no longer with the row on.
+- **Evidence:** the trigger's creation `ev_58e2d6214d66`, the projection `ev_6f5639404e7f`, the
+  beam's and base `SetTransmit` `ev_26ddfd2e8967`, `ev_68e707104ba4`.
+- **Confidence:** observed.
+- **Status:** verified in game on Windows (`tests/game/funnel_beams.cfg`). Linux:
+  `unverified: needs the Linux binaries`; the slots are one later there, as for the class's other
+  functions, and the same test shows it.
+- **Risks:** a game update that moves the slot. The row fails closed when the class isn't found.
 
 ### CSteam3Server::DropDenied
 

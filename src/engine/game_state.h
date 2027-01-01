@@ -70,6 +70,11 @@ namespace p2sr {
 		}
 	};
 
+	// between two maps with none loading.
+	inline bool at_menu( const game_state_t& state ) noexcept {
+		return !state.m_map[ 0 ] && !state.m_loading;
+	}
+
 	static_assert( std::is_trivially_copyable_v< game_state_t >, "game_state_t is copied as plain data" );
 	static_assert( std::is_standard_layout_v< game_state_t >, "game_state_t is exposed to C mods" );
 

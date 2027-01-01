@@ -10,6 +10,7 @@ namespace p2sr::fullgame {
 		    { "time", ui_value_t::text, offsetof( run_row_t, m_time ), sizeof( run_row_t::m_time ) },
 		    { "date", ui_value_t::text, offsetof( run_row_t, m_date ), sizeof( run_row_t::m_date ) },
 		    { "pb", ui_value_t::toggle, offsetof( run_row_t, m_pb ), 0 },
+		    { "reconnected", ui_value_t::toggle, offsetof( run_row_t, m_reconnected ), 0 },
 		    { "gone", ui_value_t::toggle, offsetof( run_row_t, m_gone ), 0 },
 		};
 

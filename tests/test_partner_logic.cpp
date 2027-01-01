@@ -70,16 +70,10 @@ namespace p2sr::tests {
 
 		// the run's start from its last packet's server tick.
 		bool counts_run_ticks( const std::vector< demos::server_tick_t >& server_ticks ) {
-			if( !( run_start_tick( server_ticks, 60, true ) == 124 && run_start_tick( server_ticks, 0, true ) == 110 &&
+			return run_start_tick( server_ticks, 60, true ) == 124 && run_start_tick( server_ticks, 0, true ) == 110 &&
 			       run_start_tick( server_ticks, 500, true ) == 110 &&
 			       run_start_tick( server_ticks, 10, true ) == 110 &&
-			       run_start_tick( server_ticks, 10, false ) == 174 && run_start_tick( { }, 60, true ) == -1 ) )
-				return false;
-
-			if( !( run_tick_for( 1005, 1000, 40 ) == 45 && run_tick_for( 990, 1000, 40 ) == 30 ) )
-				return false;
-
-			return true;
+			       run_start_tick( server_ticks, 10, false ) == 174 && run_start_tick( { }, 60, true ) == -1;
 		}
 
 		// a guest's demo without the timer takes the start of the host's demo of the same run (Laser

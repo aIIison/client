@@ -2564,10 +2564,14 @@ Read with REA in `server.dll` (sha256 `012cfbc8...`).
 - **What hits it at the door:** the player's touch (`0x1036a7f0`, slot 103). Where the robot's box is in the plane of a
   `CPropTestChamberDoor` that isn't open (its slot 237, `0x103eaf30`), each touch of a leaf deals 1000 crush damage. A
   player is held off by the leaf; the partner is placed where its run had it, and our door can open a few ticks later.
-- **Declared in:** `src/source_sdk/server/portal_player.h`, `CPortal_Player::OnTakeDamage`. The class's table is in
-  [coop_spawn.md](coop_spawn.md).
+- **The hit** is a `CTakeDamageInfo`, with the public SDK's first members: three vectors, then the handles of the
+  inflictor (`0x24`), the attacker (`0x28`) and the weapon, then the damage at `0x30`. The function compares that with
+  the health at `0x210` of the player, the data map's `m_iHealth` ([entity_fields.md](entity_fields.md)).
+- **Declared in:** `src/source_sdk/server/portal_player.h`, `CPortal_Player::OnTakeDamage` and `CTakeDamageInfo`. The
+  class's table is in [coop_spawn.md](coop_spawn.md).
 - **Used by:** `src/engine/bridge/unhurt_robots.cpp`: no hit reaches a robot that the client made unhurtable. That covers
-  turrets too. For every other robot, and in single player, nothing changes.
+  turrets too. For every other robot, and in single player, nothing changes. It counts the hits that would have killed
+  such a robot, for the game tests ([recorded_partner.md](../recorded_partner.md#testing)).
 - **How found:** the uses of `CoopBot.Explode_Gib`, then the callers of `TakeDamage` that pass 1000.
 - **Evidence:** `ev_8fca0f41afc1` (OnTakeDamage), `ev_30ee6f5db5c0` (the touch), `ev_71873f2a5985` (the slot).
 - **Confidence:** the code is observed; that it is the door's touch that was heard is inferred. **Status:** not seen in a

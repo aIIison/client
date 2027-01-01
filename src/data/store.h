@@ -45,6 +45,7 @@ namespace p2sr {
 		std::int64_t     m_started_at;              // when the attempt started
 		bool             m_coop;                    // played in coop
 		bool             m_practice;                // played in practice mode; never a PB
+		bool             m_reconnected;             // an online run whose connection was lost; never a PB
 		char             m_demo[ max_store_path ];  // demo file relative to <user data>/demos/; empty when none
 	};
 
@@ -129,6 +130,7 @@ namespace p2sr {
 		std::int32_t m_ticks;
 		std::int64_t m_started_at;
 		bool         m_pb;
+		bool         m_reconnected;  // attempt_t's: listed, but it doesn't count
 	};
 
 	// the rows of an import: an array and its length, or nothing.

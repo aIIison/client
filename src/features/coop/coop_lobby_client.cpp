@@ -64,6 +64,7 @@ namespace p2sr::coop_lobby {
 		actions.m_leave_map   = component_callback< &menu::GameMenu::leave_map >;
 		actions.m_restart_run = component_callback< &CoopLobbyScreen::restart_run >;
 		actions.m_in_run      = component_callback< &CoopLobbyScreen::in_run >;
+		actions.m_own_run     = component_callback< &CoopLobbyScreen::own_run >;
 		actions.m_set_global  = engine_callback< &EngineBridge::set_server_global >;
 		actions.m_partner     = engine_callback< &EngineBridge::coop_partner >;
 		actions.m_progress    = component_callback< &CoopLobbyScreen::saved_progress >;
@@ -161,6 +162,17 @@ namespace p2sr::coop_lobby {
 
 	bool CoopLobbyScreen::in_run( ) const {
 		return get< fullgame::Timer >( ).state( ) == timer::timer_state_t::running;
+	}
+
+	// a guest's run is its host's, and a run of another kind may wait for its own maps meanwhile.
+	lobby_run_t CoopLobbyScreen::own_run( ) const {
+		const fullgame::Timer&      timer    = get< fullgame::Timer >( );
+		const fullgame::category_t& category = timer.category( );
+
+		if( !in_run( ) || timer.following( ) || category.m_session != fullgame::session_t::coop )
+			return { };
+
+		return { timer.last_map( ), category.m_first_map, category.m_name };
 	}
 
 	// the loading screen hides a host swap, and nothing else may show then.

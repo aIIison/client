@@ -64,6 +64,11 @@ namespace p2sr::coop_lobby {
 			return false;
 		}
 
+		if( m_view.m_goes_on ) {
+			notice( "A run that goes on keeps its progress. Pick Start over to reset it" );
+			return false;
+		}
+
 		if( m_view.m_has_partner && !m_view.m_partner_ready ) {
 			notice( "Your partner isn't ready yet" );
 			return false;
@@ -273,9 +278,9 @@ namespace p2sr::coop_lobby {
 		m_you_reset     = m_reset.you( ) == reset_mark_t::reset;
 		m_partner_reset = static_cast< std::int32_t >( partner_mark( ) );
 
-		// may this player reset now?
+		// may this player reset now? a run that goes on was reset before it began.
 		const bool starting = m_view.m_phase == static_cast< std::int32_t >( lobby_phase_t::game );
-		const bool can_act  = m_view.m_campaign && !guest && !starting && !m_resetting;
+		const bool can_act  = m_view.m_campaign && !m_view.m_goes_on && !guest && !starting && !m_resetting;
 		m_can_reset         = can_act && actions.m_command && actions.m_leave_map;
 		copy_text( m_reset_status, reset_status_text( m_resetting, m_reset.you( ), partner_mark( ), guest ) );
 
@@ -287,6 +292,11 @@ namespace p2sr::coop_lobby {
 	// play started: progress isn't reset any more, unless the reset itself loaded the map.
 	void CoopLobbyScreen::on_map_loaded( const map_loaded_event_t& ) {
 		m_left_by_choice = false;
+
+		// Go on and Start over were for this start.
+		m_run_level[ 0 ] = '\0';
+		m_goes_on        = false;
+
 		if( m_reset.active( ) )
 			return;
 

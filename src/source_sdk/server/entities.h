@@ -16,6 +16,7 @@
 namespace p2sr::sdk {
 
 	struct datamap_t;
+	struct CServerNetworkProperty;
 
 	// m_fFlags bits (const.h).
 	inline constexpr std::uint32_t FL_ONGROUND{ 1u << 0 };
@@ -49,7 +50,12 @@ namespace p2sr::sdk {
 		using VirtualDtor::Virtual;
 
 		union {
+			Virtual< CServerNetworkProperty*( ), 4 > GetNetworkable;
+
 			Virtual< const datamap_t*( ), 11 > GetDataDescMap;
+
+			// works out when the entity is sent to a client, and returns its edict's flags.
+			Virtual< int( ), 21 > UpdateTransmitState;
 
 			Virtual< void( ), 51 > Think;
 
@@ -89,6 +95,7 @@ namespace p2sr::sdk {
 			entity_field_t< std::uint32_t > m_fFlags;
 			entity_field_t< std::uint8_t >  m_lifeState;
 			entity_field_t< std::uint8_t >  m_takedamage;
+			entity_field_t< std::int32_t >  m_iHealth;
 			entity_field_t< float >         m_flGravity;
 			entity_field_t< std::int32_t >  m_nNextThinkTick;
 
@@ -166,6 +173,10 @@ namespace p2sr::sdk {
 
 		std::uint8_t& m_takedamage( ) noexcept {
 			return m_fields.m_takedamage.of( this );
+		}
+
+		std::int32_t m_iHealth( ) const noexcept {
+			return m_fields.m_iHealth.of( this );
 		}
 
 		float& m_flGravity( ) noexcept {

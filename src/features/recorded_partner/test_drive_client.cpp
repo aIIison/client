@@ -1,6 +1,7 @@
 #include "test_drive.h"
 
 #include "bridge/engine_bridge.h"
+#include "bridge/unhurt_robots.h"
 #include "client.h"
 #include "client_callbacks.h"
 #include "command_arguments.h"
@@ -155,6 +156,10 @@ namespace p2sr::recorded_partner {
 
 		// and it gets out of the partner's way.
 		sources.m_partner_blocked = component_callback< &RecordedPartner::blocked_by_player >;
+
+		// what a player would notice of it.
+		sources.m_partner     = component_callback< &RecordedPartner::replay >;
+		sources.m_deadly_hits = &UnhurtRobots::deadly_hits;
 
 		return sources;
 	}

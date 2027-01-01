@@ -237,6 +237,7 @@
 							<span class="mono run-time">{{ run.time }}</span>
 							<span class="run-date">{{ run.date }}</span>
 							<span class="badge accent swap" data-class-hidden="!run.pb">PB</span>
+							<span class="badge swap" data-class-hidden="!run.reconnected">Reconnect</span>
 							<div class="icon-slot"><icon-button class="button small icon-button ghost danger" data-event-click="ask_delete(run.index)" tip="Delete (Del)"><img src="../../theme/icons/delete.tga"/></icon-button></div>
 						</div>
 					</div>

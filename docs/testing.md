@@ -241,9 +241,12 @@ the two demos can't be compared. It only reads. The run is the board or All Main
 session played (the client's `cache/demos` and `partner_sets`); `name2` in the session's stamps
 names its runner.
 
-It can't see an explosion of a robot that can't be hurt, or a door without the door's box. Session
-demos carry the player's name: never commit one, and copy those to keep, as the oldest go at the
-limit of *Demos to keep*.
+It can't see an explosion of a robot that can't be hurt, or a door without the door's box. The
+full-run tests see both in the game, and fail on what a player would notice of the partner
+([recorded_partner.md](recorded_partner.md#testing)).
+
+Session demos carry the player's name: never commit one, and copy those to keep, as the oldest go
+at the limit of *Demos to keep*.
 
 ## Rules for test runs
 

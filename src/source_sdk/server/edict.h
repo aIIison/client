@@ -40,6 +40,11 @@ namespace p2sr::sdk {
 	inline constexpr std::uint32_t FL_EDICT_FREE{ 1u << 1 };
 	inline constexpr std::uint32_t FL_EDICT_FULL{ 1u << 2 };
 
+	// when it is sent: always, never, or while the client can see it.
+	inline constexpr std::uint32_t FL_EDICT_ALWAYS{ 1u << 3 };
+	inline constexpr std::uint32_t FL_EDICT_DONTSEND{ 1u << 4 };
+	inline constexpr std::uint32_t FL_EDICT_PVSCHECK{ 1u << 5 };
+
 	// the entity in one edict: null for an index out of range, a free edict or one without an entity. only
 	// while the server runs.
 	inline CBaseEntity* edict_entity( const CGlobalVars& globals, std::int32_t index ) noexcept {

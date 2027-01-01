@@ -4,9 +4,11 @@
 #include "settings/settings_keys.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 // the old key settings and commands, moved into the game's binds.
 namespace p2sr::game_options {
@@ -61,10 +63,14 @@ namespace p2sr::game_options {
 			return bound;
 		}
 
-		// a first start also puts Restart in the place of the game's own. with an argument that one is another
-		// command ("restart_level 1") and stays.
+		// the game's own restart. with an argument it is another command ("restart_level 1").
+		bool game_restart( const std::string& command ) {
+			return equal_without_case( command, "restart_level" );
+		}
+
+		// a first start also puts Restart in the place of the game's own.
 		std::string first_start_command( const std::string& command ) {
-			return equal_without_case( command, "restart_level" ) ? "p2sr_restart" : current_command( command );
+			return game_restart( command ) ? "p2sr_restart" : current_command( command );
 		}
 
 		// whether a bind does this command after a first start. the game may still show the bind from before it.
@@ -95,6 +101,16 @@ namespace p2sr::game_options {
 
 	std::size_t move_old_commands( const sources_t& sources ) {
 		return sources.m_binding && sources.m_command ? replace_commands( sources, current_command ) : 0;
+	}
+
+	bool game_restart_bound( const sources_t& sources ) {
+		for( std::int32_t code = 0; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
+			const std::vector< std::string > parts = settings::bind_parts( sources.m_binding( sources.m_context, code ) );
+			if( std::any_of( parts.begin( ), parts.end( ), game_restart ) )
+				return true;
+		}
+
+		return false;
 	}
 
 	std::size_t move_old_keys( Config& config, const sources_t& sources ) {

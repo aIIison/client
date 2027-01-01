@@ -446,7 +446,7 @@ namespace p2sr::tests {
 			screen.search( "relay" );
 			rig.frame( );
 			check( rig.m_requests == 2 );
-			rig.frame( WorkshopScreen::rest_seconds );
+			rig.frame( WorkshopScreen::typing_seconds );
 			check( rig.m_requests == 3 && rig.m_search == "relay" );
 
 			return check.m_passed;
@@ -630,12 +630,18 @@ namespace p2sr::tests {
 			rig.frame( 1.0f );
 			check( !screen.showing( ) && screen.open_after_leaving( ) );
 			rig.frame( );
+			rig.log( );
+			rig.m_details_log.clear( );
 			rig.m_state.m_map[ 0 ] = '\0';
 			rig.frame( );
 			check( !screen.showing( ) );
 			rig.frame( );
 			check( screen.showing( ) && rig.m_requests == 1 && screen.map_count( ) == 12 && screen.marked( ) == 0 );
 			check( rig.listeners( ) == 1 );
+
+			// the marked map's card came with that frame, or comes with the next one: nobody scrolls.
+			rig.frame( );
+			check( rig.log( ) == "read_vote:1;" && rig.m_details_log == "1;" );
 
 			return check.m_passed;
 		}

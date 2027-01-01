@@ -64,6 +64,9 @@ namespace p2sr::speedrun {
 		// how long nothing is asked after a 420 (100 requests a minute per IP).
 		static constexpr std::int64_t backoff{ 60 };
 
+		// how many requests may go right after each other. with one a second after them, no minute has more than 64.
+		static constexpr int burst{ 4 };
+
 		~Boards( );
 		Boards( )                          = default;
 		Boards( const Boards& )            = delete;
@@ -130,7 +133,7 @@ namespace p2sr::speedrun {
 		// the cache, however old, when speedrun.com can't be asked; without, the status when there is none.
 		void fall_back( const cached_t& cached, status_t without, result_t& result ) const;
 
-		// waits until a second has passed since the last request; false when the client is removed meanwhile.
+		// waits until the next request may go; false when the client is removed meanwhile.
 		bool wait_turn( );
 
 		std::string  cache_path( const job_t& job ) const;
@@ -145,7 +148,7 @@ namespace p2sr::speedrun {
 		clock_fn_t     m_clock{ };
 		void*          m_clock_context{ };
 
-		// how far apart the requests are at least.
+		// how far apart the requests are once a burst is used up. each interval without one gives one of the burst back.
 		std::chrono::milliseconds m_min_interval{ 1000 };
 
 		// m_mutex guards the queue and the results; the worker never holds it while it does network or disk
@@ -162,8 +165,7 @@ namespace p2sr::speedrun {
 		std::atomic_bool m_online{ true };
 
 		// worker thread only.
-		std::chrono::steady_clock::time_point m_last_request{ };
-		bool                                  m_asked{ };
+		std::chrono::steady_clock::time_point m_next_turn{ };    // an interval after the last one's; a burst goes ahead of it
 		std::int64_t                          m_quiet_until{ };  // unix seconds; no request before it
 	};
 }
