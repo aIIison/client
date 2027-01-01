@@ -24,6 +24,41 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2027-01-01 · maintainer · A run with a reconnect is marked, for now
+**Decision:** until the rules say otherwise, an online full game run that lost its connection and went on is marked and is no
+personal best, for both players.
+**Means:** [#2480](https://github.com/aIIison/client/issues/2480), [#2482](https://github.com/aIIison/client/issues/2482): such a run is stored with a *Reconnect* badge, apart from personal bests, golds and
+comparisons, as a practice run is. A run is marked when one of its maps loads after the menu. The host tells its guest, so one
+that started its game again has the mark too. The lobby says so beside *Go on*. This answers what
+[#2455](https://github.com/aIIison/client/issues/2455) left open.
+
+### 2027-01-01 · maintainer · A portal shot can't crash Finale 3 after a loaded save
+**Decision:** the crash is to be fixed, also where it is the stock game's own.
+**Means:** [#2483](https://github.com/aIIison/client/issues/2483): `keep_funnel_beams` has the server send a funnel's beam after a loaded save as it does on a fresh map. It
+changes only what is sent, so it is allowed in runs. It is on and has no Settings row, which is the agent's choice.
+
+### 2027-01-01 · maintainer · After a lost connection an online run can go on in its level
+**Decision:** part of building every open issue; the details are the agent's. When the partner is lost in the middle of a run,
+the host can invite them back and go on in the level they were in.
+**Means:** [#2455](https://github.com/aIIison/client/issues/2455): the lobby that comes back hosts that level with *Go on* chosen, and Start loads it without a progress
+reset. *Start over* takes the run's first map and asks for the reset as before. The run keeps its time and splits. What was
+played of the level before the drop counts, and the level counts again from its resume. The lobby and the loads count only
+with *Load removal* off.
+
+### 2027-01-01 · maintainer · Reload level restarts only the level in a coop run
+**Decision:** in a coop full game run either player can restart just the level they are in, and the run goes on.
+**Means:** [#2454](https://github.com/aIIison/client/issues/2454): the key sends the game's own `mp_restart_level`. The level counts as one more visit, so the time before the
+restart stays in the run. Restart still starts the whole run again. The key's row is under Run on Keys & mouse. An old
+`restart_level` key still becomes Restart, and the player is told of both. This replaces "Reload level leaves a full game run
+alone" (2026-12-24, #1850) for coop; single player keeps it.
+
+### 2027-01-01 · maintainer · Players wait only for what isn't ready yet
+**Decision:** every wait outside coop is as short as it can be too. Where one is needed, the code says why.
+**Means:** [#2471](https://github.com/aIIison/client/issues/2471): on Windows the start asks for the newest release before it starts the film; on Linux it asks once the film
+plays. Two runs of a partner set download at once. speedrun.com gets up to four requests at once, then one a second. The
+Workshop page asks for its pictures at once when it opens and after 0.15 s of rest while scrolling. The numbers are the agent's
+choice.
+
 ### 2027-01-01 · maintainer · Online runs by two people come first, and every open issue gets built
 **Decision:** real online All Main Courses runs matter most, the recorded partner comes after them. The open issues from the
 research are all to be built, and whatever a player waits for should be as fast as it can be.
