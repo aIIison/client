@@ -30,9 +30,9 @@ namespace p2sr::practice {
 	struct takeover_actions_t {
 		bool ( *m_offered )( void* context );
 
-		// the run on a map, beside a recorded partner or not. asking has it read, until another map is asked for or
-		// the block looks away.
-		void ( *m_run )( void* context, const char* map, bool partner, takeover_run_t& run );
+		// the run on a map, for the player's robot there, beside a recorded partner or not. asking has it read, until
+		// another is asked for or the block looks away.
+		void ( *m_run )( void* context, const char* map, robot_t player, bool partner, takeover_run_t& run );
 		void ( *m_look_away )( void* context );
 
 		// the player takes over at this moment of it, in ticks; 0 for the one they press the key at.
@@ -75,7 +75,7 @@ namespace p2sr::practice {
 
 		// the card shows this map, started so; null for none. refusal is why it can't start with a takeover; null when
 		// it can.
-		void show( const char* map, const char* refusal, bool partner );
+		void show( const char* map, const char* refusal, robot_t player, bool partner );
 
 		// shows it again after a change: the timeline shows the lead-in too.
 		void refresh( );
@@ -140,6 +140,7 @@ namespace p2sr::practice {
 		// the chamber shown.
 		const char* m_map{ };
 		const char* m_refusal{ };
+		robot_t     m_player{ robot_t::none };
 		bool        m_partner{ };
 
 		// bound values.

@@ -81,7 +81,7 @@ namespace p2sr::takeover {
 	}
 
 	bool Takeover::resume_run( ) {
-		return m_replay.resume( m_kept_clock ) && ( !m_robots.m_both || m_other.resume( m_kept_other ) );
+		return m_replay.resume( m_kept_clock ) && ( !m_run->robots( ).m_both || m_other.resume( m_kept_other ) );
 	}
 
 	void Takeover::loaded( bool worked, const char* why ) {
@@ -124,7 +124,7 @@ namespace p2sr::takeover {
 		if( m_phase != phase_t::yours || event.m_timer != timer_kind_t::challenge_mode )
 			return;
 
-		const std::int32_t gap = event.m_ticks - m_run_ticks;
+		const std::int32_t gap = event.m_ticks - m_run->timeline( ).m_ticks;
 		m_best_gap             = m_best_gap == no_time ? gap : std::min( m_best_gap, gap );
 	}
 }

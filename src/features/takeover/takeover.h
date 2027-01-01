@@ -1,14 +1,12 @@
 #pragma once
 
 #include "bridge/savestate_service.h"
+#include "chamber_run.h"
 #include "config.h"
 #include "events.h"
 #include "feature.h"
 #include "game_state.h"
 #include "practice/practice.h"
-#include "recorded_partner/replay.h"
-#include "run/ghost.h"
-#include "run_loader.h"
 
 #include <cstdint>
 #include <string>
@@ -97,8 +95,6 @@ namespace p2sr::takeover {
 
 	// -- the feature --
 
-	inline constexpr const char* not_a_chamber{ "Takeover is for challenge mode chambers, alone or in Solo Co-op." };
-
 	class Takeover : public Feature< Takeover > {
 	public:
 		Takeover( );
@@ -124,12 +120,13 @@ namespace p2sr::takeover {
 		void start( );
 		void stop( );
 
-		// the chamber picked in the Practice screen: its run is read before the level is there, until the screen looks
-		// away.
+		// the chamber picked in the Practice screen, at the main menu or over a paused map: its run is read before the
+		// level is there, until the screen looks away. a takeover in play on that map goes on.
 		void look_ahead( const char* map, const robots_t& robots );
 		void look_away( );
 
-		// that chamber is about to start, and the run plays as soon as it does. false while there is no run to play.
+		// that chamber is about to start, and the run plays as soon as it does. it ends a takeover in play. false while
+		// there is no run to play.
 		bool start_ahead( );
 
 		// the Restart key while it is on: the lead-in again. false when the level has to load for that.
@@ -161,26 +158,28 @@ namespace p2sr::takeover {
 
 		// the player's own robot while it plays both; -1 otherwise.
 		std::int32_t own_slot( ) const noexcept {
-			return running( ) && m_robots.m_both ? m_robots.m_slot : -1;
+			return running( ) && m_run->robots( ).m_both ? m_run->robots( ).m_slot : -1;
 		}
 
-		// why there is no run to take over from here; null when there is one.
+		// -- the run of the chamber the Practice screen shows, or of this map --
+
+		// why there is none to take over from; null when there is one.
 		const char* run_problem( ) const noexcept {
-			return m_problem;
+			return shown( ).problem( );
 		}
 
-		// how far the run's demo got; and a number that changes when that, the problem or the points may.
+		// how far its demo got; and a number that changes when that, the problem or the points may.
 		ghost::demo_state_t demo_state( ) const noexcept {
-			return m_demo_state;
+			return shown( ).demo_state( );
 		}
 
 		std::uint32_t revision( ) const noexcept {
 			return m_shown_revision;
 		}
 
-		// the run on this map from start to end; empty while there is none.
+		// it from start to end; empty while there is none.
 		const run_timeline_t& timeline( ) const noexcept {
-			return m_timeline;
+			return shown( ).timeline( );
 		}
 
 		// the moment of it the player takes over at, in ticks since its start: its middle until they pick one. 0 is the
@@ -228,12 +227,23 @@ namespace p2sr::takeover {
 
 		// -- the run --
 
-		// the run's demo is read again when another run or map takes its place.
-		void follow_run( const game_state_t& state );
-		void ask_for_run( );
+		// does the Practice screen show a chamber other than the one in play?
+		bool shows_ahead( ) const noexcept {
+			return !m_ahead_map.empty( ) && !m_run->is( m_ahead_map, m_ahead_robots );
+		}
+
+		const ChamberRun& shown( ) const noexcept {
+			return shows_ahead( ) ? *m_ahead : *m_run;
+		}
+
+		// its demo is read again when another run or map takes its place.
+		void follow_runs( const game_state_t& state );
+		void follow_own_run( const game_state_t& state );
 		void take_run( );
 		void changed( );
-		void no_run( const char* why );
+
+		std::int32_t point_of( const ChamberRun& run ) const;
+		void         set_point_of( const ChamberRun& run, std::int32_t ticks );
 
 		// -- playing it --
 
@@ -281,23 +291,21 @@ namespace p2sr::takeover {
 		setting_id_t m_point_map_setting{ invalid_setting };
 		setting_id_t m_lead_in_setting{ invalid_setting };
 
-		// the run, the other robot's half of it when both are played, and what the last answer about it was for.
+		// the run in play, which the replays have the demos of, the other robot's half when both are played; and the one
+		// of another chamber that the Practice screen shows. they change places when that one starts.
+		ChamberRun               m_runs[ 2 ];
+		ChamberRun*              m_run{ &m_runs[ 0 ] };
+		ChamberRun*              m_ahead{ &m_runs[ 1 ] };
 		recorded_partner::Replay m_replay;
 		recorded_partner::Replay m_other;
-		robots_t                 m_robots;
-		run_timeline_t           m_timeline;
-		RunLoader                m_loader;
-		std::string              m_map;
-		std::string              m_path;          // the demo read, or being read; empty for none
-		std::int32_t             m_run_ticks{ };  // the run's time
-		std::uint32_t            m_revision{ };
-		const char*              m_problem{ not_a_chamber };
-		ghost::demo_state_t      m_demo_state{ };
 		std::uint32_t            m_shown_revision{ };
 
-		// the chamber to read ahead, and the robots it would be played with; empty for none.
+		// the chamber the screen shows, and the robots it would be played with; empty for none.
 		std::string m_ahead_map;
 		robots_t    m_ahead_robots;
+
+		// the point picked there beside a takeover in play, whose own stays until the chamber starts; -1 for none.
+		std::int32_t m_ahead_point{ -1 };
 
 		// the run's tick the player is at, and those they take over on and the lead-in starts on. a target of -1 is
 		// theirs to pick.

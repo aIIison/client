@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2027-01-01 · maintainer · Select chamber in Practice starts a takeover too
+**Decision:** the Practice screen over a paused map offers Take over as it does in the main menu.
+**Means:** [#2428](https://github.com/aIIison/client/issues/2428): the chamber shown has a run of its own, so a takeover in play
+and its point stay as they are until another chamber starts. With a partner online there is none. This replaces what "In
+Practice, Select chamber is the Practice screen" of 2026-12-31 and "With a recorded partner, Select chamber is the Practice
+screen" of 2026-12-29 say about takeovers. docs/practice-takeover-plan.md.
+
 ### 2027-01-01 · maintainer · Practice doesn't list Tube Ride and Long Fall
 **Decision:** both go from the Practice screen, as the coop hubs did.
 **Means:** #2426: its list and its search leave out `sp_a2_bts6` and `sp_a3_00`. Everything else still knows them.

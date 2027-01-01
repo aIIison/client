@@ -193,7 +193,6 @@ namespace p2sr::practice {
 		bind.value( "coop", m_coop );
 		bind.value( "partner", m_partner );
 		bind.value( "challenge", m_challenge );
-		bind.value( "over_map", m_over_map );
 
 		// its recorded partner.
 		bind.value( "partner_runners", m_partner_run.m_runners );
@@ -476,14 +475,12 @@ namespace p2sr::practice {
 	void PracticeScreen::build_choices( ) {
 		build_partner( );
 
-		// can it start with a takeover? over a map the run of the next one can't be read ahead.
-		const char* refusal = m_challenge ? nullptr : "A takeover needs challenge mode.";
+		// can it start with a takeover?
+		const char* const     refusal = m_challenge ? nullptr : "A takeover needs challenge mode.";
+		const cm_map_t* const map     = selected_map( );
+		const bool            partner = m_partner != 0 && m_with_partner != 0;
 
-		if( m_over_map )
-			refusal = "A takeover starts from the main menu.";
-
-		const cm_map_t* map = selected_map( );
-		m_takeover.show( map ? map->m_file : nullptr, refusal, m_partner != 0 && m_with_partner != 0 );
+		m_takeover.show( map ? map->m_file : nullptr, refusal, m_partner_run.m_player, partner );
 	}
 
 	// the partner's run on the selected map: who, how fast, and its demo.

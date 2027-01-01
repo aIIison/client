@@ -213,7 +213,7 @@ namespace p2sr::sandbox {
 			copy_text( run.m_demos, "Run 2 of 5 \xC2\xB7 30%" );
 	}
 
-	void SamplePractice::takeover_run( const char*, bool, practice::takeover_run_t& run ) {
+	void SamplePractice::takeover_run( const char*, robot_t, bool, practice::takeover_run_t& run ) {
 		run.m_demo    = m_takeover_demo;
 		run.m_problem = m_takeover_demo == ghost::demo_state_t::ready ? nullptr : "The run's demo isn't there.";
 

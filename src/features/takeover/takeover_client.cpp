@@ -249,7 +249,7 @@ namespace p2sr::takeover {
 
 	std::string Takeover::status( ) const {
 		return std::string{ "takeover: " } + ( running( ) ? "on" : "off" ) + ", " +
-		       ( m_problem ? m_problem : "its run is read" );
+		       ( m_run->problem( ) ? m_run->problem( ) : "its run is read" );
 	}
 
 	void Takeover::report( Report& report ) const {
@@ -271,7 +271,7 @@ namespace p2sr::takeover {
 
 		const char* word = state_word( );
 
-		if( on( ) && !m_problem )
+		if( on( ) && !m_run->problem( ) )
 			word = phases[ static_cast< std::size_t >( m_phase ) ];
 		else if( on( ) )
 			word = "no_run";
@@ -282,12 +282,12 @@ namespace p2sr::takeover {
 			return;
 
 		// the robots it plays, the run's ticks the player takes over at and sees it from, and the run's time.
-		const bool blue = m_robots.m_slot == 0;
-		report.value( "blue", blue || m_robots.m_both );
-		report.value( "orange", !blue || m_robots.m_both );
+		const bool blue = m_run->robots( ).m_slot == 0;
+		report.value( "blue", blue || m_run->robots( ).m_both );
+		report.value( "orange", !blue || m_run->robots( ).m_both );
 		report.value( "target", m_target );
 		report.value( "lead_in", m_lead_in );
-		report.value( "run_ticks", m_run_ticks );
+		report.value( "run_ticks", m_run->timeline( ).m_ticks );
 		report.value( "retry_kept", m_savestate == savestate_t::kept );
 		report.value( "rushed", m_fast );
 	}
