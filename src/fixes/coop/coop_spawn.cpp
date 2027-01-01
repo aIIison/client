@@ -86,9 +86,9 @@ namespace p2sr {
 		const sdk::InterfaceFactory client_factory{ modules.m_client };
 		auto* const                 player_info = server_factory.get< sdk::IPlayerInfoManager >( );
 		auto* const                 prediction  = client_factory.get< sdk::IPrediction >( );
-		m_paused_image                          = commands.find_variable( paused_image_cvar );
+		sdk::ConVar* const          image       = commands.find_variable( paused_image_cvar );
 
-		if( !player_info || !prediction || !m_paused_image )
+		if( !player_info || !prediction || !image )
 			return false;
 
 		// the server's clock is in its globals.
@@ -98,7 +98,7 @@ namespace p2sr {
 
 		// keep what the fix calls.
 		m_engine_server = interfaces.engine_server( );
-		m_engine_client = interfaces.engine_client( );
+		m_paused_image.use( interfaces.engine_client( ), image );
 
 		// the hooks find this object here, so it comes first. all three or none.
 		m_instance = this;
@@ -119,7 +119,8 @@ namespace p2sr {
 			if( m_holding )
 				end_hold( false );
 
-			set_paused_image( false );
+			m_paused_image.hide( false );
+			m_paused_image.frame( );
 		}
 
 		// then the hooks come out.
@@ -131,10 +132,9 @@ namespace p2sr {
 			m_instance = nullptr;
 
 		// and nothing of the game or the session stays.
+		m_paused_image.use( nullptr, nullptr );
 		m_globals       = nullptr;
 		m_engine_server = nullptr;
-		m_engine_client = nullptr;
-		m_paused_image  = nullptr;
 		m_follows       = false;
 		m_following     = false;
 		m_role          = coop_role_t::none;
@@ -370,11 +370,14 @@ namespace p2sr {
 		// the hold is the host's, and never outlives what it is for.
 		if( role == coop_role_t::host && m_follows && !m_test )
 			hold_frame( event.m_frame_time );
-		else if( m_holding || m_noticed >= 0 )
+		else if( m_holding || m_noticed >= 0.0f )
 			end_hold( m_holding );
 
-		if( m_image_hidden && role != coop_role_t::host && role != coop_role_t::guest )
-			set_paused_image( false );
+		// out of the session, or as a guest with the fix off, nobody says that the hold is over.
+		if( role == coop_role_t::none || ( role == coop_role_t::guest && !on( ) ) )
+			m_paused_image.hide( false );
+
+		m_paused_image.frame( );
 	}
 
 	void CoopSpawn::exchange_follows( bool enabled, bool remote ) {
@@ -403,7 +406,7 @@ namespace p2sr {
 			return;
 
 		// the partner is in and has its full update already.
-		if( player->m_lifeState( ) == sdk::LIFE_ALIVE && !m_holding && m_noticed < 0 ) {
+		if( player->m_lifeState( ) == sdk::LIFE_ALIVE && !m_holding && m_noticed < 0.0f ) {
 			m_hold_done = true;
 			return;
 		}
@@ -421,13 +424,15 @@ namespace p2sr {
 		// one step of the hold.
 		if( m_holding )
 			m_hold_seconds += frame_time;
+		else if( m_noticed >= 0.0f )
+			m_noticed += frame_time;
 
 		switch( spawn_hold_step( waiting, latency, paused, m_holding, m_noticed, m_hold_seconds ) ) {
 		case spawn_hold_step_t::notice:
 			// orange hides its pause image before the pause comes.
 			if( send( "hold 1" ) ) {
-				set_paused_image( true );
-				m_noticed = 0;
+				m_paused_image.hide( true );
+				m_noticed = 0.0f;
 			}
 
 			break;
@@ -447,9 +452,6 @@ namespace p2sr {
 			end_hold( false );
 			break;
 		case spawn_hold_step_t::none:
-			if( m_noticed >= 0 && !m_holding )
-				++m_noticed;
-
 			break;
 		}
 	}
@@ -459,14 +461,14 @@ namespace p2sr {
 			m_engine_server->ServerPause( false, true );
 
 		// orange was told of a hold, so it hears of the end too.
-		if( m_holding || m_noticed >= 0 ) {
+		if( m_holding || m_noticed >= 0.0f ) {
 			send( "hold 0" );
 			m_hold_done = true;
 		}
 
 		m_holding = false;
-		m_noticed = -1;
-		set_paused_image( false );
+		m_noticed = -1.0f;
+		m_paused_image.hide( false );
 	}
 
 	void CoopSpawn::on_level_end( const level_end_event_t& ) {
@@ -475,33 +477,37 @@ namespace p2sr {
 		m_pacer.take_stop( );
 		m_last_tick = -1;
 		m_holding   = false;
-		m_noticed   = -1;
+		m_noticed   = -1.0f;
 		m_hold_done = false;
 		m_following = false;
-		set_paused_image( false );
+		m_paused_image.hide( false );
 	}
 
-	void CoopSpawn::set_paused_image( bool hidden ) {
-		if( hidden == m_image_hidden || !m_paused_image || !m_engine_client )
+	void PausedImage::use( sdk::IVEngineClient* engine, sdk::ConVar* variable ) noexcept {
+		m_engine   = engine;
+		m_variable = variable;
+	}
+
+	void PausedImage::frame( ) {
+		if( m_hide == m_hidden || !m_engine || !m_variable )
 			return;
 
 		char command[ 64 ];
 
 		// hide it, and keep the player's own value.
-		if( hidden ) {
-			const int written = std::snprintf( m_image_value, sizeof( m_image_value ), "%s",
-			                                   m_paused_image->GetString( ) );
-			if( written <= 0 || static_cast< std::size_t >( written ) >= sizeof( m_image_value ) ||
+		if( m_hide ) {
+			const int written = std::snprintf( m_own_value, sizeof( m_own_value ), "%s", m_variable->GetString( ) );
+			if( written <= 0 || static_cast< std::size_t >( written ) >= sizeof( m_own_value ) ||
 			    !format_cvar_command( paused_image_cvar, "0", command, sizeof( command ) ) )
 				return;
 		}
 
 		// or put that value back.
-		if( !hidden && !format_cvar_command( paused_image_cvar, m_image_value, command, sizeof( command ) ) )
+		if( !m_hide && !format_cvar_command( paused_image_cvar, m_own_value, command, sizeof( command ) ) )
 			return;
 
-		CommandWatch::run_now( m_engine_client, command );
-		m_image_hidden = hidden;
+		CommandWatch::run_now( m_engine, command );
+		m_hidden = m_hide;
 	}
 
 	bool CoopSpawn::receive( std::int32_t count, const char* const* arguments ) {
@@ -540,7 +546,7 @@ namespace p2sr {
 		if( !hold && std::strcmp( arguments[ 1 ], "0" ) != 0 )
 			return false;
 
-		set_paused_image( hold );
+		m_paused_image.hide( hold );
 
 		if( hold )
 			++m_holds;
@@ -592,7 +598,7 @@ namespace p2sr {
 		const char* const hold = m_holding ? "holding" : over;
 
 		report.state( "coop_demo_hold", idle ? idle : hold );
-		report.value( "pause_picture_hidden", m_image_hidden );
+		report.value( "pause_picture_hidden", m_paused_image.hidden( ) );
 
 		// orange's commands: the host paces them, and orange corrects what it predicts of them.
 		const bool acts = host ? m_pacer.pacing( ) : m_following;

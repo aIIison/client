@@ -64,8 +64,11 @@ same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662
   sends nothing else until the client acknowledges it (`m_nForceWaitForTick > 0`). Above 200 ms
   of ping, that wait can land in the drop. Until orange has first been alive in the level, the
   host first tells orange's client (`spawn hold 1`), and both clients set
-  `cl_showpausedimage 0`. The host then pauses with `IVEngineServer::ServerPause(true, true)` and
-  unpauses once the wait is over, or after 10 s. While held, every player's commands are dropped,
+  `cl_showpausedimage 0`. Orange's client does that on its next frame (#2456): inside the line, which
+  runs as a command the server sent, the engine refuses the setting, as in
+  [coop.md](coop.md) for the guest's answer to a reset. 0.1 s after the line, at every frame rate, the
+  host pauses with `IVEngineServer::ServerPause(true, true)`, and unpauses once the wait is over, or
+  after 10 s. While held, every player's commands are dropped,
   because commands run while paused still move the players' clocks and the CM timer with them. A
   server pause opens neither the CM board nor any menu. The board opens only from
   `+leaderboard`, and our pause screen only follows the game UI.
@@ -243,3 +246,9 @@ On build 27196539 (#1634) the same run showed both `cmd2 kill` drops landing 71 
 their respawn. A run of two copies over loopback (`scripts/coop_test.ps1`, the guest killing itself
 twice) also showed the network parts except the hold: the host counted 2 respawns and 2 schedules
 with a 71-tick drop, and orange's client took both schedules and corrected its prediction 62 times.
+
+The hold was never seen in a game so far, and neither was the refused setting (#2456): both are read in
+the code. `client.dll` (build 27196539) registers `cl_showpausedimage` with no flags at all
+(`0x106f6f60`, plain disassembly, not REA), so not with the `FCVAR_SERVER_CAN_EXECUTE` such a line needs. To bring it about: two copies with `net_fakelag 150` on both, set on the host after
+`map_loaded`, and a level change while the guest records a demo. The host's `console.log` has
+"holding the game for orange's full update", and the guest's has no refused `cl_showpausedimage`.
