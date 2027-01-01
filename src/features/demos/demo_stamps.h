@@ -302,6 +302,9 @@ namespace p2sr::demos {
 		// file's start. called at map loads, level starts and ends and mode changes, never per frame.
 		void place_changed( const stamp::place_t& change );
 
+		// the pictures of a recorded setting were loaded: at their tick.
+		void write_pictures( const char* setting );
+
 		// the client settings a demo starting now records (p2sr_demo_settings).
 		void print_settings( print_fn_t print, void* context ) const {
 			demos::print_settings( m_sources.m_settings, print, context );

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "blake3.h"
 #include "crosshair_shapes.h"
 #include "render/ui_image.h"
 
@@ -70,8 +71,13 @@ namespace p2sr::crosshair {
 	// a short reason for a toast: "isn't a PNG file", ...
 	const char* picture_error_text( picture_error_t error ) noexcept;
 
-	// the PNG file at path as straight-alpha RGBA (what add_ui_image takes).
-	picture_error_t load_picture( const std::string& path, image_t& out );
+	// the crosshair picture called name, as its file in folder is called: the extension can be in any case. name and
+	// ".png" when it isn't there.
+	std::string picture_file( const std::string& folder, const std::string& name );
+
+	// the PNG file at path as straight-alpha RGBA (what add_ui_image takes), and the BLAKE3 of the bytes it was decoded
+	// from: a demo says by it which picture was drawn, whatever the file becomes.
+	picture_error_t load_picture( const std::string& path, image_t& out, blake3_digest_t* digest = nullptr );
 
 	// where a picture goes: its top-left corner in pixels from the centre
 	// pixel's top-left corner, and its size, all whole pixels.

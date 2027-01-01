@@ -380,7 +380,7 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x25` badge | the run badge's level class, its reasons (`; ` between them, or `none`) | at the start; each change |
 | `0x26` test mode | `on` in a game test run (`-p2sr_test`), else `off` | at the start |
 | `0x27` setting | name, value (a toggle `0`/`1`, a number, a colour or a choice's id as stored) | every client setting below at the start; each change |
-| `0x28` picture | setting name, file (in `<user data>/crosshairs`, `/`), its 32-byte BLAKE3 (zeros: unreadable) | for a picture the setting draws: at the start; each change of the setting |
+| `0x28` picture | setting name, file (in `<user data>/crosshairs`, `/`), its 32-byte BLAKE3 (zeros: it couldn't be used, shapes are drawn) | for a picture loaded for the setting: at the start; each time it is loaded |
 | `0x29` modpacks | u8 count (0: none), then each mounted modpack, first wins: its name, its manifest's 32-byte BLAKE3 hash | at the start; each change of what is mounted |
 | `0x2A` modpacks, continued | u8 count, then modpacks: more of the list just before | when the list needs more than one message |
 | `0x2B` hash missing | file (as the record entry names it), reason | after a record that lists a library whose file the client couldn't hash (#1340) |
@@ -561,7 +561,19 @@ styles name a picture or picture set, the colours carry the opacity, and the siz
 fractions) at its
 start and each change at its tick, as the client applies it; a picture crosshair's file (under
 `crosshair_style`), or each of a picture set's four files (under `quickhud_style`), goes in with
-its BLAKE3, read as the file starts. Demos recorded before #1415 name the older settings
+the BLAKE3 of the PNG the HUD loaded (#2502): the bytes it was decoded from, whatever the file on
+disk became since. One loaded again goes in again, at its tick. Before #2502 it was the hash of the
+file on disk as the demo started. What was on the screen, for each of the two:
+
+| Shown | style | `0x28` | `0x37` (F59, F60) |
+|---|---|---|---|
+| a picture | `picture:` or `pictures:` and its name | the hash | `custom`, `picture=on` or `pictures=on` |
+| shapes, as the picture couldn't be used | the same | zeros (for a set all four) | `custom`, `=off` |
+| a shape | its name | none | `custom`, `=off` |
+| the game's own look | `portal2` | none | `stock` |
+| nothing: switched off | any | as its style has | `hidden`, and the row (`0x23`) is 0 |
+
+Demos recorded before #1415 name the older settings
 (`crosshair_alpha`, `_centre_dot`, `quickhud_hidden`, `crosshair_picture`, `quickhud_picture`), and
 demos recorded before #1484 `crosshair_thickness` (in 0.25 steps) and `crosshair_size_mode`
 (`pixels` or `resolution`). Since #1012 they can't change while a map is loaded, so within a

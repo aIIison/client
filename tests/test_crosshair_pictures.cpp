@@ -1,9 +1,11 @@
 // the player's own crosshair pictures: reading, places, tint and settings.
 
 #include "crosshair_test_support.h"
+#include "demo_support.h"
 #include "test_support.h"
 #include "tests.h"
 
+#include "blake3.h"
 #include "config.h"
 #include "events.h"
 #include "hud/crosshair.h"
@@ -547,6 +549,125 @@ namespace p2sr::tests {
 			return passed && ui_image_count( ) <= images;
 		}
 
+		// -- what a demo says of them --
+
+		// the crosshair's loaded pictures, as the stamps ask for them.
+		void loaded_files( void* context, const char* setting, std::vector< demos::setting_file_t >& files ) {
+			std::vector< crosshair::picture_file_t > loaded;
+			static_cast< Crosshair* >( context )->picture_files( setting, loaded );
+
+			for( const crosshair::picture_file_t& file : loaded )
+				files.push_back( { file.m_name, file.m_digest } );
+		}
+
+		// the pictures a demo opened now says it has, in its order: "<file> <BLAKE3>;". change runs while it records, and
+		// then only what the demo says from there on counts.
+		std::string recorded_pictures( crosshair_rig_t& rig, const TempFolder& folder, void ( *change )( Config& ) = nullptr ) {
+			FakeSink                sink;
+			demos::DemoStamps       stamps;
+			demos::stamps_sources_t sources = stamp_sources( rig.m_events, sink );
+
+			sources.m_settings.m_config  = &rig.m_config;
+			sources.m_settings.m_names   = { style_setting, scaling_setting, quickhud_style_setting };
+			sources.m_settings.m_context = &rig.m_crosshair;
+			sources.m_settings.m_files   = &loaded_files;
+
+			if( !stamps.install( sources ) )
+				return "not installed";
+
+			rig.m_stamps = &stamps;
+			sink.m_tick  = 2;
+			sink.open( );
+			sink.m_tick = 20;
+
+			if( change )
+				change( rig.m_config );
+
+			const std::string path = folder.file( "pictures.dem" );
+			sink.m_tick            = 30;
+			sink.close( path, false );
+			stamps.flush_hashes( );
+			stamps.remove( );
+			rig.m_stamps = nullptr;
+
+			demos::stamp::report_t report;
+			if( !demos::stamp::read_file( path, report ) || !demos::stamp::valid( report ) )
+				return "not valid";
+
+			std::string pictures;
+			for( const demos::stamp::entry_t& entry : report.m_entries ) {
+				if( entry.m_type == demos::stamp::message_picture && entry.m_change == ( change != nullptr ) )
+					pictures += entry.m_value + ";";
+			}
+
+			return pictures;
+		}
+
+		std::string hash_of( const std::string& bytes ) {
+			Blake3 hash;
+			hash.update( bytes.data( ), bytes.size( ) );
+			return blake3_hex( hash.finish( ) );
+		}
+
+		// what a demo says of a set whose first picture is one PNG and whose others are another.
+		std::string set_text( const std::string& first, const std::string& others ) {
+			return "set1/blue_empty.png " + first + ";set1/blue_placed.png " + others + ";set1/orange_empty.png " + others +
+			       ";set1/orange_placed.png " + others + ";";
+		}
+
+		// a demo names the pictures that were loaded, whatever their files became since; a real reload names the new ones,
+		// also while it records.
+		bool test_recorded_pictures( ) {
+			const TempFolder  folder( "crosshair_recorded" );
+			const std::string first  = solid_png( 4, 4, 0xFFFFFFFFu );
+			const std::string second = solid_png( 4, 4, 0xFF00FF00u );
+			const std::string a      = hash_of( first );
+			const std::string b      = hash_of( second );
+
+			Ui   ui;  // no backend: its commands wait in the queue
+			auto rig         = std::make_unique< crosshair_rig_t >( );
+			rig->m_ui        = &ui;
+			rig->m_user_data = folder.path( );
+
+			if( !( write_set( folder, "crosshairs/set1", first ) && write_file( folder.file( "crosshairs/Dot.PNG" ), first ) &&
+			       rig->install( ) ) )
+				return false;
+
+			Config&            config  = rig->m_config;
+			const setting_id_t style   = config.find( style_setting );
+			const setting_id_t set     = config.find( quickhud_style_setting );
+			const std::string  first_a = "Dot.PNG " + a + ";" + set_text( a, a );
+
+			// the game's own look: no picture.
+			bool passed = recorded_pictures( *rig, folder ).empty( ) && config.set_text( style, "picture:Dot" ) &&
+			              config.set_text( set, "pictures:set1" ) && recorded_pictures( *rig, folder ) == first_a;
+
+			// other files under the same names, and then one gone: the loaded ones are still drawn.
+			passed = passed && write_file( folder.file( "crosshairs/Dot.PNG" ), second ) &&
+			         write_file( folder.file( "crosshairs/set1/blue_empty.png" ), second ) &&
+			         recorded_pictures( *rig, folder ) == first_a;
+
+			std::error_code error;
+			std::filesystem::remove( std::filesystem::u8path( folder.file( "crosshairs/Dot.PNG" ) ), error );
+			passed = passed && recorded_pictures( *rig, folder ) == first_a &&
+			         write_file( folder.file( "crosshairs/Dot.PNG" ), second );
+
+			// Point loads them again, here while a demo records.
+			const auto        point    = []( Config& changed ) { changed.set_text( changed.find( scaling_setting ), point_choice ); };
+			const std::string second_b = "Dot.PNG " + b + ";" + set_text( b, a );
+			passed                     = passed && recorded_pictures( *rig, folder, point ) == second_b && recorded_pictures( *rig, folder ) == second_b;
+
+			// pictures that can't be used, for which shapes are drawn: named, without a hash. one spoils its set.
+			const auto smooth = []( Config& changed ) { changed.set_text( changed.find( scaling_setting ), "smooth" ); };
+			passed            = passed && write_file( folder.file( "crosshairs/Dot.PNG" ), "not a picture" ) &&
+			         write_file( folder.file( "crosshairs/set1/orange_placed.png" ), "not a picture" ) &&
+			         recorded_pictures( *rig, folder, smooth ) == "Dot.PNG unreadable;" + set_text( "unreadable", "unreadable" );
+
+			rig->m_crosshair.remove( );
+
+			return passed;
+		}
+
 		// the folder is watched at the main menu while Settings is open, with both switched off too, as they are by
 		// default: a picture put in it is listed, or named with the reason. never in a map.
 		bool test_folder_watched( ) {
@@ -672,6 +793,7 @@ namespace p2sr::tests {
 		    { "crosshair_picture_tint", test_picture_tint },
 		    { "crosshair_picture_settings", test_picture_settings },
 		    { "crosshair_folder_watched", test_folder_watched },
+		    { "crosshair_recorded_pictures", test_recorded_pictures },
 		};
 	}
 

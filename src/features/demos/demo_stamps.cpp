@@ -558,7 +558,18 @@ namespace p2sr::demos {
 			return;
 
 		std::vector< stamp::MessageWriter > messages;
-		setting_messages( m_sources.m_settings, setting, messages );
+		setting_message( m_sources.m_settings, setting, messages );
+
+		for( const stamp::MessageWriter& message : messages )
+			write( message, stream_t::changes );
+	}
+
+	void DemoStamps::write_pictures( const char* setting ) {
+		if( !m_recording )
+			return;
+
+		std::vector< stamp::MessageWriter > messages;
+		picture_messages( m_sources.m_settings, setting, messages );
 
 		for( const stamp::MessageWriter& message : messages )
 			write( message, stream_t::changes );

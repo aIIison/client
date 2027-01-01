@@ -6,6 +6,7 @@
 #include "render/ui_images.h"
 
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <iterator>
 #include <system_error>
@@ -131,40 +132,70 @@ namespace p2sr::crosshair {
 		const bool resample = nearest != m_nearest;
 		m_nearest           = nearest;
 
-		load_crosshair_picture( resample, toast );
-		load_picture_set( resample, toast );
+		const bool crosshair_loaded = load_crosshair_picture( resample, toast );
+		const bool set_loaded       = load_picture_set( resample, toast );
+
+		if( crosshair_loaded && m_sources.m_pictures_loaded )
+			m_sources.m_pictures_loaded( m_sources.m_context, style_setting );
+
+		if( set_loaded && m_sources.m_pictures_loaded )
+			m_sources.m_pictures_loaded( m_sources.m_context, quickhud_style_setting );
 	}
 
-	void Crosshair::load_crosshair_picture( bool resample, bool toast ) {
+	void Crosshair::picture_files( const char* setting, std::vector< picture_file_t >& files ) const {
+		if( std::strcmp( setting, style_setting ) == 0 && !m_picture_choice.empty( ) )
+			files.push_back( { m_picture_file, m_picture.m_digest } );
+
+		if( std::strcmp( setting, quickhud_style_setting ) != 0 || m_set_choice.empty( ) )
+			return;
+
+		for( int side = 0; side < 2; ++side ) {
+			for( int placed = 0; placed < 2; ++placed )
+				files.push_back( { m_set_choice + "/" + set_files[ side ][ placed ], m_set[ side ][ placed ].m_digest } );
+		}
+	}
+
+	// false when the one loaded stays.
+	bool Crosshair::load_crosshair_picture( bool resample, bool toast ) {
 		const char* chosen = chosen_picture( *m_sources.m_config );
 		if( m_picture_choice == chosen && ( !resample || m_picture_choice.empty( ) ) )
-			return;
+			return false;
 
 		m_picture_choice = chosen;
 		m_dirty          = true;
 		drop( m_picture );
 
-		if( !m_picture_choice.empty( ) && m_element )
-			load_one( m_folder + "/" + m_picture_choice + ".png", chosen, "crosshair", m_picture, toast );
+		if( m_picture_choice.empty( ) )
+			return true;
+
+		m_picture_file = picture_file( m_folder, m_picture_choice );
+		if( m_element )
+			load_one( m_folder + "/" + m_picture_file, chosen, "crosshair", m_picture, toast );
+
+		return true;
 	}
 
-	void Crosshair::load_picture_set( bool resample, bool toast ) {
+	bool Crosshair::load_picture_set( bool resample, bool toast ) {
 		const char* chosen = chosen_set( *m_sources.m_config );
 		if( m_set_choice == chosen && ( !resample || m_set_choice.empty( ) ) )
-			return;
+			return false;
 
 		m_set_choice = chosen;
 		m_dirty      = true;
 		drop_set( );
 
-		if( m_set_choice.empty( ) || !m_element )
-			return;
+		if( !m_set_choice.empty( ) && m_element )
+			load_set_files( toast );
 
-		// all four, or none: the shapes stay.
+		return true;
+	}
+
+	// all four, or none: the shapes stay.
+	void Crosshair::load_set_files( bool toast ) {
 		for( int side = 0; side < 2; ++side ) {
 			for( int placed = 0; placed < 2; ++placed ) {
 				const std::string path = m_folder + "/" + m_set_choice + "/" + set_files[ side ][ placed ];
-				if( load_one( path, chosen, "portal indicator", m_set[ side ][ placed ], toast ) )
+				if( load_one( path, m_set_choice.c_str( ), "portal indicator", m_set[ side ][ placed ], toast ) )
 					continue;
 
 				drop_set( );
@@ -176,7 +207,7 @@ namespace p2sr::crosshair {
 	bool Crosshair::load_one( const std::string& path, const char* label, const char* kind, picture_t& out,
 	                          bool toast ) {
 		image_t               image{ };
-		const picture_error_t error = load_picture( path, image );
+		const picture_error_t error = load_picture( path, image, &out.m_digest );
 
 		// a new name each time: the renderer keeps a texture per source.
 		char name[ 32 ]{ };
