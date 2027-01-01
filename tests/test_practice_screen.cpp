@@ -29,21 +29,24 @@ namespace p2sr::tests {
 		bool test_practice_rows( ) {
 			practice::map_row_t rows[ practice::max_rows ]{ };
 
-			// the chapters hold every map but the two coop hubs, which a search doesn't find either.
+			// the chapters hold every map but the two coop hubs, Tube Ride and Long Fall. a search doesn't find those.
 			const std::size_t total = practice::build_rows( 0, cm::chapter_count, "", rows, practice::max_rows );
-			const bool        hubs  = total == game_map_count - 2 && map_index( "mp_coop_lobby_2" ) == -1 &&
-			                  map_index( "mp_coop_lobby_3" ) == -1 &&
-			                  practice::build_rows( 0, cm::chapter_count, "hub", rows, practice::max_rows ) == 0;
+			bool              left  = total == game_map_count - 4;
+
+			for( const char* file : { "mp_coop_lobby_2", "mp_coop_lobby_3", "sp_a2_bts6", "sp_a3_00" } )
+				left = left && map_index( file ) == -1;
+
+			for( const char* name : { "hub", "tube ride", "long fall" } )
+				left = left && practice::build_rows( 0, cm::chapter_count, name, rows, practice::max_rows ) == 0;
 
 			// so the calibration course is followed by the first chamber.
 			practice::build_rows( 9, 10, "", rows, practice::max_rows );
 			const bool course = text_is( rows[ 0 ].m_file, "mp_coop_start" ) && text_is( rows[ 1 ].m_number, "02" ) &&
 			                    text_is( rows[ 1 ].m_file, "mp_coop_doors" );
 
-			// chapter 5 ends with Tube Ride and the core; chapter 1 is numbered.
+			// chapter 5 ends with the core; chapter 1 is numbered.
 			const std::size_t five = practice::build_rows( 4, 5, "", rows, practice::max_rows );
-			const bool        tube = five > 1 && text_is( rows[ five - 2 ].m_file, "sp_a2_bts6" ) &&
-			                  text_is( rows[ five - 2 ].m_name, "Tube Ride" ) &&
+			const bool        core = five > 1 && text_is( rows[ five - 2 ].m_file, "sp_a2_bts5" ) &&
 			                  text_is( rows[ five - 1 ].m_file, "sp_a2_core" );
 			const std::size_t first    = practice::build_rows( 0, 1, "", rows, practice::max_rows );
 			const bool        numbered = first > 1 && text_is( rows[ 0 ].m_number, "01" ) &&
@@ -57,7 +60,7 @@ namespace p2sr::tests {
 			                   !practice::find_map( "nope", chapter, index ) &&
 			                   !practice::find_map( nullptr, chapter, index );
 
-			return hubs && course && tube && numbered && found;
+			return left && course && core && numbered && found;
 		}
 
 		// what the practice action was asked: the map, " cm" in challenge mode.
