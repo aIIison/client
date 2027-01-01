@@ -258,7 +258,6 @@ namespace p2sr::sandbox {
 			            "How many recent lines show while you play.", setting_type_t::integer, 0.0, 0.0, 32.0 ),
 			    number( "console_notify_time", "Console", "Seconds they stay", "", setting_type_t::integer, 8.0, 1.0,
 			            60.0 ),
-			    text( "console_filter", "Console", "Filter", "Shows only the lines with this text.", "" ),
 			    toggle( "console_hide_known", "client", "Console", "Hide known game messages",
 			            "Leaves out what the game prints all the time. Hidden lines don't come back.", true ),
 			    toggle( "console_own_filters", "client", "Console", "Your own filters",

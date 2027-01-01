@@ -108,7 +108,6 @@ namespace p2sr::tests {
 		    "console_hide_known",
 		    "console_own_filters",
 		    "console_details",
-		    "console_filter",
 		    "update_check",
 		    "update_install",
 		    "update_prereleases",

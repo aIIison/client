@@ -296,7 +296,6 @@ namespace p2sr::settings {
 		    { "console_hide_known" },
 		    { "console_own_filters" },
 		    { "console_details", advanced, "Show client details" },
-		    { "console_filter", advanced },
 		};
 
 		constexpr layout_row_t disk_rows[]{
@@ -384,7 +383,7 @@ namespace p2sr::settings {
 		    section( "Import times", import_page, "Your times", times_rows ),
 
 		    section( "Menus", general_page, "Menus", menu_rows ),
-		    section( "Console", general_page, "Console", console_rows, "Client details, filter" ),
+		    section( "Console", general_page, "Console", console_rows, "Client details" ),
 		    section( "Disk space", general_page, "Disk space", disk_rows ),
 		    section( updates_section, general_page, "Updates", update_rows ),
 		    section( "About", general_page, "About", about_rows ),

@@ -11,7 +11,6 @@
 
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <iterator>
 
 // the client's console: opening and closing it, and the frame that runs what was typed.
@@ -165,15 +164,6 @@ namespace p2sr::console {
 		m_engine_settings[ 0 ]            = find_or_add( config, notify_lines );
 		m_engine_settings[ 1 ]            = find_or_add( config, notify_time );
 
-		// the filter, which the box starts with.
-		const setting_info_t filter = client_setting( filter_setting, "Filter", "Shows only the lines with this text.",
-		                                              setting_type_t::text );
-		m_filter_setting            = find_or_add( config, filter );
-		if( m_filter_setting != invalid_setting ) {
-			const std::lock_guard lock{ m_mutex };
-			m_filter.set( config.text( m_filter_setting ) );
-		}
-
 		// every game variable is sent once.
 		m_listening_config = config.add_listener( member_callback< &Console::on_setting >, this );
 		m_engine_pending   = ( 1u << engine_setting_count ) - 1;
@@ -236,7 +226,6 @@ namespace p2sr::console {
 			UiBackend::instance( ).set_shortcut_listener( nullptr, nullptr );
 
 		close( );
-		store_filter( );
 
 		// its listeners.
 		if( m_sources.m_events )
@@ -329,7 +318,6 @@ namespace p2sr::console {
 
 		// keep what was typed.
 		save_history( );
-		store_filter( );
 
 		// the next open lists what the game has registered by then.
 		m_completions.clear( );
@@ -463,10 +451,8 @@ namespace p2sr::console {
 		if( !typed && revision == m_built_log && !m_rows_stale )
 			return;
 
-		if( typed ) {
-			store_filter( );
+		if( typed )
 			build_fields( );
-		}
 
 		build_rows( log );
 
@@ -668,34 +654,12 @@ namespace p2sr::console {
 		}
 	}
 
-	// the filter box's text into its setting when they differ; game thread.
-	void Console::store_filter( ) {
-		if( !m_sources.m_config || m_filter_setting == invalid_setting )
-			return;
-
-		// did it change?
-		char text[ LineEditor::capacity ];
-		{
-			const std::lock_guard lock{ m_mutex };
-			if( std::strcmp( m_filter.text( ), m_sources.m_config->text( m_filter_setting ) ) == 0 )
-				return;
-
-			copy_text( text, m_filter.text( ) );
-		}
-
-		m_sources.m_config->set_text( m_filter_setting, text );
-	}
-
 	std::string Console::filter( ) const {
 		const std::lock_guard lock{ m_mutex };
 		return m_filter.text( );
 	}
 
 	void Console::on_setting( setting_id_t setting ) {
-		// the Settings row: the box shows its text.
-		if( setting == m_filter_setting && m_sources.m_config )
-			show_filter( m_sources.m_config->text( setting ) );
-
 		for( std::size_t index = 0; index < engine_setting_count; ++index ) {
 			if( setting == m_engine_settings[ index ] )
 				m_engine_pending |= 1u << index;
@@ -703,16 +667,6 @@ namespace p2sr::console {
 
 		if( setting == m_height_setting )
 			m_height_pending.store( true, std::memory_order_release );
-	}
-
-	void Console::show_filter( const char* text ) {
-		const std::lock_guard lock{ m_mutex };
-		if( std::strcmp( m_filter.text( ), text ) == 0 )
-			return;
-
-		m_filter.set( text );
-		m_shown.m_scroll = 0;
-		++m_state_revision;
 	}
 
 	// the selection, or every shown line when nothing is selected.
