@@ -105,8 +105,13 @@ namespace p2sr::game_options {
 			// is there a value to set?
 			char command[ 48 ]{ };
 
-			if( option.restore_command( command, sizeof( command ) ) )
-				game( ).run_command( command );
+			if( !option.restore_command( command, sizeof( command ) ) )
+				continue;
+
+			if( option.owned( ) )
+				game( ).keep_from_detail_levels( option.cvar( ) );
+
+			game( ).run_command( command );
 		}
 	}
 
@@ -121,8 +126,13 @@ namespace p2sr::game_options {
 			if( !keeps( kept_options[ index ] ) || !option.cvar( ) || !variable )
 				continue;
 
-			if( std::strcmp( option.cvar( ), variable ) == 0 )
-				option.remember( value );
+			if( std::strcmp( option.cvar( ), variable ) != 0 )
+				continue;
+
+			option.remember( value );
+
+			if( option.owned( ) )
+				game( ).keep_from_detail_levels( option.cvar( ) );
 		}
 	}
 

@@ -44,6 +44,15 @@ namespace p2sr {
 		return m_hooks_removed ? nullptr : m_commands.find_variable( name );
 	}
 
+	bool EngineBridge::keep_from_detail_levels( const char* name ) {
+		sdk::ConVar* const variable = m_hooks_removed ? nullptr : m_commands.find_variable( name );
+		if( !variable )
+			return false;
+
+		variable->holder( ).m_nFlags |= sdk::FCVAR_ARCHIVE_GAMECONSOLE;
+		return true;
+	}
+
 	void EngineBridge::set_variable_listener( variable_fn_t listener, void* context ) {
 		sdk::ICvar* cvar    = m_hooks_removed ? nullptr : m_interfaces.cvar( );
 		m_variable_listener = listener;

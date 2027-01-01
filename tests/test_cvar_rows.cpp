@@ -159,7 +159,8 @@ namespace p2sr::tests {
 			return remembered_after_reload( folder.path( ) );
 		}
 
-		// motion blur: nothing is set until a value is known, and off is one. the next start has it.
+		// motion blur: nothing is set until the row was used, and off is a value. only the row changes it, and the next start
+		// has it.
 		bool test_motion_blur_stays( ) {
 			TempFolder folder{ "motion_blur" };
 			char       line[ 64 ]{ };
@@ -167,7 +168,7 @@ namespace p2sr::tests {
 				Config         config;
 				RememberedCvar blur;
 
-				if( !config.load( folder.path( ) ) || !blur.install( config, remembered_motion_blur ) ||
+				if( !config.load( folder.path( ) ) || !blur.install( config, remembered_motion_blur ) || !blur.owned( ) ||
 				    blur.restore_command( line, sizeof( line ) ) )
 					return false;
 
