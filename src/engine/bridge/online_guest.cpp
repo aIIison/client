@@ -48,11 +48,6 @@ namespace p2sr {
 			m_instance = nullptr;
 	}
 
-	sdk::CGameClient* OnlineGuest::client( sdk::INetChannelInfo* channel ) const noexcept {
-		sdk::CGameClient* const client = sdk::CGameClient::of( channel->GetMsgHandler( ) );
-		return client && client->m_NetChannel == &channel->channel( ) ? client : nullptr;
-	}
-
 	OnlineGuest::connection_t OnlineGuest::connection( bool online, sdk::INetChannelInfo* channel ) const noexcept {
 		return channel ? connection_t{ online, channel, channel->channel( ).connect_time }
 		               : connection_t{ online, nullptr, 0.0 };
@@ -76,7 +71,7 @@ namespace p2sr {
 		if( !channel )
 			return nullptr;
 
-		sdk::CGameClient* const guest = client( channel );
+		sdk::CGameClient* const guest = sdk::CGameClient::of( channel );
 		if( !guest )
 			return "your partner's connection wasn't found";
 
@@ -106,7 +101,7 @@ namespace p2sr {
 
 	void OnlineGuest::loaded( sdk::INetChannelInfo* channel, const ServerStringTables& tables ) {
 		tables.put_back( *m_tables );
-		sdk::CGameClient* const guest = client( channel );
+		sdk::CGameClient* const guest = sdk::CGameClient::of( channel );
 		if( !guest )
 			return;
 
