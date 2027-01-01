@@ -37,14 +37,9 @@ namespace p2sr::recorded_partner {
 			return false;
 
 		m_sources = sources;
-
-		// a person walks round the partner: its body never stands for it, or
-		// the two could stand for each other for good.
-		replay_sources_t replay_sources  = sources.m_replay;
-		replay_sources.m_players_collide = []( void* ) { return false; };
+		use_sources( );
 
 		for( drive_t& drive : m_drives ) {
-			drive.m_replay.set_sources( replay_sources, "test_drive" );
 			drive.m_replay.set_gives_way( false );
 
 			// it stands in for a person: it plays its run, never waiting
@@ -79,6 +74,17 @@ namespace p2sr::recorded_partner {
 		m_installed = false;
 		m_sources   = { };
 		m_watch     = { };
+	}
+
+	// a person walks round the partner: their body never stands for it, or the two could stand for each other for good.
+	// one who is to be in its way does stand for it.
+	void TestDrive::use_sources( ) {
+		replay_sources_t sources = m_sources.m_replay;
+		if( !m_in_way )
+			sources.m_players_collide = []( void* ) { return false; };
+
+		for( drive_t& drive : m_drives )
+			drive.m_replay.set_sources( sources, "test_drive" );
 	}
 
 	// -- what the test asks for --
@@ -200,6 +206,14 @@ namespace p2sr::recorded_partner {
 
 		console_print( "[p2sr] test_drive: the driven players %s\n",
 		               recovers ? "go back in their run when they have to" : "never go back in their run by themselves" );
+	}
+
+	void TestDrive::stand_in_way( bool in_way ) {
+		m_in_way = in_way;
+		use_sources( );
+
+		console_print( "[p2sr] test_drive: the driven players %s\n",
+		               in_way ? "stand in the partner's way" : "keep out of the partner's way" );
 	}
 
 	void TestDrive::swap_portals( bool swap ) {
@@ -512,7 +526,7 @@ namespace p2sr::recorded_partner {
 		void*              context = m_sources.m_replay.m_context;
 		const std::int32_t blocked = m_sources.m_partner_blocked ? m_sources.m_partner_blocked( context ) : -1;
 
-		if( blocked < 0 || !replay.recovers( ) || replay.fell( ) != body_reason_t::none ||
+		if( blocked < 0 || m_in_way || !replay.recovers( ) || replay.fell( ) != body_reason_t::none ||
 		    server_tick < drive.m_room_until )
 			return;
 

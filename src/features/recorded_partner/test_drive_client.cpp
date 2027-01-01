@@ -120,6 +120,12 @@ namespace p2sr::recorded_partner {
 		void test_drive_recover_command( const sdk::CCommand& command ) {
 			g_client.get< TestDrive >( ).recover( !argument_is( command, 1, "0" ) );
 		}
+
+		// p2sr_test_drive_in_way <0|1>: the players stop at the partner and make no room for it, as a person may
+		// (tests/game/partner_full_runs.ps1).
+		void test_drive_in_way_command( const sdk::CCommand& command ) {
+			g_client.get< TestDrive >( ).stand_in_way( !argument_is( command, 1, "0" ) );
+		}
 	}
 
 	void TestDrive::install( ) {
@@ -197,5 +203,10 @@ namespace p2sr::recorded_partner {
 		    "p2sr_test_drive_recover",
 		    "Let the driven players go back in their run (test mode only): p2sr_test_drive_recover <0|1>.",
 		    &test_drive_recover_command );
+
+		game( ).add_command(
+		    "p2sr_test_drive_in_way",
+		    "Let the driven players stand in the partner's way (test mode only): p2sr_test_drive_in_way <0|1>.",
+		    &test_drive_in_way_command );
 	}
 }
