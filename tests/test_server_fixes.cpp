@@ -13,6 +13,7 @@
 #include "server/network_property.h"
 #include "settings/feature_settings.h"
 #include "stability/entity_serials.h"
+#include "stability/funnel_beams.h"
 #include "stability/plugin_block.h"
 #include "stability/steam_logon.h"
 #include "stability/ugc_download_guard.h"
@@ -207,6 +208,15 @@ namespace p2sr::tests {
 			       !heavy_entity( sdk::FL_EDICT_FULL, nullptr );
 		}
 
+		// a funnel's beam is always sent, whatever the game made of it, and keeps its other flags.
+		bool test_funnel_beams( ) {
+			constexpr std::uint32_t expected = sdk::FL_EDICT_FULL | sdk::FL_EDICT_ALWAYS;
+
+			return always_sent( sdk::FL_EDICT_FULL | sdk::FL_EDICT_PVSCHECK ) == expected &&
+			       always_sent( sdk::FL_EDICT_FULL | sdk::FL_EDICT_DONTSEND ) == expected &&
+			       always_sent( sdk::FL_EDICT_FULL ) == expected && always_sent( expected ) == expected;
+		}
+
 		// what the slot keeps for each setting.
 		bool removal_serials_hold( ) {
 			// prevent only skips 16384.
@@ -336,8 +346,8 @@ namespace p2sr::tests {
 			       std::strcmp( info->m_label, expected.m_label ) == 0;
 		}
 
-		// the five rows: prevent EHM is off; heavy entities and the coop spawn fix (no Settings row) and the Steam
-		// logon fix (under Fixes) are on; custom EHM is a practice tool with no row.
+		// the six rows: prevent EHM is off; heavy entities, the coop spawn fix and the funnels' beams (no Settings row)
+		// and the Steam logon fix (under Fixes) are on; custom EHM is a practice tool with no row.
 		bool test_server_fix_rows( ) {
 			const fix_row_t rows[]{
 			    { HeavyEntities::which( ), 1, run_status_t::allowed, feature_group_t::client, nullptr, nullptr },
@@ -346,6 +356,7 @@ namespace p2sr::tests {
 			    { PreventEhm::which( ), 1, run_status_t::allowed, feature_group_t::client, "Fixes", "Prevent EHM" },
 			    { CustomEhm::which( ), 1, run_status_t::practice_only, feature_group_t::practice, nullptr, nullptr },
 			    { CoopSpawn::which( ), 1, run_status_t::allowed, feature_group_t::client, nullptr, nullptr },
+			    { FunnelBeams::which( ), 1, run_status_t::allowed, feature_group_t::client, nullptr, nullptr },
 			};
 
 			settings::FeatureSettings::sources_t sources{ };
@@ -477,6 +488,7 @@ namespace p2sr::tests {
 		    { "fixes_ugc_download_guard", test_ugc_download_guard },
 		    { "fixes_server_fix_signatures", test_server_fix_signatures },
 		    { "fixes_heavy_entities", test_heavy_entities },
+		    { "fixes_funnel_beams", test_funnel_beams },
 		    { "fixes_entity_serials", test_entity_serials },
 		    { "fixes_steam_logon_kept", test_steam_logon_kept },
 		    { "fixes_server_fix_rows", test_server_fix_rows },
