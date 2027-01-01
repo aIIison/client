@@ -24,10 +24,8 @@ namespace p2sr {
 			if( check.find( ) )
 				continue;
 
-			fail( check.ported( ) ? "the engine's count of a player's settings wasn't found on this build; after about 30 "
-			                        "levels in one session the host stops hearing its partner's Restart"
-			                      : "not ported to this OS yet; after about 30 levels in one session the host stops "
-			                        "hearing its partner's Restart" );
+			fail( "the engine's count of a player's settings wasn't found on this build; after about 30 levels in one "
+			      "session the host stops hearing its partner's Restart" );
 			return;
 		}
 
