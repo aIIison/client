@@ -978,7 +978,7 @@ namespace p2sr::tests {
 			                   std::strncmp( cache.source( 1 ), "?p2sr/image/", 12 ) == 0 &&
 			                   cache.source( 2 )[ 0 ] == '\0' && cache.source( 3 )[ 0 ] == '\0';
 
-			// the list built again (Refresh): nobody is asked again.
+			// the list built again: nobody is asked again.
 			cache.request( friends, 3 );
 			const bool again = !cache.tick( 0.0f ) && log.m_asks[ 1 ] == 1 && log.m_asks[ 2 ] == 1 &&
 			                   log.m_asks[ 3 ] == 1 && log.m_images.size( ) == 1;

@@ -83,55 +83,162 @@ namespace p2sr::coop_lobby {
 			places[ rows[ place ] ] = static_cast< std::int32_t >( place );
 	}
 
+	// asks Steam who is there. nothing is published unless the list differs from the one shown.
 	void CoopLobbyScreen::refresh_friends( ) {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
-		m_friend_count                      = 0;
+		m_friend_age                        = 0.0f;
+
+		std::array< lobby_friend_t, friend_capacity > now{ };
+		std::size_t                                   count = 0;
 		if( actions.m_friends )
-			m_friend_count = actions.m_friends( actions.m_context, m_friend_ids.data( ), friend_capacity );
+			count = std::min( actions.m_friends( actions.m_context, now.data( ), friend_capacity ), friend_capacity );
 
-		// a row for each, in Steam's order.
-		std::uint32_t scripts = 0;
-		for( std::size_t row = 0; row < m_friend_count; ++row ) {
-			const lobby_friend_t& person = m_friend_ids[ row ];
-			friend_row_t&         shown  = m_friends[ row ];
+		if( same_friends( now.data( ), count ) )
+			return;
 
-			copy_text( shown.m_name, person.m_name );
-			copy_text( shown.m_detail, person.m_in_game ? "In Portal 2" : "Online" );
-			shown.m_index   = static_cast< std::int32_t >( row );
-			shown.m_in_game = person.m_in_game;
-			scripts |= missing_font_scripts( person.m_name );
+		// the friend the keys are on, before the places change.
+		const std::size_t   focused_at = focused_row( );
+		const std::uint64_t focused    = focused_at < m_friend_count ? m_friend_ids[ focused_at ].m_id : 0;
+
+		place_friends( now.data( ), count );
+		order( );
+
+		// the keys stay on that friend; one who went offline leaves them on the nearest place.
+		if( m_friend_focus >= 0 ) {
+			const std::size_t row = row_of( focused );
+			m_friend_focus        = row < m_friend_count && !m_friends[ row ].m_gone
+			                            ? m_friends[ row ].m_place
+			                            : std::min( m_friend_focus, m_listed - 1 );
 		}
 
-		// where each one shows; the focus stays on a row there is.
-		order( );
-		if( m_friend_focus >= static_cast< std::int32_t >( m_friend_count ) )
-			m_friend_focus = m_friend_count > 0 ? static_cast< std::int32_t >( m_friend_count ) - 1 : -1;
-
 		// a name in a script the theme's fonts lack gets an OS font first.
+		std::uint32_t                                scripts = 0;
+		std::array< std::uint64_t, friend_capacity > ids{ };
+		for( std::size_t at = 0; at < count; ++at ) {
+			scripts |= missing_font_scripts( now[ at ].m_name );
+			ids[ at ] = now[ at ].m_id;
+		}
+
 		load_fallback_fonts( scripts );
 
 		// Steam is asked for new friends' pictures now; the rest are kept.
-		std::array< std::uint64_t, friend_capacity > ids{ };
-		for( std::size_t row = 0; row < m_friend_count; ++row )
-			ids[ row ] = m_friend_ids[ row ].m_id;
-
-		m_avatars.request( ids.data( ), m_friend_count );
+		m_avatars.request( ids.data( ), count );
 		show_avatars( );
 		publish( );
 	}
 
-	// the rows' stars and places; rebuilt only when the list or a star changes.
-	void CoopLobbyScreen::order( ) {
-		std::array< bool, friend_capacity >         starred_rows{ };
-		std::array< std::int32_t, friend_capacity > places{ };
+	bool CoopLobbyScreen::same_friends( const lobby_friend_t* now, std::size_t count ) const noexcept {
+		if( count != static_cast< std::size_t >( m_listed ) )
+			return false;
 
-		for( std::size_t row = 0; row < m_friend_count; ++row )
-			starred_rows[ row ] = starred( m_friend_ids[ row ].m_id );
+		for( std::size_t at = 0; at < count; ++at ) {
+			const lobby_friend_t& shown = m_friend_ids[ m_listed_rows[ at ] ];
+			if( shown.m_id != now[ at ].m_id || shown.m_in_game != now[ at ].m_in_game ||
+			    std::strcmp( shown.m_name, now[ at ].m_name ) != 0 )
+				return false;
+		}
 
-		order_friends( m_friend_ids.data( ), starred_rows.data( ), m_friend_count, places.data( ) );
+		return true;
+	}
+
+	// a friend keeps their row, so that it only moves. a new one takes a row that faded out before, never
+	// one that is fading now, or a new row.
+	void CoopLobbyScreen::place_friends( const lobby_friend_t* now, std::size_t count ) {
+		std::array< bool, row_capacity > faded{ };
 		for( std::size_t row = 0; row < m_friend_count; ++row ) {
-			m_friends[ row ].m_starred = starred_rows[ row ];
-			m_friends[ row ].m_place   = places[ row ];
+			faded[ row ]            = m_friends[ row ].m_gone;
+			m_friends[ row ].m_gone = true;
+		}
+
+		// those who stayed or came back keep theirs; row_capacity marks a new one.
+		std::array< std::size_t, friend_capacity > rows{ };
+		for( std::size_t at = 0; at < count; ++at ) {
+			const std::size_t found = row_of( now[ at ].m_id );
+			rows[ at ]              = found < m_friend_count ? found : row_capacity;
+			if( found < m_friend_count )
+				m_friends[ found ].m_gone = false;
+		}
+
+		// the new ones.
+		for( std::size_t at = 0; at < count; ++at ) {
+			std::size_t& row = rows[ at ];
+			if( row < row_capacity )
+				continue;
+
+			row = 0;
+			while( row < m_friend_count && !( faded[ row ] && m_friends[ row ].m_gone ) )
+				++row;
+
+			// no row left: one that is fading has to do.
+			if( row == row_capacity ) {
+				row = 0;
+				while( !m_friends[ row ].m_gone )
+					++row;
+			}
+
+			m_friend_count          = std::max( m_friend_count, row + 1 );
+			m_friends[ row ].m_gone = false;
+		}
+
+		for( std::size_t at = 0; at < count; ++at ) {
+			const std::size_t row   = rows[ at ];
+			friend_row_t&     shown = m_friends[ row ];
+
+			m_friend_ids[ row ] = now[ at ];
+			m_listed_rows[ at ] = row;
+
+			copy_text( shown.m_name, now[ at ].m_name );
+			copy_text( shown.m_detail, now[ at ].m_in_game ? "In Portal 2" : "Online" );
+			shown.m_index   = static_cast< std::int32_t >( row );
+			shown.m_in_game = now[ at ].m_in_game;
+		}
+
+		m_listed = static_cast< std::int32_t >( count );
+		m_depth  = std::max( m_depth, m_listed );
+
+		// a row that is gone matches no name, so nobody is invited through it.
+		for( std::size_t row = 0; row < m_friend_count; ++row ) {
+			if( m_friends[ row ].m_gone )
+				m_friend_ids[ row ].m_name[ 0 ] = '\0';
+		}
+	}
+
+	// the row of a friend; m_friend_count: none.
+	std::size_t CoopLobbyScreen::row_of( std::uint64_t id ) const noexcept {
+		std::size_t row = 0;
+		while( row < m_friend_count && m_friend_ids[ row ].m_id != id )
+			++row;
+
+		return row;
+	}
+
+	// the row the keys are on; m_friend_count: none.
+	std::size_t CoopLobbyScreen::focused_row( ) const noexcept {
+		std::size_t row = 0;
+		while( row < m_friend_count && ( m_friends[ row ].m_gone || m_friends[ row ].m_place != m_friend_focus ) )
+			++row;
+
+		return row;
+	}
+
+	// the listed rows' stars and places; only when the list or a star changes.
+	void CoopLobbyScreen::order( ) {
+		const auto count = static_cast< std::size_t >( m_listed );
+
+		std::array< lobby_friend_t, friend_capacity > listed{ };
+		std::array< bool, friend_capacity >           starred_rows{ };
+		std::array< std::int32_t, friend_capacity >   places{ };
+
+		for( std::size_t at = 0; at < count; ++at ) {
+			listed[ at ]       = m_friend_ids[ m_listed_rows[ at ] ];
+			starred_rows[ at ] = starred( listed[ at ].m_id );
+		}
+
+		order_friends( listed.data( ), starred_rows.data( ), count, places.data( ) );
+		for( std::size_t at = 0; at < count; ++at ) {
+			friend_row_t& row = m_friends[ m_listed_rows[ at ] ];
+			row.m_starred     = starred_rows[ at ];
+			row.m_place       = places[ at ];
 		}
 	}
 
@@ -190,7 +297,7 @@ namespace p2sr::coop_lobby {
 	}
 
 	bool CoopLobbyScreen::toggle_star( std::size_t row ) {
-		if( row >= m_friend_count )
+		if( row >= m_friend_count || m_friends[ row ].m_gone )
 			return false;
 
 		// one press stars, the next takes it back.
@@ -214,11 +321,10 @@ namespace p2sr::coop_lobby {
 	}
 
 	void CoopLobbyScreen::move_friend_focus( std::int32_t step ) {
-		const auto count = static_cast< std::int32_t >( m_friend_count );
-		if( count == 0 )
+		if( m_listed == 0 )
 			return;
 
-		m_friend_focus = std::clamp( m_friend_focus + step, 0, count - 1 );
+		m_friend_focus = std::clamp( m_friend_focus + step, 0, m_listed - 1 );
 		publish( );
 	}
 
