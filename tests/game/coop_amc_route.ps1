@@ -324,10 +324,8 @@ $validator = Join-Path $(if ($Build) { $Build } else { Get-BuildFolder }) "demo_
 $visits = @($levels | ForEach-Object { $_.Map })
 $ids = @()
 foreach ($side in 'host', 'guest') {
-    # a course that ends as the hub loads leaves one more file, which began there.
-    $demos = @(Get-RunDemos $side)
-    if ($demos.Count -eq $visits.Count + 1 -and $demos[-1].Map -eq $hub) { $demos = @($demos | Select-Object -SkipLast 1) }
-
+    # after the run's own come the hub's, where a course ends, and that of the run which Restart began.
+    $demos = @(Get-RunDemos $side | Select-Object -First $visits.Count)
     $maps = @($demos | ForEach-Object { $_.Map })
     Test-Reading "the $side has a demo of each level" (($maps -join ' ') -eq ($visits -join ' ')) "$($maps.Count) demos, $($visits.Count) levels"
     Test-Check "the $side's demos name their run" (-not @($demos | Where-Object { $_.Ids.Count -ne 1 }).Count) 'one has no run id, or several'
