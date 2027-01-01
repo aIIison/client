@@ -19,6 +19,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <string>
 #include <system_error>
@@ -497,10 +498,31 @@ namespace p2sr::restart {
 		if( result == coop_lobby::reset_result_t::dialogue_kept )
 			say_once( "[p2sr] restart: GLaDOS's dialogue flags couldn't be cleared (p2sr_status says why)" );
 
-		m_reset_map = map;
+		m_reset_map  = map;
+		m_start_here = false;
 		m_reset_wait.begin( );
 
 		return true;
+	}
+
+	bool Restart::reset_before_start( ) {
+		const bool start_here = plan( ).m_kind == reset_kind_t::coop_map && run_can_start_here( );
+		if( !request( ) )
+			return false;
+
+		m_start_here = start_here;
+		return true;
+	}
+
+	// the full game run hasn't begun, and an input of this level will start it.
+	bool Restart::run_can_start_here( ) const {
+		const fullgame::Timer&  timer = *m_sources.m_fullgame;
+		const fullgame::rule_t& start = fullgame::start_rule( timer.category( ), timer.start_choice( ) );
+
+		const bool starts_later = start.m_kind == fullgame::rule_kind_t::entity &&
+		                          std::strcmp( start.m_map, m_sources.m_state->m_map ) == 0;
+
+		return starts_later && timer.state( ) != timer::timer_state_t::running;
 	}
 
 	void Restart::wait_for_reset( float frame_time ) {
@@ -512,10 +534,17 @@ namespace p2sr::restart {
 			return;
 
 		m_last_reset.waited( m_reset_wait, partner );
-
-		// end a run that began on a level still loading when the key was pressed.
 		const char* map = m_reset_map;
 		m_reset_map     = nullptr;
+
+		// both are reset before the run began: it starts in this level, which is the one the reset was for.
+		const bool both_reset = m_reset_wait.confirmed( ) && m_reset_wait.progress( ) == coop_lobby::coop_progress_t::cleared;
+		if( m_start_here && both_reset && run_can_start_here( ) ) {
+			m_last_reset.level_loaded( partner_now( ) );
+			return;
+		}
+
+		// end a run that began on a level still loading when the key was pressed.
 		m_sources.m_fullgame->reset_run( );
 
 		if( m_reset_wait.progress( ) == coop_lobby::coop_progress_t::kept ) {

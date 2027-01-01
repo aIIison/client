@@ -85,11 +85,12 @@ namespace p2sr::coop_lobby {
 		if( ++last_request == 0 )
 			last_request = 1;
 
-		m_request   = last_request;
-		m_elapsed   = 0.0f;
-		m_sent      = false;
-		m_confirmed = false;
-		m_progress  = coop_progress_t::unknown;
+		m_request      = last_request;
+		m_elapsed      = 0.0f;
+		m_commands_ran = false;
+		m_sent         = false;
+		m_confirmed    = false;
+		m_progress     = coop_progress_t::unknown;
 	}
 
 	// the link's line follows the commands' messages on the same ordered stream, so the partner's
@@ -99,13 +100,16 @@ namespace p2sr::coop_lobby {
 			m_elapsed += frame_time;
 
 		// ask a partner on the client, and look for its answer.
-		if( !m_sent && partner == coop_partner_t::p2sr && calls.m_send )
+		if( m_commands_ran && !m_sent && partner == coop_partner_t::p2sr && calls.m_send )
 			m_sent = calls.m_send( calls.m_context, m_request );
 		if( m_sent && !m_confirmed && calls.m_confirmed )
 			m_confirmed = calls.m_confirmed( calls.m_context, m_request );
 
-		// give the messages time to go out.
-		if( m_elapsed < send_seconds )
+		// this may be the frame that queued the commands: the console runs them before the next one.
+		m_commands_ran = true;
+
+		// give the messages time to go out. an answer shows that they did.
+		if( m_elapsed < send_seconds && !m_confirmed )
 			return false;
 
 		// is it known to have arrived here?
@@ -370,6 +374,11 @@ namespace p2sr::coop_lobby {
 	void ProgressReset::run_started( std::uint64_t partner ) noexcept {
 		clear_marks( );
 		m_last.level_loaded( partner );
+	}
+
+	void ProgressReset::run_goes_on( ) noexcept {
+		clear_marks( );
+		m_last.begin( no_partner );
 	}
 
 	void ProgressReset::clear_marks( ) noexcept {

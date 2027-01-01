@@ -1123,7 +1123,8 @@ Some states tell a request from what came of it:
   player does later: `armed`, `no_key` (*Arm next snap* has none), `not_challenge_mode`, `switched_off`, `no_route`,
   `failed`, or `none` before any load. `viewsnap_armed` is the step that is armed now, and by whom.
 - `coop_progress_reset` (the lobby's *Reset progress*) and `coop_run_reset` (*Restart* of a coop run): how each player's
-  progress looked after the last reset. The first level after it has that, a later one has `none`. The partner is
+  progress looked after the last reset. The level the run begins in has that (the first one after the reset, or the one
+  the lobby's reset ran in), a later one has `none`. The partner is
   told from the next one by Steam ID. No demo has that ID or a name.
   - `own` is what this player's game showed: `reset` (no completed map), `kept` (completed maps are still there),
     `unconfirmed` (the commands went out, and the game couldn't be read) or `none` (no reset).

@@ -58,6 +58,9 @@ namespace p2sr::coop_lobby {
 		// a full game run starts again for both, with their progress reset; false when it isn't one. null: it never does.
 		bool ( *m_restart_run )( void* context );
 
+		// a full game run is under way. null: none ever is.
+		bool ( *m_in_run )( void* context ){ };
+
 		// the server's dialogue flags; null keeps them.
 		bool ( *m_set_global )( void* context, const char* name, std::int32_t counter );
 
@@ -224,8 +227,8 @@ namespace p2sr::coop_lobby {
 		}
 
 		// the coop link: a P2SR host reset this guest's progress. true when the game shows it as cleared, which is what
-		// the host may be told.
-		bool reset_by_host( );
+		// the host may be told. last: it won't be asked again, so the player hears of it either way.
+		bool reset_by_host( bool last );
 
 		// back to the lobby when the partner is gone (partner_return.h): how long it waits for the menu
 		// before it gives up.
@@ -265,8 +268,10 @@ namespace p2sr::coop_lobby {
 		// partner comes back.
 		bool begins_run( const lobby_state_t& session ) const;
 
-		// the run this session plays starts again for both, as the Restart key does it: with a reset of both players.
+		// the run this session plays starts again for both, as the Restart key does it: with a reset of both players. right
+		// after its first map loaded it can begin there.
 		bool restart_run( );
+		bool in_run( ) const;
 
 		// this player's coop progress in the game's own keeping, for the reset's wait.
 		coop_progress_t saved_progress( ) const;
@@ -463,6 +468,7 @@ namespace p2sr::coop_lobby {
 		char          m_reset_partner[ 64 ]{ };
 		bool          m_reset_local{ };    // a splitscreen game of its own: no partner in it
 		bool          m_reset_both_in{ };  // both players are done loading its map
+		bool          m_reset_at_load{ };  // its map loads for the reset, so nobody has played in it yet
 
 		// bound values: the session, the course and the chamber picked, the mode.
 		lobby_view_t m_view{ };

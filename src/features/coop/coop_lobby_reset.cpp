@@ -78,6 +78,7 @@ namespace p2sr::coop_lobby {
 		const lobby_state_t*        lobby   = state( );
 		m_reset_local                       = false;
 		m_reset_both_in                     = in_map;
+		m_reset_at_load                     = !in_map;
 
 		// in a coop map this game hosts, its partner there: at once, for both.
 		if( in_map ) {
@@ -127,10 +128,14 @@ namespace p2sr::coop_lobby {
 		publish( );
 	}
 
-	bool CoopLobbyScreen::reset_by_host( ) {
+	bool CoopLobbyScreen::reset_by_host( bool last ) {
 		const coop_lobby_actions_t& actions  = m_sources.m_actions;
 		const coop_progress_t       progress = actions.m_progress ? actions.m_progress( actions.m_context )
 		                                                          : coop_progress_t::unknown;
+
+		// the new values may still come: the player is told once, when they have or when it took too long.
+		if( progress != coop_progress_t::cleared && !last )
+			return false;
 
 		// the host is the partner it was reset with.
 		copy_text( m_reset_partner, partner_name( state( ) ) );
@@ -203,7 +208,7 @@ namespace p2sr::coop_lobby {
 
 		// the restart says itself what it couldn't confirm.
 		if( m_reset.restarts( ) ) {
-			notice( "Progress is being reset for both of you. The run starts again in a moment" );
+			notice( "Progress is being reset for both of you. The run starts in a moment" );
 			refresh( );
 
 			return;
@@ -285,7 +290,13 @@ namespace p2sr::coop_lobby {
 		if( m_reset.active( ) )
 			return;
 
-		m_reset.run_started( partner_id( state( ) ) );
+		// a run that goes on had its reset in a level before this one.
+		const coop_lobby_actions_t& actions = m_sources.m_actions;
+		if( actions.m_in_run && actions.m_in_run( actions.m_context ) )
+			m_reset.run_goes_on( );
+		else
+			m_reset.run_started( partner_id( state( ) ) );
+
 		build_reset_status( );
 	}
 

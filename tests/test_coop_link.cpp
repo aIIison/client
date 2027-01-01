@@ -258,6 +258,68 @@ namespace p2sr::tests {
 			return quiet && heard.m_runs == 3;
 		}
 
+		// a guest's restart before the host found it again after a level change is taken, once. whoever comes after a guest
+		// left, or after the host's own way through the menu, brings an old request.
+		bool test_coop_link_late_restart( ) {
+			pair_t pair;
+			if( !pair.install( ) )
+				return false;
+
+			restart_heard_t heard;
+			player_t&       host  = pair.m_host;
+			player_t&       guest = pair.m_guest;
+			host.m_link.set_restart_listener( take_restart, &heard );
+			poll_restart( host );
+			poll_restart( host );
+
+			// pressed in the gap.
+			host.change_map( "mp_coop_race_2", 5 );
+			guest.m_link.request_restart( );
+			poll_restart( host );
+			const bool waits = heard.m_runs == 0;
+
+			host.find_guest( 30 );
+			for( int poll = 0; poll < 4; ++poll )
+				poll_restart( host );
+
+			const bool taken = heard.m_runs == 1;
+
+			// the guest leaves, and one with another request comes.
+			host.m_partner = coop_partner_t::unknown;
+			poll_restart( host );
+			guest.m_restart = "9.1";
+			host.find_guest( 90 );
+			for( int poll = 0; poll < 4; ++poll )
+				poll_restart( host );
+
+			const bool left = heard.m_runs == 1;
+
+			// the host goes through the menu.
+			host.level_end( );
+			host.m_role    = coop_role_t::none;
+			host.m_partner = coop_partner_t::unknown;
+			copy_text( host.m_state.m_map, "" );
+			poll_restart( host );
+			guest.m_restart = "9.2";
+			host.m_role     = coop_role_t::host;
+			host.load( "mp_coop_race_2" );
+			host.find_guest( 20 );
+			for( int poll = 0; poll < 4; ++poll )
+				poll_restart( host );
+
+			const bool through_menu = heard.m_runs == 1;
+
+			// somebody else comes while the level loads.
+			host.change_map( "mp_coop_race_2", 5 );
+			host.m_partner_id = 8;
+			guest.m_restart   = "9.3";
+			host.find_guest( 20 );
+			for( int poll = 0; poll < 4; ++poll )
+				poll_restart( host );
+
+			return waits && taken && left && through_menu && heard.m_runs == 1;
+		}
+
 		// a guest's restart request: the host takes each once, acts and answers, and the guest hears the
 		// answer to its latest once. a value the guest came with is never acted on, a stock host never asked.
 		bool test_coop_link_restart( ) {
@@ -601,6 +663,7 @@ namespace p2sr::tests {
 		    { "coop link workshop end", test_coop_link_workshop_end },
 		    { "coop link workshop next", test_coop_link_workshop_next },
 		    { "coop link restart", test_coop_link_restart },
+		    { "coop link late restart", test_coop_link_late_restart },
 		    { "coop link teleport", test_coop_link_teleport },
 		};
 	}

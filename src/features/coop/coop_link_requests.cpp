@@ -213,23 +213,28 @@ namespace p2sr::coop {
 		count_asks( event.m_frame_time );
 
 		set_late_settings( );
+		host_poll_restart( event.m_state );
+
+		// what of the host's run waits for its guest.
+		if( m_host_fullgame.m_waiting )
+			host_fullgame_flush( );
+
+		// the host reset this guest's progress.
+		if( m_reset_answer[ 0 ] )
+			look_for_reset( event.m_frame_time );
 
 		// what the host said of a workshop map.
 		if( m_workshop )
 			m_workshop->frame( );
 
-		// without a mode to share, only the restart requests are left.
-		if( !m_sources.m_mode ) {
-			host_poll_restart( );
+		// is there a mode to share?
+		if( !m_sources.m_mode )
 			return;
-		}
 
 		// the host tells its guest the mode.
 		mode_follow_role( );
 		if( m_mode_role == coop_role_t::host )
 			host_send_mode( );
-
-		host_poll_restart( );
 
 		// the guest takes the mode that came.
 		if( m_mode_pending && host_leads_mode( ) && m_mode_listener ) {
@@ -270,12 +275,22 @@ namespace p2sr::coop {
 		return true;
 	}
 
-	void Link::host_poll_restart( ) {
+	void Link::host_poll_restart( const game_state_t* state ) {
 		// a guest that left is set up again when one comes back.
 		if( !connected( coop_role_t::host ) ) {
 			m_restart_ready = false;
+
+			if( m_guest_known )
+				follow_missing_guest( state );
+
 			return;
 		}
+
+		if( !m_restart_ready )
+			follow_new_guest( );
+
+		if( m_in_level )
+			m_between_levels = false;
 
 		// time to look again?
 		if( m_restart_wait > 0 ) {
@@ -285,16 +300,13 @@ namespace p2sr::coop {
 
 		m_restart_wait = restart_poll_frames;
 
-		// the engine only reads a guest's setting of a name the host has set itself, so set it first. what
-		// the guest has at the next read is an older connection's request.
+		// the engine only reads a guest's setting of a name the host has set itself, so set it first.
 		if( !m_restart_ready ) {
 			m_restart_ready = set_setting( restart_setting, "0" );
-			m_restart_known = false;
-
 			return;
 		}
 
-		// the first value belongs to an older connection: note it, never act on it.
+		// a new guest's first value belongs to an older connection: note it, never act on it.
 		if( !m_restart_known ) {
 			note_restart( );
 			return;
@@ -309,6 +321,34 @@ namespace p2sr::coop {
 		copy_text( m_restart_seen, value );
 		if( request_id( value ) )
 			answer_restart( value );
+	}
+
+	// at a level change the host's own client is off its server for a moment, and its guest goes unknown with it: the same
+	// guest comes back. one that leaves any other time takes its requests and what waits for it along.
+	void Link::follow_missing_guest( const game_state_t* state ) {
+		if( m_sources.m_role( m_sources.m_context ) != coop_role_t::host )
+			m_between_levels = true;
+
+		const bool at_menu = state && !state->m_map[ 0 ] && !state->m_loading;
+		if( !m_between_levels || at_menu )
+			forget_guest( );
+	}
+
+	// somebody else may have come while the level changed.
+	void Link::follow_new_guest( ) {
+		const std::uint64_t id = m_sources.m_partner_id ? m_sources.m_partner_id( m_sources.m_context ) : 0;
+		if( m_guest_known && id != m_guest_id )
+			forget_guest( );
+
+		m_guest_known = true;
+		m_guest_id    = id;
+	}
+
+	void Link::forget_guest( ) {
+		m_guest_known                   = false;
+		m_restart_known                 = false;
+		m_host_fullgame.m_guest_follows = false;
+		m_host_fullgame.m_end           = { };
 	}
 
 	// what the guest's setting has now is an old request.

@@ -3,6 +3,7 @@
 #include "bridge/engine_bridge.h"
 #include "client.h"
 #include "client_callbacks.h"
+#include "coop/coop_lobby_screen.h"
 #include "coop/coop_spawn.h"
 #include "menus/pause_screen.h"
 #include "practice/practice.h"
@@ -80,6 +81,8 @@ namespace p2sr::coop {
 		sources.m_partner  = engine_callback< &EngineBridge::coop_partner >;
 		sources.m_protocol = engine_callback< &EngineBridge::coop_partner_protocol >;
 
+		sources.m_partner_id = component_callback< &Link::partner_now >;
+
 		// the channel.
 		sources.m_send            = engine_callback< &EngineBridge::send_coop_sync >;
 		sources.m_ask             = engine_callback< &EngineBridge::send_coop_ask >;
@@ -91,6 +94,10 @@ namespace p2sr::coop {
 
 	coop_role_t Link::player_role( ) const {
 		return client( ).game_state( ).m_coop_role;
+	}
+
+	std::uint64_t Link::partner_now( ) const {
+		return partner_id( get< coop_lobby::CoopLobbyScreen >( ).game_session( ) );
 	}
 
 	void Link::connect( ) {

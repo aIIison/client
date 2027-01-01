@@ -87,6 +87,12 @@ namespace p2sr::coop {
 
 		m_late_settings.clear( );
 
+		// the host's reset line, and the guest.
+		m_reset_answer[ 0 ] = '\0';
+		m_guest_known       = false;
+		m_between_levels    = false;
+		m_guest_id          = 0;
+
 		// the restart request.
 		m_restart_ready        = false;
 		m_restart_known        = false;
@@ -366,17 +372,34 @@ namespace p2sr::coop {
 		return m_swap_listener( m_swap_context, count, arguments );
 	}
 
+	// this player's game may still be taking the new values: the next frames look.
 	void Link::take_reset( const sync_line_t& line ) {
 		++m_lines;
 
+		format_id( line.m_session, line.m_attempt, m_reset_answer, sizeof( m_reset_answer ) );
+		m_reset_looked = 0.0f;
+	}
+
+	void Link::look_for_reset( float frame_time ) {
+		// without the host nobody waits for the answer.
+		if( !connected( coop_role_t::guest ) ) {
+			m_reset_answer[ 0 ] = '\0';
+			return;
+		}
+
+		m_reset_looked += frame_time;
+
 		// the lobby shows it, and knows whether this player's progress really is cleared.
-		if( !m_reset_listener || !m_reset_listener( m_reset_context ) )
+		const bool last    = m_reset_looked >= reset_look_seconds;
+		const bool cleared = m_reset_listener && m_reset_listener( m_reset_context, last );
+		if( !cleared && !last )
 			return;
 
 		// only then is the host told.
-		char answer[ 32 ];
-		format_id( line.m_session, line.m_attempt, answer, sizeof( answer ) );
-		set_setting( reset_setting, answer );
+		if( cleared )
+			set_setting( reset_setting, m_reset_answer );
+
+		m_reset_answer[ 0 ] = '\0';
 	}
 
 	bool Link::guest_attempt_receive( const sync_line_t& line ) {
@@ -560,7 +583,8 @@ namespace p2sr::coop {
 
 	void Link::on_level_end( const level_end_event_t& ) {
 		follow_role( );
-		m_in_level = false;
+		m_in_level       = false;
+		m_between_levels = true;
 
 		// the timer ended the attempt with the level, so the rest of it is stale. a start waiting for its
 		// level stays.
@@ -642,14 +666,14 @@ namespace p2sr::coop {
 	void Link::on_timer_finish( const timer_finish_event_t& event ) {
 		if( event.m_timer == timer_kind_t::challenge_mode && m_role == coop_role_t::host )
 			host_stop( event.m_ticks, true );
-		else if( event.m_timer == timer_kind_t::fullgame && m_role == coop_role_t::host )
+		else if( event.m_timer == timer_kind_t::fullgame )
 			host_fullgame_stop( event.m_ticks, true );
 	}
 
 	void Link::on_timer_reset( const timer_reset_event_t& event ) {
 		if( event.m_timer == timer_kind_t::challenge_mode && m_role == coop_role_t::host )
 			host_stop( event.m_ticks, false );
-		else if( event.m_timer == timer_kind_t::fullgame && m_role == coop_role_t::host )
+		else if( event.m_timer == timer_kind_t::fullgame )
 			host_fullgame_stop( event.m_ticks, false );
 	}
 
