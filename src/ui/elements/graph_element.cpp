@@ -9,9 +9,8 @@
 
 namespace p2sr {
 	namespace {
-		// the line's width and its soft edge, in dp.
-		constexpr float line_width{ 1.5f };
-		constexpr float edge_width{ 0.75f };
+		// the line's width, in dp.
+		constexpr float line_width{ 2.25f };
 
 		// one build of a graph: its values over its box, and how the line looks.
 		struct plot_t {
@@ -29,7 +28,7 @@ namespace p2sr {
 
 			// where a point is drawn: the line stays inside the box at the top and the bottom.
 			Rml::Vector2f point( std::size_t index ) const noexcept {
-				const float inset    = m_look.m_half + m_look.m_edge;
+				const float inset    = ( m_look.m_width + soft_edge ) * 0.5f;
 				const float step     = m_size.x / static_cast< float >( count( ) - 1 );
 				const float fraction = graph_fraction( ( *m_values )[ index ] );
 
@@ -101,8 +100,7 @@ namespace p2sr {
 				plot_t plot;
 				plot.m_values = values( );
 				plot.m_size   = GetBox( ).GetSize( Rml::BoxArea::Content );
-				plot.m_look   = { computed.color( ).ToPremultiplied( computed.opacity( ) ), line_width * dp * 0.5f,
-				                  edge_width * dp };
+				plot.m_look   = { computed.color( ).ToPremultiplied( computed.opacity( ) ), line_width * dp };
 
 				if( plot.m_size.x <= 0.0f || plot.m_size.y <= 0.0f )
 					return;

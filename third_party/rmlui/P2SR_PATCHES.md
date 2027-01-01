@@ -173,3 +173,12 @@ to be laid out in its own size again; before, it was in every frame.
 Why: the container was formatted first and then asked for its width, which it works out with that same function, without
 looking at the first pass. Every flex box in a flex box doubled the work once more. The HUD timer nests five of them, and one
 layout of it took about 1 ms.
+
+## A glyph has an empty pixel around it (#2430)
+
+`Source/Core/FontEngineDefault/FontFaceLayer.cpp`, `Generate` and `GenerateTexture`: the box of a glyph without an effect, in
+the texture and on the screen, is a pixel larger on each side than its picture.
+
+Why: the box ended where the letter does. On a tilted panel its edge falls between the screen's pixels, so it cut the
+outermost row of a letter off in steps, such as the top of an "e". Now that row fades out. Text that isn't tilted comes out
+the same, pixel for pixel.

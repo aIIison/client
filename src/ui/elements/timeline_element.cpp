@@ -20,13 +20,12 @@ namespace p2sr {
 		constexpr float handle_size{ 16.0f };
 		constexpr float handle_width{ 3.0f };
 
-		// the curve's line, its soft edge, and the line it stands on.
-		constexpr float line_width{ 1.75f };
-		constexpr float edge_width{ 0.75f };
+		// the curve's line, and the one it stands on.
+		constexpr float line_width{ 2.5f };
 		constexpr float base_height{ 1.0f };
 
 		// a mark's dashed line.
-		constexpr float mark_width{ 1.0f };
+		constexpr float mark_width{ 1.5f };
 		constexpr float dash_length{ 3.0f };
 		constexpr float dash_step{ 7.0f };
 
@@ -246,7 +245,7 @@ namespace p2sr {
 
 				m_points.push_back( curve_at( to ) );
 
-				const line_look_t look{ shade( line ), line_width * m_dp * 0.5f, edge_width * m_dp };
+				const line_look_t look{ shade( line ), line_width * m_dp };
 				add_area( mesh, m_points.data( ), m_points.size( ), m_size.y, shade( area ) );
 				add_line( mesh, m_points.data( ), m_points.size( ), look );
 			}
