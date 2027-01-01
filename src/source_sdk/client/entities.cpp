@@ -131,6 +131,7 @@ namespace p2sr::sdk {
 		m_fields.m_vecVelocity      = recv_prop_offset( table, "m_vecVelocity[0]", DPT_Float );
 		m_fields.m_vecViewOffset    = recv_prop_offset( table, "m_vecViewOffset[0]", DPT_Float );
 		m_fields.m_fFlags           = recv_prop_offset( table, "m_fFlags", DPT_Int );
+		m_fields.m_lifeState        = recv_prop_offset( table, "m_lifeState", DPT_Int );
 		m_fields.m_hActiveWeapon    = recv_prop_offset( table, "m_hActiveWeapon", DPT_Int );
 		m_fields.eye_pitch          = recv_prop_offset( table, "m_angEyeAngles[0]", DPT_Float );
 		m_fields.eye_yaw            = recv_prop_offset( table, "m_angEyeAngles[1]", DPT_Float );

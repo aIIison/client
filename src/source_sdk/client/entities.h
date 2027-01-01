@@ -221,6 +221,7 @@ namespace p2sr::sdk {
 			entity_field_t< vector_t >      m_vecVelocity;
 			entity_field_t< vector_t >      m_vecViewOffset;
 			entity_field_t< std::uint32_t > m_fFlags;
+			entity_field_t< std::uint8_t >  m_lifeState;
 			entity_field_t< std::uint32_t > m_hActiveWeapon;
 			entity_field_t< float >         eye_pitch;  // m_angEyeAngles[0]
 			entity_field_t< float >         eye_yaw;    // m_angEyeAngles[1]
@@ -275,6 +276,10 @@ namespace p2sr::sdk {
 
 		std::uint32_t m_fFlags( ) const noexcept {
 			return m_fields.m_fFlags.of( this );
+		}
+
+		std::uint8_t m_lifeState( ) const noexcept {
+			return m_fields.m_lifeState.of( this );
 		}
 
 		std::uint32_t m_hActiveWeapon( ) const noexcept {

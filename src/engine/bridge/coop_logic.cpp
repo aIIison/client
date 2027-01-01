@@ -137,12 +137,17 @@ namespace p2sr {
 		m_transitioned = false;
 	}
 
-	void CoopLevelTracker::fadeout( ) noexcept {
+	bool CoopLevelTracker::fadeout( bool alive, bool timed ) noexcept {
 		m_faded = true;
+		return alive && resume( timed );
 	}
 
 	bool CoopLevelTracker::fullscreen( std::int32_t value, bool timed ) noexcept {
-		if( !timed || value != 0 || !m_faded || m_resumed )
+		return value == 0 && resume( timed );
+	}
+
+	bool CoopLevelTracker::resume( bool timed ) noexcept {
+		if( !timed || !m_faded || m_resumed )
 			return false;
 
 		m_resumed = true;

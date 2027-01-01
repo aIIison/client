@@ -15,8 +15,9 @@ param(
     [ValidateSet('', 'c1', 'c2', 'c3', 'c4', 'c5')][string]$Part = '',
     [string]$From = '',
     [string]$To = '',
-    # the way to the other copy and back takes twice as many milliseconds longer.
+    # a bad connection: how many milliseconds later a packet comes, each way, and how many percent never do.
     [int]$Lag = 0,
+    [double]$Loss = 0,
     # more lines of settings.ini for both sides.
     [string[]]$Settings = @(),
     [string]$Build = '',
@@ -195,7 +196,6 @@ function Get-Script([bool]$IsHost) {
         'connect 127.0.0.1:27215'
         'p2sr_wait_event map_loaded 120'
     }
-    if ($Lag) { "net_fakelag $Lag" }
 
     for ($number = 1; $number -le $levels.Count; ++$number) { Get-LevelSteps $number $levels[$number - 1] $IsHost }
     'p2sr_pass'
@@ -217,6 +217,8 @@ $arguments = @{
     GuestSettings  = $Settings
     TimeoutSeconds = $limit
     KeepData       = $true
+    Lag            = $Lag
+    Loss           = $Loss
 }
 if ($Build) { $arguments.Build = $Build }
 if ($Game) { $arguments.Game = $Game }

@@ -5,7 +5,15 @@
 # saved, so the test stops at once on an account with a finished coop level. Exits 1 when a step went wrong.
 #
 #   pwsh tests/game/coop_run_start.ps1
-param([string]$Build = '', [string]$Game = '', [switch]$KeepData)
+#   pwsh tests/game/coop_run_start.ps1 -Lag 150 -Loss 3      the same over a bad connection
+param(
+    # a bad connection: how many milliseconds later a packet comes, each way, and how many percent never do.
+    [int]$Lag = 0,
+    [double]$Loss = 0,
+    [string]$Build = '',
+    [string]$Game = '',
+    [switch]$KeepData
+)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -14,7 +22,7 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
 $firstMap = 'mp_coop_start'
 $thirdMap = 'mp_coop_race_2'
-$limit = 420
+$limit = 600
 
 # how long a reset may take until both players' is known, and how long a player waits in the third level before Restart.
 $resetSeconds = 3
@@ -125,6 +133,8 @@ $arguments = @{
     GuestSettings  = @('console_hide_known = 0')
     TimeoutSeconds = $limit
     KeepData       = $true
+    Lag            = $Lag
+    Loss           = $Loss
 }
 if ($Build) { $arguments.Build = $Build }
 if ($Game) { $arguments.Game = $Game }
@@ -203,13 +213,14 @@ Test-Start 'together' 0
 Test-Start 'restart by the host' $waitSeconds
 Test-Start 'restart by the guest' $waitSeconds
 
-# what each start's demo says of the reset before it.
+# what each start's demo says of the reset before it. over a bad connection a reset takes long enough for a demo of its own.
 $validator = Join-Path $(if ($Build) { $Build } else { Get-BuildFolder }) "demo_validator$(if ($env:OS -eq 'Windows_NT') { '.exe' })"
-$answered = @(
+$resets = @(
     Get-ChildItem -Path (Join-Path $data['host'] 'demos') -Recurse -Filter "*$firstMap*.dem" |
-        Where-Object { (Get-DemoReport $validator $_.FullName) -match 'state coop_run_reset = off own=reset partner=answered' }
+        ForEach-Object { (Get-DemoReport $validator $_.FullName) -match 'state coop_run_reset = off own=reset' }
 )
-Test-Check 'the demo of each of the three starts says that both players'' progress was reset' ($answered.Count -eq 3) "$($answered.Count) of 3"
+$unanswered = @($resets -notmatch 'partner=answered')
+Test-Check 'the demo of each of the three starts says that both players'' progress was reset' ($resets.Count -ge 3 -and -not $unanswered) "$($unanswered.Count) of $($resets.Count) without the partner's"
 
 # the account's own.
 foreach ($side in 'host', 'guest') {
