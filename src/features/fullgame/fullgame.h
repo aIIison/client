@@ -297,6 +297,9 @@ namespace p2sr::fullgame {
 		// the host's id for the run came after its start: the run going has that one from now on.
 		bool follow_id( const run_id_t& id );
 
+		// the host's run went on after a lost connection.
+		void follow_reconnect( ) noexcept;
+
 		// the host's end of the run with its final time; not finished is a reset. a finish stays in the host's category
 		// until the next map or the menu, then the category setting applies again. why: what ended it.
 		bool follow_stop( std::int32_t ticks, bool finished, const char* why );

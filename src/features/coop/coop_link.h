@@ -167,6 +167,10 @@ namespace p2sr::coop {
 		// "fullgame_id <session> <attempt> <id>", the run's id as 32 hex digits: just before the start line, for both
 		// players' demos. an older client ignores it.
 		fullgame_id,
+
+		// "fullgame_reconnected <session> <attempt>": the run went on after a lost connection. a guest that started its
+		// game again can't know. an older client ignores it.
+		fullgame_reconnected,
 	};
 
 	struct sync_line_t {
@@ -776,6 +780,7 @@ namespace p2sr::coop {
 			run_id_t      m_id;  // which of the timer's runs it is
 			bool          m_id_sent;
 			bool          m_start_sent;
+			bool          m_reconnected_sent;
 			std::size_t   m_splits_sent;
 			host_level_t  m_level;
 			host_level_t  m_resume;
@@ -803,6 +808,7 @@ namespace p2sr::coop {
 			std::int32_t m_start_tick;
 			char         m_category[ max_store_split_name ];
 			bool         m_start_applied;
+			bool         m_reconnected;
 
 			// its splits: a split waits for the start.
 			std::array< guest_split_t, max_store_splits > m_splits;

@@ -150,6 +150,7 @@ namespace p2sr::coop {
 		    { "fullgame_stop", sync_kind_t::fullgame_stop, 6 },
 		    { "reset_progress", sync_kind_t::reset_progress, 3 },
 		    { "fullgame_id", sync_kind_t::fullgame_id, 4 },
+		    { "fullgame_reconnected", sync_kind_t::fullgame_reconnected, 3 },
 		};
 
 		// what follows a line's kind, session and attempt.
@@ -187,6 +188,7 @@ namespace p2sr::coop {
 				return parse_hex( words[ 0 ], std::strlen( words[ 0 ] ), line.m_run_id.data( ), line.m_run_id.size( ) );
 
 			case sync_kind_t::reset_progress:
+			case sync_kind_t::fullgame_reconnected:
 				return true;
 			}
 
@@ -237,6 +239,9 @@ namespace p2sr::coop {
 			case sync_kind_t::fullgame_id:
 				return std::snprintf( buffer, limit, "fullgame_id %u %u %s", session, attempt,
 				                      hex_text( line.m_run_id.data( ), line.m_run_id.size( ) ).c_str( ) );
+
+			case sync_kind_t::fullgame_reconnected:
+				return std::snprintf( buffer, limit, "fullgame_reconnected %u %u", session, attempt );
 			}
 
 			return -1;

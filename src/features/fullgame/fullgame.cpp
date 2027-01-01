@@ -28,11 +28,6 @@ namespace p2sr::fullgame {
 			return index;
 		}
 
-		// between two maps with none loading.
-		bool at_menu( const game_state_t& state ) noexcept {
-			return !state.m_map[ 0 ] && !state.m_loading;
-		}
-
 		// what a chapter run starts with goes to the server's player.
 		bool give_chapter_setup( void* game, const chapter_setup_t& setup, const char*& why ) {
 			return static_cast< EngineBridge* >( game )->give_chapter_setup( setup.m_betsrighter, setup.m_fly, why );
