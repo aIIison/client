@@ -1017,7 +1017,12 @@ elsewhere, never in the way.
     One that died where its run died goes on from that run's respawn and counts apart; any other death of it fails the run.
   - **When our run starts** is the game's own doing, once both players' statistics came. The Start column says when that
     wasn't the run's tick: the map's timers don't fit the run then, and a run that failed so is worth another game.
-  - **`-Late <ticks>`** makes it late for everything by as much.
+  - **`-Late <ticks>`** makes it late for everything by as much; with **`-LateAt`** it waits later in the run, as with an
+    object in its hands.
+  - **`-InWay`** lets it stand in P's way: it stops at P and makes no room. A run that ends with the two standing for
+    each other isn't P's fault and says "look".
+  - **`-BothSpeeds`** plays each game fast, a tick a frame, and in real time at up to 999 frames a second. The two have
+    to end the same way.
   - **`-Player`** drives it by someone else's slower run. Only the record's route has to work: the runs on
     another one are listed in the script (`$otherRoute`, `$unsure`) and may end as **split**, the partner
     standing for something that run never gives. **FAIL** and **fell** count against the partner.
@@ -1065,6 +1070,7 @@ Practice screen does, the others exist only with `-p2sr_test`:
 | `p2sr_test_drive_miss <0\|1> <ticks into the run> <back to> [then back to]` | lets the driven player fall there, once. 120 ticks after it landed it is on its run again at `back to`, stands there for 300 ticks, in that try only, and goes on, from `then back to` when that is given. One that died goes on from where its run first stood near its respawn, the same way; one that died where its run did (`run_respawn`) at once from that run's own respawn |
 | `p2sr_test_drive_adaptive <0\|1>` | the driven players have a body, as P has |
 | `p2sr_test_drive_recover <0\|1>` | those with a body go back in their run as P does. `p2sr_test_drive_miss <0\|1> <ticks into the run>` lets such a one fall there, and it gets up by itself |
+| `p2sr_test_drive_in_way <0\|1>` | they stop at P and make no room for it |
 | `p2sr_test_drive_swap_portals <0\|1>` | they shoot each portal with the other button |
 | `p2sr_test_partner_hold <ticks into the run> <ticks>` | makes P stand there |
 | `p2sr_test_partner_recover <0\|1>` | P may go back in its run, from the next level start on |

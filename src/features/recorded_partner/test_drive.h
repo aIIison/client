@@ -213,6 +213,10 @@ namespace p2sr::recorded_partner {
 		// for what the partner still needs of them, as a person would. for the drives started after it, with adapt( ).
 		void recover( bool recovers );
 
+		// the driven players stand in the partner's way, as a person may: their bodies stop at it, and they make no room for
+		// it. for the drives started after it, with adapt( ).
+		void stand_in_way( bool in_way );
+
 		// every drive stops, and the players get their own controls back.
 		void stop( );
 
@@ -323,6 +327,7 @@ namespace p2sr::recorded_partner {
 		void fall( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
 		void stand_again( drive_t& drive, std::int32_t tick );
 		void make_room( drive_t& drive, std::int32_t server_tick );
+		void use_sources( );
 		void play( drive_t& drive, const game_state_t& state, float frame_time );
 
 		// how it is measured (drive_report.cpp).
@@ -336,6 +341,7 @@ namespace p2sr::recorded_partner {
 		test_drive_sources_t m_sources{ };
 		bool                 m_installed{ };
 		bool                 m_adapt{ };
+		bool                 m_in_way{ };
 		drive_t              m_drives[ 2 ];
 		partner_watch_t      m_watch;
 	};

@@ -881,9 +881,14 @@ namespace p2sr::tests {
 		struct driven_t {
 			player_state_t m_player;
 			std::int64_t   m_life{ };
+			bool           m_blocks{ };  // the partner waits for it to get out of its way
 		};
 
 		driven_t g_driven;
+
+		std::int32_t blocked_partner( void* ) {
+			return g_driven.m_blocks ? 560 : -1;
+		}
 
 		player_state_t driven_player( void*, std::int32_t slot ) {
 			return slot == 0 ? g_driven.m_player : player_state_t{ };
@@ -903,7 +908,8 @@ namespace p2sr::tests {
 			TestDrive     m_drive;
 			std::int32_t  m_now{ 999 };
 
-			bool begins( ) {
+			// with a body it goes back in its run when it has to, and may stand in the partner's way.
+			bool begins( bool has_body = false, bool in_way = false ) {
 				g_driven                     = { };
 				g_driven.m_player.m_known    = true;
 				g_driven.m_player.m_position = { 40.0f, 0.0f, 0.0f };
@@ -917,7 +923,16 @@ namespace p2sr::tests {
 				sources.m_player         = driven_player;
 				sources.m_partner_slot   = partner_slot;
 
-				if( !m_drive.install( sources ) || !m_drive.drive( 0, m_rig.m_path, 60 - demo_tail ) )
+				sources.m_partner_blocked = blocked_partner;
+
+				if( !m_drive.install( sources ) )
+					return false;
+
+				m_drive.adapt( has_body );
+				m_drive.recover( has_body );
+				m_drive.stand_in_way( in_way );
+
+				if( !m_drive.drive( 0, m_rig.m_path, 60 - demo_tail ) )
 					return false;
 
 				for( int wait = 0; wait < 200 && !m_drive.replay( 0 ).done( ); ++wait )
@@ -1074,6 +1089,28 @@ namespace p2sr::tests {
 			return finds && other && !past && puts && there && on;
 		}
 
+		// the partner waits for it to go: it makes room, unless it is to stand in its way.
+		bool test_drive_in_way( ) {
+			for( const bool in_way : { false, true } ) {
+				driven_rig_t rig;
+
+				if( !rig.begins( true, in_way ) )
+					return false;
+
+				rig.play( 30 );
+				const double before = rig.track( );
+				g_driven.m_blocks   = true;
+				rig.play( 5 );
+
+				if( ( rig.track( ) > before ) != in_way ) {
+					std::printf( "    drive in way: %d, track %.1f, then %.1f\n", in_way, before, rig.track( ) );
+					return false;
+				}
+			}
+
+			return true;
+		}
+
 		// it runs along x, a unit a tick, to where the partner stands.
 		bool test_drive_out_of_way( ) {
 			replay_demo_t demo = straight_run( );
@@ -1095,6 +1132,7 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
+		    { "practice test drive in way", test_drive_in_way },
 		    { "practice test drive out of way", test_drive_out_of_way },
 		    { "practice replay two slots", test_replay_two_slots },
 		    { "practice replay own velocity", test_replay_own_velocity },

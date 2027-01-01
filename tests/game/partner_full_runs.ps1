@@ -6,6 +6,9 @@
 #   pwsh tests/game/partner_full_runs.ps1 -Demos <folder of board_<id>.dem>
 #   pwsh tests/game/partner_full_runs.ps1 -Maps mp_coop_wall_5 -Sides orange
 #   pwsh tests/game/partner_full_runs.ps1 -Maps mp_coop_fling_3 -Sides orange -Late 120
+#   pwsh tests/game/partner_full_runs.ps1 -Maps mp_coop_come_along -Sides blue -LateAt 560 -Late 60
+#   pwsh tests/game/partner_full_runs.ps1 -Maps mp_coop_doors -InWay
+#   pwsh tests/game/partner_full_runs.ps1 -Maps mp_coop_doors -BothSpeeds
 #   pwsh tests/game/partner_full_runs.ps1 -Player all -Maps mp_coop_doors -PlayerDemos <folder of the other runs' board_<id>.dem>
 # -Debug and how a run is judged: see below.
 param(
@@ -24,14 +27,17 @@ param(
     [string]$Game = '',
     [ValidateSet('body', 'exact')][string]$Drive = 'body',
     [int]$Late = 0,
+    [int]$LateAt = 30,
+    [switch]$InWay,
     [string[]]$Player = @(),
     # the folder with the other runs' demos; -Demos by default.
     [string]$PlayerDemos = '',
     [switch]$RealTime,
+    [switch]$BothSpeeds,
     [switch]$Debug
 )
 
-# How a run is judged, and -Drive, -Late, -Player, -RealTime and -Debug:
+# How a run is judged, and -Drive, -Late, -InWay, -Player, -RealTime, -BothSpeeds and -Debug:
 # The recorded partner on every coop challenge mode chamber, with its world record board demos,
 # from start to finish, on each side: one hidden game per map and
 # side through scripts/game_test.ps1, each with a user data folder of its own
@@ -54,6 +60,9 @@ param(
 # - -Late <ticks>: the driven player waits that long 30 ticks into the run, so
 #   the player is late for everything by as much. The run fails when it
 #   doesn't finish, the partner stood for good or an outcome was missed.
+#   -LateAt <ticks into the run>: it waits there instead. On Team Retrieval Orange has the ball in its hands at 560.
+# - -InWay: the driven player stops at the partner and makes no room for it, as a person may. Judged as with -Late, and a
+#   run that isn't finished because one of the two stands for the other says "look": that isn't the partner's fault.
 # With -Player the player is driven by someone else's slower run of the
 # chamber and the partner still plays the record's: -Player <board demo id>[,<id>],
 # or all, for the runs in $others below. Only the record's route has to work: a run is then
@@ -76,7 +85,8 @@ param(
 # map's timers are then ahead of the run or behind it, so a run that failed says so and is worth another game.
 # The runs play one server tick a frame as fast as the computer draws
 # (game_test.ps1 -Fast), about five times real time; -RealTime plays them at
-# the game's own speed.
+# the game's own speed, at up to 999 frames a second. -BothSpeeds plays each both ways and fails when a run ends another
+# way: another result, misses or falls, or a time more than 6 ticks apart.
 # The script exits 1 when a run failed. Each run waits the WR's time and some, then reads
 # the game's console.log: the chamber's finish and time, the partner's
 # outcomes (landed, done for it, missed and which), the teleports among its
@@ -334,6 +344,44 @@ if ($unknown.Count) { Write-Error "no such run in `$others: $($unknown -join ', 
 $runs = @($runs | Where-Object { @(Get-Games $_).Count })
 if (-not $runs.Count) { Write-Error 'no run for these maps and sides' -ErrorAction Continue; exit 2 }
 
+# the rows of a table.md, by its columns' names.
+function Read-Table([string]$path) {
+    $lines = @(Get-Content -LiteralPath $path -Encoding UTF8 | Where-Object { $_ -match '^\| ' })
+    $names = $lines[0].Trim('| ') -split ' \| '
+    foreach ($line in ($lines | Select-Object -Skip 1)) {
+        $cells = $line.Substring(2) -split ' \| '
+        $row = @{}
+        for ($at = 0; $at -lt $names.Count; $at++) { $row[$names[$at]] = $cells[$at] }
+        $row
+    }
+}
+
+# what a player would see differently between two games of the same run; '' for nothing.
+function Get-Difference($one, $other) {
+    $different = @('Result', 'Missed', 'Fell' | Where-Object { $one[$_] -ne $other[$_] })
+    $timed = $one.Time -ne '-' -and $other.Time -ne '-'
+    if ($timed -and [math]::Abs([int]$one.Time - [int]$other.Time) -gt 6) { $different += 'Time' }
+    return ($different | ForEach-Object { "$_ $($one[$_]) and $($other[$_])" }) -join '; '
+}
+
+# both speeds: this script again for each, and their tables compared.
+if ($BothSpeeds) {
+    $again = @{} + $PSBoundParameters
+    'BothSpeeds', 'RealTime', 'Out' | ForEach-Object { $again.Remove($_) }
+    & $PSCommandPath @again -Out (Join-Path $Out 'fast')
+    $failed = $LASTEXITCODE
+    & $PSCommandPath @again -Out (Join-Path $Out 'real') -RealTime
+    $failed += $LASTEXITCODE
+    $real = @(Read-Table (Join-Path $Out 'real/table.md'))
+    $at = 0
+    foreach ($row in @(Read-Table (Join-Path $Out 'fast/table.md'))) {
+        $difference = Get-Difference $row $real[$at++]
+        if ($difference) { $failed++ }
+        Write-Host "$($row.Map), partner $($row.Partner): fast and in real time $(if ($difference) { "differ: $difference" } else { 'the same' })"
+    }
+    exit [int]($failed -gt 0)
+}
+
 # several games at once: this script again, once a map, and their tables put together.
 if ($Jobs -gt 1 -and $runs.Count -gt 1 -and -not $RealTime) {
     $pass = @(foreach ($name in $PSBoundParameters.Keys) {
@@ -530,7 +578,7 @@ foreach ($run in $runs) {
         $pair = if ($slot -eq 0) { $run.Blue, $run.Orange } else { $run.Orange, $run.Blue }
         $driven = "$slot cache/demos/board_$($pair[0]).dem 0 cache/demos/board_$($pair[1]).dem"
         if ($one.Id) { $driven = "$slot cache/demos/board_$($one.Id).dem $($one.Ticks)" }
-        $hold = if ($Late -gt 0) { "p2sr_test_drive_hold $slot 30 $Late" } else { '' }
+        $hold = if ($Late -gt 0) { "p2sr_test_drive_hold $slot $LateAt $Late" } else { '' }
         $seconds = $(
             if ($Seconds -gt 0) {
                 $Seconds
@@ -553,8 +601,9 @@ foreach ($run in $runs) {
 +p2sr_hold console_details
 p2sr_wait 30
 engine_no_focus_sleep 0
-fps_max 0
+fps_max $(if ($RealTime) { 999 } else { 0 })
 p2sr_test_drive_adaptive $(if ($Drive -eq 'body') { 1 } else { 0 })
+p2sr_test_drive_in_way $(if ($InWay) { 1 } else { 0 })
 p2sr_test_drive $driven
 $hold
 p2sr_wait 10
@@ -640,7 +689,7 @@ p2sr_pass
         }
         if ($noticed) { $fails += $noticed }
         if ($driveDied.Count) { $fails += 'player died' }
-        if ($Late -gt 0) {
+        if ($Late -gt 0 -or $InWay) {
             if ($forGood.Count) { $fails += 'stood for good' }
             if ($counts -and [int]$counts.Groups[4].Value -gt 0) { $fails += 'missed' }
         } else {
@@ -651,6 +700,8 @@ p2sr_pass
             if ($driveBody.Fell -ne '0') { $fails += 'player fell' }
             if ($null -ne $behind -and $behind -gt 6) { $fails += 'behind' }
         }
+        # the two stand for each other.
+        $inTheWay = $InWay -and $time -lt 0 -and -not $noticed -and 'runner' -in $body.Now, $driveBody.Now
         $row = [ordered]@{
             Map       = $run.Name
             Partner   = $side
@@ -674,6 +725,8 @@ p2sr_pass
                         'record'
                     }
                 )
+            } elseif ($inTheWay) {
+                'look: the two are in each other''s way'
             } elseif ($fails.Count) {
                 'FAIL: ' + ($fails -join ', ') + $(
                     if ($start -notin 'on its tick', '?') { " (the run started $start)" }
