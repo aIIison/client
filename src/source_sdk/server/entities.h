@@ -167,6 +167,10 @@ namespace p2sr::sdk {
 			return m_fields.m_fFlags.of( this );
 		}
 
+		std::uint32_t& m_fFlags( ) noexcept {
+			return m_fields.m_fFlags.of( this );
+		}
+
 		std::uint8_t m_lifeState( ) const noexcept {
 			return m_fields.m_lifeState.of( this );
 		}
@@ -272,6 +276,13 @@ namespace p2sr::sdk {
 			entity_field_t< std::int32_t >   iNumPortalsPlaced;
 			entity_field_t< tractor_beam_t > m_hTractorBeam;
 			entity_field_t< std::int32_t >   m_InAirState;
+			entity_field_t< bool >           m_bDucking;
+			entity_field_t< bool >           m_bDucked;
+			entity_field_t< std::int32_t >   m_nDuckTimeMsecs;
+
+			bool crouch_known( ) const noexcept {
+				return m_bDucking.known( ) && m_bDucked.known( ) && m_nDuckTimeMsecs.known( );
+			}
 		};
 
 		static const fields_t& fields( ) noexcept {
@@ -312,6 +323,19 @@ namespace p2sr::sdk {
 		// how the player left the ground (server/portal_player.h, air_jumped).
 		std::int32_t& m_InAirState( ) noexcept {
 			return m_fields.m_InAirState.of( this );
+		}
+
+		// on the way into a crouch or out of one, and crouched. the time counts down to the end of that way.
+		bool& m_bDucking( ) noexcept {
+			return m_fields.m_bDucking.of( this );
+		}
+
+		bool& m_bDucked( ) noexcept {
+			return m_fields.m_bDucked.of( this );
+		}
+
+		std::int32_t& m_nDuckTimeMsecs( ) noexcept {
+			return m_fields.m_nDuckTimeMsecs.of( this );
 		}
 
 		// the data map doesn't have the rest (docs/re/engine_events.md, docs/re/coop_spawn.md).

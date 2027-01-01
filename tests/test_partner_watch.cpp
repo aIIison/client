@@ -200,12 +200,12 @@ namespace p2sr::tests {
 			return told( "", "a pickup" ) && stolen;
 		}
 
-		// its run took something out of the runner's hands there too.
+		// its run took something out of the runner's hands there too. their demo shows it two ticks before the partner's.
 		bool test_watch_handover( ) {
 			demos::taken_t theirs{ };
 			theirs.m_entity  = 40;
 			theirs.m_tick    = 600;
-			theirs.m_dropped = 612;
+			theirs.m_dropped = 610;
 
 			partner_held_t held{ };
 			held.m_entity = 40;

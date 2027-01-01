@@ -14,6 +14,9 @@
 namespace p2sr::demos {
 	// -- each packet's state --
 
+	// how far apart a coop demo's packets are, in ticks, unless the run lagged.
+	inline constexpr std::int32_t packet_ticks{ 3 };
+
 	struct runner_state_t {
 		// the server's: the packet's NET_Tick, wherever the packet has it.
 		std::int32_t m_tick;
@@ -30,6 +33,9 @@ namespace p2sr::demos {
 
 		// and how fast they went (m_vecVelocity), in units a second.
 		vector_t m_velocity{ };
+
+		// on their way into a crouch or out of one (m_bDucking).
+		bool m_ducking{ };
 	};
 
 	// every packet's, in tick order; false for a demo whose packets can't

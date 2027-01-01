@@ -42,6 +42,9 @@ namespace p2sr::sdk {
 		m_fields.iNumPortalsPlaced = field_offset( map, "m_StatsThisLevel.iNumPortalsPlaced", FIELD_INTEGER );
 		m_fields.m_hTractorBeam    = field_offset( map, "m_PortalLocal.m_hTractorBeam", FIELD_EHANDLE );
 		m_fields.m_InAirState      = field_offset( map, "m_PortalLocal.m_InAirState", FIELD_INTEGER );
+		m_fields.m_bDucking        = field_offset( map, "m_Local.m_bDucking", FIELD_BOOLEAN );
+		m_fields.m_bDucked         = field_offset( map, "m_Local.m_bDucked", FIELD_BOOLEAN );
+		m_fields.m_nDuckTimeMsecs  = field_offset( map, "m_Local.m_nDuckTimeMsecs", FIELD_INTEGER );
 	}
 
 	void CProp_Portal::find_fields( const datamap_t* map ) noexcept {

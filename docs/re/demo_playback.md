@@ -485,9 +485,20 @@ The recorded partner crouched in jumps its run stood up in, and its shots left f
   in a jump (18 of 36 in three coop board demos), so one that didn't count crouched ours for all of it.
   The key stays in the command: the game has to see it to hold back a bounce on gel
   (`m_bPreventedCrouchJumpThisFrame`, read at `0x1036f47d`).
+- **A crouch begun before the jump can outlast it (#2488).** The game ends one in the air only with room below for the
+  legs (36 units), and turns one on the way up into a whole one on any tick without room to stand. Ours then stayed
+  crouched for 14 to 52 ticks in which its run stood, in three ways, seen per tick in our game and in the demos:
+  - its jump came a tick before it counted, so the crouch was finished at once (Turret Assassin's orange at 815);
+  - an exit door that opens about 2 ticks later than the run's was in its head (Doors' orange at 809, Buttons' at 1500);
+  - the run lagged: its packets are 15 ticks apart there, and its server took the crouch key 16 ticks after the press
+    (Lasers' orange, pressed at 732, crouching from 749; Funnel Laser's at 983 and 998).
+
+  So in a jump in which the run stood, `set_player_jumped` ends ours (`m_Local.m_bDucked`, `m_bDucking` and
+  `m_nDuckTimeMsecs` 0, `FL_DUCKING` off; the game puts the eye back up in the same tick), and out of a jump the key
+  counts only from a packet before the run's crouch (`Replay::crouch_counts`).
 - **The state's own steps** (`0x1036e6d0`, each tick): 1 once the player jumped, 2 once gel threw them, 0 on the
   ground, and 3 when they leave it with neither. A state of 1 that we set is 0 again at the landing.
-- **Used by:** `demos::read_runner` (`runner_state_t::m_jumped`), `recorded_partner::time_presses` and
+- **Used by:** `demos::read_runner` (`runner_state_t::m_jumped`, `m_ducking`), `recorded_partner::time_presses` and
   `EngineBridge::set_player_jumped`. The field is found by name, in the demo's send tables and in the server's data
   map ([entity_fields.md](entity_fields.md)), so there is no signature on either OS.
 - **How found:** the state, `m_bDucking` and `m_nDuckTimeMsecs` per packet in the record's demos and in one
