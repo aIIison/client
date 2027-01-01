@@ -101,8 +101,9 @@ namespace p2sr::custom_actions {
 				step.m_row       = json::text( each, "row" );
 				step.m_value     = json::text( each, "value" );
 
-				// a command from before may have another name now.
-				if( step.m_kind == step_kind_t::game_action || step.m_kind == step_kind_t::option )
+				// a command or a switch from before may have another name now. one set off stays: what off does changed.
+				const bool sets = step.m_kind == step_kind_t::setting && step.m_value != "0";
+				if( sets || step.m_kind == step_kind_t::game_action || step.m_kind == step_kind_t::option )
 					step.m_row = game_options::current_command( step.m_row );
 				else if( step.m_kind == step_kind_t::key_remap )
 					step.m_value = game_options::current_command( step.m_value );
