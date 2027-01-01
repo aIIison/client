@@ -105,7 +105,8 @@ namespace p2sr {
 	}
 
 	void CrosshairScale::follow( ) {
-		const int pixels = on( ) ? value( ) : 0;
+		const int size   = m_sized ? value( ) : stock_extent;
+		const int pixels = on( ) ? size : 0;
 		if( m_pixels == pixels )
 			return;
 
@@ -127,6 +128,11 @@ namespace p2sr {
 
 		m_hide_brackets = hide;
 		refresh( );
+	}
+
+	void CrosshairScale::set_sized( bool sized ) {
+		m_sized = sized;
+		follow( );
 	}
 
 	void CrosshairScale::refresh( ) {

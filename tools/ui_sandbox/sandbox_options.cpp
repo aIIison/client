@@ -26,7 +26,7 @@ namespace p2sr::sandbox {
 		    "  --hud [layout|coop|long]    the HUD; --hud-editor [state]; --hud-option A B C; --hud-element DOC\n"
 		    "  --badge STATE               run badge: legal|fixes|modpacks|mods|both|plugins|cheats|...\n"
 		    "  --compare pb|best|wr        what the HUD splits compare against\n"
-		    "  --settings [section] [n]    Settings (--scaling smooth|point, --colour NAME, --by-place [state], "
+		    "  --settings [section] [n]    Settings (--scaling smooth|point, --set SETTING VALUE, --colour NAME, --by-place [state], "
 		    "--sar-import [state], --board-account unlinked|sar|waiting|checking|linked|named|unreached|refused)\n"
 		    "  --menu, --in-map, --invite, --checklist [done|nosar], --available, --dropdown\n"
 		    "  --player noname|unknown|offline|loading\n"
@@ -404,6 +404,12 @@ namespace p2sr::sandbox {
 			arguments.take_one_of( { "one", "long", "stack" }, options.m_toasts );
 		}
 
+		void read_set( options_t& options, arguments_t& arguments ) {
+			const char* setting = arguments.take( );
+			const char* value   = arguments.take( );
+			options.m_set.emplace_back( setting, value );
+		}
+
 		void read_probe( options_t& options, arguments_t& arguments ) {
 			const char* screen = arguments.take( );
 			const char* action = arguments.take( );
@@ -510,6 +516,7 @@ namespace p2sr::sandbox {
 		    { "--wait", 1, &read_wait },
 		    { "--toasts", 0, &read_toasts },
 		    { "--probe", 2, &read_probe },
+		    { "--set", 2, &read_set },
 		};
 
 		// reads the flag and its words; false when the sandbox has no such flag, or words are missing.

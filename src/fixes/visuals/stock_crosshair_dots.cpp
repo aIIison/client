@@ -19,9 +19,9 @@ namespace p2sr {
 		m_instance = this;
 		m_reported = false;
 
-		// custom_crosshair's row works without it.
+		// crosshair's row works without it.
 		client( ).require( m_DrawDots.install< &DrawDots >( &sdk::CHUDQuickInfo::DrawDots ),
-		                   "custom_crosshair: the stock crosshair's dots weren't found on this build; they show under a "
+		                   "crosshair: the stock crosshair's dots weren't found on this build; they show under a "
 		                   "custom crosshair" );
 	}
 
@@ -43,7 +43,7 @@ namespace p2sr {
 		// hidden: one line for the whole session, which the game tests read.
 		if( !dots->m_reported ) {
 			dots->m_reported = true;
-			console_detail( "[p2sr] custom_crosshair: the stock crosshair's dots are hidden\n" );
+			console_detail( "[p2sr] crosshair: the stock crosshair's dots are hidden\n" );
 		}
 	}
 

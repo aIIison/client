@@ -634,7 +634,7 @@ body[screen-group="settings"] {
 }
 
 /* the crosshair on three walls, under its row. the picture is drawn
-   pixel for pixel. */
+   pixel for pixel, its middle a little high: the wall's name is under it. */
 .walls {
 	display: flex;
 	flex-direction: row;
@@ -652,7 +652,7 @@ body[screen-group="settings"] {
 .wall img {
 	width: 128dp;
 	height: 128dp;
-	margin-top: 21dp;
+	margin-top: 8dp;
 }
 
 .wall span {

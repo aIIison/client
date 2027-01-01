@@ -4,6 +4,7 @@
 #include "find_or_add.h"
 #include "console.h"
 #include "crosshair_migration.h"
+#include "crosshair_styles.h"
 #include "text.h"
 #include "ui_bind.h"
 
@@ -37,8 +38,9 @@ namespace p2sr::crosshair {
 		    { outline_setting, "client", section, "Outline", "A black border, so it shows on any wall.",
 		      setting_type_t::decimal, 1.0, 0.0, 4.0, nullptr },
 		    { resolution_setting, "client", section, "Scale with resolution",
-		      "The sizes are for 1080p and grow with the screen. Off: exact pixels.", setting_type_t::toggle, 0.0, 0.0,
-		      0.0, nullptr },
+		      "For the crosshair and the portal indicator: their sizes are for 1080p and grow with the screen. Off: exact "
+		      "pixels.",
+		      setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
 		    { scaling_setting, "client", section, "Scaling",
 		      "Smooth softens the edges, Point keeps every edge on a whole pixel.", setting_type_t::choice, 0.0, 0.0,
 		      0.0, smooth_choice, scalings, std::size( scalings ) },
@@ -50,9 +52,13 @@ namespace p2sr::crosshair {
 		};
 
 		// the settings before the one compact set, hidden: only folded into the ones above (crosshair_migration.h),
-		// then reset. The pictures and the size mode as text, so a value no longer offered still reads; the thickness
-		// and the window height in their old ranges.
+		// then reset. The pictures and the size mode as text, so a value no longer offered still reads; the switches,
+		// the thickness and the window height with their old defaults and ranges.
 		const setting_info_t old_settings[]{
+		    { old_crosshair_row, "client", section, "Custom crosshair", "Folded into the style.",
+		      setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
+		    { old_indicator_row, "client", section, "Custom portal indicator", "Folded into the portal indicator style.",
+		      setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr },
 		    { old_thickness_setting, "client", section, "Thickness", "Folded into the thickness, in its steps.",
 		      setting_type_t::decimal, 2.0, 0.25, 16.0, nullptr },
 		    { size_mode_setting, "client", section, "Size mode", "Folded into Scale with resolution.",
@@ -168,7 +174,6 @@ namespace p2sr::crosshair {
 		quickhud_options_t options{ };
 
 		const char* style = text_or( config, quickhud_style_setting, "brackets" );
-		options.m_hidden  = std::strcmp( style, hidden_choice ) == 0;
 		options.m_style   = quickhud_style_of( style );
 
 		options.m_blue    = colour_or( config, blue_setting, default_blue );
@@ -231,7 +236,10 @@ namespace p2sr::crosshair {
 		const bool settings_added = add_settings( );
 		if( settings_added &&
 		    migrate_settings( *sources.m_config, member_callback< &Crosshair::picture_width >, this ) )
-			console_detail( "[p2sr] custom_crosshair: the crosshair settings were folded into the new set\n" );
+			console_detail( "[p2sr] crosshair: the crosshair settings were folded into the new set\n" );
+
+		m_folded = true;
+		fill_lists( );
 
 		// hear of changes, frames and maps.
 		Events& events = *sources.m_events;
@@ -269,9 +277,9 @@ namespace p2sr::crosshair {
 		style.m_owner        = "client";
 		style.m_section      = section;
 		style.m_label        = "Style";
-		style.m_description  = "A shape, or your own .png from the folder, up to 256 pixels a side.";
+		style.m_description  = "The game's own, a shape, or your own .png from the folder, up to 256 pixels a side.";
 		style.m_type         = setting_type_t::choice;
-		style.m_default_text = "classic";
+		style.m_default_text = stock_choice;
 		style.m_choices      = m_style_choices.m_choices.data( );
 		style.m_choice_count = m_style_choices.m_choices.size( );
 
@@ -283,7 +291,7 @@ namespace p2sr::crosshair {
 		quickhud.m_description  = "For your own pictures, add a folder with blue_empty.png, blue_placed.png, "
 		                          "orange_empty.png and orange_placed.png.";
 		quickhud.m_type         = setting_type_t::choice;
-		quickhud.m_default_text = "brackets";
+		quickhud.m_default_text = stock_choice;
 		quickhud.m_choices      = m_quickhud_choices.m_choices.data( );
 		quickhud.m_choice_count = m_quickhud_choices.m_choices.size( );
 
@@ -298,8 +306,9 @@ namespace p2sr::crosshair {
 		const auto options_end = m_settings.begin( ) + option_count;
 		bool       added       = std::find( m_settings.begin( ), options_end, invalid_setting ) == options_end;
 
-		// the size row sizes a crosshair picture; the client adds it first.
-		m_settings[ slot ] = config.find( pixels_row );
+		// the size row sizes a crosshair picture, and the preview follows the switches; the client adds them first.
+		for( const char* row : { pixels_row, crosshair_row, indicator_row } )
+			m_settings[ slot++ ] = config.find( row );
 
 		// the old settings, hidden.
 		for( setting_info_t info : old_settings ) {
@@ -412,6 +421,8 @@ namespace p2sr::crosshair {
 		m_options          = crosshair_options( *m_sources.m_config );
 		m_quickhud_options = quickhud_options( *m_sources.m_config );
 		m_resolution       = resolution_mode( *m_sources.m_config );
+		m_own_crosshair    = own_crosshair_style( *m_sources.m_config );
+		m_own_quickhud     = own_indicator_style( *m_sources.m_config );
 	}
 
 	// the HUD document draws the first count rows; with none it is hidden.
@@ -435,20 +446,11 @@ namespace p2sr::crosshair {
 		if( std::find( m_settings.begin( ), m_settings.end( ), setting ) == m_settings.end( ) )
 			return;
 
-		const bool was_hiding_brackets = hiding_brackets( );
-		const bool was_hidden          = quickhud_hidden( );
-		const bool was_resolution      = m_resolution;
 		read_options( );
 
 		// the stock crosshair follows some of them.
-		const bool stock_changed = hiding_brackets( ) != was_hiding_brackets || m_resolution != was_resolution;
-		if( stock_changed && m_sources.m_stock_changed )
+		if( m_sources.m_stock_changed )
 			m_sources.m_stock_changed( m_sources.m_context );
-
-		// one line when it is hidden or shown; the game tests read it.
-		if( quickhud_hidden( ) != was_hidden )
-			console_detail( "[p2sr] custom_quickhud: the portal indicator is %s\n",
-			                quickhud_hidden( ) ? "hidden" : "shown" );
 
 		// show the change.
 		load_pictures( true );
@@ -478,10 +480,10 @@ namespace p2sr::crosshair {
 		// off too. in a map this is one branch.
 		rescan( );
 
-		// nothing to draw: this branch is the whole cost, after one frame that
-		// takes the shapes away.
-		const bool quickhud = quickhud_drawn( );
-		const bool drawing  = m_crosshair || quickhud;
+		// nothing to draw, as with the game's own: this branch is the whole cost,
+		// after one frame that takes the shapes away.
+		const bool quickhud = drawing_quickhud( );
+		const bool drawing  = drawing_crosshair( ) || quickhud;
 		if( !drawing && !m_shown )
 			return;
 
@@ -554,14 +556,14 @@ namespace p2sr::crosshair {
 
 			// one line when a view's answer changes; the game tests read it.
 			if( m_split )
-				console_detail( "[p2sr] custom_crosshair: slot %d: the game %s its crosshair\n",
+				console_detail( "[p2sr] crosshair: slot %d: the game %s its crosshair\n",
 				                static_cast< int >( slot ), draws ? "draws" : "hides" );
 		}
 
 		// one line when it changes; the game tests read it.
 		if( any_draws != m_game_draws ) {
 			m_game_draws = any_draws;
-			console_detail( "[p2sr] custom_crosshair: the game %s its crosshair\n", any_draws ? "draws" : "hides" );
+			console_detail( "[p2sr] crosshair: the game %s its crosshair\n", any_draws ? "draws" : "hides" );
 		}
 	}
 
@@ -596,8 +598,8 @@ namespace p2sr::crosshair {
 			shown[ second ? 1 : 0 ] = true;
 		}
 
-		const bool crosshair_drawn = m_crosshair && crosshair_picture( );
-		const bool indicator_drawn = quickhud_drawn( ) && quickhud_pictures( );
+		const bool crosshair_drawn = drawing_crosshair( ) && crosshair_picture( );
+		const bool indicator_drawn = drawing_quickhud( ) && quickhud_pictures( );
 		const bool pictures        = crosshair_drawn || indicator_drawn;
 
 		// did one move, appear or go?
@@ -633,7 +635,7 @@ namespace p2sr::crosshair {
 
 			// one line when the portals change; the game tests read it.
 			constexpr const char* slot_names[]{ "slot 0: ", "slot 1: " };
-			console_detail( "[p2sr] custom_quickhud: %sgun %s, blue %s, orange %s\n", m_split ? slot_names[ slot ] : "",
+			console_detail( "[p2sr] portal_indicator: %sgun %s, blue %s, orange %s\n", m_split ? slot_names[ slot ] : "",
 			                gun.m_held ? "held" : "not held", portal_text( gun, 0 ), portal_text( gun, 1 ) );
 		}
 	}
@@ -648,10 +650,10 @@ namespace p2sr::crosshair {
 			if( m_split && !m_slot_draws[ slot ] )
 				continue;
 
-			if( m_crosshair )
+			if( drawing_crosshair( ) )
 				build_crosshair( slot, built );
 
-			if( quickhud_drawn( ) )
+			if( drawing_quickhud( ) )
 				build_quickhud( slot, built );
 		}
 
@@ -661,7 +663,7 @@ namespace p2sr::crosshair {
 
 		m_shown = true;
 		m_dirty = false;
-		console_detail( "[p2sr] custom_crosshair: %zu shapes at %.3fx, %zu pictures\n", built.m_shapes, m_scale,
+		console_detail( "[p2sr] crosshair: %zu shapes at %.3fx, %zu pictures\n", built.m_shapes, m_scale,
 		                built.m_pictures );
 	}
 

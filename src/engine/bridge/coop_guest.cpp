@@ -81,7 +81,7 @@ namespace p2sr {
 		if( !gun_known( ) )
 			problem(
 			    context,
-			    "custom_quickhud: the client's portal gun fields weren't found; the custom quickhud shows no portals" );
+			    "portal_indicator: the client's portal gun fields weren't found; the custom quickhud shows no portals" );
 
 		if( !player.movement_known( ) )
 			problem( context, "coop guest: the client's player position fields weren't found; the HUD's speed and zone "

@@ -45,6 +45,19 @@ namespace p2sr::game_options {
 	    // Slow walk's switch, before it became a held key.
 	    { "p2sr_setting_toggle slow_walk", "+p2sr_hold slow_walk" },
 
+	    // the crosshair's and the portal indicator's switches, by name for a custom action's step. holding one off isn't
+	    // here: off was the game's own look, and is none at all now.
+	    { "feature_custom_crosshair", "feature_crosshair" },
+	    { "p2sr_toggle feature_custom_crosshair", "p2sr_toggle feature_crosshair" },
+	    { "p2sr_setting_toggle feature_custom_crosshair", "p2sr_toggle feature_crosshair" },
+	    { "+p2sr_hold feature_custom_crosshair", "+p2sr_hold feature_crosshair" },
+	    { "+p2sr_setting_on feature_custom_crosshair", "+p2sr_hold feature_crosshair" },
+	    { "feature_custom_quickhud", "feature_portal_indicator" },
+	    { "p2sr_toggle feature_custom_quickhud", "p2sr_toggle feature_portal_indicator" },
+	    { "p2sr_setting_toggle feature_custom_quickhud", "p2sr_toggle feature_portal_indicator" },
+	    { "+p2sr_hold feature_custom_quickhud", "+p2sr_hold feature_portal_indicator" },
+	    { "+p2sr_setting_on feature_custom_quickhud", "+p2sr_hold feature_portal_indicator" },
+
 	    // the settings' switches.
 	    { "p2sr_setting_toggle ", "p2sr_toggle " },
 	    { "+p2sr_setting_on ", "+p2sr_hold " },

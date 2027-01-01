@@ -108,7 +108,11 @@ namespace p2sr::sandbox {
 		std::int32_t m_settings_subsection{ 1 };  // --settings <page> [n]: the page's nth sub-section
 
 		// --scaling smooth|point: the crosshair preview's Scaling in --settings.
-		std::string  m_scaling;
+		std::string m_scaling;
+
+		// --set NAME VALUE: a switch (0, 1) or a text or choice setting as --settings starts.
+		std::vector< std::pair< std::string, std::string > > m_set;
+
 		bool         m_in_map{ };          // --in-map: --settings over the paused game, the Crosshair section locked
 		std::int32_t m_switch_page{ -2 };  // --switch <page>: --settings opens that page (-1 the list) right before --screenshot
 

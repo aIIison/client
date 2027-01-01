@@ -324,12 +324,14 @@ namespace p2sr::tests {
 		bool test_renamed_commands( ) {
 			std::vector< action_t > parsed;
 			const bool              read = parse_actions(
-                R"([{ "id": 4, "name": "x", "mode": "press", "steps": [ { "kind": "game_action", "row": "p2sr_practice noclip" }, { "kind": "key_remap", "row": "MWHEELUP", "value": "+jump" }, { "kind": "option", "row": "r_intensity", "value": "1.5" } ] }])",
+                R"([{ "id": 4, "name": "x", "mode": "press", "steps": [ { "kind": "game_action", "row": "p2sr_practice noclip" }, { "kind": "key_remap", "row": "MWHEELUP", "value": "+jump" }, { "kind": "option", "row": "r_intensity", "value": "1.5" }, { "kind": "setting", "row": "feature_custom_crosshair", "value": "1" }, { "kind": "setting", "row": "feature_custom_crosshair", "value": "0" } ] }])",
                 parsed );
 
-			return read && parsed.size( ) == 1 && parsed[ 0 ].m_steps.size( ) == 3 &&
+			return read && parsed.size( ) == 1 && parsed[ 0 ].m_steps.size( ) == 5 &&
 			       parsed[ 0 ].m_steps[ 0 ].m_row == "noclip" && parsed[ 0 ].m_steps[ 1 ].m_value == "+jump" &&
-			       parsed[ 0 ].m_steps[ 2 ].m_row == "p2sr_intensity";
+			       parsed[ 0 ].m_steps[ 2 ].m_row == "p2sr_intensity" &&
+			       parsed[ 0 ].m_steps[ 3 ].m_row == "feature_crosshair" &&
+			       parsed[ 0 ].m_steps[ 4 ].m_row == "feature_custom_crosshair";
 		}
 
 		// a list the old setting held moves to the file once, and the setting

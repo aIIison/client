@@ -32,7 +32,6 @@ namespace p2sr::tests {
 		using crosshair::crosshair_options_t;
 		using crosshair::crosshair_picture_layers;
 		using crosshair::draw_picture;
-		using crosshair::hidden_choice;
 		using crosshair::load_picture;
 		using crosshair::max_left_out_text;
 		using crosshair::max_picture_layers;
@@ -50,6 +49,7 @@ namespace p2sr::tests {
 		using crosshair::scan_pictures;
 		using crosshair::set_files;
 		using crosshair::side_place;
+		using crosshair::stock_choice;
 		using crosshair::style_setting;
 
 		// ---- pictures ---------------------------------------------------
@@ -433,12 +433,12 @@ namespace p2sr::tests {
 			const setting_info_t* picture = config.info( config.find( style_setting ) );
 			const setting_info_t* set     = config.info( config.find( quickhud_style_setting ) );
 
-			if( !( picture && set && std::strcmp( config.text( config.find( style_setting ) ), "classic" ) == 0 &&
-			       picture->m_choices && std::strcmp( picture->m_choices[ 0 ].m_id, "classic" ) == 0 &&
-			       std::strcmp( picture->m_choices[ 5 ].m_id, "picture:broken" ) == 0 &&
-			       std::strcmp( picture->m_choices[ 5 ].m_label, "broken (picture)" ) == 0 &&
-			       std::strcmp( picture->m_choices[ 6 ].m_id, "picture:dot" ) == 0 &&
-			       !picture->m_choices[ 7 ].m_id && std::strcmp( set->m_choices[ 3 ].m_id, hidden_choice ) == 0 &&
+			if( !( picture && set && std::strcmp( config.text( config.find( style_setting ) ), stock_choice ) == 0 &&
+			       picture->m_choices && std::strcmp( picture->m_choices[ 0 ].m_id, stock_choice ) == 0 &&
+			       std::strcmp( picture->m_choices[ 6 ].m_id, "picture:broken" ) == 0 &&
+			       std::strcmp( picture->m_choices[ 6 ].m_label, "broken (picture)" ) == 0 &&
+			       std::strcmp( picture->m_choices[ 7 ].m_id, "picture:dot" ) == 0 &&
+			       !picture->m_choices[ 8 ].m_id && std::strcmp( set->m_choices[ 3 ].m_id, "squares" ) == 0 &&
 			       !set->m_choices[ 4 ].m_id ) )
 				return false;
 

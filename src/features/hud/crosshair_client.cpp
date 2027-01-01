@@ -3,6 +3,7 @@
 #include "bridge/engine_bridge.h"
 #include "client.h"
 #include "client_callbacks.h"
+#include "crosshair_styles.h"
 #include "game_display.h"
 #include "report.h"
 #include "settings/open_settings.h"
@@ -67,7 +68,7 @@ namespace p2sr::crosshair {
 		// -- Settings --
 
 		void set_preview( void* context, const char* picture ) {
-			client_of( context ).get< settings::OpenSettings >( ).screen( ).set_row_image( "feature_custom_crosshair", picture );
+			client_of( context ).get< settings::OpenSettings >( ).screen( ).set_row_image( crosshair_row, picture );
 		}
 
 		bool settings_open( void* context ) {
@@ -80,11 +81,10 @@ namespace p2sr::crosshair {
 	}
 
 	Crosshair::Crosshair( )
-	    : Feature{ "custom_crosshair",
-	               "draw your own crosshair in place of the game's dots: its style, size, gap, thickness, outline, "
-	               "colour and opacity are set in the Crosshair section" } {
-		row( section, "Crosshair", "Your own crosshair in place of the game's four dots." );
-		off_by_default( );
+	    : Feature{ "crosshair",
+	               "the crosshair, the game's or your own: its style, size, gap, thickness, outline, colour and opacity "
+	               "are set in the Crosshair section; off hides both" } {
+		row( section, "Crosshair", "The game's own or yours. Off: none at all." );
 		goes_in( stage_t::menus );
 	}
 
@@ -167,39 +167,43 @@ namespace p2sr::crosshair {
 	void Crosshair::update_stock( ) {
 		const int height = resolution( ) ? static_cast< int >( resolution_height ) : 0;
 
-		get< StockCrosshairDots >( ).set_hidden( drawing_crosshair( ) );
+		get< StockCrosshairDots >( ).set_hidden( hiding_dots( ) );
 
 		CrosshairScale& stock = get< CrosshairScale >( );
 		stock.set_hide_brackets( hiding_brackets( ) );
 		stock.set_reference_height( height );
+		stock.set_sized( crosshair_has_width( config( ) ) );
+	}
+
+	const char* Crosshair::drawn_word( bool drawing, bool hiding ) const noexcept {
+		if( !m_installed )
+			return "unavailable";
+
+		if( drawing )
+			return "custom";
+
+		return hiding ? "hidden" : "stock";
 	}
 
 	void Crosshair::report( Report& report ) const {
 		// the options and the pictures' hashes have records of their own. these say what of them is drawn.
-		const char* word = drawing_crosshair( ) ? "custom" : "stock";
-
-		report.state( "custom_crosshair", m_installed ? word : "unavailable" );
+		report.state( "crosshair", drawn_word( drawing_crosshair( ), hiding_dots( ) ) );
 		report.value( "picture", crosshair_picture( ) );
 		report.value( "scale", static_cast< double >( m_scale ) );
 		report.value( "shown", m_slot_draws[ 0 ] || ( m_split && m_slot_draws[ 1 ] ) );
 
-		word = hiding_brackets( ) ? "custom" : "stock";
-
-		if( hiding_brackets( ) && quickhud_hidden( ) )
-			word = "hidden";
-
-		report.state( "custom_quickhud", m_installed ? word : "unavailable" );
+		report.state( "portal_indicator", drawn_word( drawing_quickhud( ), hiding_brackets( ) ) );
 		report.value( "pictures", quickhud_pictures( ) );
 	}
 
 	// -- the portal indicator's row --
 
 	CustomQuickhud::CustomQuickhud( )
-	    : Feature{ "custom_quickhud",
-	               "draw your own portal indicator in place of the game's brackets: a side for each portal, filled while "
-	               "it is placed, in a style and colours set in the Crosshair section" } {
-		row( section, "Portal indicator", "Which portals are placed, on the left and right of the crosshair." );
-		off_by_default( );
+	    : Feature{ "portal_indicator",
+	               "the portal indicator, the game's brackets or your own: a side for each portal, filled while it is "
+	               "placed, in a style and colours set in the Crosshair section; off hides both" } {
+		row( section, "Portal indicator",
+		     "Which portals are placed, beside the crosshair: the game's own or yours. Off: none at all." );
 		goes_in( stage_t::menus );
 		needs< Crosshair >( );
 	}

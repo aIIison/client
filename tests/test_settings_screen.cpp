@@ -550,7 +550,7 @@ namespace p2sr::tests {
 			const setting_info_t arm{ "test_arm", "client", "Crosshair", "Arm length", "", setting_type_t::integer,
 			                          6.0, 0.0, 64.0, nullptr };
 			const setting_id_t   arm_id    = config.add( arm );
-			const setting_id_t   crosshair = config.find( "feature_custom_crosshair" );
+			const setting_id_t   crosshair = config.find( "feature_crosshair" );
 			const char*          note      = "Locked while a map is loaded: change it from the main menu";
 			rows.set_locked_section( "Crosshair", note );
 			model.reveal( crosshair );

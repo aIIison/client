@@ -672,6 +672,9 @@ namespace p2sr::tests {
 			    { "p2sr_setting_toggle fullbright", "p2sr_toggle fullbright" },
 			    { "p2sr_setting_toggle slow_walk", "+p2sr_hold slow_walk" },
 			    { "+p2sr_setting_on feature_hud", "+p2sr_hold feature_hud" },
+			    { "p2sr_toggle feature_custom_crosshair", "p2sr_toggle feature_crosshair" },
+			    { "p2sr_setting_toggle feature_custom_quickhud", "p2sr_toggle feature_portal_indicator" },
+			    { "+p2sr_setting_off feature_custom_crosshair", "+p2sr_setting_off feature_custom_crosshair" },
 			    { "r_intensity", "p2sr_intensity" },
 			    { "r_intensity 1.5", "p2sr_intensity 1.5" },
 

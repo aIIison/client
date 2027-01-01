@@ -14,13 +14,13 @@
 #include <string>
 #include <vector>
 
-// the custom crosshair and portal indicator ("quickhud"): shapes in WorldDraw's crosshair layer, or the player's own
-// pictures in a HUD document. they are built only when an option, the scale or the portals change. fixes/ hides the
-// stock ones meanwhile. in split screen each view has its own set. game thread only.
+// the crosshair and the portal indicator ("quickhud"): the game draws its own in the stock style. else they are shapes in
+// WorldDraw's crosshair layer or the player's pictures in a HUD document, a set per view, built only on a change. fixes/
+// hides the game's then, and while one is off. game thread only.
 namespace p2sr::crosshair {
-	// the options' settings (one compact set, in the layout's groups). The style is a shape's id (crosshair_styles) or
-	// picture_prefix and a picture's name; the portal indicator's style a shape's, hidden_choice, or set_prefix and a
-	// picture set's name. Colours are #RRGGBB or #RRGGBBAA; the sizes pixels, fractions allowed.
+	// the options' settings (one compact set, in the layout's groups). The style is stock_choice, a shape's id
+	// (crosshair_styles) or picture_prefix and a picture's name; the portal indicator's style stock_choice, a shape's, or
+	// set_prefix and a picture set's name. Colours are #RRGGBB or #RRGGBBAA; the sizes pixels, fractions allowed.
 	inline constexpr const char* style_setting{ "crosshair_style" };
 	inline constexpr const char* size_setting{ "crosshair_size" };
 	inline constexpr const char* gap_setting{ "crosshair_gap" };
@@ -39,7 +39,7 @@ namespace p2sr::crosshair {
 	// the choices' ids the code reads.
 	inline constexpr const char* picture_prefix{ "picture:" };
 	inline constexpr const char* set_prefix{ "pictures:" };
-	inline constexpr const char* hidden_choice{ "hidden" };
+	inline constexpr const char* stock_choice{ "portal2" };  // the game draws its own
 	inline constexpr const char* smooth_choice{ "smooth" };
 	inline constexpr const char* point_choice{ "point" };
 
@@ -48,6 +48,10 @@ namespace p2sr::crosshair {
 
 	// thickness moves in these steps, from one up.
 	inline constexpr float thickness_step{ 0.5f };
+
+	// the two switches, as settings: off, neither the game's nor the client's shows.
+	inline constexpr const char* crosshair_row{ "feature_crosshair" };
+	inline constexpr const char* indicator_row{ "feature_portal_indicator" };
 
 	// crosshair_pixels' row, as a setting: a crosshair picture is drawn this
 	// many pixels across, as the stock crosshair is.
@@ -60,6 +64,11 @@ namespace p2sr::crosshair {
 	// its choice that scaled is resolution_choice.
 	inline constexpr const char* size_mode_setting{ "crosshair_size_mode" };
 	inline constexpr const char* resolution_choice{ "resolution" };
+
+	// the switches while off meant the game's own, and the portal indicator style that hid it.
+	inline constexpr const char* old_crosshair_row{ "feature_custom_crosshair" };
+	inline constexpr const char* old_indicator_row{ "feature_custom_quickhud" };
+	inline constexpr const char* hidden_choice{ "hidden" };
 
 	// was a window height.
 	inline constexpr const char* scale_row{ "feature_crosshair_scale" };
@@ -89,7 +98,7 @@ namespace p2sr::crosshair {
 	// split screen's slots, each with its own view and portal gun.
 	inline constexpr std::size_t split_slots{ 2 };
 
-	// the preview: side by side pixels, drawn at preview_scale.
+	// the preview: side by side pixels, drawn at preview_scale, or smaller where the game's portal indicator needs it.
 	inline constexpr std::int32_t preview_side{ 128 };
 	inline constexpr float        preview_scale{ 2.0f };
 
@@ -133,8 +142,8 @@ namespace p2sr::crosshair {
 		// only at install and by open_folder.
 		bool ( *m_settings_open )( void* context );
 
-		// hiding_brackets or resolution changed with a setting; null: nobody
-		// is told.
+		// a setting changed, and the stock crosshair may follow it; null:
+		// nobody is told.
 		void ( *m_stock_changed )( void* context );
 		void* m_context;
 
@@ -215,26 +224,23 @@ namespace p2sr::crosshair {
 			return m_folder;
 		}
 
-		// whether each draws: on and installed, and the portal indicator not
-		// hidden. the stock dots are hidden only while the crosshair draws.
+		// whether the client draws each: on, in a style that isn't the game's.
 		bool drawing_crosshair( ) const noexcept {
-			return m_installed && m_crosshair;
+			return m_installed && m_crosshair && m_own_crosshair;
 		}
 
 		bool drawing_quickhud( ) const noexcept {
-			return m_installed && quickhud_drawn( );
+			return m_installed && m_quickhud && m_own_quickhud;
 		}
 
-		// whether the stock brackets are hidden: the portal indicator draws in
-		// their place, or is hidden altogether. Only with the row on.
+		// whether the game's dots and brackets are hidden: the client draws in
+		// their place, or nothing shows at all.
+		bool hiding_dots( ) const noexcept {
+			return m_installed && ( !m_crosshair || m_own_crosshair );
+		}
+
 		bool hiding_brackets( ) const noexcept {
-			return m_installed && m_quickhud;
-		}
-
-		// whether the portal indicator is hidden altogether: the Hidden style
-		// counts only while Custom portal indicator is on.
-		bool quickhud_hidden( ) const noexcept {
-			return m_quickhud && m_quickhud_options.m_hidden;
+			return m_installed && ( !m_quickhud || m_own_quickhud );
 		}
 
 		// whether Scale with resolution is on: the stock crosshair's size row
@@ -270,11 +276,14 @@ namespace p2sr::crosshair {
 		using picture_rows_t = std::array< picture_row_view_t, ( max_picture_layers + 2 ) * split_slots >;
 
 		// crosshair_client.cpp: what it asks of the client, the buttons beside its rows, and the stock crosshair as it
-		// leaves it: its dots and brackets hidden under the custom ones, its size in 1080p pixels with Scale with
-		// resolution.
+		// leaves it: its dots and brackets hidden under the client's or while off, its size in 1080p pixels with Scale
+		// with resolution.
 		crosshair_sources_t client_sources( ) const;
 		void                add_row_tools( );
 		void                update_stock( );
+
+		// what shows, for report( ).
+		const char* drawn_word( bool drawing, bool hiding ) const noexcept;
 
 		void on_frame( const frame_event_t& event );
 		void on_setting( setting_id_t setting );
@@ -285,7 +294,7 @@ namespace p2sr::crosshair {
 		// a style's choices: its shapes, then one for each picture
 		// (its id the prefix and the name, its label the name and what it
 		// is), then a null id ending the list.
-		static constexpr std::size_t max_shape_choices{ 5 };
+		static constexpr std::size_t max_shape_choices{ 6 };
 		struct picture_choices_t {
 			std::array< setting_choice_t, max_shape_choices + max_pictures + 1 >  m_choices{ };
 			std::array< std::array< char, max_picture_name + 16 >, max_pictures > m_ids{ };
@@ -338,10 +347,12 @@ namespace p2sr::crosshair {
 		void show_rows( std::size_t count );
 
 		// the preview on the settings heading (crosshair_preview.cpp).
-		void build_preview( );
-		void preview_quickhud( std::uint8_t* pixels ) const;
-		void preview_crosshair( std::uint8_t* pixels ) const;
-		void remove_preview( );
+		void  build_preview( );
+		void  preview_quickhud( float scale, std::uint8_t* pixels ) const;
+		void  preview_crosshair( float scale, std::uint8_t* pixels ) const;
+		float fitting_scale( ) const;
+		float stock_indicator_size( ) const;
+		void  remove_preview( );
 
 		// the pictures folder (crosshair_folder.cpp). scan lists it again into the
 		// choices: true when a list changed.
@@ -367,10 +378,6 @@ namespace p2sr::crosshair {
 			return m_picture.m_source[ 0 ] != '\0';
 		}
 
-		bool quickhud_drawn( ) const noexcept {
-			return m_quickhud && !quickhud_hidden( );
-		}
-
 		bool quickhud_pictures( ) const noexcept {
 			return m_set[ 0 ][ 0 ].m_source[ 0 ] != '\0';
 		}
@@ -386,10 +393,15 @@ namespace p2sr::crosshair {
 		// the options, as last read.
 		crosshair_options_t m_options{ };
 		quickhud_options_t  m_quickhud_options{ };
-		bool                m_resolution{ };  // Scale with resolution is on
+		bool                m_resolution{ };     // Scale with resolution is on
+		bool                m_own_crosshair{ };  // the style isn't the game's
+		bool                m_own_quickhud{ };
 
-		// the options' settings and the size row's, to tell their changes from others'.
-		std::array< setting_id_t, option_count + 1 > m_settings{ };
+		// the old settings are folded in, so the portal indicator's list leaves hidden_choice out.
+		bool m_folded{ };
+
+		// the options' settings, the size row's and the switches', to tell their changes from others'.
+		std::array< setting_id_t, option_count + 3 > m_settings{ };
 
 		// what is on the screen.
 		bool        m_shown{ };            // shapes are in the layer

@@ -4,13 +4,13 @@
 
 #include <cstdint>
 
-// the crosshair's settings before the one compact set, folded once into the ones that hold them now, so no player
-// loses a setup. values by place move with them: a place any old setting had a value at gets what its values there
-// make. then the old settings are reset, so they leave the files. game thread; pure on the Config, for the tests.
+// the settings from before the one compact set (version 2) and before the game's look was a style (version 3), folded
+// once into today's, so no player loses a setup. a place where an old setting had a value gets what those make there.
+// the old ones are then reset and leave the files. game thread; pure on the Config, for the tests.
 namespace p2sr::crosshair {
 	// the version the settings are at once folded; the version setting
 	// holds it.
-	inline constexpr std::int32_t settings_version{ 2 };
+	inline constexpr std::int32_t settings_version{ 3 };
 
 	// folds the old settings into the new ones; true when it ran. every setting it names must be added: a fold with
 	// one missing is skipped. a choice the Config refuses (a picture no longer in the folder) keeps the setting's own

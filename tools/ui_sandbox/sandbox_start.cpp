@@ -376,6 +376,14 @@ namespace p2sr::sandbox {
 		add_row_buttons( );
 		add_import_rows( );
 		start_crosshair_preview( );
+
+		// --set: what the player chose; the crosshair's own settings are folded in by now.
+		for( const auto& [ name, value ] : m_options.m_set ) {
+			const setting_id_t setting = m_config.find( name.c_str( ) );
+			if( !m_config.set_text( setting, value.c_str( ) ) && !m_config.set_toggle( setting, value == "1" ) )
+				std::printf( "--set: %s takes no %s\n", name.c_str( ), value.c_str( ) );
+		}
+
 		install_settings_pages( );
 
 		if( m_options.m_sar_import &&
@@ -587,7 +595,7 @@ namespace p2sr::sandbox {
 	}
 
 	void Sandbox::set_crosshair_preview( const char* source ) {
-		m_settings.set_row_image( "feature_custom_crosshair", source );
+		m_settings.set_row_image( "feature_crosshair", source );
 	}
 
 	// -- row menus and values by place --
