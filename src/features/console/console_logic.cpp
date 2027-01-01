@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <utility>
 
 // the console's plain data: the line editor, the history, and the output's view and selection.
 namespace p2sr::console {
@@ -356,6 +357,13 @@ namespace p2sr::console {
 		return length;
 	}
 
+	void shown_times( std::uint32_t times, char ( &out )[ 16 ] ) noexcept {
+		out[ 0 ] = '\0';
+
+		if( times > 1 )
+			std::snprintf( out, sizeof( out ), "  \xC3\x97%u", static_cast< unsigned >( times ) );
+	}
+
 	// -- the output's selection --
 
 	namespace {
@@ -452,7 +460,15 @@ namespace p2sr::console {
 				return !copy.m_reached;
 
 			copy.m_reached = true;
-			copy.m_pieces.push_back( { std::string{ shown + from, to - from }, line.m_continued } );
+			piece_t piece{ std::string{ shown + from, to - from }, line.m_continued };
+
+			if( to == length ) {
+				char times[ 16 ];
+				shown_times( line.m_times, times );
+				piece.m_text += times;
+			}
+
+			copy.m_pieces.push_back( std::move( piece ) );
 
 			return true;
 		}
@@ -509,7 +525,52 @@ namespace p2sr::console {
 			view_result_t         m_result;
 			std::size_t           m_seen;    // matching lines no newer than the anchor
 			bool                  m_follow;  // scroll 0 and not anchored to older lines
+
+			// the message the walk is in.
+			std::uint64_t m_message{ ~0ull };  // its first line's sequence
+			std::uint32_t m_more{ };           // its lines after the first
+			bool          m_folded{ };
+			std::uint32_t m_times{ 1 };  // how often its first line came, when the slot that says so is hidden
 		};
+
+		// whether the line is in the folded part of its message.
+		bool folded_away( view_walk_t& walk, const console_line_t& line ) noexcept {
+			const std::uint64_t message = line.m_sequence - line.m_part;
+
+			// the walk meets a message at its last line.
+			if( message != walk.m_message ) {
+				const auto* toggled = walk.m_request->m_toggled;
+				const bool  big     = line.m_part >= open_message_lines;
+				const bool  by_hand = toggled && std::count( toggled->begin( ), toggled->end( ), message ) > 0;
+
+				walk.m_message = message;
+				walk.m_more    = line.m_part;
+				walk.m_folded  = line.m_part > 0 && big != by_hand;
+				walk.m_times   = 1;
+			}
+
+			if( !walk.m_folded || line.m_part == 0 )
+				return false;
+
+			// the rest of a long first line has its count.
+			walk.m_times = line.m_continued ? std::max( walk.m_times, line.m_times ) : 1;
+			return true;
+		}
+
+		// the button on a message's first line.
+		void show_fold( const view_walk_t& walk, const console_line_t& line, row_t& row ) noexcept {
+			row.m_fold[ 0 ] = '\0';
+			row.m_folded    = walk.m_folded && line.m_part == 0;
+
+			if( line.m_part > 0 || walk.m_more == 0 )
+				return;
+
+			if( !walk.m_folded )
+				copy_text( row.m_fold, "Fold" );
+			else
+				std::snprintf( row.m_fold, sizeof( row.m_fold ), walk.m_more == 1 ? "%u more line" : "%u more lines",
+				               static_cast< unsigned >( walk.m_more ) );
+		}
 
 		// a row with nothing marked.
 		void format( const console_line_t& line, row_t& row ) noexcept {
@@ -532,7 +593,9 @@ namespace p2sr::console {
 				walk.m_result.m_newest = line.m_sequence;
 			}
 
-			if( !matches( line, request.m_filter ) )
+			const bool filtered = request.m_filter && request.m_filter[ 0 ];
+			const bool shown    = filtered ? matches( line, request.m_filter ) : !folded_away( walk, line );
+			if( !shown )
 				return true;
 
 			++walk.m_result.m_matching;
@@ -547,11 +610,14 @@ namespace p2sr::console {
 			if( walk.m_seen++ < walk.m_request->m_scroll )
 				return true;
 
-			if( walk.m_result.m_rows < walk.m_capacity )
-				format( line, walk.m_rows[ walk.m_result.m_rows++ ] );
+			if( walk.m_result.m_rows < walk.m_capacity ) {
+				row_t& row = walk.m_rows[ walk.m_result.m_rows++ ];
+				format( line, row );
+				shown_times( std::max( line.m_times, walk.m_times ), row.m_times );
+				show_fold( walk, line, row );
+			}
 
 			// without a filter every line matches: the count needs no walk past the rows.
-			const bool filtered = request.m_filter && request.m_filter[ 0 ];
 			return filtered || walk.m_result.m_rows < walk.m_capacity;
 		}
 
@@ -564,31 +630,30 @@ namespace p2sr::console {
 			walk.m_scroll   = request.m_scroll;
 			walk.m_follow   = request.m_scroll == 0 || !request.m_anchored;
 
-			const std::size_t total = log.count( );
 			log.visit( &visit_line, &walk );
-
-			// the walk may have stopped early: without a filter every line counts.
-			if( !request.m_filter || !request.m_filter[ 0 ] )
-				walk.m_result.m_matching = std::max( walk.m_result.m_matching, total );
-
 			return walk;
 		}
 	}
 
 	view_result_t build_view( const ConsoleLog& log, const view_request_t& request, row_t* rows,
 	                          std::size_t capacity ) {
-		view_walk_t walk = walk_log( log, request, rows, capacity );
+		const std::size_t total = log.count( );
+		view_walk_t       walk  = walk_log( log, request, rows, capacity );
 
-		// past the top: shown again from the top, a page still in view.
+		// past the top: shown again from the top, a page still in view. full rows are never past it.
 		const std::size_t page       = std::max< std::size_t >( request.m_page, 1 );
 		const std::size_t max_scroll = walk.m_result.m_matching > page ? walk.m_result.m_matching - page : 0;
-		if( walk.m_scroll > max_scroll ) {
+		if( walk.m_result.m_rows < capacity && walk.m_scroll > max_scroll ) {
 			view_request_t clamped{ request };
 			clamped.m_scroll   = max_scroll;
 			clamped.m_anchored = false;
 			walk               = walk_log( log, clamped, rows, capacity );
 			walk.m_scroll      = max_scroll;
 		}
+
+		// the walk may have stopped early, and passed folded lines: without a filter every line counts.
+		if( !request.m_filter || !request.m_filter[ 0 ] )
+			walk.m_result.m_matching = total;
 
 		walk.m_result.m_scroll = walk.m_scroll;
 		return walk.m_result;

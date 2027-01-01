@@ -167,6 +167,7 @@ namespace p2sr::console {
 		void key( std::int32_t key, bool control, bool shift );
 		void text( const char* text );
 		void scroll( float lines );
+		void fold( std::size_t row );  // folds or opens the message that starts on a shown row
 		void set_input( const char* text );
 		void set_filter( const char* text );
 
@@ -384,6 +385,7 @@ namespace p2sr::console {
 		shown_lines_t< row_capacity > m_shown;
 		std::uint64_t                 m_anchor{ };
 		bool                          m_anchored{ };
+		std::vector< std::uint64_t >  m_toggled;          // the messages folded or opened by hand
 		bool                          m_output_focus{ };  // Ctrl+A and Ctrl+C act on the output
 		drag_t                        m_drag{ drag_t::none };
 

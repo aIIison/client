@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2027-01-01 · maintainer · The console counts repeats and folds long messages
+**Decision:** in the client's console a message that comes again raises a count instead of adding a line, and a long
+message can be folded.
+**Means:** [#2443](https://github.com/aIIison/client/issues/2443): a line that is the same as the one before it shows once
+with how often it came. All that one print wrote is a message: over four lines it starts folded, and a click opens or
+folds any that has more than one. The filter finds folded lines, and copying takes the count and the folded lines along.
+
 ### 2027-01-01 · maintainer · The partner waits where the two push each other along
 **Decision:** the Adaptive partner waits for the player wherever the two need each other's bodies, a wallstrafe off one
 another on the way to an end door included.

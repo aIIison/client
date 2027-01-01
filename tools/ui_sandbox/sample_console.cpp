@@ -128,6 +128,16 @@ namespace p2sr::sandbox {
 			    "A long line from the game's console, which wraps on the screen rather than running off its edge, to "
 			    "show how the lines of the output fold when "
 			    "they are longer than the window is wide: sv_portal_placement_debug 1 prints lines like this one.\n" );
+
+			// a message of many lines, which starts folded, and a short one.
+			log.append( console_kind_t::normal, 0,
+			            "Server settings:\n  sv_cheats 0\n  sv_gravity 600\n  sv_maxvelocity 3500\n  sv_friction 4\n"
+			            "  sv_stopspeed 100\n  sv_accelerate 10\n" );
+
+			// one that comes over and over is counted.
+			for( int times = 0; times < 97; ++times )
+				log.append( console_kind_t::normal, 0, "Stats and achievements are disabled: cheats turned on in this app session\n" );
+
 			log.append(
 			    console_kind_t::normal, 0,
 			    "] sv_gravity\n\"sv_gravity\" = \"600\" ( def. \"600\" ) notify replicated\n - World gravity.\n" );

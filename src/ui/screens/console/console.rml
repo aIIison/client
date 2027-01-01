@@ -10,7 +10,9 @@
 		of the screen in percent, and the game shows below it; a press below
 		it closes it. rows are the shown lines of the game's console output,
 		newest first, each with its colour and its text split around the
-		selected part (before, marked, after). The input line and the filter
+		selected part (before, marked, after), then how often it came in a
+		row (times) and, on the first line of a message that has more, the
+		button that folds it (fold, folded). The input line and the filter
 		are split the same way (input_before, input_marked, input_after; the
 		caret before the marked part when input_caret_first), and focus is 0
 		while keys go to the input line, 1 while they go to the filter.
@@ -154,6 +156,30 @@
 			white-space: pre-wrap;
 			word-break: break-all;
 			cursor: text;
+		}
+
+		.times {
+			color: #9AA4AB;
+		}
+
+		/* an open message has its button while the mouse is on it. */
+		.fold {
+			margin-left: 12dp;
+			padding: 0dp 8dp;
+			background-color: #FFFFFF1F;
+			color: #C3CACF;
+			cursor: pointer;
+			opacity: 0;
+			transition: opacity background-color color 0.12s quadratic-out;
+		}
+
+		.line:hover .fold, .fold.folded {
+			opacity: 1;
+		}
+
+		.fold:hover {
+			background-color: #F2F4F5;
+			color: #0F1316;
 		}
 
 		.newest {
@@ -307,7 +333,7 @@
 
 		<div class="log" data-event-mousescroll="scroll(ev.wheel_delta_y)">
 			<div class="lines">
-				<div class="line" text-hit="" data-for="row, index : rows" data-style-color="row.color" data-event-mousedown="output_press(index, ev.text_offset, ev.button, ev.shift_key, ev.mouse_x, ev.mouse_y)" data-event-mousemove="output_drag(index, ev.text_offset)"><span>{{ row.before }}</span><span class="marked">{{ row.marked }}</span><span>{{ row.after }}</span></div>
+				<div class="line" text-hit="" data-for="row, index : rows" data-style-color="row.color" data-event-mousedown="output_press(index, ev.text_offset, ev.button, ev.shift_key, ev.mouse_x, ev.mouse_y)" data-event-mousemove="output_drag(index, ev.text_offset)"><span>{{ row.before }}</span><span class="marked">{{ row.marked }}</span><span>{{ row.after }}</span><span class="times">{{ row.times }}</span><span class="fold" data-if="row.fold != ''" data-class-folded="row.folded" data-event-click="fold(index)">{{ row.fold }}</span></div>
 			</div>
 			<div class="newest reveal" data-class-hidden="!scrolled" data-event-click="action('newest')">Jump to the newest line</div>
 		</div>

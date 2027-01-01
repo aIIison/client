@@ -126,6 +126,106 @@ namespace p2sr::tests {
 			return log.count( ) == 0 && newest_lines( log ).empty( );
 		}
 
+		// what stands before a line's count.
+		const std::string times_sign{ "  \xC3\x97" };
+
+		// log visitor: how often each line came, the newest first.
+		bool keep_times( void* context, const console_line_t& line ) {
+			*static_cast< std::string* >( context ) += std::to_string( line.m_times ) + "|";
+			return true;
+		}
+
+		std::string newest_times( const ConsoleLog& log ) {
+			std::string out;
+			log.visit( &keep_times, &out );
+
+			return out;
+		}
+
+		// a line that repeats the one before it is counted there: not with another line or colour between, and no blank
+		// ones. a long one counts at its end, and spam doesn't push older lines out.
+		bool test_log_repeats( ) {
+			ConsoleLog log;
+			log.append( console_kind_t::normal, 0, "first\nspam\nspam\nsp" );
+			log.append( console_kind_t::normal, 0, "am\n\n\nspam\n" );
+			log.append( console_kind_t::developer, 0, "spam\n" );
+
+			if( !( newest_lines( log ) == "spam|spam|||spam|first|" && newest_times( log ) == "1|1|1|1|3|1|" ) )
+				return false;
+
+			for( std::size_t line = 0; line < ConsoleLog::line_capacity + 10; ++line )
+				log.append( console_kind_t::developer, 0, "spam\n" );
+
+			const std::string text = std::string( console_line_t::text_capacity + 10, 'a' ) + "\n";
+			log.append( console_kind_t::normal, 0, text.c_str( ) );
+			log.append( console_kind_t::normal, 0, text.c_str( ) );
+
+			if( !( log.count( ) == 8 && newest_times( log ) == "2|1|8203|1|1|1|3|1|" ) )
+				return false;
+
+			// it shows after the text, and is copied with the line's end.
+			console::row_t rows[ 3 ]{ };
+			console::build_view( log, { "", 0, 0, false, 5 }, rows, 3 );
+
+			console::OutputSelection selection;
+			selection.select_all( );
+			std::size_t       lines{ };
+			const std::string copied = console::selection_text( log, "first", selection, lines ) +
+			                           console::selection_text( log, "spam", selection, lines );
+
+			return rows[ 2 ].m_text + std::string{ rows[ 2 ].m_times } == "spam" + times_sign + "8203" &&
+			       !rows[ 1 ].m_times[ 0 ] &&
+			       copied == "firstspam" + times_sign + "3\nspam\nspam" + times_sign + "8203";
+		}
+
+		// one print is one message: over four lines it starts folded, a shorter one open, and a click turns either. a
+		// filter finds the folded lines too, and copying takes them along.
+		bool test_folded_messages( ) {
+			ConsoleLog log;
+			log.append( console_kind_t::normal, 0, "before\n" );
+			log.append( console_kind_t::normal, 0, "long\n2\n3\n4\n5\n" );
+			log.append( console_kind_t::normal, 0, "short\nend\n" );
+
+			std::vector< std::uint64_t > toggled;
+			console::row_t               rows[ 8 ]{ };
+			console::view_request_t      request{ "", 0, 0, false, 2, &toggled };
+
+			console::view_result_t view = console::build_view( log, request, rows, 8 );
+			if( !( view.m_rows == 4 && view.m_matching == 8 && text_is( rows[ 1 ].m_fold, "Fold" ) &&
+			       !rows[ 0 ].m_fold[ 0 ] && text_is( rows[ 2 ].m_text, "long" ) &&
+			       text_is( rows[ 2 ].m_fold, "4 more lines" ) && rows[ 2 ].m_folded && !rows[ 3 ].m_fold[ 0 ] ) )
+				return false;
+
+			// past the top, a page of what shows.
+			request.m_scroll = 100;
+			view             = console::build_view( log, request, rows, 8 );
+			if( !( view.m_scroll == 2 && view.m_rows == 2 && text_is( rows[ 1 ].m_text, "before" ) ) )
+				return false;
+
+			// both turned.
+			request.m_scroll = 0;
+			toggled          = { rows[ 0 ].m_line, rows[ 0 ].m_line + 5 };
+			view             = console::build_view( log, request, rows, 8 );
+			if( !( view.m_rows == 7 && text_is( rows[ 0 ].m_fold, "1 more line" ) && text_is( rows[ 1 ].m_text, "5" ) &&
+			       text_is( rows[ 5 ].m_fold, "Fold" ) && !rows[ 5 ].m_folded ) )
+				return false;
+
+			toggled.clear( );
+			request.m_filter = "4";
+			view             = console::build_view( log, request, rows, 8 );
+			if( !( view.m_rows == 1 && text_is( rows[ 0 ].m_text, "4" ) && !rows[ 0 ].m_fold[ 0 ] ) )
+				return false;
+
+			// a folded long line still says how often it came.
+			const std::string text = std::string( console_line_t::text_capacity * 5, 'a' ) + "\n";
+			log.append( console_kind_t::normal, 0, text.c_str( ) );
+			log.append( console_kind_t::normal, 0, text.c_str( ) );
+			request.m_filter = "";
+			view             = console::build_view( log, request, rows, 8 );
+
+			return view.m_rows == 5 && rows[ 0 ].m_folded && rows[ 0 ].m_times == times_sign + "2";
+		}
+
 		// a line longer than a slot goes on in the next one, a UTF-8
 		// character never cut in two.
 		bool test_log_long_lines( ) {
@@ -1311,6 +1411,8 @@ namespace p2sr::tests {
 		    { "console text from another thread", &test_other_thread_prints },
 		    { "console log lines", &test_log_lines },
 		    { "console log long lines", &test_log_long_lines },
+		    { "console log repeats", &test_log_repeats },
+		    { "console folded messages", &test_folded_messages },
 		    { "console capture", &test_capture },
 		    { "console line editor", &test_line_editor },
 		    { "console line editor selection", &test_line_editor_selection },

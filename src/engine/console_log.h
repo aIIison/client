@@ -24,6 +24,8 @@ namespace p2sr {
 		std::uint16_t  m_length;    // bytes in m_text, without the terminator
 		console_kind_t m_kind;
 		bool           m_continued;  // the rest of the line before it
+		std::uint32_t  m_part;       // how many lines of the same print come before it
+		std::uint32_t  m_times;      // how often it was printed in a row; of a long line, its last slot has it
 		char           m_text[ text_capacity ];
 	};
 
@@ -40,7 +42,8 @@ namespace p2sr {
 		ConsoleLog& operator=( const ConsoleLog& ) = delete;
 
 		// text as printed: '\n' ends a line, and without one the line stays open for the next print, which keeps the
-		// open line's colour. '\r' and other control characters but '\t' are dropped.
+		// open line's colour. '\r' and other control characters but '\t' are dropped. a line that is the same as the one
+		// before it is only counted there, blank ones aside.
 		void append( console_kind_t kind, std::uint32_t color, const char* text ) noexcept;
 
 		// forgets every line (the console's clear).
@@ -65,8 +68,11 @@ namespace p2sr {
 			return m_lines[ static_cast< std::size_t >( sequence % line_capacity ) ];
 		}
 
-		console_line_t& start_line( console_kind_t kind, std::uint32_t color ) noexcept;
+		console_line_t& start_line( console_kind_t kind, std::uint32_t color, std::uint32_t part ) noexcept;
 		console_line_t& continue_line( console_line_t& full, char next ) noexcept;
+
+		// false when the line was only counted.
+		bool end_line( ) noexcept;
 
 		mutable std::mutex                  m_mutex;
 		std::unique_ptr< console_line_t[] > m_lines;

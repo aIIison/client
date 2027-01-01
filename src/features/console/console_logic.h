@@ -152,6 +152,9 @@ namespace p2sr::console {
 	// length.
 	std::size_t shown_text( const console_line_t& line, char* out, std::size_t capacity ) noexcept;
 
+	// how often a line was printed in a row, as it shows after the text; nothing for once.
+	void shown_times( std::uint32_t times, char ( &out )[ 16 ] ) noexcept;
+
 	// a place in the output: a line by its sequence and a byte offset into its shown text.
 	struct log_point_t {
 		std::uint64_t m_line;
@@ -222,7 +225,7 @@ namespace p2sr::console {
 
 	// the selected text of the lines that match filter (empty or null: every line), oldest first, and
 	// how many lines into lines. a long print's continuation follows the slot before it without a new
-	// line.
+	// line, and how often a line came follows its end.
 	std::string selection_text( const ConsoleLog& log, const char* filter, const OutputSelection& selection,
 	                            std::size_t& lines );
 
@@ -236,9 +239,12 @@ namespace p2sr::console {
 		char m_marked[ text_capacity ];
 
 		char          m_after[ text_capacity ];
-		char          m_color[ 8 ];  // "#RRGGBB"
-		std::int32_t  m_kind;        // console_kind_t
-		std::uint64_t m_line;        // the line's sequence
+		char          m_times[ 16 ];  // shown_times
+		char          m_fold[ 24 ];   // what the message's fold button says, on its first line; empty without one
+		bool          m_folded;       // the rest of the message is hidden
+		char          m_color[ 8 ];   // "#RRGGBB"
+		std::int32_t  m_kind;         // console_kind_t
+		std::uint64_t m_line;         // the line's sequence
 	};
 
 	// splits each row's text around what selection holds of it.
@@ -247,6 +253,9 @@ namespace p2sr::console {
 	// the colour a line shows in: its own for coloured prints, the theme's text and dimmed developer
 	// colours otherwise.
 	void line_color( const console_line_t& line, char ( &out )[ 8 ] ) noexcept;
+
+	// a message of more lines starts folded.
+	inline constexpr std::uint32_t open_message_lines{ 4 };
 
 	// which part of the log to show. scroll counts matching lines up from the newest; anchor is the
 	// newest sequence the last view had, so a view scrolled up stays on the same lines. scrolled to the
@@ -257,6 +266,9 @@ namespace p2sr::console {
 		std::uint64_t m_anchor;
 		bool          m_anchored;  // m_anchor is set
 		std::size_t   m_page;
+
+		// the messages folded or opened by hand, by their first line's sequence; null: none.
+		const std::vector< std::uint64_t >* m_toggled{ };
 	};
 
 	struct view_result_t {
@@ -267,9 +279,9 @@ namespace p2sr::console {
 		bool          m_any;       // the log has a line
 	};
 
-	// fills rows, the newest first, with the capacity lines that end m_scroll matching lines up from
-	// the newest, unmarked: their whole text in m_before. only those lines are formatted, and without a
-	// filter the walk stops once the rows are full.
+	// fills rows, the newest first and unmarked, with the capacity lines that end m_scroll shown lines up from the newest.
+	// only those are formatted, and without a filter the walk stops there. what one print wrote is a message: folded,
+	// only its first line shows, but a filter finds every line.
 	view_result_t build_view( const ConsoleLog& log, const view_request_t& request, row_t* rows, std::size_t capacity );
 
 	// the console's height stays between two limits, which follow the Interface scale (dp): the header,
