@@ -24,6 +24,57 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2027-01-01 · maintainer · Online runs by two people come first, and every open issue gets built
+**Decision:** real online All Main Courses runs matter most, the recorded partner comes after them. The open issues from the
+research are all to be built, and whatever a player waits for should be as fast as it can be.
+**Means:** [#2448](https://github.com/aIIison/client/issues/2448) to [#2459](https://github.com/aIIison/client/issues/2459), and [#2471](https://github.com/aIIison/client/issues/2471) for waits outside coop. What a run
+with a reconnect counts for is still open ([#2455](https://github.com/aIIison/client/issues/2455)), so no rule gets looser there.
+
+### 2027-01-01 · maintainer · An online full game run starts with one load
+**Decision:** the start of an online All Main Courses run is as fast as it can be without getting less safe.
+**Means:** [#2466](https://github.com/aIIison/client/pull/2466): the progress reset runs while both players are in the run's first
+map. When both games confirm it before the map starts the run, the run begins in that level, else the map loads a second
+time as before. Single courses, a stock partner and a silent one also load again. The reset is never skipped, even when
+both are clear already, as the run's record has to show it. This replaces the second load in "The coop reset before a run
+keeps the session" of 2026-12-31.
+
+### 2027-01-01 · maintainer · The viewsnap card says that a viewsnap is available
+**Decision:** the card shows in full game and All Main Courses runs too, where no load arms a snap.
+**Means:** [#2469](https://github.com/aIIison/client/issues/2469): while nothing is armed and the map has a route, the card says so, with the route's
+name and the key of Arm next snap, or that it has no key. It goes once the route's last snap was armed, until the next load.
+A demo is offered none. The agent's choice: the note about the missing key stays as well, instead of fading after about ten
+seconds as in "No viewsnap arms until Arm next snap has a key" of 2026-12-25.
+
+### 2027-01-01 · maintainer · The coop lobby's friend list follows Steam by itself
+**Decision:** nobody has to press Refresh to see who is there.
+**Means:** [#2445](https://github.com/aIIison/client/issues/2445): the open lobby asks Steam every 2.5 seconds, and the Refresh button and its key are
+gone. A friend keeps their row while the lobby is open, so nothing jumps under the mouse or the keys.
+
+### 2027-01-01 · maintainer · A coop guest keeps its finish and what it played before a drop
+**Decision:** part of building every open issue; the details are the agent's.
+**Means:** [#2452](https://github.com/aIIison/client/issues/2452): after the host's finish the guest's timer stays in the host's category until the next
+map or the menu, so its final time stays on the screen. A guest that comes back to the same run keeps its chambers and the
+marks against it. One that missed a map the host played meanwhile doesn't get the run stored, in a single course or Any%
+run too.
+
+### 2027-01-01 · maintainer · Full runs' demos are counted apart from single attempts
+**Decision:** part of building every open issue; the details are the agent's.
+**Means:** [#2453](https://github.com/aIIison/client/issues/2453): *Demos to keep* applies to attempts and to runs, each on its own: with 100, the newest
+100 of both stay. A run is kept or deleted whole, PBs always stay, and 0 keeps all. Before, a run counted as one attempt, so
+about a hundred resets deleted an unfinished one. It takes more room: 100 coop runs are at least some 2.5 GB, by an estimate.
+
+### 2027-01-01 · maintainer · The log says why the engine left a map
+**Decision:** part of building every open issue; the details are the agent's.
+**Means:** [#2453](https://github.com/aIIison/client/issues/2453): `p2sr.log` gets one line with the reason, the coop role and the map. Only the game's
+own texts from a list are logged, never names, IDs, addresses or what a player typed.
+
+### 2027-01-01 · maintainer · An online host keeps hearing its guest, and a hold is announced by time
+**Decision:** part of building every open issue; the details are the agent's.
+**Means:** [#2449](https://github.com/aIIison/client/issues/2449): at each level start the host sets the server's count of its guest's settings back to 0
+(`keep_guest_settings`, allowed in runs, no row in Settings), as the server drops every one after about 1000. Linux waits for
+[#2462](https://github.com/aIIison/client/issues/2462). [#2456](https://github.com/aIIison/client/issues/2456): with a high ping the host tells its guest 0.1 seconds before it
+holds the game, at every frame rate, and the guest hides the pause picture on its next frame.
+
 ### 2027-01-01 · maintainer · The console hides known messages, as SAR's does
 **Decision:** the client's console filters its output the way SAR's console filter does, with srconfigs' list as the default.
 **Means:** [#2446](https://github.com/aIIison/client/issues/2446): rules block or allow a text, and the first one that fits
