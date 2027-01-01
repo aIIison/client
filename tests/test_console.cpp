@@ -1356,7 +1356,9 @@ namespace p2sr::tests {
 			cvar.m_table[ 23 ] = reinterpret_cast< void* >( &note1< 23 > );
 
 			// install it.
+			// the client's filter is there before the game's console is.
 			ConsoleCapture capture;
+			capture.set_filter( { { "^hidden", "", false } } );
 			if( !capture.install( reinterpret_cast< sdk::ICvar* >( &cvar ) ) || !capture.log( ) )
 				return false;
 
@@ -1373,6 +1375,7 @@ namespace p2sr::tests {
 
 			// Print.
 			call_virtual< void >( display, 1, "plain\n" );
+			call_virtual< void >( display, 1, "hidden\n" );
 			capture.log( )->visit( &keep_look, &newest );
 			const bool plain = newest.m_kind == console_kind_t::normal;
 

@@ -134,8 +134,7 @@ namespace p2sr::console {
 	}
 
 	void ConsoleFilters::apply( ) {
-		if( ConsoleLog* log = game( ).console_log( ) )
-			log->set_filter( filter_rules( m_own, config( ).toggle( m_known ) ) );
+		game( ).set_console_filter( filter_rules( m_own, config( ).toggle( m_known ) ) );
 	}
 
 	std::string ConsoleFilters::own_path( ) const {
