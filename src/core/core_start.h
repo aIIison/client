@@ -13,8 +13,9 @@ namespace p2sr {
 	// call it as the core loads, before their first line; until then lines reach only the debugger.
 	void use_user_data( const boot::launch_options_t& options );
 
-	// starts the client in the user data folder from -p2sr_data (else the default), then sets up -p2sr_test and
-	// -p2sr_ui_test. false when the client can't start (no user data folder); the game still runs then.
+	// starts the client in the user data folder from -p2sr_data (else the default), then sets up -p2sr_ui_test. false
+	// when the client can't start (no user data folder); the game still runs then. -p2sr_test ends the process in a build
+	// without the in-game tests.
 	bool start_core( const boot::launch_options_t& options );
 
 	// the game is over: stops the client and waits until everything it saves is on disk. the library entries call it

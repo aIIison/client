@@ -82,7 +82,7 @@ namespace p2sr::tests {
 
 			Client                     client;
 			std::vector< std::string > result;
-			client.startup( { folder.path( ), false, false } );
+			client.startup( { folder.path( ), false } );
 			client.components( ).install( stage_t::first_frame );
 			client.components( ).install( stage_t::display );
 

@@ -83,11 +83,12 @@ namespace p2sr {
 		// is chosen again each session.
 		m_user_data = startup.m_user_data;
 		m_safe_mode = startup.m_safe_mode;
-		m_test_mode = startup.m_test_mode;
 		m_mode      = run_mode_t::run;
 		m_features  = default_features( );
 		m_available.fill( false );
 		m_errors.clear( );
+
+		m_test_script = startup.m_test_script ? startup.m_test_script : "";
 
 		// neither folder may be there on the first start. if they can't be made, the config and the store fail below and
 		// say so in p2sr_status.
@@ -99,7 +100,7 @@ namespace p2sr {
 		open_store( );
 
 		// a test reads what the player is told.
-		if( m_test_mode )
+		if( test_mode( ) )
 			ui( ).tell_toasts( []( void*, const char* text ) { console_print( "[p2sr] message: %s\n", text ); }, nullptr );
 
 		// what the rest stands on, the game, and then everything else, each stage after the one before.

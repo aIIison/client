@@ -97,13 +97,19 @@ list(REMOVE_ITEM P2SR_SPLASH_SOURCES ${P2SR_SHARED_PROGRAM_SOURCES})
 p2sr_find_sources(P2SR_UI_SANDBOX_SOURCES tools/ui_sandbox/*.cpp)
 p2sr_find_sources(P2SR_TEST_SOURCES tests/test_*.cpp)
 
+# the in-game test mode (docs/testing.md). the unit tests always have it, the core only when it is asked for, so that a
+# build nobody thought about is one for players.
+option(P2SR_IN_GAME_TESTS "Build the in-game test mode into p2sr_core" OFF)
+p2sr_find_sources(P2SR_IN_GAME_SOURCES tests/in_game/*.cpp)
+list(REMOVE_ITEM P2SR_TEST_SOURCES ${P2SR_IN_GAME_SOURCES})
+
 # *_windows and *_linux files are picked by the OS being built for.
 if(WIN32)
   set(P2SR_OTHER_OS_PATTERN "_linux\\.(cpp|c|S)$")
 else()
   set(P2SR_OTHER_OS_PATTERN "_windows\\.(cpp|c|asm)$")
 endif()
-foreach(list_name P2SR_LIBRARY_SOURCES P2SR_CORE_ENTRY_SOURCES P2SR_BOOT_SOURCES P2SR_SPLASH_SOURCES P2SR_UI_SANDBOX_SOURCES P2SR_TEST_SOURCES)
+foreach(list_name P2SR_LIBRARY_SOURCES P2SR_CORE_ENTRY_SOURCES P2SR_BOOT_SOURCES P2SR_SPLASH_SOURCES P2SR_UI_SANDBOX_SOURCES P2SR_TEST_SOURCES P2SR_IN_GAME_SOURCES)
   list(FILTER ${list_name} EXCLUDE REGEX "${P2SR_OTHER_OS_PATTERN}")
 endforeach()
 
@@ -189,6 +195,9 @@ p2sr_configure_target(p2sr_core)
 # the whole library: what adds itself (src/core/component.h) is named by nothing that a linker would follow.
 target_link_libraries(p2sr_core PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,p2sr_core_lib>")
 set_target_properties(p2sr_core PROPERTIES OUTPUT_NAME p2sr_core PREFIX "")
+if(P2SR_IN_GAME_TESTS)
+  target_sources(p2sr_core PRIVATE ${P2SR_IN_GAME_SOURCES})
+endif()
 if(MSVC)
   target_compile_options(p2sr_core PRIVATE /guard:cf)
   target_link_options(p2sr_core PRIVATE /guard:cf /DEBUG:FULL)
@@ -305,7 +314,7 @@ target_link_libraries(partner_segments PRIVATE p2sr_core_lib)
 
 enable_testing()
 
-add_executable(p2sr_tests ${P2SR_TEST_SOURCES} ${P2SR_PARTNER_SEGMENT_SOURCES}
+add_executable(p2sr_tests ${P2SR_TEST_SOURCES} ${P2SR_IN_GAME_SOURCES} ${P2SR_PARTNER_SEGMENT_SOURCES}
   tools/partner_check/compare.cpp)
 target_include_directories(p2sr_tests PRIVATE tests tools)
 p2sr_configure_target(p2sr_tests)

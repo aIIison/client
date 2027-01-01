@@ -710,7 +710,7 @@ namespace p2sr::tests {
 
 			Client client;
 
-			if( !client.startup( { temp.path( ), false, false } ) )
+			if( !client.startup( { temp.path( ), false } ) )
 				return false;
 
 			// the PB and its demo are in the store, which answers once they are written.

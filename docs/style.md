@@ -419,7 +419,7 @@ module can be loaded at. Longer ones are only for code whose bytes also show tha
 ### Console
 - A class adds its commands in `first_frame( )`, one `add_command( name, help, function )` each; many of them get an
   `x_commands.cpp`. A handler longer than a few lines is a named function.
-  Commands for tests only come after the `test_mode( )` check.
+  One that only tests need goes into `tests/in_game/`, after a `test_mode( )` check.
 - Parse arguments strictly and reject bad input rather than coercing it.
 - All output goes through `console_print( "[p2sr] ...\n" )`:
   lowercase after the tag, printf-style formatting, ending in `\n`. Text from other threads is
@@ -468,6 +468,8 @@ module can be loaded at. Longer ones are only for code whose bytes also show tha
 - One file per subject (`tests/test_timer_watch.cpp`, `tests/test_hud_editor.cpp`, …), each ending with
   `const add_tests_t add{ tests };`, which adds its table to the run. A file that nears 1000 lines is split
   by subject; what the parts share goes into `<area>_test_support.h`.
+- Code that only runs in a game test is in `tests/in_game/`, never in `src/` ([map.md](map.md#a-console-command)). It is in
+  the core only with `P2SR_IN_GAME_TESTS`, and needs no `#ifdef`: its files are compiled in or they aren't.
 - A test that writes files does it in a `TempFolder` (`tests/test_support.h`), so two runs never share one.
 - Tests link the `p2sr_core` static library and never need the game.
 - Cover patch primitives, pattern shapes, ABI `sizeof` contracts, and every pure algorithm a

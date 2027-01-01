@@ -56,6 +56,24 @@ inside the Portal 2 install. The same `install.ps1` installs a build from the re
 
 `scripts/package.ps1` makes the packages from a build into `out/`; nothing it makes is committed.
 
+## The build players get
+
+`scripts/build.ps1 -Player` leaves out the in-game test mode ([testing.md](testing.md)). Every package is made from such a
+build, a release candidate for somebody to try too: `package.ps1` refuses a core with the test mode in it.
+`-AllowTestMode` packs one anyway, for a game test of the package itself, such as `game_test.ps1 -Installed`.
+
+So the hidden game tests can't run on the very file that players get. Three things make up for it:
+
+- **The test core.** After the packages the Release workflow switches the test mode on in the same build folder. Only
+  `tests/in_game/` and the signing key's file are compiled, and the core is linked once more: every other object file is the
+  package's. It is the workflow artifact `test-core-win32` or `test-core-linux-x86`, never part of a release. To use it,
+  extract the package into a folder of its own, put this core over the one in it, and give `game_test.ps1` that folder as
+  `-Build`. It doesn't have the release key, so its demos say "development build".
+- **The smoke run.** `pwsh scripts/smoke_player.ps1 -Build <the extracted package>` starts the package itself, hidden,
+  with a data folder of its own. Over the game's net console it starts a chamber, restarts it and quits, and it fails when
+  `p2sr_status` lists an issue or not everything was saved. It takes about a minute.
+- **The maintainer's own look** at the draft, before it is published (below).
+
 ## How players get a release
 
 The client updates itself (#385, #1028, `features/update_check/`). At every start it reads
@@ -263,11 +281,12 @@ Without `P2SR_SYSROOT`, `scripts/build.ps1` builds against the system's own libr
    git tag v0.2.0 origin/main
    git push origin v0.2.0
    ```
-5. The *Release* workflow builds, tests and packages both OSes and makes a **draft** release for
+5. The *Release* workflow builds players' builds of both OSes, tests and packages them, and makes a **draft** release for
    the tag with the packages, `SHA256SUMS.txt`, its signature `SHA256SUMS.txt.sig` and install
    notes (a pre-release when the version has a suffix). Clients see it, and install it, only once
    it is published; a published pre-release reaches every client that includes pre-releases.
-6. Open the draft under *Releases*, download the Windows setup, install it and boot the game once.
+6. Open the draft under *Releases*, download the Windows zip and run `scripts/smoke_player.ps1` on it (above). Then
+   download the setup, install it and boot the game once.
    Edit the notes if needed, then *Publish release*.
 
 ### Publishing at a set time

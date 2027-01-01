@@ -94,7 +94,8 @@ src/
     memory/            pattern scans, hooks and detours, and the types the declarations in source_sdk/ are made of
 ```
 
-Outside `src/`: `tests/` has the unit tests and `tests/game/` the scripts that run in the real game;
+Outside `src/`: `tests/` has the unit tests, `tests/game/` the scripts that run in the real game, and `tests/in_game/`
+the code that runs them there, which no build for players has;
 `tools/ui_sandbox/` shows screens without the game; `sdk/` is the header for mods; `docs/re/` says
 how each address in the game was found.
 
@@ -404,10 +405,13 @@ Example: `p2sr_preflight`, which prints the pre-run check.
 
 1. Put the work in a function of the feature: `PreflightScreen::print( )`.
 2. Add the command with `game( ).add_command( name, help, function )` in the class's `first_frame( )`, here in
-   `src/features/run/preflight_client.cpp`. If only tests need it, add it after a check of
-   `client( ).test_mode( )` and call it `p2sr_test_…`. What still belongs to a part has its commands in
+   `src/features/run/preflight_client.cpp`. What still belongs to a part has its commands in
    `add_commands( )` of that part.
 3. Use it from a game script, as `tests/game/preflight.cfg` does.
+
+One that only tests need is called `p2sr_test_…` and goes into `tests/in_game/`, a file for each area: a class that adds
+itself there, as `TestCommands` does (`test_commands.cpp`), and adds its commands after a check of
+`client( ).test_mode( )`. Nothing in `src/` may call it: players' builds are linked without it.
 
 Commands are for development and tests. Whatever a player needs must also have a button, a setting
 or a key bind.
@@ -479,7 +483,8 @@ in `%LOCALAPPDATA%\CrashDumps` if its local dumps are switched on (they are off 
 - `tests/game/*.cfg` run in the real game, hidden, with `pwsh scripts/game_test.ps1 -Script <file>`.
   Start with `tests/game/smoke.cfg`; `tests/game/cm_timer.cfg`, `tests/game/restart.cfg`,
   `tests/game/loading.cfg` and `tests/game/pause.cfg` cover what their names say. See
-  [testing.md](testing.md).
+  [testing.md](testing.md). `ScriptedTest` in `tests/in_game/` runs them.
+- `pwsh scripts/smoke_player.ps1` starts the build that players get, which can't run those scripts.
 
 | It looks like this | Look here |
 |---|---|

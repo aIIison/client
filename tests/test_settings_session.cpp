@@ -569,7 +569,7 @@ namespace p2sr::tests {
 			            "version = 3\ntriggers_base_updates = 0\nviewsnaps_base_updates = 0\n" );
 
 			const auto client = std::make_unique< Client >( );
-			if( !client->startup( { temp.path( ), false, false } ) )
+			if( !client->startup( { temp.path( ), false } ) )
 				return false;
 
 			// is every row of the panel's table there? the maps' route rows have one entry for all of them.

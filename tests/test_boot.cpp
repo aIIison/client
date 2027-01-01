@@ -1,17 +1,21 @@
 // the boot binary's launch options, and the test scripts a game run is started with.
 
 #include "boot_launch.h"
+#include "client.h"
 #include "events.h"
 #include "files.h"
-#include "test_mode.h"
+#include "in_game/test_mode.h"
+#include "test_support.h"
 #include "tests.h"
 #include "text.h"
 #include "ticks.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
+#include <memory>
 #include <string>
 #include <thread>
 #include <vector>
@@ -753,6 +757,27 @@ namespace p2sr::tests {
 			return fails_missing_script( events ) && fails_without_listener_room( );
 		}
 
+		// a whole client runs the script it was started with.
+		bool test_scripted_test( ) {
+			const TempFolder folder{ "scripted_test" };
+			const auto       client = std::make_unique< Client >( );
+
+			if( !client->startup( { folder.path( ), false, "no/such/script.cfg" } ) )
+				return false;
+
+			// nothing else is wrong with this one.
+			const std::vector< std::string >& errors = client->errors( );
+
+			const bool told = client->test_mode( ) && errors.size( ) == 1 &&
+			                  starts_with( errors.front( ), "scripted_test: " );
+			client->shutdown( );
+
+			// start_core looks for it by this name.
+			const std::vector< std::string >& names = component_names( );
+
+			return told && std::count( names.begin( ), names.end( ), "scripted_test" ) == 1;
+		}
+
 		bool holds_client( const std::string& program ) {
 			return program.find( ", which couldn't start" ) != std::string::npos;
 		}
@@ -779,6 +804,7 @@ namespace p2sr::tests {
 		    { "test mode same frame", test_test_mode_same_frame },
 		    { "test mode timers", test_test_mode_timers },
 		    { "test mode failures", test_test_mode_failures },
+		    { "scripted test", test_scripted_test },
 		    { "boot_split", test_boot_split },
 		    { "boot_parse_launch", test_boot_parse_launch },
 		    { "boot_launch_options", test_boot_launch_options },
