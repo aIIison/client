@@ -1,4 +1,5 @@
 #include "bridge/bridge_logic.h"
+#include "bridge/unhurt_robots.h"
 #include "client/entities.h"
 #include "client/recv_tables.h"
 #include "engine/trace.h"
@@ -532,6 +533,34 @@ namespace p2sr::tests {
 			return read && entities.m_entities.size( ) == 1;
 		}
 
+		// hits spare only the robot the client made unhurtable, for as long as the game doesn't make it hurtable again.
+		bool test_unhurt_robots( ) {
+			const sdk::typedescription_t damage_field[]{ data_field( "m_takedamage", sdk::FIELD_CHARACTER, 0x4 ) };
+			const sdk::datamap_t         map{ damage_field, 1, "CBaseEntity", nullptr };
+
+			alignas( 4 ) std::uint8_t blue_bytes[ 0x8 ]{ };
+			alignas( 4 ) std::uint8_t orange_bytes[ 0x8 ]{ };
+			auto* const               blue   = reinterpret_cast< sdk::CBasePlayer* >( blue_bytes );
+			auto* const               orange = reinterpret_cast< sdk::CBasePlayer* >( orange_bytes );
+
+			// the client protects orange, and the game itself blue.
+			sdk::CBaseEntity::find_fields( &map );
+			UnhurtRobots::set( 1, orange );
+			const bool spared = UnhurtRobots::has( orange ) && !UnhurtRobots::has( blue );
+
+			// a spawn makes it hurtable.
+			orange->m_takedamage( ) = sdk::DAMAGE_YES;
+			const bool spawned      = !UnhurtRobots::has( orange );
+
+			// and the end of its run.
+			orange->m_takedamage( ) = sdk::DAMAGE_NO;
+			UnhurtRobots::set( 1, nullptr );
+			const bool ended = !UnhurtRobots::has( orange );
+
+			sdk::CBaseEntity::find_fields( nullptr );
+			return spared && spawned && ended;
+		}
+
 		constexpr test_t tests[]{
 		    { "recv_prop_offset", test_recv_prop_offset },
 		    { "find_client_class", test_find_client_class },
@@ -546,6 +575,7 @@ namespace p2sr::tests {
 		    { "sweep_ray", test_sweep_ray },
 		    { "server_entity_fields", test_server_entity_fields },
 		    { "server_class_fields", test_server_class_fields },
+		    { "unhurt_robots", test_unhurt_robots },
 		};
 	}
 
