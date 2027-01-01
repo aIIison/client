@@ -27,7 +27,11 @@ param(
     [string[]]$GuestArguments = @(),
     # each side's own lines of settings.ini, such as 'fullgame_category = coop_amc'
     [string[]]$HostSettings = @(),
-    [string[]]$GuestSettings = @()
+    [string[]]$GuestSettings = @(),
+    # a bad connection between the two: how many milliseconds later a packet comes, each way, and how many percent of
+    # them never do.
+    [int]$Lag = 0,
+    [double]$Loss = 0
 )
 
 # How the two games meet:
@@ -217,22 +221,35 @@ try {
 $env:SteamAppId = '620'
 $env:SteamGameId = '620'
 
+# the guest's packets go to the bad line then, and the host is behind it.
+$badLine = $null
+$hostPort = $Port
+if ($Lag -or $Loss) {
+    Add-Type -Path (Join-Path $PSScriptRoot 'lib/bad_line.cs')
+    $hostPort = $Port + 1
+    $badLine = New-Object BadLine $Port, $hostPort, $Lag, $Loss
+}
+
 # run, and run again only when a game crashed.
-for ($attempt = 1; $attempt -le $Attempts; ++$attempt) {
-    $hostSwitches = @('-port', "$Port") + $HostArguments
-    $sides = @(
-        (New-Side 'host' $HostScript $hostSwitches $HostSettings -InstantSavestates:$HostInstantSavestates),
-        (New-Side 'guest' $GuestScript $GuestArguments $GuestSettings)
-    )
-    $failed = Invoke-CoopRun $sides
+try {
+    for ($attempt = 1; $attempt -le $Attempts; ++$attempt) {
+        $hostSwitches = @('-port', "$hostPort") + $HostArguments
+        $sides = @(
+            (New-Side 'host' $HostScript $hostSwitches $HostSettings -InstantSavestates:$HostInstantSavestates),
+            (New-Side 'guest' $GuestScript $GuestArguments $GuestSettings)
+        )
+        $failed = Invoke-CoopRun $sides
 
-    if (-not $failed) {
-        Write-Host 'PASS'
-        exit 0
+        if (-not $failed) {
+            Write-Host 'PASS'
+            exit 0
+        }
+
+        if (-not @($sides | Where-Object Crashed).Count -or $attempt -eq $Attempts) { break }
+        Write-Host "a game crashed (run $attempt of $Attempts): $failed; starting over"
     }
-
-    if (-not @($sides | Where-Object Crashed).Count -or $attempt -eq $Attempts) { break }
-    Write-Host "a game crashed (run $attempt of $Attempts): $failed; starting over"
+} finally {
+    if ($badLine) { $badLine.Dispose() }
 }
 Write-Host "FAIL: $failed"
 exit 1

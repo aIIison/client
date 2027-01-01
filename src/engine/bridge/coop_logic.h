@@ -193,8 +193,9 @@ namespace p2sr {
 		// starts over.
 		void level_end( ) noexcept;
 
-		// stop_transition_videos_fadeout ran.
-		void fadeout( ) noexcept;
+		// stop_transition_videos_fadeout ran. the server respawns the player a few ticks after it, and a bad connection
+		// can bring that respawn first: then the player is alive already. true: the level resumes now.
+		bool fadeout( bool alive, bool timed ) noexcept;
 
 		// ss_force_primary_fullscreen was set to value. true: the level
 		// resumes now.
@@ -205,6 +206,8 @@ namespace p2sr {
 		bool transition( bool timed ) noexcept;
 
 	private:
+		bool resume( bool timed ) noexcept;
+
 		bool m_faded{ };
 		bool m_resumed{ };
 		bool m_transitioned{ };

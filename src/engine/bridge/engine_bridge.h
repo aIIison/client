@@ -801,6 +801,7 @@ namespace p2sr {
 		void install_coop_level_timing( );
 		void remove_coop_level_timing( );
 		bool coop_level_timed( ) const noexcept;
+		void coop_level_resumes( );
 		void coop_frame( bool playing );
 		void coop_game_frame( );
 
@@ -811,8 +812,7 @@ namespace p2sr {
 		void report_level( Report& report ) const;
 		void report_world_draw( Report& report ) const;
 
-		// runs act with the engine acting for a split-screen player (0, 1),
-		// then for the one before again (bridge_views.cpp).
+		// bridge_views.cpp: runs act for a split-screen player (0, 1), then goes back to the one before.
 		bool act_for( std::int32_t player, bool ( *act )( sdk::IVEngineClient& engine, void* context ),
 		              void*        context ) noexcept;
 		void on_scoreboard( std::int32_t portals, std::int32_t centiseconds );

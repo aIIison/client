@@ -299,6 +299,20 @@ namespace p2sr::tests {
 			       !coop_loading_video( "" ) && !coop_loading_video( nullptr );
 		}
 
+		// a bad connection brings the player's respawn before the fadeout: the level resumes at the fadeout then, once.
+		bool test_coop_level_late_fadeout( ) {
+			CoopLevelTracker level;
+			if( level.fullscreen( 0, true ) || !level.fadeout( true, true ) )
+				return false;
+
+			if( level.fullscreen( 0, true ) || level.fadeout( true, true ) || !level.transition( true ) )
+				return false;
+
+			// challenge mode and single player.
+			level.level_end( );
+			return !level.fadeout( true, false );
+		}
+
 		// the level resumes at the first fullscreen 0 after the fadeout, once per level, and its transition is the
 		// first transition video after it; outside coop or in challenge mode nothing is reported.
 		bool test_coop_level_tracker( ) {
@@ -309,13 +323,13 @@ namespace p2sr::tests {
 				return false;
 
 			// then once, at fullscreen 0.
-			level.fadeout( );
+			level.fadeout( false, true );
 
 			if( level.fullscreen( 1, true ) || !level.fullscreen( 0, true ) || level.fullscreen( 0, true ) )
 				return false;
 
 			// a second fadeout gives no second resume, but the transition is still to come.
-			level.fadeout( );
+			level.fadeout( false, true );
 
 			if( level.fullscreen( 0, true ) )
 				return false;
@@ -330,7 +344,7 @@ namespace p2sr::tests {
 			if( level.fullscreen( 0, true ) || level.transition( true ) )
 				return false;
 
-			level.fadeout( );
+			level.fadeout( false, true );
 
 			if( level.transition( true ) )
 				return false;
@@ -340,7 +354,7 @@ namespace p2sr::tests {
 
 			// challenge mode and single player: nothing, and nothing is used up.
 			level.level_end( );
-			level.fadeout( );
+			level.fadeout( false, true );
 
 			if( level.fullscreen( 0, false ) || level.transition( false ) )
 				return false;
@@ -501,6 +515,7 @@ namespace p2sr::tests {
 		    { "coop_connection", test_coop_connection },
 		    { "coop_loading_videos", test_coop_loading_videos },
 		    { "coop_level_tracker", test_coop_level_tracker },
+		    { "coop_level_late_fadeout", test_coop_level_late_fadeout },
 		    { "confirmed_ticks", test_confirmed_ticks },
 		    { "nothing_reliable_waits", test_nothing_reliable_waits },
 		    { "string_table_copy", test_string_table_copy },

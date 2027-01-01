@@ -1617,8 +1617,13 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
   `0x1035ad80`, script) sends `"stop_transition_videos_fadeout %f"` to that player's own client
   only. It arrives on every level load, including the first one loaded with `map` / `ss_map`
   (seen in the game run below).
-- **Used by:** `CommandWrap m_transition_fadeout` → `transition_fadeout_command`: it only arms the
-  tracker (`CoopLevelTracker::fadeout`) and calls the game's callback.
+- **Used by:** `CommandWrap m_transition_fadeout` → `transition_fadeout_command`: it arms the tracker
+  (`CoopLevelTracker::fadeout`) and calls the game's callback.
+- **It can come after the respawn it announces.** The server respawns the player 4 to 12 ticks after it. The command is
+  resent when its packet is lost and the respawn comes with the next snapshot, so at 150 ms and 3% loss the respawn came
+  first in 4 of 8 of the guest's loads, and the level never resumed there. The client's own player tells the two apart:
+  `m_lifeState` is 2 at the fadeout while the respawn is still to come, and 0 once it is there, which resumes the level at
+  once. Seen on host and guest in `tests/game/coop_run_start.ps1 -Lag 150 -Loss 3`.
 - **Evidence:** `ev_b2dd3bc0` (xref), `ev_484ce74e` (registration bytes).
 - **Confidence:** observed. **Status:** verified in game on Windows (the resume below needs it).
 - **Linux:** registered in the same initializer `0x6f8a10` (name `0x142b308`, callback
@@ -1631,6 +1636,7 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
   see the first user's screen full screen", own change callback `0x101cdd90`. Its vtables are
   `0x108a98b4` and, at `+0x18`, the `IConVar` one `0x108a9890`.
 - **Function:** while the load video plays the screens are forced to the first player's;
+  each spawn of the local player (`m_iSpawnInterpCounter` changed, inferred: `+0x22b1` against its copy at `+0x22b0`)
   `C_Portal_Player`'s function `0x1027db70` (from `portal\c_portal_player.cpp`) puts the local
   client's command line `ss_force_primary_fullscreen 0` (`0x107bc304`) through the engine
   client's `ClientCmd` (vtable `+0x1c`), or `... 1` (`0x107bc324`) on `mp_coop_credits` only.
@@ -1647,7 +1653,8 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
   (`ev_a0bf38eb`). The cvar's default is already 0, so a callback that waited for a change
   would miss it.
 - **Evidence:** `ev_a2efbf7c` (string xref), `ev_a79a1765` (pseudocode of `0x1027db70`),
-  `ev_a0bf38eb` (`ChangeStringValue` assembly).
+  `ev_a0bf38eb` (`ChangeStringValue` assembly), `ev_6107e7ff` (`0x1027d320`, the same function in build 27196539, called
+  at `0x1027f108`; the compare before that call was read with capstone).
 - **Confidence:** observed. **Status:** verified in game on Windows: the log shows both
   splitscreen players' `player_spawn` at tick 197 and then
   `event coop_level_resume map=mp_coop_doors tick=199`, once.

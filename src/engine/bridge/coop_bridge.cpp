@@ -296,8 +296,11 @@ namespace p2sr {
 		if( !bridge )
 			return;
 
-		if( !bridge->m_hooks_removed )
-			bridge->m_coop_level.fadeout( );
+		const sdk::C_Portal_Player* player = bridge->m_guest.own_player( );
+		const bool                  alive  = player && sdk::C_Portal_Player::fields( ).m_lifeState.known( ) &&
+		                   player->m_lifeState( ) == sdk::LIFE_ALIVE;
+		if( !bridge->m_hooks_removed && bridge->m_coop_level.fadeout( alive, bridge->coop_level_timed( ) ) )
+			bridge->coop_level_resumes( );
 
 		bridge->m_transition_fadeout.call_original( command );
 	}
@@ -323,18 +326,20 @@ namespace p2sr {
 	}
 
 	// every ConVar set anywhere reaches this, changed or not: one compare for all but ss_force_primary_fullscreen,
-	// which the local player sets to 0 once the transition fade is over.
+	// which the local player sets to 0 at each of its spawns.
 	void EngineBridge::transition_variable_changed( void* variable, const char*, float ) {
 		EngineBridge* bridge = active( );
 		if( !bridge || !bridge->m_primary_fullscreen || sdk::ConVar::of( variable ) != bridge->m_primary_fullscreen )
 			return;
 
-		if( !bridge->m_coop_level.fullscreen( bridge->m_primary_fullscreen->GetInt( ), bridge->coop_level_timed( ) ) )
-			return;
+		if( bridge->m_coop_level.fullscreen( bridge->m_primary_fullscreen->GetInt( ), bridge->coop_level_timed( ) ) )
+			bridge->coop_level_resumes( );
+	}
 
+	void EngineBridge::coop_level_resumes( ) {
 		// the guest is in: the host asks at once what it runs.
-		bridge->m_host_poll = 0;
-		bridge->m_events->dispatch( coop_level_resume_event_t{ bridge->m_level.map( ), bridge->current_tick( ) } );
+		m_host_poll = 0;
+		m_events->dispatch( coop_level_resume_event_t{ m_level.map( ), current_tick( ) } );
 	}
 
 	void EngineBridge::coop_frame( bool playing ) {

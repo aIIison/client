@@ -58,7 +58,7 @@ namespace p2sr::picker {
 				const std::string_view line = command.m_text;
 				const auto             name = line.substr( 0, line.find( ' ' ) );
 				if( name == coop_transition_fadeout_command )
-					tracker.fadeout( );
+					tracker.fadeout( false, true );
 
 				if( name == coop_primary_fullscreen_variable && ends_with( command.m_text, " 0" ) &&
 				    tracker.fullscreen( 0, true ) )

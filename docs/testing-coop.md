@@ -63,7 +63,7 @@ powershell -File tests/game/coop_amc_route.ps1 -From mp_coop_laser_2 -To mp_coop
   robots' explosion fire. So each takes 17 seconds, most of them the game's exit and load, and the whole run about 15 minutes.
 - **It never counts and saves nothing.** `ent_fire` needs `sv_cheats`, and both scripts end before a level's end when the
   game has a match session, without which it saves no progress.
-- **`-Lag <ms>`** sets `net_fakelag` on both sides, and `-Settings` gives both more lines of `settings.ini`. Rat Maze's forced
+- **`-Lag <ms>` and `-Loss <percent>`** make a bad connection (below), and `-Settings` gives both more lines of `settings.ini`. Rat Maze's forced
   taunt (#2413) needs both: `-From mp_coop_rat_maze -To mp_coop_rat_maze -Lag 50 -Settings 'game_options.fps_max = 999'`, and
   `'pace_taunt_accepts = 0'` to see it without the fix.
 
@@ -83,6 +83,13 @@ leave the session, and the demo of each start has to say that both were reset. I
   one when the account has a finished coop level (`p2sr_expect_state saved_maps 0`), and the saved values have to be the
   same afterwards.
 - **`sv_lan` stays the same from the first server on.** The game's server crashes when its next one runs in the other mode.
+
+## A bad connection
+
+`coop_test.ps1`, `coop_amc_route.ps1` and `coop_run_start.ps1` take `-Lag <ms>` and `-Loss <percent>`, and two people on
+the internet are about `-Lag 150 -Loss 3`. Every packet of the two games then goes through `scripts/lib/bad_line.cs`, which
+brings it that much later, each way, and loses that many. The games don't know of it: `net_fakelag` and `net_fakeloss` need
+`sv_cheats`, and Restart asks about both.
 
 ## What makes it work
 
