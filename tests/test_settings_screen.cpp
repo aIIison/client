@@ -978,14 +978,15 @@ namespace p2sr::tests {
 			return defaults && off && volume && refused && unlisted && removed;
 		}
 
-		// General's About shows the client's version and folder as rows, added once even when installed again.
+		// General's About shows the client's version and the folder with the player's files as rows, added once even when
+		// installed again.
 		bool test_settings_about( ) {
 			Ui                       ui;
 			Config                   config;
 			settings::SettingsScreen screen( config, ui );
 			settings::AboutRows      about;
 
-			const char* folder = "C:/Programs/P2SR Client";
+			const char* folder = "C:/Data/P2SR Client";
 			if( !screen.install( ) || !about.install( config, screen, version( ), folder ) )
 				return false;
 

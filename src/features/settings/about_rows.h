@@ -4,7 +4,7 @@
 #include "settings_screen.h"
 
 // Settings > General > About: the client's version (core/version.h, from the release tag) and whether a newer one is
-// out (update_check/), the folder it runs from and its licenses. game thread, never per frame.
+// out (update_check/), the folder with the player's settings and files, and its licenses. game thread, never per frame.
 namespace p2sr::settings {
 	class AboutRows : public SelfAdding< AboutRows, Component > {
 	public:
@@ -21,7 +21,7 @@ namespace p2sr::settings {
 		bool install( Config& config, SettingsScreen& settings, const char* version, const char* folder );
 		void remove( ) override;
 
-		// "P2SR Client 0.4.0", and the folder.
+		// "P2SR Client 0.4.0", and the folder with the player's files.
 		const char* version( ) const noexcept {
 			return m_version;
 		}
@@ -52,6 +52,7 @@ namespace p2sr::settings {
 
 		char m_version[ 64 ]{ };
 		char m_folder[ 260 ]{ };
+		char m_files[ 320 ]{ };
 		char m_update[ 320 ]{ };
 		char m_page[ 256 ]{ };
 	};

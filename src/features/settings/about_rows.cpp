@@ -27,6 +27,7 @@ namespace p2sr::settings {
 	bool AboutRows::install( Config& config, SettingsScreen& settings, const char* version, const char* folder ) {
 		std::snprintf( m_version, sizeof( m_version ), "P2SR Client %s", version ? version : "" );
 		copy_text( m_folder, folder ? folder : "" );
+		std::snprintf( m_files, sizeof( m_files ), "Settings, demos, mods and logs, in %s", m_folder );
 
 		if( !add_rows( config ) )
 			return false;
@@ -60,9 +61,9 @@ namespace p2sr::settings {
 	bool AboutRows::add_rows( Config& config ) const {
 		const setting_info_t rows[]{
 		    button_row( client_row, section, m_version, "" ),
-		    button_row( folder_row, section, "Client folder", m_folder ),
+		    button_row( folder_row, section, "Your files", m_files ),
 		    button_row( licence_row, section, "License",
-		                "GPL-3.0. The client folder has it too, with those of the code it includes." ),
+		                "GPL-3.0. It comes with the client too, with those of the code it includes." ),
 		};
 
 		for( const setting_info_t& row : rows ) {

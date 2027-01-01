@@ -35,6 +35,11 @@ look, on keeps its style, and the style Hidden, which is gone, becomes off. A la
 choices: the style is called *Portal 2*; *Scale with resolution* and *Scaling* show while either of the two uses them; the
 size of the game's crosshair no longer sizes the game's brackets beside a crosshair with sizes of its own.
 
+### 2027-01-01 · maintainer · About opens the folder with the player's files
+**Decision:** the folder button under About shows the folder that holds the settings and the player's other files, not the one
+the client is installed in.
+**Means:** `about_rows.cpp`: the row is *Your files* and opens the user data folder.
+
 ### 2027-01-01 · maintainer · A run with a reconnect is marked, for now
 **Decision:** until the rules say otherwise, an online full game run that lost its connection and went on is marked and is no
 personal best, for both players.

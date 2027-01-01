@@ -9,9 +9,10 @@ namespace p2sr::settings {
 		if( !get< OpenSettings >( ).works( ) )
 			return;
 
-		const std::string folder = Client::core_folder( );
+		SettingsScreen&   screen = get< OpenSettings >( ).screen( );
+		const std::string folder = client( ).user_data( );
 
-		if( !install( config( ), get< settings::OpenSettings >( ).screen( ), p2sr::version( ), folder.c_str( ) ) )
+		if( !install( config( ), screen, p2sr::version( ), folder.c_str( ) ) )
 			fail( "their rows couldn't be added" );
 	}
 }
