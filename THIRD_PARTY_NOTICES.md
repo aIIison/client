@@ -25,6 +25,7 @@ in the files named in each section.
 | JetBrains Mono (font) | 2.304 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
 | portal2-mtriggers (data) | commit `a3c5992` | `src/features/triggers/base/` | Unlicense (public domain) |
 | srconfigs viewsnap routes (data) | commit `e27e63b` | `src/features/viewsnaps/base/` | Unlicense (public domain) |
+| srconfigs console filter (data) | commit `e27e63b` | `src/features/console/known_messages.h` | Unlicense (public domain) |
 | Chamber pictures (images) | P2SR wiki, 2026-12-28 | `src/ui/theme/chambers/` | Portal 2 screenshots: content by Valve, not under the GPL |
 | Run saves (data) | Vault Save (Mlugg), Container Ride Save (Canteven) | fetched by `scripts/lib/run_saves.ps1`, never committed; ships as `saves/` | save files from speedrun.com's Portal 2 resources, approved for runs |
 | Menu pictures (images) | Portal 2's own, made larger 2026-12-31 | fetched by `scripts/lib/menu_pictures.ps1`, never committed; ships as `ui/theme/game/` | content by Valve, not under the GPL |
@@ -292,6 +293,16 @@ shipped or read at runtime (docs/viewsnaps-plan.md).
   `upstream.json` naming the commit. A test checks the shipped files are exactly what the
   converter makes of that file. Unless the player turns it off, the client fetches a newer
   commit's `viewsnap.cfg` once a day and keeps only its converted routes in user data.
+- **License:** the Unlicense, a public-domain dedication with no conditions;
+  https://unlicense.org/.
+
+## srconfigs console filter (data)
+
+The lines the client's console leaves out.
+
+- **Source:** https://github.com/p2sr/srconfigs at commit `e27e63b`, file `con_filter.cfg`
+  (the copy in `tests/fixtures/sar_import/srconfigs/srconfigs/`).
+- **Bundled:** its rules for Portal 2, as a table. A test checks that it has exactly those of that file.
 - **License:** the Unlicense, a public-domain dedication with no conditions;
   https://unlicense.org/.
 

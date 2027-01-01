@@ -5,8 +5,8 @@
 #include <string>
 
 // handing things to the desktop: a web page to the system browser, a folder to the
-// file manager, text to and from the clipboard; and where the browser saves a download.
-// a program is started and never waited for.
+// file manager, a text file to the editor, text to and from the clipboard; and where the
+// browser saves a download. a program is started and never waited for.
 namespace p2sr::os {
 	// whether text is a URL open_url accepts: http:// or https://, a host,
 	// and nothing the shell could read as more than one argument (no space,
@@ -43,6 +43,10 @@ namespace p2sr::os {
 	// false for a path that isn't an existing folder, or when the request
 	// couldn't be handed to the desktop.
 	bool open_folder( const char* path );
+
+	// opens a text file (UTF-8 path, '/' separators) in the player's editor. false for a path that isn't an
+	// existing file, or when the request couldn't be handed to the desktop.
+	bool open_text_file( const char* path );
 
 	// puts UTF-8 text on the system clipboard, in place of what was there.
 	// on the game's main thread (SDL's clipboard on Linux asks for it).

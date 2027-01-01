@@ -40,6 +40,21 @@ namespace p2sr::os {
 
 			return true;
 		}
+
+		// what is there has to be of that type.
+		bool open_path( const char* path, std::filesystem::file_type type, const wchar_t* verb ) {
+			if( !path || !path[ 0 ] )
+				return false;
+
+			std::error_code error;
+
+			if( std::filesystem::status( std::filesystem::u8path( path ), error ).type( ) != type )
+				return false;
+
+			std::wstring wide = to_wide_path( path );
+
+			return !wide.empty( ) && shell_open( std::move( wide ), verb );
+		}
 	}
 
 	bool open_url( const char* url ) {
@@ -52,17 +67,11 @@ namespace p2sr::os {
 	}
 
 	bool open_folder( const char* path ) {
-		if( !path || !path[ 0 ] )
-			return false;
+		return open_path( path, std::filesystem::file_type::directory, L"explore" );
+	}
 
-		std::error_code error;
-
-		if( !std::filesystem::is_directory( std::filesystem::u8path( path ), error ) )
-			return false;
-
-		std::wstring wide = to_wide_path( path );
-
-		return !wide.empty( ) && shell_open( std::move( wide ), L"explore" );
+	bool open_text_file( const char* path ) {
+		return open_path( path, std::filesystem::file_type::regular, L"open" );
 	}
 
 	bool copy_text( const char* text ) {

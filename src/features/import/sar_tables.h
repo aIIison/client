@@ -133,7 +133,7 @@ namespace p2sr::sar_import {
 	    { "sar_prevent_mat_snapshot_recompute", nullptr, value_map_t::skip,
 	      "The client has no such fix; Faster loads (Performance > Speed) speeds loads up its own way.",
 	      "Shortens loading times by preventing state snapshot recomputation." },
-	    { "sar_con_filter*", nullptr, value_map_t::skip, "The client's console has its own filter (General > Console).",
+	    { "sar_con_filter*", nullptr, value_map_t::skip, "The client's console hides the same lines. Yours go into General > Console > Your own filters.",
 	      "SAR's console filter." },
 	    { "sar_toast_*", nullptr, value_map_t::skip, "Toasts are SAR's; the client shows its own notices.",
 	      "SAR's toasts." },

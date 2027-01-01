@@ -1,10 +1,14 @@
 #pragma once
 
+#include "console_filter.h"
+
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <string>
+#include <vector>
 
 namespace p2sr {
 
@@ -49,6 +53,9 @@ namespace p2sr {
 		// forgets every line (the console's clear).
 		void clear( ) noexcept;
 
+		// what the log leaves out from now on, by the whole line. the lines it has already stay.
+		void set_filter( std::vector< console_rule_t > rules ) noexcept;
+
 		// bumped by every append and clear.
 		std::uint64_t revision( ) const noexcept {
 			return m_revision.load( std::memory_order_acquire );
@@ -72,14 +79,18 @@ namespace p2sr {
 		console_line_t& start_line( console_kind_t kind, std::uint32_t color, std::uint32_t part ) noexcept;
 		console_line_t& continue_line( console_line_t& full, char next ) noexcept;
 
-		// false when the line was only counted.
+		// false when the line was hidden or only counted.
 		bool end_line( ) noexcept;
+		bool hidden( std::uint64_t first ) noexcept;
 
 		mutable std::mutex                  m_mutex;
 		std::unique_ptr< console_line_t[] > m_lines;
 		std::uint64_t                       m_oldest{ };  // sequence of the oldest stored line
 		std::uint64_t                       m_next{ };    // sequence the next line gets
 		bool                                m_open{ };    // the newest line has no '\n' yet
+		bool                                m_apart{ };   // a hidden line came after the newest: the next isn't part of it
+		ConsoleFilter                       m_filter;
+		std::string                         m_whole;  // the line the filter looks at, kept for its memory
 		std::atomic< std::uint64_t >        m_revision{ };
 	};
 

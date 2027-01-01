@@ -26,6 +26,10 @@ namespace p2sr {
 		return m_console_capture.installed( ) ? m_console_capture.log( ) : nullptr;
 	}
 
+	void EngineBridge::set_console_filter( std::vector< console_rule_t > rules ) {
+		m_console_capture.set_filter( std::move( rules ) );
+	}
+
 	DemoRecorderData* EngineBridge::demo_recorder_data( ) noexcept {
 		return m_demo_recorder_data.installed( ) && !m_hooks_removed ? &m_demo_recorder_data : nullptr;
 	}

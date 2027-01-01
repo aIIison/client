@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 namespace p2sr {
 
@@ -23,6 +24,9 @@ namespace p2sr {
 		// made.
 		bool install( sdk::ICvar* cvar );
 
+		// the lines the log leaves out. it may come before the install, so that the first line is filtered too.
+		void set_filter( std::vector< console_rule_t > rules );
+
 		// takes the display function out again. the log stays, so a reader never sees it go. safe to call twice.
 		void remove( );
 
@@ -30,12 +34,14 @@ namespace p2sr {
 			return m_cvar != nullptr;
 		}
 
-		// the captured output; null before the first install.
+		// the captured output; null before the first install or filter.
 		ConsoleLog* log( ) noexcept {
 			return m_log.get( );
 		}
 
 	private:
+		bool make_log( );
+
 		// what the engine gets. it copies each line into the log.
 		class Display final : public sdk::IConsoleDisplayFunc {
 		public:

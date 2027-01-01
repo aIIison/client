@@ -6,6 +6,7 @@
 #include "console_capture.h"
 #include "console_log.h"
 #include "console_takeover.h"
+#include "console_test_support.h"
 #include "events.h"
 #include "fake_object.h"
 #include "files.h"
@@ -31,22 +32,6 @@
 
 namespace p2sr::tests {
 	namespace {
-		// log visitor: adds one line and a '|' to the string.
-		bool join_line( void* context, const console_line_t& line ) {
-			auto& text = *static_cast< std::string* >( context );
-			text += std::string{ line.m_text, line.m_length } + "|";
-
-			return true;
-		}
-
-		// the lines from the newest back, joined with '|'.
-		std::string newest_lines( const ConsoleLog& log ) {
-			std::string out;
-			log.visit( &join_line, &out );
-
-			return out;
-		}
-
 		// log visitor: keeps the newest line and stops.
 		bool keep_newest( void* context, const console_line_t& line ) {
 			*static_cast< const console_line_t** >( context ) = &line;
@@ -1068,47 +1053,25 @@ namespace p2sr::tests {
 			return passed;
 		}
 
-		// the filter box's text is the Console > Filter setting. the box
-		// starts with the saved text; what is typed into it is stored and
-		// saved as the console goes away; the Settings row changes the box.
-		bool test_filter_setting( ) {
-			TempFolder  folder{ "console_filter" };
-			Ui          ui;
-			Events      events;
-			fake_game_t game;
-			{
-				Config           config;
-				console::Console console;
-				bool             passed = config.load( folder.path( ) ) &&
-				              install( console, fake_sources( ui, events, config, game, "" ) );
-				const setting_id_t    filter = config.find( console::Console::filter_setting );
-				const setting_info_t* info   = config.info( filter );
-				passed                       = passed && info && std::string{ info->m_section } == "Console" &&
-				         info->m_type == setting_type_t::text && console.filter( ).empty( );
-
-				// the Settings row: the box follows at once.
-				passed = passed && config.set_text( filter, "portal" ) && console.filter( ) == "portal";
-
-				// typed into the box (Ctrl+F, then text): stored as the console goes away.
-				console.key( ui_key::f, true, false );
-				console.text( " gun" );
-				passed = passed && console.filter( ) == "portal gun" && std::string{ config.text( filter ) } == "portal";
-				console.remove( );
-
-				passed = passed && std::string{ config.text( filter ) } == "portal gun" && config.save( );
-				if( !passed )
-					return false;
-			}
-
-			// the next session: the saved text is in the box; empty is no filter.
+		// Ctrl+F types into the filter box, and its text stays while the console is closed.
+		bool test_filter_box( ) {
+			Ui               ui;
+			Events           events;
 			Config           config;
+			fake_game_t      game;
 			console::Console console;
-			bool             passed = config.load( folder.path( ) ) &&
-			              install( console, fake_sources( ui, events, config, game, "" ) ) &&
-			              console.filter( ) == "portal gun";
+			bool             passed = install( console, fake_sources( ui, events, config, game, "" ) ) &&
+			              console.filter( ).empty( );
+
+			console.open( );
+			console.key( ui_key::f, true, false );
+			console.text( "portal" );
+			console.close( );
+			passed = passed && console.filter( ) == "portal";
+
 			console.set_filter( "" );
+			passed = passed && console.filter( ).empty( );
 			console.remove( );
-			passed = passed && config.text( config.find( console::Console::filter_setting ) )[ 0 ] == 0;
 
 			return passed;
 		}
@@ -1393,7 +1356,9 @@ namespace p2sr::tests {
 			cvar.m_table[ 23 ] = reinterpret_cast< void* >( &note1< 23 > );
 
 			// install it.
+			// the client's filter is there before the game's console is.
 			ConsoleCapture capture;
+			capture.set_filter( { { "^hidden", "", false } } );
 			if( !capture.install( reinterpret_cast< sdk::ICvar* >( &cvar ) ) || !capture.log( ) )
 				return false;
 
@@ -1410,6 +1375,7 @@ namespace p2sr::tests {
 
 			// Print.
 			call_virtual< void >( display, 1, "plain\n" );
+			call_virtual< void >( display, 1, "hidden\n" );
 			capture.log( )->visit( &keep_look, &newest );
 			const bool plain = newest.m_kind == console_kind_t::normal;
 
@@ -1453,7 +1419,7 @@ namespace p2sr::tests {
 		    { "console listed variables", &test_listed_variables },
 		    { "console completion cycling", &test_completion_cycling },
 		    { "console engine settings", &test_engine_settings },
-		    { "console filter setting", &test_filter_setting },
+		    { "console filter box", &test_filter_box },
 		    { "console height drag", &test_height_drag },
 		    { "console view", &test_view },
 		    { "console shortcut", &test_shortcut },
