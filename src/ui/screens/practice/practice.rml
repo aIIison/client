@@ -129,7 +129,7 @@
 			<fit-table class="table grow" data-attr-page="chapter" data-attr-rows="rows.size">
 				<div class="table-row" data-for="row : rows" data-class-selected="row.index == selected" data-event-click="pick(row.index)" data-event-dblclick="start()">
 					<span class="col-num">{{ row.number }}</span>
-					<span class="col-name">{{ row.name }}</span>
+					<span class="col-name"><keep-in-view data-attrif-on="row.index == selected"/>{{ row.name }}</span>
 					<span class="col-file">{{ row.file }}</span>
 				</div>
 				<div class="empty-state swap" data-class-hidden="rows.size != 0">No chamber matches the search.</div>

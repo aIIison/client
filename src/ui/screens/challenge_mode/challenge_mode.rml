@@ -81,7 +81,7 @@
 			<fit-table class="table grow" data-attr-page="chapter" data-class-waiting="waiting" data-attr-rows="rows.size">
 				<div class="table-row" data-for="row : rows" data-class-selected="row.index == selected" data-event-click="pick(row.index)" data-event-dblclick="play()">
 					<span class="col-num">{{ row.number }}</span>
-					<span class="col-name">{{ row.name }}</span>
+					<span class="col-name"><keep-in-view data-attrif-on="row.index == selected"/>{{ row.name }}</span>
 					<span class="col-time lead pending" data-class-empty="!row.has_pb"><span class="late">{{ row.pb }}</span><span class="pending-text">—</span></span>
 					<span class="col-time quiet pending" data-class-empty="row.world_record == '—'"><span class="late">{{ row.world_record }}</span><span class="pending-text">—</span></span>
 					<span class="col-count col-gap quiet pending" data-class-empty="!row.has_gap"><span class="late">{{ row.gap }}</span><span class="pending-text">—</span></span>
