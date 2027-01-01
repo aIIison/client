@@ -448,8 +448,9 @@ What P waits for that its body can't see. `partner_links.{h,cpp}`:
 - **The lag** (gates and gel, at most 60 ticks) is how long the thing had been so when P came. A door's
   swing is why. A fizzler P only shoots through is off at once.
 - **An object R brought** counts from when the run's R let go of it, if that was before the block tick, and ours isn't
-  there while our R still holds it (`m_let_go`). P waits before its use press for it, so a throw is caught by that press
-  (Team Retrieval's ball).
+  there while our R still holds it (`m_let_go`). P looks out for it from when it stands there for it (`m_loiter`), so
+  a late P sees the throw as it comes and takes its delay back. P waits before its use press for it, so a throw is
+  caught by that press (Team Retrieval's ball).
 - **An object out of a dropper** that P catches in flight comes when somebody sets the dropper off, and a late R does so
   late: P waits until ours of its name is made, and as old as the run's was then (`dropper_link`).
 - **Unreadable** in our game: not waited for, and logged.

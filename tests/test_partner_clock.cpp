@@ -687,6 +687,33 @@ namespace p2sr::tests {
 			return goes && part;
 		}
 
+		// late, it sees what is thrown to it before its own track has the throw, and takes its loitering back.
+		bool late_for_a_throw( ) {
+			link_t thrown   = link_at( link_kind_t::object );
+			thrown.m_place  = { 300.0f, 0.0f, 0.0f };
+			thrown.m_near   = recorded_partner::match_reach;
+			thrown.m_let_go = true;
+			thrown.m_loiter = 605;
+
+			const auto late = rig_at_link( thrown );
+			late->m_replay.hold( 610, 50 );
+			late->m_replay.start( 1000 );
+			late->follow( 1000, 1060 );
+			const bool behind = late->m_replay.track( ) == 610.0;
+
+			// it flies by, and is gone before the partner's own track comes to it.
+			bring_cube( *late, thrown.m_place );
+			late->follow( 1061, 1062 );
+			bring_cube( *late, { 300.0f, 0.0f, -900.0f } );
+			late->follow( 1063, 1065 );
+
+			const double track = late->m_replay.track( );
+			if( !behind || track < 651.0 )
+				std::printf( "    clock late for a throw: behind %d, track %.1f\n", behind, track );
+
+			return behind && track >= 651.0;
+		}
+
 		// presses (the runner's part heard, or the partner first) and objects: each stands, then goes.
 		bool test_clock_link_kinds( ) {
 			const vector_t place{ 300.0f, 0.0f, 0.0f };
@@ -717,7 +744,7 @@ namespace p2sr::tests {
 			const auto let_go = [ & ] { held->set( 2, "m_hAttachedObject", -1 ); };
 			all               = stands_then_goes( *held, let_go, "object in their hands" ) && all;
 
-			return all;
+			return late_for_a_throw( ) && all;
 		}
 
 		// a savestate saved standing puts the track and links back; start clears them.

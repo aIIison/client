@@ -41,6 +41,10 @@ namespace p2sr::recorded_partner {
 			if( link.m_kind == link_kind_t::gel || link.m_kind == link_kind_t::portal )
 				return true;
 
+			// what is thrown to it: from when it stands there for it, so a late partner sees it too.
+			if( link.m_let_go && track >= static_cast< double >( link.m_loiter ) )
+				return true;
+
 			// the rest only once the recording had made it.
 			if( track < static_cast< double >( link.m_made ) )
 				return false;
