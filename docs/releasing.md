@@ -212,9 +212,9 @@ cache (#1156):
 - **Relative names:** `CCACHE_BASEDIR` is the checkout's folder, so the compiler gets its files by
   relative names, and `__FILE__` is one too. Tests take a file's path from `fixture_path( )`, which
   makes it whole.
-- **Which cache a run sees:** a PR reads its own and main's. CI doesn't run on main after a merge,
-  so a scheduled Build run refreshes main's once a day (a warm build of main, about two minutes a
-  job). Nobody starts one by hand after a merge.
+- **Which cache a run sees:** a PR reads its own and main's. So each merge builds main once, without the
+  tests, and saves main's anew: with a cache from the day before, a PR compiled three quarters of the files again
+  (15 minutes on Windows). Nobody starts one by hand after a merge.
 - **Size:** at most 500 MB per cache (`CCACHE_MAXSIZE`), and each run drops the entries it hasn't
   used for a week before it saves. GitHub drops caches unused for a week, and the least recently
   used ones once the repository's 10 GB is full.

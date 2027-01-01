@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2027-01-02 · maintainer · Builds get faster wherever the code needn't change for it
+**Decision:** builds take too long, in CI and on a contributor's PC. Whatever makes them faster without touching the client's
+code is done.
+**Means:** a merge builds main once in CI, without the tests, so that the next PRs start from its compiler cache
+(docs/releasing.md, "CI builds and the compiler cache"). CI runs for nothing else that can't tell anything new.
+
 ### 2027-01-01 · maintainer · The crosshair and portal indicator are on, in the game's own look, and off hides them
 **Decision:** both switches are on from the start, and the first entry of each *Style* list, the default, is the game's own
 look, which the game draws itself. Switched off, nothing shows, neither the game's nor the client's. Only the settings that do

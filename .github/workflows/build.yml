@@ -3,11 +3,10 @@ name: Build
 # CI runs only when it can tell us something new (maintainer, 2026-11-27): once per
 # ready-for-review PR push that changes code or build files, and on demand. Release tags are
 # built and packaged by release.yml.
-# Draft PRs, docs-only changes and pushes to branches without a PR don't run it. Merges to
-# main don't rerun what the PR already proved.
+# Draft PRs, docs-only changes and pushes to branches without a PR don't run it.
 # Both jobs keep a compiler cache (ccache) in the Actions cache (#1156, docs/releasing.md,
-# "The compiler cache"). A PR can only read its own cache and main's, so once a day a run on
-# main refreshes main's; it is a warm build of main, about two minutes a job.
+# "The compiler cache"). A PR can only read its own cache and main's, so a merge builds main once to
+# refresh it. That run only compiles: the PR has proved the rest already.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -17,6 +16,14 @@ on:
       - '.github/ISSUE_TEMPLATE/**'
       - '.github/pull_request_template.md'
       - 'LICENSE'
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - 'LICENSE'
+  # one that no merge came before would let GitHub drop main's cache after a week.
   schedule:
     - cron: '23 3 * * *'
   workflow_dispatch:
@@ -35,7 +42,8 @@ env:
 
 concurrency:
   group: p2sr-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # a refresh of main's cache runs to its end: several merges in a row would else never save one.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   windows:
@@ -53,6 +61,7 @@ jobs:
       # formatting is checked once, here, with the one clang-format version
       # scripts/format.ps1 pins.
       - name: Check C++ formatting
+        if: github.event_name != 'push'
         shell: pwsh
         run: |
           pip install clang-format==19.1.5
@@ -96,7 +105,7 @@ jobs:
         shell: pwsh
         run: |
           ccache --zero-stats
-          ./scripts/build.ps1 -Configuration Release
+          ./scripts/build.ps1 -Configuration Release -SkipTests:('${{ github.event_name }}' -eq 'push')
 
       # entries this run didn't use for a week go, so a saved cache stays about one build.
       - name: Compiler cache statistics
@@ -149,11 +158,12 @@ jobs:
         shell: pwsh
         run: |
           ccache --zero-stats
-          ./scripts/build.ps1 -Configuration Release
+          ./scripts/build.ps1 -Configuration Release -SkipTests:('${{ github.event_name }}' -eq 'push')
 
       # with nothing but the older system's own libraries around it, p2sr gets to its first
       # message, and the core's and the mod's libraries are all found.
       - name: Start on the oldest system
+        if: github.event_name != 'push'
         run: |
           mkdir "$P2SR_SYSROOT/client"
           cp -r build/linux-x86/Release/p2sr build/linux-x86/Release/p2sr_core.so build/linux-x86/Release/mods "$P2SR_SYSROOT/client/"
