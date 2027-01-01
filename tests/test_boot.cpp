@@ -428,6 +428,7 @@ namespace p2sr::tests {
 			       refused( "p2sr_wait ten", "frames" ) && refused( "p2sr_waitt 10", "unknown test command" ) &&
 			       refused( "x\np2sr_expect_state health 100", "line 2" ) &&
 			       refused( "p2sr_wait_event frame -1", "positive" ) && refused( "p2sr_wait_seconds 0", "positive" ) &&
+			       refused( "p2sr_time_limit 0", "positive" ) &&
 			       parse_test_script( "p2sr_wait_seconds 1.5", steps, error ) && steps.size( ) == 1 &&
 			       steps[ 0 ].m_kind == test_step_kind_t::wait_seconds && steps[ 0 ].m_seconds == 1.5f;
 		}
@@ -656,6 +657,26 @@ namespace p2sr::tests {
 			return timeout;
 		}
 
+		// a script's own limit for the whole test.
+		bool fails_past_its_limit( Events& events ) {
+			game_state_t        state{ };
+			const frame_event_t frame{ 1, 0.0f, &state };
+
+			TestMode endless;
+			endless.install_text( events, "p2sr_time_limit 0.05\np2sr_wait_seconds 60\n", &record_log, &record_command );
+			events.dispatch( frame );
+			events.dispatch( frame );
+			const bool waiting = !endless.finished( );
+
+			std::this_thread::sleep_for( std::chrono::milliseconds{ 80 } );
+			events.dispatch( frame );
+			const bool stopped = endless.finished( ) && !endless.passed( ) &&
+			                     g_test_log.back( ).find( "the whole test took longer" ) != std::string::npos;
+			endless.remove( );
+
+			return waiting && stopped;
+		}
+
 		// a script's own failure.
 		bool fails_on_request( Events& events ) {
 			game_state_t        state{ };
@@ -723,7 +744,10 @@ namespace p2sr::tests {
 			if( !fails_wrong_map( events ) || !fails_demo_playback( events ) || !fails_unseen_partner( events ) )
 				return false;
 
-			if( !fails_on_timeout( events ) || !fails_on_request( events ) || !fails_without_engine( events ) )
+			if( !fails_on_timeout( events ) || !fails_past_its_limit( events ) || !fails_on_request( events ) )
+				return false;
+
+			if( !fails_without_engine( events ) )
 				return false;
 
 			return fails_missing_script( events ) && fails_without_listener_room( );

@@ -40,9 +40,32 @@ the coop link from both sides (`coop  host, partner p2sr (protocol 2)` and `coop
 p2sr (protocol 2)`).
 
 Options: `-Build`, `-Game` as for `game_test.ps1`; `-HostArguments` and `-GuestArguments` add
-switches to one side; `-HostInstantSavestates` starts the host's game with instant savestates;
+switches to one side; `-HostSettings` and `-GuestSettings` give it lines of `settings.ini`, such as
+`'fullgame_category = coop_amc'` or `'game_options.fps_max = 300'` (60 unless one names it); `-HostInstantSavestates` starts the host's game with instant savestates;
 `-Attempts <n>` (default 3) is how many times a run starts over when a game
 crashes before its script ends (see below).
+
+## A whole run
+
+`tests/game/coop_amc_route.ps1` plays an online All Main Courses run with the two copies, from `mp_coop_start` to the end
+of the last level, and compares the host's run with the guest's in every level: category, state, splits and time. At the
+end both have to be finished with the same time, the host has to hear the guest's Restart, and both players' demos have
+to be of one run, one for each level. A level that only one of them reached fails by its name. In the first course the guest
+starts `mp_coop_race_2` again with Reload level and the host `mp_coop_laser_2`; the run has to go on for both.
+
+```powershell
+powershell -File tests/game/coop_amc_route.ps1                                                    # the whole run
+powershell -File tests/game/coop_amc_route.ps1 -Part c1                                           # one course
+powershell -File tests/game/coop_amc_route.ps1 -From mp_coop_laser_2 -To mp_coop_laser_crusher    # some of its levels
+```
+
+- **The levels end the game's own way,** 3 seconds after they start: the host fires what the lifts, the taunts or the
+  robots' explosion fire. So each takes 17 seconds, most of them the game's exit and load, and the whole run about 15 minutes.
+- **It never counts and saves nothing.** `ent_fire` needs `sv_cheats`, and both scripts end before a level's end when the
+  game has a match session, without which it saves no progress.
+- **`-Lag <ms>`** sets `net_fakelag` on both sides, and `-Settings` gives both more lines of `settings.ini`. Rat Maze's forced
+  taunt (#2413) needs both: `-From mp_coop_rat_maze -To mp_coop_rat_maze -Lag 50 -Settings 'game_options.fps_max = 999'`, and
+  `'pace_taunt_accepts = 0'` to see it without the fix.
 
 ## What makes it work
 
