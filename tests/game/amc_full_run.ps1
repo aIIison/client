@@ -7,8 +7,12 @@
 #   pwsh tests/game/amc_full_run.ps1 -Demos <folder> -Late 120
 #   pwsh tests/game/amc_full_run.ps1 -Demos <folder> -Death
 #
-# A level works when the game goes on to the next map by itself, and the partner let its robot go at the level's end.
+# A level works when the game goes on to the next map by itself, the partner let its robot go at the level's end, and it
+# did nothing that a player would notice at once (TestDrive::watch_partner): crouched in the air for more than 3 ticks
+# where its run stood, took what the player holds where its run didn't, or got a hit that would kill (on Windows, until
+# #2437). The result says which, on which map and at which tick of the run, for the first three; the log has them all.
 # How it got there is in the table and fails nothing: a partner that waits, falls and goes back in its run is meant to.
+# Nor does its full width in a door for more than 3 ticks: the Notes column has those.
 # - -Late <ticks>: the driven player waits that long 30 ticks into the run, so it is late for everything by as much.
 # - -Death: the driven player falls once, -DeathAt percent into the run.
 # The driven player does what a person would who knows the run: it waits for the partner, gets up after a fall, takes the
@@ -217,6 +221,12 @@ foreach ($level in $chosen) {
             'FAIL: no level change'
         }
 
+        # what a player would have noticed at once.
+        $faults = Get-All $lines '^\[p2sr\] test_drive: FAULT on (.+)$'
+        $noticed = @($faults | Select-Object -First 3 | ForEach-Object { $_.Groups[1].Value }) -join '; '
+        if ($noticed) { $result = if ($result -eq 'works') { "FAIL: $noticed" } else { "$result; $noticed" } }
+        $notes = Get-All $lines '^\[p2sr\] test_drive: NOTE on \S+ at run tick (.+)$'
+
         $back = Get-All $lines '^\[p2sr\] recorded_partner: (gets up after its fall|goes back for (?:the runner|its lost|its own work))'
         $rows += [ordered]@{
             Level           = $level.Map -replace '^mp_coop_', ''
@@ -226,6 +236,7 @@ foreach ($level in $chosen) {
             'Partner fell'  = Get-Falls $lines 'recorded_partner'
             'Partner back'  = Get-Counts @($back | ForEach-Object { $_.Groups[1].Value })
             'Player fell'   = Get-Falls $lines 'test_drive'
+            'Notes'         = @($notes | ForEach-Object { $_.Groups[1].Value }) -join '; '
         }
     }
 }

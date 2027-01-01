@@ -9,6 +9,7 @@ namespace p2sr {
 
 	namespace sdk {
 		class CBasePlayer;
+		struct CTakeDamageInfo;
 	}
 
 	// the robots that the client made unhurtable. in co-op the game plays a robot's death at every hit that would kill
@@ -26,12 +27,19 @@ namespace p2sr {
 		// a hit on it does nothing. a spawn ends that: it makes a robot hurtable again.
 		static bool has( sdk::CBasePlayer* robot ) noexcept;
 
-	private:
-		static int OnTakeDamage( sdk::CBasePlayer* robot, const void* damage );
+		// a hit is kept from one of them.
+		static void keep_off( const sdk::CBasePlayer* robot, const sdk::CTakeDamageInfo& damage ) noexcept;
 
-		static inline Hook< int( sdk::CBasePlayer*, const void* damage ) > m_OnTakeDamage;
+		// how many of those would have killed a player (0 blue, 1 orange), for the game tests.
+		static std::uint32_t deadly_hits( std::int32_t player ) noexcept;
+
+	private:
+		static int OnTakeDamage( sdk::CBasePlayer* robot, const sdk::CTakeDamageInfo* damage );
+
+		static inline Hook< int( sdk::CBasePlayer*, const sdk::CTakeDamageInfo* damage ) > m_OnTakeDamage;
 
 		static inline std::array< const sdk::CBasePlayer*, 2 > m_robots{ };
+		static inline std::array< std::uint32_t, 2 >           m_deadly_hits{ };
 	};
 
 }

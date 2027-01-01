@@ -225,6 +225,10 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
+	const std::vector< body_entities_t >& Replay::gate_entities( ) const noexcept {
+		return m_game.m_gate_entities;
+	}
+
 	void Replay::look_up_body( bool keep_rest ) {
 		m_game.m_bridges_looked = -1;
 		m_game.m_bridges.reserve( max_bridges );

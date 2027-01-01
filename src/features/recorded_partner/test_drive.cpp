@@ -78,6 +78,7 @@ namespace p2sr::recorded_partner {
 
 		m_installed = false;
 		m_sources   = { };
+		m_watch     = { };
 	}
 
 	// -- what the test asks for --
@@ -549,6 +550,8 @@ namespace p2sr::recorded_partner {
 
 		for( drive_t& drive : m_drives )
 			play( drive, *event.m_state, event.m_frame_time );
+
+		watch_partner( *event.m_state );
 	}
 
 	// as the partner: its clock starts with the level's run, and the level's end lets it go.
