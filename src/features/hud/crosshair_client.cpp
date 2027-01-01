@@ -69,7 +69,7 @@ namespace p2sr::crosshair {
 		// -- Settings --
 
 		void set_preview( void* context, const char* picture ) {
-			client_of( context ).get< settings::OpenSettings >( ).screen( ).set_row_image( crosshair_row, picture );
+			client_of( context ).get< settings::OpenSettings >( ).screen( ).set_preview( crosshair_row, picture );
 		}
 
 		bool settings_open( void* context ) {
@@ -125,7 +125,7 @@ namespace p2sr::crosshair {
 		sources.m_controlled_slot = engine_callback< &EngineBridge::controlled_slot >;
 		sources.m_view_centre     = engine_callback< &EngineBridge::split_view_centre >;
 
-		// Settings: the preview under the crosshair's row, and the pictures read again while it is open.
+		// Settings: the preview beside the crosshair's rows, and the pictures read again while it is open.
 		sources.m_set_preview   = &set_preview;
 		sources.m_settings_open = &settings_open;
 

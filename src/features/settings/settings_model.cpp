@@ -25,7 +25,7 @@ namespace p2sr::settings {
 		}
 
 		bool advanced( shown_as_t shown ) noexcept {
-			return shown == shown_as_t::advanced || shown == shown_as_t::advanced_slider;
+			return shown == shown_as_t::advanced;
 		}
 
 		// a row the keyboard goes over: a setting's or an Advanced row, not one folded away.

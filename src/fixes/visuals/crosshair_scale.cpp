@@ -42,8 +42,7 @@ namespace p2sr {
 	    : Feature{ "crosshair_pixels",
 	               "draw the game's crosshair, and a crosshair picture, this many pixels across, in 1080p pixels while "
 	               "the crosshair scales with resolution; 21 is the stock size (0 = the game's own size, untouched)" } {
-		row( "Crosshair", "Size of the game's crosshair",
-		     "In pixels, for a crosshair picture too. 21 is the game's own size, 0 leaves it alone." );
+		row( "Crosshair", "Size", "In pixels. 21 is the game's own size, 0 leaves it as it is." );
 		range( 0, 256, stock_extent );
 		goes_in( stage_t::first_frame );
 		needs< Fixes >( );

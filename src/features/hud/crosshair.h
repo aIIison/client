@@ -98,10 +98,6 @@ namespace p2sr::crosshair {
 	// split screen's slots, each with its own view and portal gun.
 	inline constexpr std::size_t split_slots{ 2 };
 
-	// the preview: side by side pixels, drawn at preview_scale, or smaller where the game's portal indicator needs it.
-	inline constexpr std::int32_t preview_side{ 128 };
-	inline constexpr float        preview_scale{ 2.0f };
-
 	// a chosen picture's file in the pictures folder ('/'), and the BLAKE3 of the PNG it was loaded from: zeros when it
 	// couldn't be used, and shapes are drawn instead.
 	struct picture_file_t {
@@ -132,8 +128,7 @@ namespace p2sr::crosshair {
 		// with Scale with resolution on.
 		float ( *m_window_height )( void* context );
 
-		// the preview picture's source on the section's heading, "" for none;
-		// null: no preview.
+		// the preview's source, "" for none; null: no preview.
 		void ( *m_set_preview )( void* context, const char* source );
 
 		// whether the game draws its own crosshair now: both draw only then, as the stock one would. slot: in split
@@ -339,6 +334,10 @@ namespace p2sr::crosshair {
 		// migrate_settings' picture_width_fn_t.
 		std::int32_t picture_width( const char* name ) const;
 
+		// the scale the sizes are drawn at now, and a change of the window's height.
+		float current_scale( ) const;
+		void  follow_scale( );
+
 		// the steps of a frame while a row is on or shapes are shown.
 		void follow_level( const game_state_t& state );
 		void follow_game_draws( bool in_level, bool paused );
@@ -360,13 +359,13 @@ namespace p2sr::crosshair {
 		void add_picture( std::size_t slot, const picture_t& picture, const picture_layer_t& layer, built_t& built );
 		void show_rows( std::size_t count );
 
-		// the preview on the settings heading (crosshair_preview.cpp).
-		void  build_preview( );
-		void  preview_quickhud( float scale, std::uint8_t* pixels ) const;
-		void  preview_crosshair( float scale, std::uint8_t* pixels ) const;
-		float fitting_scale( ) const;
-		float stock_indicator_size( ) const;
-		void  remove_preview( );
+		// the preview in Settings (crosshair_preview.cpp).
+		void    build_preview( );
+		void    preview_quickhud( std::uint8_t* pixels ) const;
+		void    preview_crosshair( std::uint8_t* pixels ) const;
+		image_t preview_picture( const picture_t& picture, const picture_place_t& place ) const;
+		float   stock_scale( ) const;
+		void    remove_preview( );
 
 		// the pictures folder (crosshair_folder.cpp). scan lists it again into the
 		// choices: true when a list changed.

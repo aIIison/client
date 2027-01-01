@@ -7,7 +7,6 @@
 #include "hud/crosshair_pictures.h"
 #include "hud/crosshair_shapes.h"
 #include "settings/settings_model.h"
-#include "settings_test_support.h"
 #include "text.h"
 #include "render/ui_image.h"
 #include "render/ui_images.h"
@@ -70,7 +69,6 @@ namespace p2sr::tests {
 		using crosshair::shapes_choice;
 		using crosshair::size_mode_setting;
 		using crosshair::size_setting;
-		using crosshair::smooth_choice;
 		using crosshair::snapped_thickness;
 		using crosshair::stock_choice;
 		using crosshair::style_setting;
@@ -325,9 +323,9 @@ namespace p2sr::tests {
 		// mirror, only an edge.
 		bool test_stock_likeness( ) {
 			rect_list_t dots{ };
-			crosshair::stock_crosshair_rects( 21.0f, 2.0f, dots );
+			crosshair::stock_crosshair_rects( 2.0f, dots );
 			if( !( dots.m_count == 5 && dots.m_rects[ 0 ].m_x == 0.0f && dots.m_rects[ 1 ].m_x == -20.0f &&
-			       dots.m_rects[ 4 ].m_y == 20.0f && dots.m_rects[ 4 ].m_width == 2.0f ) )
+			       dots.m_rects[ 4 ].m_y == 20.0f && dots.m_rects[ 4 ].m_width == 1.0f ) )
 				return false;
 
 			constexpr std::int32_t      side = 128;
@@ -714,22 +712,24 @@ namespace p2sr::tests {
 			       migrates_switches( ) && migrates_switch_places( );
 		}
 
-		// the preview follows Scaling: nearest pixel with Point, filtered with Smooth.
-		bool preview_follows_scaling( crosshair_rig_t& rig ) {
+		// how far the preview's pixels go along its middle row.
+		std::int32_t preview_width( const crosshair_rig_t& rig ) {
 			image_t image{ };
-			bool    nearest{ };
-			if( !( find_ui_image( rig.m_preview.c_str( ), image, &nearest ) && !nearest ) )
-				return false;
+			if( !find_ui_image( rig.m_preview.c_str( ), image ) )
+				return 0;
 
-			if( !( rig.m_config.set_text( rig.m_config.find( scaling_setting ), point_choice ) &&
-			       find_ui_image( rig.m_preview.c_str( ), image, &nearest ) && nearest ) )
-				return false;
+			std::int32_t first = image.m_width;
+			std::int32_t last  = -1;
+			for( std::int32_t x = 0; x < image.m_width; ++x ) {
+				const std::int32_t pixel = image.m_height / 2 * image.m_width + x;
+				if( !image.m_pixels[ static_cast< std::size_t >( pixel ) * 4 + 3 ] )
+					continue;
 
-			if( !( rig.m_config.set_text( rig.m_config.find( scaling_setting ), smooth_choice ) &&
-			       find_ui_image( rig.m_preview.c_str( ), image, &nearest ) && !nearest ) )
-				return false;
+				first = std::min( first, x );
+				last  = x;
+			}
 
-			return true;
+			return last - first + 1;
 		}
 
 		// the feature: nothing drawn while off or out of a level; the shapes
@@ -740,7 +740,7 @@ namespace p2sr::tests {
 			auto rig    = std::make_unique< crosshair_rig_t >( );
 			bool passed = rig->install_own_styles( ) && !rig->m_crosshair.drawing_crosshair( );
 
-			// the preview is on the heading from the start, and a change makes a new one.
+			// the preview is there from the start, and a change makes a new one.
 			const int previews = rig->m_previews;
 			passed             = passed && previews > 0 && rig->m_preview.rfind( "?p2sr/image/", 0 ) == 0;
 
@@ -767,8 +767,6 @@ namespace p2sr::tests {
 			         rig->m_previews == previews + 1 && rig->m_preview != before;
 			rig->frame( );
 			passed = passed && rig->m_draw->count( ) >= 10;
-
-			passed = passed && preview_follows_scaling( *rig );
 
 			// the quickhud too: the gun's portals.
 			rig->m_crosshair.set_enabled( true, true );
@@ -1003,34 +1001,46 @@ namespace p2sr::tests {
 			return passed && !drawn.hiding_dots( ) && !drawn.hiding_brackets( );
 		}
 
-		// a crosshair row on Settings carries the preview's source, and an empty source takes it away.
-		bool test_row_image( ) {
-			// a settings page over the installed feature.
-			auto rig = std::make_unique< crosshair_rig_t >( );
-			if( !rig->install_own_styles( ) )
+		// the preview is as large as the crosshair in the game: in the window's pixels, and with Scale with resolution
+		// drawn again when its height changes, at the menu too.
+		bool test_preview_size( ) {
+			// the crosshair alone, in its own size.
+			auto               rig       = std::make_unique< crosshair_rig_t >( );
+			Config&            config    = rig->m_config;
+			const setting_id_t indicator = config.add( { indicator_row, "client", section, "Portal indicator", "",
+			                                             setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			const setting_id_t pixels    = config.add( { pixels_row, "client", section, "Size", "", setting_type_t::integer,
+			                                             21.0, 0.0, 256.0, nullptr } );
+			if( !rig->install( ) || !config.set_toggle( indicator, false ) )
 				return false;
 
-			settings::SettingsModel model( rig->m_config );
-			const setting_id_t      colour = rig->m_config.find( colour_setting );
-			model.set_row_image( colour_setting, rig->m_preview.c_str( ) );
-			model.rebuild( );
+			const bool stock = preview_width( *rig ) == 21;
 
-			// that row and no other.
-			std::size_t pictures = 0;
-			for( std::size_t index = 0; index < *model.row_count( ); ++index )
-				pictures += model.rows( )[ index ].m_image[ 0 ] != '\0' ? 1 : 0;
+			config.set_integer( pixels, 42 );
+			const bool sized = preview_width( *rig ) == 41;
 
-			const settings::row_t* row   = row_for( model, colour );
-			const bool             shown = pictures == 1 && row && row->m_image == rig->m_preview;
+			// the game's crosshair stays as it is at 0, whatever the window.
+			rig->m_height = 2160.0f;
+			config.set_integer( pixels, 0 );
+			config.set_toggle( config.find( resolution_setting ), true );
+			const bool left_alone = preview_width( *rig ) == 21;
 
-			model.set_row_image( colour_setting, "" );
-			model.rebuild( );
-			row = row_for( model, colour );
-
-			const bool gone = row && row->m_image[ 0 ] == '\0';
+			// 2 in the middle and each way a gap of 3, an arm of 6 and an outline of 1: twice as large, then not.
+			config.set_text( config.find( style_setting ), "classic" );
+			const bool scaled = preview_width( *rig ) == 44;
+			const int  before = rig->m_previews;
+			rig->frame( );
+			const bool still = rig->m_previews == before;
+			rig->m_height    = 1080.0f;
+			rig->frame( );
+			const bool follows = rig->m_previews == before + 1 && preview_width( *rig ) == 22;
 			rig->m_crosshair.remove( );
 
-			return shown && gone;
+			if( !( stock && sized && left_alone && scaled && still && follows ) )
+				std::printf( "\n  stock=%d sized=%d left alone=%d scaled=%d still=%d follows=%d\n", stock, sized,
+				             left_alone, scaled, still, follows );
+
+			return stock && sized && left_alone && scaled && still && follows;
 		}
 
 		constexpr test_t tests[]{
@@ -1045,7 +1055,7 @@ namespace p2sr::tests {
 		    { "crosshair_split_quickhud", test_split_quickhud },
 		    { "crosshair_split_views", test_split_views },
 		    { "crosshair_stock_and_off", test_stock_and_off },
-		    { "crosshair_row_image", test_row_image },
+		    { "crosshair_preview_size", test_preview_size },
 		    { "crosshair_settings_migration", test_settings_migration },
 		    { "crosshair_resolution_scale", test_resolution_scale },
 		};

@@ -633,52 +633,6 @@ body[screen-group="settings"] {
 	color: #0F1316;
 }
 
-/* the crosshair on three walls, under its row. the picture is drawn
-   pixel for pixel, its middle a little high: the wall's name is under it. */
-.walls {
-	display: flex;
-	flex-direction: row;
-	gap: 14dp;
-	padding: 14dp 16dp 14dp 20dp;
-}
-
-.wall {
-	position: relative;
-	flex: 1 1 0dp;
-	height: 170dp;
-	text-align: center;
-}
-
-.wall img {
-	width: 128dp;
-	height: 128dp;
-	margin-top: 8dp;
-}
-
-.wall span {
-	position: absolute;
-	left: 12dp;
-	bottom: 10dp;
-	font-size: 18dp;
-	color: #F2F4F5;
-}
-
-.wall.white {
-	decorator: vertical-gradient( #D9DCDD #A9B0AF );
-}
-
-.wall.white span {
-	color: #15171B;
-}
-
-.wall.metal {
-	decorator: vertical-gradient( #586067 #343A40 );
-}
-
-.wall.dark {
-	decorator: vertical-gradient( #16181A #08090A );
-}
-
 /* a focused row scrolls into view whole, its bottom clear of the footer
    too: the marker sits in the row itself (its parent is what scrolls into
    view) and takes no room in it. */
@@ -1383,7 +1337,6 @@ scroll-spy {
 	.picker-bar .text-field,
 	.pick-row,
 	.pick-where,
-	.wall span,
 	.editor-note,
 	.setting .button.small,
 	.heading-buttons .button.small {

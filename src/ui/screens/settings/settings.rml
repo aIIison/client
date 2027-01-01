@@ -13,9 +13,11 @@
 	<link type="text/template" href="settings_bars.rml"/>
 	<link type="text/template" href="settings_row.rml"/>
 	<link type="text/template" href="settings_about.rml"/>
+	<link type="text/template" href="crosshair_preview.rml"/>
 	<link type="text/rcss" href="../../theme/browser.rcss"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<link type="text/rcss" href="settings.rcss"/>
+	<link type="text/rcss" href="crosshair_preview.rcss"/>
 	<!--
 		The settings list: every page whose rows are all settings. The rows
 		come from the config and the game's options, laid out by
@@ -59,6 +61,8 @@
 				</div>
 			</div>
 		</div>
+
+		<template src="p2sr-crosshair-preview"/>
 
 		<div class="settings-main">
 			<div class="settings-bars"><template src="p2sr-settings-bars"/></div>

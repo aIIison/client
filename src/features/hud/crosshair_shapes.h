@@ -108,9 +108,9 @@ namespace p2sr::crosshair {
 	// the game's own crosshair across: 10 pixels each way of the centre dot (docs/re/crosshair.md).
 	inline constexpr float stock_crosshair_pixels{ 21.0f };
 
-	// the game's own crosshair, pixels across, at scale into out (emptied first), for the preview: a white dot in the
-	// centre and one each way.
-	void stock_crosshair_rects( float pixels, float scale, rect_list_t& out ) noexcept;
+	// the game's own crosshair at scale into out (emptied first), for the preview: a white dot in the centre and one each
+	// way, a pixel each at every scale.
+	void stock_crosshair_rects( float scale, rect_list_t& out ) noexcept;
 
 	// the quickhud at scale into out (emptied first): nothing while no portal gun is held; a side for
 	// each portal the gun can fire, filled while that portal is placed and an outline while it isn't. brackets show an
@@ -138,7 +138,4 @@ namespace p2sr::crosshair {
 	// the preview's likeness of the game's portal indicator at scale, over what the image has: two curved blades around
 	// the centre, the blue one filled as if its portal were placed.
 	void rasterize_stock_indicator( float scale, std::int32_t side, std::uint8_t* rgba ) noexcept;
-
-	// how far its blades reach from the centre, in pixels at their stock size.
-	inline constexpr float stock_indicator_reach{ 42.5f };
 }

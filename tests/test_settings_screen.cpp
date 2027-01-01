@@ -1060,6 +1060,36 @@ namespace p2sr::tests {
 			return starts && turned && end >= 0 && hovered;
 		}
 
+		// the crosshair's preview is there on each page that lists its setting, while it has a picture.
+		bool test_page_preview( ) {
+			Ui     ui;
+			Config config;
+			add_settings_fixture( config );
+			settings::SettingsScreen screen( config, ui );
+			if( !screen.install( ) || !screen.open( ) )
+				return false;
+
+			const setting_id_t scale = config.find( "sample_scale" );
+			screen.set_preview( "sample_scale", "?p2sr/image/test" );
+
+			// its own page, and Favourites once it is there.
+			const bool home    = screen.select_section( "HUD" ) && screen.preview_shown( );
+			const bool without = screen.show_list_page( 0 ) && !screen.preview_shown( );
+			screen.turn_favourite( scale );
+			const bool favourite = screen.preview_shown( );
+			const bool other     = screen.select_section( "Full game timer" ) && !screen.preview_shown( );
+
+			screen.select_section( "HUD" );
+			screen.set_preview( "sample_scale", "" );
+			const bool gone = !screen.preview_shown( );
+
+			if( !( home && without && favourite && other && gone ) )
+				std::printf( "\n  home=%d without=%d favourite=%d other=%d gone=%d\n", home, without, favourite, other,
+				             gone );
+
+			return home && without && favourite && other && gone;
+		}
+
 		// what the hint says on a setting's row; "" when no page shows it.
 		std::string row_hint( settings::SettingsScreen& screen, setting_id_t setting ) {
 			for( std::int32_t page = 0; screen.show_list_page( page ); ++page ) {
@@ -1247,6 +1277,7 @@ namespace p2sr::tests {
 		    { "settings about", test_settings_about },
 		    { "settings backdrop", test_settings_backdrop },
 		    { "settings picked row", test_picked_row },
+		    { "settings page preview", test_page_preview },
 		    { "settings row hints", test_row_hints },
 		    { "ui sound picks", test_ui_sound_picks },
 		    { "ui sound requests", test_ui_sound_requests },

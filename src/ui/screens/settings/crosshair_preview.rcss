@@ -1,0 +1,53 @@
+/* The crosshair over pictures of the game, in the free room beside the rows:
+   its top is the first row's. It isn't tilted, so its pixels stay sharp. */
+.crosshair-preview {
+	position: absolute;
+	top: 74dp;
+	left: 984dp;
+	right: 96dp;
+	display: flex;
+	gap: 14dp;
+}
+
+.preview-place {
+	position: relative;
+	flex: 0 1 256dp;
+	height: 256dp;
+	overflow: hidden;
+}
+
+/* as large as in the game: 512 pixels a side, each a pixel of the screen, the
+   crosshair in the middle. */
+.preview-place img {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 512px;
+	height: 512px;
+	margin: -256px 0px 0px -256px;
+}
+
+.preview-place.bright {
+	background-color: #C9CECE;
+}
+
+.preview-place.metal {
+	background-color: #485056;
+}
+
+.preview-place.dark {
+	background-color: #101214;
+}
+
+@media (max-aspect-ratio: 3/2) {
+	.crosshair-preview {
+		left: 936dp;
+		right: 48dp;
+	}
+}
+
+@media (max-height: 860px) {
+	.crosshair-preview {
+		top: 56dp;
+	}
+}

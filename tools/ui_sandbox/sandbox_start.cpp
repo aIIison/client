@@ -572,7 +572,7 @@ namespace p2sr::sandbox {
 			std::printf( "no settings page or section %s\n", m_options.m_settings_section.c_str( ) );
 	}
 
-	// the real Crosshair feature over the sample rows, which builds the preview under its switch.
+	// the real Crosshair feature over the sample rows, which builds the preview beside them.
 	void Sandbox::start_crosshair_preview( ) {
 		// the preview reads the sandbox's config and draws its own crosshair.
 		crosshair::crosshair_sources_t sources{ };
@@ -580,7 +580,7 @@ namespace p2sr::sandbox {
 		sources.m_config        = &m_config;
 		sources.m_draw          = &m_crosshair_draw;
 		sources.m_portal_gun    = []( void*, std::int32_t, crosshair::quickhud_state_t& ) { return false; };
-		sources.m_window_height = []( void* ) { return 0.0f; };
+		sources.m_window_height = member_callback< &Sandbox::window_height >;
 		sources.m_set_preview   = member_callback< &Sandbox::set_crosshair_preview >;
 		sources.m_context       = this;
 		sources.m_ui            = &m_ui;
@@ -594,8 +594,12 @@ namespace p2sr::sandbox {
 			std::printf( "the Crosshair feature couldn't start\n" );
 	}
 
+	float Sandbox::window_height( ) const {
+		return static_cast< float >( m_options.m_height );
+	}
+
 	void Sandbox::set_crosshair_preview( const char* source ) {
-		m_settings.set_row_image( "feature_crosshair", source );
+		m_settings.set_preview( crosshair::crosshair_row, source );
 	}
 
 	// -- row menus and values by place --

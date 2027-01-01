@@ -37,7 +37,6 @@ namespace p2sr::settings {
 		    { "note", ui_value_t::text, offsetof( row_t, m_note ), sizeof( row_t::m_note ) },
 		    { "button", ui_value_t::text, offsetof( row_t, m_button ), sizeof( row_t::m_button ) },
 		    { "tag", ui_value_t::text, offsetof( row_t, m_tag ), sizeof( row_t::m_tag ) },
-		    { "image", ui_value_t::text, offsetof( row_t, m_image ), sizeof( row_t::m_image ) },
 		    { "name", ui_value_t::text, offsetof( row_t, m_name ), sizeof( row_t::m_name ) },
 		    { "mark", ui_value_t::text, offsetof( row_t, m_mark ), sizeof( row_t::m_mark ) },
 		    { "folded", ui_value_t::toggle, offsetof( row_t, m_folded ), 0 },
@@ -207,6 +206,7 @@ namespace p2sr::settings {
 		publish_bars( );
 		publish_page_rows( );
 		publish_picked( shown_model( ) );
+		publish_preview( );
 		publish_search( );
 	}
 
@@ -264,6 +264,18 @@ namespace p2sr::settings {
 	void SettingsScreen::publish_frame( ) {
 		if( m_frame != invalid_model )
 			m_ui.dirty_all( m_frame );
+	}
+
+	void SettingsScreen::set_preview( const char* setting, const char* source ) {
+		m_preview_setting = setting;
+		copy_text( m_preview, source );
+		dirty( "preview" );
+		publish_preview( );
+	}
+
+	void SettingsScreen::publish_preview( ) {
+		m_preview_shown = m_preview[ 0 ] && m_model.lists( m_config.find( m_preview_setting.c_str( ) ) );
+		dirty( "preview_shown" );
 	}
 
 	void SettingsScreen::set_version( const char* version ) {
@@ -609,6 +621,8 @@ namespace p2sr::settings {
 		bind.value( "taken", m_taken );
 		bind.value( "capturing", m_capturing );
 		bind.value( "page_settling", m_page_settling );
+		bind.value( "preview", m_preview );
+		bind.value( "preview_shown", m_preview_shown );
 
 		bind_popups( bind );
 
@@ -839,12 +853,6 @@ namespace p2sr::settings {
 
 		if( m_page_model.tools_changed( ) )
 			publish_page_rows( );
-	}
-
-	void SettingsScreen::set_row_image( const char* setting, const char* source ) {
-		m_model.set_row_image( setting, source );
-		m_page_model.set_row_image( setting, source );
-		publish_when_installed( );
 	}
 
 	// -- opening and closing --

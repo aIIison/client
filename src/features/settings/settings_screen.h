@@ -16,6 +16,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <utility>
 
 // the settings screen: SettingsModel's list as the "settings" data model and screen
@@ -160,9 +161,13 @@ namespace p2sr::settings {
 		// show it. Each frame while a page with tool rows shows.
 		void refresh_tools( );
 
-		// the picture under a setting's row (SettingsModel::set_row_image): the crosshair's live preview. an empty
-		// source takes it away.
-		void set_row_image( const char* setting, const char* source );
+		// the crosshair's preview, a run-time picture (ui_images.h), beside the rows of each page that lists this setting. an
+		// empty source takes it away.
+		void set_preview( const char* setting, const char* source );
+
+		bool preview_shown( ) const noexcept {
+			return m_preview_shown;
+		}
 
 		// what the rows show changed: they are read again, at once while Settings shows, else when it next opens.
 		void show_changes( );
@@ -586,6 +591,7 @@ namespace p2sr::settings {
 		void publish_picked( SettingsModel& model );
 		void publish_hints( const row_t* row );
 		void publish_frame( );
+		void publish_preview( );
 		void publish_bars( );
 		void dirty( const char* name );
 
@@ -714,6 +720,11 @@ namespace p2sr::settings {
 		bool         m_about_resets{ };
 		bool         m_about_menu{ };
 		char         m_version[ 48 ]{ };
+
+		// bound: the preview's picture, and whether the page shown lists the setting it is for.
+		std::string m_preview_setting;
+		char        m_preview[ 64 ]{ };
+		bool        m_preview_shown{ };
 
 		// bound: the undo bar and a new video mode's trial. each flip starts its countdown over (a new animation name
 		// restarts it), once per new edit or mode (the serials).

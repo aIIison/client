@@ -111,7 +111,6 @@ namespace p2sr::settings {
 		char m_note[ 160 ];   // conflict or row state note; a heading's note (set_heading_state)
 		char m_button[ 32 ];  // a heading's button (set_heading_button); empty for none
 		char m_tag[ 96 ];     // its values by place ("CM: 60 · +2", set_row_menu); empty for none
-		char m_image[ 48 ];   // the picture under it (set_row_image); empty for none
 		char m_name[ 48 ];    // a heading's section id, for heading_button( name )
 		char m_mark[ 24 ];    // "This session": its value goes back when the game restarts; empty for none
 
@@ -403,6 +402,11 @@ namespace p2sr::settings {
 			return m_focus_shown;
 		}
 
+		// whether the page shown has this setting's row.
+		bool lists( setting_id_t setting ) const noexcept {
+			return row_of_setting( setting ) >= 0;
+		}
+
 		// the focused row; null while the list has none.
 		const row_t* focused_row( ) const noexcept {
 			const std::int32_t row = row_of_setting( m_focus );
@@ -481,10 +485,6 @@ namespace p2sr::settings {
 		// carries it as m_button; setting a section again replaces its
 		// label, an empty one takes the button away. false for a full table.
 		bool set_heading_button( const char* section, const char* label );
-
-		// the picture under a setting's row, a runtime image's source (ui_images.h): the crosshair's live preview. an
-		// empty source takes it away.
-		void set_row_image( const char* setting, const char* source );
 
 		// a switch or number row's value as the row shows it: On or Off, or the number without trailing zeros. stepped
 		// is the value a step from it gives (row_steps.h), and typed a number typed for it, both kept in the row's
@@ -685,9 +685,5 @@ namespace p2sr::settings {
 			char m_label[ 32 ];
 		};
 		std::array< heading_button_t, max_heading_buttons > m_buttons{ };
-
-		// the setting whose row has a picture under it, and its source.
-		std::string m_image_setting;
-		std::string m_image_source;
 	};
 }

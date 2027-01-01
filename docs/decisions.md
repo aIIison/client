@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2027-01-02 · maintainer · The crosshair's settings are all in sight, and its preview stands at the right over the game
+**Decision:** no setting of the crosshair is folded away: how large it is and whether it scales with the resolution belong beside
+the others. The size is called just *Size*. The preview moves to the right of the rows, over real pictures of the game, and the
+crosshair in it looks as it does in the game.
+**Means:** [#2512](https://github.com/aIIison/client/issues/2512): the *Crosshair* section has no *Advanced* row; other sections keep theirs. The preview shows the crosshair
+and the portal indicator as large as the game draws them, a pixel for each of the window's, also with *Scale with resolution*
+on. It stands beside the rows of every list with the crosshair's switch (`screens/settings/crosshair_preview.rml`), which is
+Favourites too once it is one, and not beside a search's results, which is the agent's choice.
+
 ### 2027-01-02 · maintainer · Builds get faster wherever the code needn't change for it
 **Decision:** builds take too long, in CI and on a contributor's PC. Whatever makes them faster without touching the client's
 code is done.

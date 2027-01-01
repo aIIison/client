@@ -34,6 +34,7 @@ namespace p2sr::tests {
 		using crosshair::crosshair_options_t;
 		using crosshair::crosshair_picture_layers;
 		using crosshair::draw_picture;
+		using crosshair::filtered_picture;
 		using crosshair::load_picture;
 		using crosshair::max_left_out_text;
 		using crosshair::max_picture_layers;
@@ -366,6 +367,16 @@ namespace p2sr::tests {
 			// one far outside is cut, not written past the buffer.
 			draw_picture( { red.data( ), 2, 2 }, { 100, 100, 2, 2 }, 8, preview.data( ) );
 			return true;
+		}
+
+		// a picture made larger for the preview: its pixels run into each other.
+		bool test_filtered_picture( ) {
+			const std::vector< std::uint8_t > halves{ 0, 0, 0, 255, 255, 255, 255, 255 };
+			const image_t                     larger = filtered_picture( { halves.data( ), 2, 1 }, 4, 1 );
+			const std::vector< std::uint8_t > mixed{ 0, 0, 0, 255, 64, 64, 64, 255, 191, 191, 191, 255, 255, 255, 255, 255 };
+
+			// as large as it was: the same pixels.
+			return larger.m_pixels == mixed && filtered_picture( { halves.data( ), 2, 1 }, 2, 1 ).m_pixels == halves;
 		}
 
 		// a crosshair picture's layers: the outline's eight black copies
@@ -790,6 +801,7 @@ namespace p2sr::tests {
 		    { "crosshair_pictures_left_out", test_pictures_left_out },
 		    { "crosshair_picture_load", test_picture_load },
 		    { "crosshair_picture_places", test_picture_places },
+		    { "crosshair_filtered_picture", test_filtered_picture },
 		    { "crosshair_picture_tint", test_picture_tint },
 		    { "crosshair_picture_settings", test_picture_settings },
 		    { "crosshair_folder_watched", test_folder_watched },

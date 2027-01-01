@@ -423,6 +423,13 @@ namespace p2sr::crosshair {
 		m_resolution       = resolution_mode( *m_sources.m_config );
 		m_own_crosshair    = own_crosshair_style( *m_sources.m_config );
 		m_own_quickhud     = own_indicator_style( *m_sources.m_config );
+		m_scale            = current_scale( );
+	}
+
+	// the sizes as they are, or with Scale with resolution with the window.
+	float Crosshair::current_scale( ) const {
+		const float height = m_resolution ? m_sources.m_window_height( m_sources.m_context ) : 0.0f;
+		return resolution_scale( m_resolution, height );
 	}
 
 	// the HUD document draws the first count rows; with none it is hidden.
@@ -472,7 +479,18 @@ namespace p2sr::crosshair {
 	}
 
 	void Crosshair::on_frame( const frame_event_t& event ) {
+		follow_scale( );
 		follow_level( *event.m_state );
+	}
+
+	void Crosshair::follow_scale( ) {
+		const float scale = current_scale( );
+		if( scale == m_scale )
+			return;
+
+		m_scale = scale;
+		m_dirty = true;
+		build_preview( );
 	}
 
 	void Crosshair::follow_level( const game_state_t& state ) {
@@ -505,14 +523,6 @@ namespace p2sr::crosshair {
 				hide( );
 
 			return;
-		}
-
-		// the sizes as they are, or with Scale with resolution with the window.
-		const float height = m_resolution ? m_sources.m_window_height( m_sources.m_context ) : 0.0f;
-		const float scale  = resolution_scale( m_resolution, height );
-		if( scale != m_scale ) {
-			m_scale = scale;
-			m_dirty = true;
 		}
 
 		// what the shapes depend on besides the options.

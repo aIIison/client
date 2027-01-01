@@ -62,10 +62,9 @@ namespace p2sr::settings {
 
 	// how a row shows.
 	enum class shown_as_t {
-		plain,            // a switch, a list, or an exact number between - and +
-		slider,           // a number where a rough value is fine: a slider with a number field
-		advanced,         // folded away under the section's Advanced row
-		advanced_slider,  // both
+		plain,     // a switch, a list, or an exact number between - and +
+		slider,    // a number where a rough value is fine: a slider with a number field
+		advanced,  // folded away under the section's Advanced row
 	};
 
 	// one row, by its setting's name or, for the game's own, its cvar.

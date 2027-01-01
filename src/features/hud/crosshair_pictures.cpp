@@ -5,6 +5,7 @@
 #include "text.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <filesystem>
 #include <system_error>
@@ -315,6 +316,58 @@ namespace p2sr::crosshair {
 		// the picture on top.
 		out[ count++ ] = { place, options.m_colour };
 		return count;
+	}
+
+	namespace {
+		// a picture's colour at a point of it, counted in its pixels: the four around the point, each by how near it is and
+		// how opaque. past the edge the outermost ones go on.
+		void mix_pixels( const picture_pixels_t& picture, float x, float y, std::uint8_t* out ) noexcept {
+			const float left   = std::floor( x - 0.5f );
+			const float top    = std::floor( y - 0.5f );
+			const float across = x - 0.5f - left;
+			const float down   = y - 0.5f - top;
+			float       sum[ 4 ]{ };
+
+			for( int corner = 0; corner < 4; ++corner ) {
+				const int   right = corner % 2;
+				const int   below = corner / 2;
+				const float near  = ( right ? across : 1.0f - across ) * ( below ? down : 1.0f - down );
+
+				const std::int32_t  column = std::clamp( static_cast< std::int32_t >( left ) + right, 0, picture.m_width - 1 );
+				const std::int32_t  row    = std::clamp( static_cast< std::int32_t >( top ) + below, 0, picture.m_height - 1 );
+				const std::uint8_t* pixel  = picture.m_pixels + pixel_offset( column, row, picture.m_width );
+				const float         weight = near * static_cast< float >( pixel[ 3 ] );
+
+				for( int channel = 0; channel < 3; ++channel )
+					sum[ channel ] += weight * static_cast< float >( pixel[ channel ] );
+
+				sum[ 3 ] += weight;
+			}
+
+			if( sum[ 3 ] <= 0.0f )
+				return;
+
+			for( int channel = 0; channel < 3; ++channel )
+				out[ channel ] = static_cast< std::uint8_t >( sum[ channel ] / sum[ 3 ] + 0.5f );
+
+			out[ 3 ] = static_cast< std::uint8_t >( sum[ 3 ] + 0.5f );
+		}
+	}
+
+	image_t filtered_picture( const picture_pixels_t& picture, std::int32_t width, std::int32_t height ) {
+		image_t image{ width, height, std::vector< std::uint8_t >( pixel_offset( 0, height, width ), 0 ) };
+
+		// how much of the picture each of its new pixels has.
+		const float step_x = static_cast< float >( picture.m_width ) / static_cast< float >( width );
+		const float step_y = static_cast< float >( picture.m_height ) / static_cast< float >( height );
+
+		for( std::int32_t y = 0; y < height; ++y ) {
+			for( std::int32_t x = 0; x < width; ++x )
+				mix_pixels( picture, ( static_cast< float >( x ) + 0.5f ) * step_x, ( static_cast< float >( y ) + 0.5f ) * step_y,
+				            image.m_pixels.data( ) + pixel_offset( x, y, width ) );
+		}
+
+		return image;
 	}
 
 	void draw_picture( const picture_pixels_t& picture, const picture_place_t& place, std::int32_t side,
