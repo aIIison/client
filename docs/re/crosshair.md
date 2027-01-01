@@ -1,8 +1,8 @@
 # Crosshair
 
 Issue #773: the `crosshair_pixels` fix (`crosshair_scale` before #1484) draws the game's
-crosshair a chosen number of pixels across. Issue #774: the custom crosshair and quickhud hide the stock dots and brackets and
-read the portal gun's state. Format: [README](README.md). Read with IDA 9 (idalib) on copies of the shipped
+crosshair a chosen number of pixels across. Issue #774: the client's crosshair and portal indicator hide the stock dots and brackets and
+read the portal gun's state; either one switched off hides them too. Format: [README](README.md). Read with IDA 9 (idalib) on copies of the shipped
 binaries.
 
 ## Binaries
@@ -69,7 +69,7 @@ binaries.
 sizes the game set as the panel's stock ones. The stock dots span 21 pixels (the dot gap of 10
 each way of the centre pixel), the row's default; while the row is a size N other than that, or
 Scale with resolution is on (#1484), it writes them scaled by N / 21, and with Scale with
-resolution also by the window height over 1080:
+resolution also by the window height over 1080 (beside a crosshair drawn as a shape, which has its own sizes, N is 21):
 - the dot gap and the bracket offsets rounded to whole pixels;
 - the bracket scale as a float.
 
@@ -98,7 +98,7 @@ value set before then (a saved setting at start-up, #1001). The dots stay 1 pixe
 
 ### Hiding the brackets
 
-The custom quickhud sets the bracket scale (the table above) to 0 through the same
+The portal indicator, in a style of the client's or switched off, sets the bracket scale (the table above) to 0 through the same
 ApplySchemeSettings slot `crosshair_pixels` replaces, so the brackets are drawn 0 pixels big.
 The dots don't use the scale. Checked in `tests/game/custom_quickhud.cfg`.
 

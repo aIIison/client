@@ -16,6 +16,14 @@
 
 namespace p2sr::settings {
 	namespace {
+		// p2sr_test_choice <setting> <value>.
+		void test_choice_command( const sdk::CCommand& command ) {
+			Config& config = g_client.config( );
+
+			if( !config.set_text( config.find( command.Arg( 1 ) ), command.Arg( 2 ) ) )
+				console_print( "[p2sr] test: %s takes no %s\n", command.Arg( 1 ), command.Arg( 2 ) );
+		}
+
 		// p2sr_test_crosshair_lock 0|1.
 		void test_crosshair_lock_command( const sdk::CCommand& command ) {
 			const bool locks = std::strcmp( command.Arg( 1 ), "0" ) != 0;
@@ -46,11 +54,16 @@ namespace p2sr::settings {
 	}
 
 	void ValuesByPlace::first_frame( ) {
-		if( client( ).test_mode( ) )
+		if( client( ).test_mode( ) ) {
 			game( ).add_command( "p2sr_test_crosshair_lock",
 			                     "Lock the Crosshair section while a map is loaded, or not (test mode only): "
 			                     "p2sr_test_crosshair_lock <0|1>.",
 			                     &test_crosshair_lock_command );
+			game( ).add_command( "p2sr_test_choice",
+			                     "Choose a setting's value by its id, as its list does (test mode only): "
+			                     "p2sr_test_choice <setting> <value>.",
+			                     &test_choice_command );
+		}
 	}
 
 	demos::stamp::place_t ValuesByPlace::stamp( const Config& config, const FeatureSettings& rows,

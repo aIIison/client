@@ -118,8 +118,8 @@ if (Test-Path -LiteralPath $stop) {
     ) (
         "missing: " + ($missing -join ', ') + " | $detail"
     )
-    Test-Check 'pdd_stop.dem has the custom_crosshair row at the start' (
-        @($report -match '^  report: start, tick \d+: custom_crosshair = 1 ').Count -eq 1
+    Test-Check 'pdd_stop.dem has the crosshair row at the start' (
+        @($report -match '^  report: start, tick \d+: crosshair = 1 ').Count -eq 1
     ) $detail
     $log = Get-Content -LiteralPath (Join-Path $data 'logs/console.log')
     $printed = @(

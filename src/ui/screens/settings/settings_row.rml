@@ -42,7 +42,7 @@
 	<div class="empty-state swap" data-class-hidden="row.kind &gt; 1 || row.note == ''">{{ row.note }}</div>
 
 	<!-- the row that opens the rarely needed ones after it -->
-	<div data-if="row.kind == 4"><template src="p2sr-advanced-row"/></div>
+	<fold-row data-if="row.kind == 4" data-attr-row="row.id" data-attrif-folded="row.folded"><template src="p2sr-advanced-row"/></fold-row>
 
 	<!-- a setting: its text, its controls, its menu and Reset -->
 	<fold-row data-if="row.kind == 2" data-attr-row="row.id" data-attrif-folded="row.folded">

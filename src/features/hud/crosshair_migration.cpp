@@ -4,6 +4,7 @@
 #include "crosshair_shapes.h"
 #include "feature_table.h"
 #include "setting_info.h"
+#include "settings/settings_screen.h"
 
 #include <algorithm>
 #include <cmath>
@@ -92,6 +93,24 @@ namespace p2sr::crosshair {
 			default:
 				return false;
 			}
+		}
+
+		// the switches' new names in the list of favourites, each name with a comma after it.
+		void rename_favourites( Config& config ) {
+			const setting_id_t favourites = config.find( settings::SettingsScreen::favourites_setting );
+			if( favourites == invalid_setting )
+				return;
+
+			constexpr const char* names[][ 2 ]{ { old_crosshair_row, crosshair_row }, { old_indicator_row, indicator_row } };
+			std::string           list = config.text( favourites );
+
+			for( const auto& [ old_name, name ] : names ) {
+				const std::size_t at = list.find( std::string{ old_name } + "," );
+				if( at != std::string::npos )
+					list.replace( at, std::strlen( old_name ), name );
+			}
+
+			config.set_text( favourites, list.c_str( ) );
 		}
 
 		// what the settings make together at a place; null for their own values.
@@ -261,7 +280,40 @@ namespace p2sr::crosshair {
 			return number_value( std::clamp( std::round( across ), 1.0, most ) );
 		}
 
-		// in this order: the size reads the style folded before it.
+		// the style, when none was set: the files leave defaults out, and these were the styles'.
+		value_t was_classic( const value_t* values, const picture_widths_t& ) {
+			return values[ 0 ].m_text == stock_choice ? text_value( "classic" ) : values[ 0 ];
+		}
+
+		value_t was_brackets( const value_t* values, const picture_widths_t& ) {
+			return values[ 0 ].m_text == stock_choice ? text_value( "brackets" ) : values[ 0 ];
+		}
+
+		// the switch, the old one, the style: only the Hidden style hid the game's too.
+		value_t indicator_switch( const value_t* values, const picture_widths_t& ) {
+			const bool hidden = values[ 1 ].m_number != 0.0 && values[ 2 ].m_text == hidden_choice;
+			return number_value( hidden ? 0.0 : 1.0 );
+		}
+
+		// the style, the old switch: off was the game's own.
+		value_t style_drawn( const value_t* values, const picture_widths_t& ) {
+			const bool drawn = values[ 1 ].m_number != 0.0 && values[ 0 ].m_text != hidden_choice;
+			return drawn ? values[ 0 ] : text_value( stock_choice );
+		}
+
+		constexpr fold_t old_defaults[]{
+		    { style_setting, { }, &was_classic },
+		    { quickhud_style_setting, { }, &was_brackets },
+		};
+
+		// to version 3, in this order: the switch reads the style's Hidden.
+		constexpr fold_t switch_folds[]{
+		    { indicator_row, { old_indicator_row, quickhud_style_setting }, &indicator_switch },
+		    { style_setting, { old_crosshair_row }, &style_drawn },
+		    { quickhud_style_setting, { old_indicator_row }, &style_drawn },
+		};
+
+		// to version 2, in this order: the size reads the style folded before it.
 		constexpr fold_t folds[]{
 		    { style_setting, { centre_dot_setting, picture_setting }, &crosshair_style },
 		    { colour_setting, { alpha_setting }, &crosshair_colour },
@@ -280,12 +332,23 @@ namespace p2sr::crosshair {
 
 		const picture_widths_t widths{ picture_width, context };
 
-		for( const fold_t& row : folds )
+		for( const fold_t& row : old_defaults )
 			fold( config, row, widths );
+
+		if( config.integer( version ) < 2 ) {
+			for( const fold_t& row : folds )
+				fold( config, row, widths );
+		}
+
+		for( const fold_t& row : switch_folds )
+			fold( config, row, widths );
+
+		rename_favourites( config );
 
 		// the old ones reset, so they leave the files.
 		const char* old[]{ centre_dot_setting, picture_setting, alpha_setting, hidden_setting,
-		                   quickhud_picture_setting, old_thickness_setting, size_mode_setting, scale_row };
+		                   quickhud_picture_setting, old_thickness_setting, size_mode_setting, scale_row,
+		                   old_crosshair_row, old_indicator_row };
 
 		for( const char* name : old ) {
 			const setting_id_t setting = config.find( name );

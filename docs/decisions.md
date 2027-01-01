@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2027-01-01 · maintainer · The crosshair and portal indicator are on, in the game's own look, and off hides them
+**Decision:** both switches are on from the start, and the first entry of each *Style* list, the default, is the game's own
+look, which the game draws itself. Switched off, nothing shows, neither the game's nor the client's. Only the settings that do
+something with the chosen style show, for a shape, a picture and the game's look alike.
+**Means:** [#2497](https://github.com/aIIison/client/issues/2497): the rows are `crosshair` and `portal_indicator`, in place of `custom_crosshair` and `custom_quickhud`, so a demo from
+before keeps its meaning. A setup from before is taken over once (`crosshair_migration.h`, version 3): off becomes the game's
+look, on keeps its style, and the style Hidden, which is gone, becomes off. A layout row can say when it is of use
+(`layout_row_t::m_used`). This replaces the first half of *Hidden portal indicator needs Custom portal indicator on* (2026-12-20). The agent's
+choices: the style is called *Portal 2*; *Scale with resolution* and *Scaling* show while either of the two uses them; the
+size of the game's crosshair no longer sizes the game's brackets beside a crosshair with sizes of its own.
+
 ### 2027-01-01 · maintainer · A run with a reconnect is marked, for now
 **Decision:** until the rules say otherwise, an online full game run that lost its connection and went on is marked and is no
 personal best, for both players.

@@ -13,8 +13,9 @@
 // the custom crosshair's pictures folder: its lists in the settings, and loading the chosen pictures.
 namespace p2sr::crosshair {
 	namespace {
-		// the shapes each style lists first, then the pictures.
+		// what each style lists before the pictures: the game's own look, then the shapes.
 		constexpr setting_choice_t crosshair_styles[]{
+		    { stock_choice, "Portal 2" },
 		    { "classic", "Classic" },
 		    { "classic_dot", "Classic with a centre dot" },
 		    { "t", "T" },
@@ -23,10 +24,11 @@ namespace p2sr::crosshair {
 		};
 
 		constexpr setting_choice_t quickhud_styles[]{
+		    { stock_choice, "Portal 2" },
 		    { "brackets", "Brackets" },
 		    { "bars", "Bars" },
 		    { "squares", "Squares" },
-		    { hidden_choice, "Hidden" },
+		    { hidden_choice, "Hidden" },  // last: listed only until the old settings, which may have it, are folded in
 		};
 
 		// how often the folder is listed again while Settings is open.
@@ -92,7 +94,9 @@ namespace p2sr::crosshair {
 	void Crosshair::fill_lists( ) noexcept {
 		fill_choices( m_style_choices, crosshair_styles, std::size( crosshair_styles ), m_files, picture_prefix,
 		              "picture" );
-		fill_choices( m_quickhud_choices, quickhud_styles, std::size( quickhud_styles ), m_sets, set_prefix,
+
+		const std::size_t quickhud_count = std::size( quickhud_styles ) - ( m_folded ? 1 : 0 );
+		fill_choices( m_quickhud_choices, quickhud_styles, quickhud_count, m_sets, set_prefix,
 		              "pictures" );
 	}
 
@@ -194,7 +198,7 @@ namespace p2sr::crosshair {
 		out.m_width  = image.m_width;
 		out.m_height = image.m_height;
 		out.m_pixels = std::move( image.m_pixels );
-		console_detail( "[p2sr] custom_crosshair: picture %s (%s) is %dx%d\n", label, kind,
+		console_detail( "[p2sr] crosshair: picture %s (%s) is %dx%d\n", label, kind,
 		                static_cast< int >( out.m_width ), static_cast< int >( out.m_height ) );
 
 		return true;
@@ -206,7 +210,7 @@ namespace p2sr::crosshair {
 		char text[ 192 ]{ };
 		std::snprintf( text, sizeof( text ), "Can't use %s as the %s: %s. The shapes are drawn instead.", label, kind,
 		               why );
-		console_print( "[p2sr] custom_crosshair: %s\n", text );
+		console_print( "[p2sr] crosshair: %s\n", text );
 
 		if( toast && m_sources.m_ui )
 			m_sources.m_ui->toast( text, toast_t::warning );

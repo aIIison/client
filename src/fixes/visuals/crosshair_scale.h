@@ -55,9 +55,13 @@ namespace p2sr {
 		// before install( ) too.
 		void set_reference_height( int height );
 
-		// draws the portal brackets at scale 0, so not at all, for a custom quickhud or a hidden portal
-		// indicator. it takes effect as the height does.
+		// draws the portal brackets at scale 0, so not at all, for the client's portal indicator or none at
+		// all. it takes effect as the height does.
 		void set_hide_brackets( bool hide );
+
+		// whether the size counts: not beside a crosshair drawn as a shape, which has sizes of its own. the brackets have
+		// their stock size then.
+		void set_sized( bool sized );
 
 	private:
 		struct panel_t {
@@ -96,6 +100,7 @@ namespace p2sr {
 		int                               m_pixels{ };     // 0: stock
 		int                               m_reference{ };  // the window height the pixels are of; 0: the screen's
 		bool                              m_hide_brackets{ };
+		bool                              m_sized{ true };
 		float                             m_reported{ -1.0f };  // the scale last logged
 	};
 

@@ -63,6 +63,12 @@ namespace p2sr::tests {
 			return m_crosshair.install( sources );
 		}
 
+		// the client's own styles, which most tests are about; the game's are the default.
+		bool install_own_styles( ) {
+			return install( ) && m_config.set_text( m_config.find( crosshair::style_setting ), "classic" ) &&
+			       m_config.set_text( m_config.find( crosshair::quickhud_style_setting ), "brackets" );
+		}
+
 		// -- the game, as the crosshair asks it --
 
 		static bool read_portal_gun( void* context, std::int32_t slot, quickhud_state_t& out ) {

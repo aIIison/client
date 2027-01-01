@@ -73,6 +73,9 @@ namespace p2sr::settings {
 		const char* m_name;
 		shown_as_t  m_shown_as{ };
 		const char* m_old_names{ };  // what it was called before, which the search still finds; null for nothing
+
+		// whether it does anything with the other settings as they are: until then it is folded away. null: always.
+		bool ( *m_used )( const Config& config ){ };
 	};
 
 	struct layout_section_t {

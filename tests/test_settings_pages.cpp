@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -233,6 +234,112 @@ namespace p2sr::tests {
 			return !expected.empty( ) && shown == expected;
 		}
 
+		// how a section of the HUD page shows, by its rows' names: those not folded away. Advanced is open.
+		std::string open_rows( SettingsModel& model, const Config& config, const char* first ) {
+			std::string       rows;
+			const std::size_t count   = *model.row_count( );
+			bool              section = false;
+
+			for( std::size_t index = 0; index < count; ++index ) {
+				const row_t& row = model.rows( )[ index ];
+
+				if( row.is( row_kind_t::owner ) ) {
+					section = false;
+					continue;
+				}
+
+				const bool  setting = row.is( row_kind_t::setting );
+				const auto* info    = setting ? config.info( static_cast< setting_id_t >( row.m_id ) ) : nullptr;
+				section             = section || ( info && std::strcmp( info->m_name, first ) == 0 );
+				if( !section || row.m_folded )
+					continue;
+
+				rows += info ? info->m_label : row.m_label;
+				rows += '|';
+			}
+
+			return rows;
+		}
+
+		// the crosshair's and the indicator's settings show only where they do something with the style.
+		struct style_rows_t {
+			bool        m_on;
+			const char* m_style;
+			const char* m_hud;
+			const char* m_crosshair_rows;
+			const char* m_indicator_rows;
+		};
+
+		constexpr style_rows_t style_rows[]{
+		    { true, "portal2", "portal2", "Crosshair|Style|Advanced|Scale with resolution|Size of the game's crosshair|",
+		      "Portal indicator|Style|" },
+		    { true, "classic", "bars",
+		      "Crosshair|Style|Colour|Arm length|Gap|Thickness|Outline|Advanced|Scale with resolution|Scaling|",
+		      "Portal indicator|Style|Blue portal colour|Orange portal colour|" },
+		    { true, "dot", "portal2", "Crosshair|Style|Colour|Thickness|Outline|Advanced|Scale with resolution|Scaling|",
+		      "Portal indicator|Style|" },
+		    { true, "picture:ring", "pictures:pads",
+		      "Crosshair|Style|Colour|Outline|Advanced|Scale with resolution|Scaling|Size of the game's crosshair|",
+		      "Portal indicator|Style|" },
+		    { false, "classic", "bars", "Crosshair|", "Portal indicator|" },
+		};
+
+		bool test_rows_of_styles( ) {
+			static constexpr setting_choice_t styles[]{
+			    { "portal2", "" }, { "classic", "" }, { "dot", "" }, { "picture:ring", "" } };
+			static constexpr setting_choice_t sets[]{ { "portal2", "" }, { "bars", "" }, { "pictures:pads", "" } };
+
+			Config     config;
+			const auto add = [ & ]( const char* name, const char* label, setting_type_t type, double value = 0.0 ) {
+				return config.add( { name, "client", "Crosshair", label, "", type, value, 0.0, 256.0, "" } );
+			};
+
+			const auto add_style = [ & ]( const char* name, const setting_choice_t* choices, std::size_t count ) {
+				return config.add( { name, "client", "Crosshair", "Style", "", setting_type_t::choice, 0.0, 0.0, 0.0,
+				                     "portal2", choices, count } );
+			};
+
+			const setting_id_t crosshair = add( "feature_crosshair", "Crosshair", setting_type_t::toggle, 1.0 );
+			const setting_id_t indicator = add( "feature_portal_indicator", "Portal indicator", setting_type_t::toggle, 1.0 );
+			const setting_id_t style     = add_style( "crosshair_style", styles, std::size( styles ) );
+			const setting_id_t hud       = add_style( "quickhud_style", sets, std::size( sets ) );
+
+			add( "crosshair_colour", "Colour", setting_type_t::text );
+			add( "crosshair_size", "Arm length", setting_type_t::decimal );
+			add( "crosshair_gap", "Gap", setting_type_t::decimal );
+			add( "crosshair_line_thickness", "Thickness", setting_type_t::decimal );
+			add( "crosshair_outline", "Outline", setting_type_t::decimal );
+			add( "crosshair_resolution_scale", "Scale with resolution", setting_type_t::toggle );
+			add( "crosshair_scaling", "Scaling", setting_type_t::text );
+			const setting_id_t size =
+			    add( "feature_crosshair_pixels", "Size of the game's crosshair", setting_type_t::integer, 21.0 );
+			add( "quickhud_blue", "Blue portal colour", setting_type_t::text );
+			add( "quickhud_orange", "Orange portal colour", setting_type_t::text );
+
+			// Advanced opens with the size's row.
+			SettingsModel model{ config };
+			model.rebuild( );
+			bool passed = model.reveal( size );
+
+			for( const style_rows_t& row : style_rows ) {
+				config.set_toggle( crosshair, row.m_on );
+				config.set_toggle( indicator, row.m_on );
+				config.set_text( style, row.m_style );
+				config.set_text( hud, row.m_hud );
+				model.rebuild( );
+
+				const std::string crosshair_rows = open_rows( model, config, "feature_crosshair" );
+				const std::string indicator_rows = open_rows( model, config, "feature_portal_indicator" );
+				if( crosshair_rows == row.m_crosshair_rows && indicator_rows == row.m_indicator_rows )
+					continue;
+
+				std::printf( "%s: %s %s\n", row.m_style, crosshair_rows.c_str( ), indicator_rows.c_str( ) );
+				passed = false;
+			}
+
+			return passed;
+		}
+
 		// the layout places every one of them itself, and names no row that is gone.
 		bool test_layout_is_whole( ) {
 			all_rows_t all;
@@ -353,6 +460,7 @@ namespace p2sr::tests {
 		    { "settings every row on one page", test_every_row_once },
 		    { "settings layout is whole", test_layout_is_whole },
 		    { "settings panel rows in order", test_panel_rows },
+		    { "settings rows of each crosshair style", test_rows_of_styles },
 		    { "settings rows elsewhere are found", test_rows_elsewhere },
 		};
 	}

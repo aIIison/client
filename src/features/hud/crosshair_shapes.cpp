@@ -168,12 +168,22 @@ namespace p2sr::crosshair {
 		}
 	}
 
+	void stock_crosshair_rects( float pixels, float scale, rect_list_t& out ) noexcept {
+		// the dots stay a pixel each, whatever the size.
+		const float away = std::floor( ( pixels > 0.0f ? pixels : stock_crosshair_pixels ) * 0.5f ) * scale;
+		const float at[ 5 ][ 2 ]{ { 0.0f, 0.0f }, { -away, 0.0f }, { away, 0.0f }, { 0.0f, -away }, { 0.0f, away } };
+		out.m_count = 0;
+
+		for( std::uint32_t index = 0; index < std::size( at ); ++index )
+			add_rect( out, { at[ index ][ 0 ], at[ index ][ 1 ], scale, scale, 0xFFFFFFFFu, crosshair_key + index } );
+	}
+
 	void quickhud_rects( const quickhud_options_t& options, const quickhud_state_t& state, float scale,
 	                     rect_list_t& out ) noexcept {
 		out.m_count = 0;
 
-		// hidden, or no gun to show.
-		if( options.m_hidden || !state.m_held )
+		// no gun to show.
+		if( !state.m_held )
 			return;
 
 		// the sizes on the screen.
@@ -273,6 +283,94 @@ namespace p2sr::crosshair {
 					if( alpha > 0.0f )
 						blend_colour( rgba + pixel_offset( x, y, side ), colour, alpha );
 				}
+			}
+		}
+	}
+
+	namespace {
+		struct corner_t {
+			float m_x;
+			float m_y;
+		};
+
+		// the blue blade's edge in the game, read off a picture of it: up its outer side and back down the inner one. the
+		// orange one is the same, turned by half a circle.
+		constexpr corner_t blade[]{
+		    { -28.0f, 21.0f },
+		    { -28.5f, 5.0f },
+		    { -27.0f, -10.0f },
+		    { -24.0f, -20.0f },
+		    { -20.0f, -29.0f },
+		    { -15.0f, -36.0f },
+		    { -9.0f, -40.5f },
+		    { -1.0f, -42.5f },
+		    { 7.0f, -41.0f },
+		    { 12.0f, -38.0f },
+		    { 15.0f, -34.0f },
+		    { 14.0f, -32.5f },
+		    { 9.0f, -34.0f },
+		    { 4.0f, -35.5f },
+		    { -1.0f, -35.0f },
+		    { -6.0f, -31.5f },
+		    { -11.0f, -26.0f },
+		    { -16.0f, -18.0f },
+		    { -20.0f, -9.0f },
+		    { -22.5f, 0.0f },
+		    { -23.5f, 10.0f },
+		    { -24.0f, 21.0f },
+		};
+
+		// how far a point is inside the blade, or outside it below 0.
+		float depth_in_blade( float x, float y ) noexcept {
+			float nearest = 1e9f;
+			bool  inside  = false;
+
+			for( std::size_t index = 0; index < std::size( blade ); ++index ) {
+				const corner_t& from = blade[ index ];
+				const corner_t& to   = blade[ ( index + 1 ) % std::size( blade ) ];
+				const float     dx   = to.m_x - from.m_x;
+				const float     dy   = to.m_y - from.m_y;
+
+				// the edge's point closest to it.
+				const float along = ( ( x - from.m_x ) * dx + ( y - from.m_y ) * dy ) / ( dx * dx + dy * dy );
+				const float part  = std::clamp( along, 0.0f, 1.0f );
+				nearest           = std::min( nearest, std::hypot( from.m_x + part * dx - x, from.m_y + part * dy - y ) );
+
+				// a line to the right of it crosses the edge.
+				if( ( from.m_y > y ) != ( to.m_y > y ) && x < from.m_x + ( y - from.m_y ) * dx / dy )
+					inside = !inside;
+			}
+
+			return inside ? nearest : -nearest;
+		}
+	}
+
+	void rasterize_stock_indicator( float scale, std::int32_t side, std::uint8_t* rgba ) noexcept {
+		if( !rgba || side <= 0 || !( scale > 0.0f ) )
+			return;
+
+		constexpr float blue[ 3 ]{ 106.0f, 155.0f, 216.0f };
+		constexpr float orange[ 3 ]{ 212.0f, 146.0f, 84.0f };
+		const float     centre = static_cast< float >( side / 2 );
+
+		for( std::int32_t y = 0; y < side; ++y ) {
+			for( std::int32_t x = 0; x < side; ++x ) {
+				const float at_x = ( static_cast< float >( x ) + 0.5f - centre ) / scale;
+				const float at_y = ( static_cast< float >( y ) + 0.5f - centre ) / scale;
+
+				// the blue one's whole face; of the orange one the edge, a pixel wide.
+				const float blue_depth   = depth_in_blade( at_x, at_y ) * scale;
+				const float orange_depth = depth_in_blade( -at_x, -at_y ) * scale;
+				const float filled       = std::clamp( blue_depth + 0.5f, 0.0f, 1.0f );
+				const float outline      = std::clamp( orange_depth + 0.5f, 0.0f, 1.0f ) -
+				                      std::clamp( orange_depth + 0.5f - scale, 0.0f, 1.0f );
+
+				std::uint8_t* const pixel = rgba + pixel_offset( x, y, side );
+
+				if( filled > 0.0f )
+					blend_colour( pixel, blue, filled );
+				if( outline > 0.0f )
+					blend_colour( pixel, orange, outline );
 			}
 		}
 	}

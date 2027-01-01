@@ -657,7 +657,7 @@ namespace p2sr::tests {
 			       settings::FeatureSettings::listed( CrosshairScale::which( ) );
 		}
 
-		// the stock crosshair's dots helper against both clients; the rows are off by default, allowed in runs, client
+		// the stock crosshair's dots helper against both clients; the rows are on by default, allowed in runs, client
 		// rows and listed in the settings.
 		bool test_stock_crosshair_dots( ) {
 			static constexpr std::uint8_t windows[]{ 0x55, 0x8b, 0xec, 0x83, 0xec, 0x08, 0x53, 0x56, 0x57, 0x8b,
@@ -673,10 +673,10 @@ namespace p2sr::tests {
 			if( !( os::linux_build ? fits_recorded( dots, linux_bytes, 7 ) : fits_recorded( dots, windows, 6 ) ) )
 				return false;
 
-			// the two rows: off by default, client rows, listed.
+			// the two rows: on by default, client rows, listed.
 			for( const feature_t which : { crosshair::Crosshair::which( ), crosshair::CustomQuickhud::which( ) } ) {
 				const auto& row = feature_info( which );
-				if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed ||
+				if( row.m_default != 1 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed ||
 				    row.m_group != feature_group_t::client ||
 				    !settings::FeatureSettings::listed( which ) )
 					return false;

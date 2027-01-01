@@ -1,5 +1,6 @@
 #include "settings_layout.h"
 
+#include "hud/crosshair_styles.h"
 #include "session_rows.h"
 
 #include <cstring>
@@ -90,23 +91,23 @@ namespace p2sr::settings {
 		};
 
 		constexpr layout_row_t crosshair_rows[]{
-		    { "feature_custom_crosshair", { }, "Custom crosshair" },
-		    { "crosshair_style", { }, "Crosshair style" },
-		    { "crosshair_colour" },
-		    { "crosshair_size", slider },
-		    { "crosshair_gap", slider },
-		    { "crosshair_line_thickness", slider },
-		    { "crosshair_outline", slider },
-		    { "crosshair_resolution_scale", advanced },
-		    { "crosshair_scaling", advanced },
-		    { "feature_crosshair_pixels", advanced_slider, "Crosshair size" },
+		    { "feature_crosshair", { }, "Custom crosshair" },
+		    { "crosshair_style", { }, "Crosshair style", &crosshair::crosshair_shown },
+		    { "crosshair_colour", { }, nullptr, &crosshair::crosshair_drawn },
+		    { "crosshair_size", slider, nullptr, &crosshair::crosshair_has_arms },
+		    { "crosshair_gap", slider, nullptr, &crosshair::crosshair_has_arms },
+		    { "crosshair_line_thickness", slider, nullptr, &crosshair::crosshair_has_shape },
+		    { "crosshair_outline", slider, nullptr, &crosshair::crosshair_drawn },
+		    { "crosshair_resolution_scale", advanced, nullptr, &crosshair::any_shown },
+		    { "crosshair_scaling", advanced, nullptr, &crosshair::any_drawn },
+		    { "feature_crosshair_pixels", advanced_slider, "Crosshair size", &crosshair::crosshair_has_width },
 		};
 
 		constexpr layout_row_t indicator_rows[]{
-		    { "feature_custom_quickhud", { }, "Custom portal indicator" },
-		    { "quickhud_style", { }, "Portal indicator style" },
-		    { "quickhud_blue" },
-		    { "quickhud_orange" },
+		    { "feature_portal_indicator", { }, "Custom portal indicator" },
+		    { "quickhud_style", { }, "Portal indicator style", &crosshair::indicator_shown },
+		    { "quickhud_blue", { }, nullptr, &crosshair::indicator_has_shape },
+		    { "quickhud_orange", { }, nullptr, &crosshair::indicator_has_shape },
 		};
 
 		// -- Full game --
@@ -355,8 +356,7 @@ namespace p2sr::settings {
 		    section( "Movement", controls_page, "Movement", movement_rows ),
 
 		    section( hud_section, hud_page, "HUD", hud_rows ),
-		    section( "Crosshair", hud_page, "Crosshair", crosshair_rows,
-		             "Scale with resolution, scaling, size of the game's crosshair" ),
+		    section( "Crosshair", hud_page, "Crosshair", crosshair_rows, "Size and scaling" ),
 		    section( indicator_section, hud_page, "Portal indicator", indicator_rows ),
 
 		    section( "Full game timer", fullgame_page, "Timer", fullgame_timer_rows, "Experimental categories" ),

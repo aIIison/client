@@ -26,7 +26,7 @@ New-Item -ItemType Directory -Force -Path $data | Out-Null
 [IO.File]::WriteAllText(
     (
         Join-Path $data 'settings.ini'
-    ), "version = 3`nfeature_custom_crosshair = on`nfeature_custom_quickhud = on`ncrosshair_size = 6`n"
+    ), "version = 3`nfeature_crosshair = on`nfeature_portal_indicator = on`ncrosshair_size = 6`n"
 )
 
 $arguments = @{ Script = (Join-Path $PSScriptRoot 'crosshair_attempt_lock.cfg'); DataFolder = $data; Build = $Build }
@@ -50,7 +50,7 @@ Test-Reading 'nor its portal indicator' (
 ) $wakeup
 $after = Get-Between $log 'MARK after the attempt' 'MARK end'
 Test-Reading 'the rows are free after the attempt' (
-    $after -match 'by place: feature_custom_quickhud is On, no places'
+    $after -match 'by place: feature_portal_indicator is On, no places'
 ) $after
 
 $validator = Join-Path $Build $(if ($IsLinux) { 'demo_validator' } else { 'demo_validator.exe' })

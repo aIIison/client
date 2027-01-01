@@ -143,11 +143,21 @@ namespace p2sr::settings {
 		const setting_info_t* const info = m_config.info( setting );
 		const session_row_t* const  row  = info ? find_session_row( info->m_name ) : nullptr;
 
+		if( unused( setting ) )
+			return true;
+
 		if( !row || !row->m_follows )
 			return false;
 
 		const setting_id_t parent = m_config.find( row->m_follows );
 		return parent == invalid_setting || on( parent ) == row->m_off;
+	}
+
+	bool SettingsModel::unused( setting_id_t setting ) const {
+		const setting_info_t* const info = m_config.info( setting );
+		const layout_row_t* const   row  = info ? find_layout_row( info->m_name ) : nullptr;
+
+		return row && row->m_used && !row->m_used( m_config );
 	}
 
 	// a section's rows where they apply. a slider on a page is one here too.
@@ -371,8 +381,12 @@ namespace p2sr::settings {
 		// with its sections under theirs. the favourites have no headings.
 		const std::size_t layout = m_layouts[ static_cast< std::size_t >( m_page ) ];
 		if( layout == favourites_page ) {
-			for( const listed_row_t& row : favourite_rows( ) )
+			for( const listed_row_t& row : favourite_rows( ) ) {
+				const std::size_t before = m_count;
 				add_listed( row );
+				if( m_count > before )
+					m_rows[ before ].m_folded = unused( row.m_id );
+			}
 		}
 
 		for( const section_key_t& key : sections_on( layout ) ) {
@@ -434,14 +448,23 @@ namespace p2sr::settings {
 		if( named )
 			names = named->m_advanced;
 
-		const bool open   = open_fold( key.m_section );
-		bool       folded = false;
+		const bool  open     = open_fold( key.m_section );
+		bool        folded   = false;
+		std::size_t fold_row = max_rows;
 
 		for( const listed_row_t& row : rows_in( key ) ) {
 			if( !folded && advanced( row.m_shown_as ) ) {
+				fold_row = m_count;
 				add_fold( key.m_section, names, open );
 				folded = true;
+
+				// until a row under it is of use.
+				if( m_count > fold_row )
+					m_rows[ fold_row ].m_folded = true;
 			}
+
+			if( fold_row < m_count && !waiting( row.m_id ) )
+				m_rows[ fold_row ].m_folded = false;
 
 			const std::size_t before = m_count;
 			add_listed( row );

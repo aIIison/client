@@ -42,16 +42,17 @@ namespace p2sr::sandbox {
 		constexpr setting_choice_t starts[]{
 		    { "new_game", "New game" }, { "container", "Container Ride save" }, { "vault", "Vault save" } };
 		constexpr setting_choice_t robots[]{ { "blue", "Atlas (blue)" }, { "orange", "P-body (orange)" } };
-		constexpr setting_choice_t styles[]{ { "classic", "Classic" },
+		constexpr setting_choice_t styles[]{ { "portal2", "Portal 2" },
+		                                     { "classic", "Classic" },
 		                                     { "classic_dot", "Classic with a centre dot" },
 		                                     { "t", "T" },
 		                                     { "t_dot", "T with a centre dot" },
 		                                     { "dot", "Dot" },
 		                                     { "picture:ring", "ring (picture)" } };
-		constexpr setting_choice_t indicators[]{ { "brackets", "Brackets" },
+		constexpr setting_choice_t indicators[]{ { "portal2", "Portal 2" },
+		                                         { "brackets", "Brackets" },
 		                                         { "bars", "Bars" },
 		                                         { "squares", "Squares" },
-		                                         { "hidden", "Hidden" },
 		                                         { "pictures:pads", "pads (pictures)" } };
 		constexpr setting_choice_t scalings[]{ { "smooth", "Smooth" }, { "point", "Point (crisp)" } };
 		constexpr setting_choice_t blocks[]{ { "all", "All" }, { "list", "The list" }, { "none", "None" } };
@@ -187,7 +188,7 @@ namespace p2sr::sandbox {
 
 			    // the style and its measures.
 			    choice( "crosshair_style", "Crosshair", "Style",
-			            "A shape, or your own .png from the folder, up to 256 pixels a side.", "classic", styles,
+			            "The game's own, a shape, or your own .png from the folder, up to 256 pixels a side.", "portal2", styles,
 			            std::size( styles ) ),
 			    number( "crosshair_size", "Crosshair", "Arm length", "In pixels.", setting_type_t::decimal, 6.0, 0.0,
 			            64.0 ),
@@ -199,7 +200,9 @@ namespace p2sr::sandbox {
 
 			    // how the sizes scale and draw.
 			    toggle( "crosshair_resolution_scale", "client", "Crosshair", "Scale with resolution",
-			            "The sizes are for 1080p and grow with the screen. Off: exact pixels.", false ),
+			            "For the crosshair and the portal indicator: their sizes are for 1080p and grow with the screen. Off: "
+			            "exact pixels.",
+			            false ),
 			    choice( "crosshair_scaling", "Crosshair", "Scaling",
 			            "Smooth softens the edges, Point keeps every edge on a whole pixel.", "smooth", scalings,
 			            std::size( scalings ) ),
@@ -213,7 +216,7 @@ namespace p2sr::sandbox {
 			    choice( "quickhud_style", "Crosshair", "Style",
 			            "For your own pictures, add a folder with blue_empty.png, blue_placed.png, orange_empty.png and "
 			            "orange_placed.png.",
-			            "brackets", indicators, std::size( indicators ) ),
+			            "portal2", indicators, std::size( indicators ) ),
 			};
 
 			// in this order.

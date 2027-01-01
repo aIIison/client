@@ -5,7 +5,7 @@
 
 or, with a colour, for tests/game/crosshair_picture_tint.cfg: the
 folder also gets crosshairs/white.png (the ring in white), and its
-settings.ini chooses it in that crosshair colour.
+settings.ini has that crosshair colour.
 
     python tests/game/crosshair_pictures.py <folder> --tint "#FF40C0"
     pwsh scripts/game_test.ps1 -Script tests/game/crosshair_picture_tint.cfg -DataFolder <folder>
@@ -18,8 +18,8 @@ Scale with resolution and Point scaling.
 
 The folder gets crosshairs/ring.png (a green ring, 21 px), a picture set
 crosshairs/pads/ (blue and orange bars, hollow while the portal isn't
-placed), crosshairs/broken.png (not a PNG) and a settings.ini that chooses
-ring and pads. Only the standard library: the PNGs are written by hand.
+placed), crosshairs/broken.png (not a PNG) and a settings.ini; the test
+chooses the picture and the set. Only the standard library: the PNGs are written by hand.
 """
 
 import struct
@@ -72,8 +72,7 @@ def main():
         (pads / f"{side}_placed.png").write_bytes(png(6, 16, bar(colour, True)))
         (pads / f"{side}_empty.png").write_bytes(png(6, 16, bar(colour, False)))
     (folder / "logs").mkdir(exist_ok=True)
-    # the styles name the picture and the picture set.
-    chosen = f'crosshair_style = "picture:white"\ncrosshair_colour = "{tint}"\n' if tint else 'crosshair_style = "picture:ring"\nquickhud_style = "pictures:pads"\n'
+    chosen = f'crosshair_colour = "{tint}"\n' if tint else ''
     if resolution:
         chosen += 'crosshair_resolution_scale = on\ncrosshair_scaling = "point"\n'
     # settings.ini wins over a config.ini an earlier run left; state.ini holds nothing here.
