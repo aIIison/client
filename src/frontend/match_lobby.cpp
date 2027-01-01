@@ -16,32 +16,10 @@
 // the coop lobby's match session. match_lobby_steam.cpp has its Steam side.
 namespace p2sr {
 	namespace {
-		// game/mode of each kind of session, as the game's own "play online" has them
-		// (docs/re/coop_lobby.md).
-		const char* mode_text( lobby_mode_t mode ) noexcept {
-			switch( mode ) {
-			case lobby_mode_t::campaign:
-				return "coop";
-			case lobby_mode_t::workshop:
-				return "coop_community";
-			default:
-				return "coop_challenge";
-			}
-		}
-
 		// maps that aren't a course's. the game marks one as finished when a player leaves it, and its own progress
 		// reset never clears that again (docs/re/coop.md, "What a reset leaves").
 		constexpr const char* maps_outside_courses[]{ "mp_coop_lobby_2", "mp_coop_lobby_3", "mp_coop_credits",
 		                                              "mp_coop_community_hub" };
-
-		bool outside_courses( const char* map ) noexcept {
-			for( const char* other : maps_outside_courses ) {
-				if( std::strcmp( map, other ) == 0 )
-					return true;
-			}
-
-			return false;
-		}
 
 		// the engine's and the server's words for leaving a map (docs/re/coop_lobby.md), without the names and the
 		// numbers that some have around them. a longer text comes before one it contains.
@@ -555,6 +533,28 @@ namespace p2sr {
 		m_dirty = true;
 
 		return true;
+	}
+
+	// game/mode of each kind of session, as the game's own "play online" has them
+	// (docs/re/coop_lobby.md).
+	const char* MatchLobby::mode_text( lobby_mode_t mode ) noexcept {
+		switch( mode ) {
+		case lobby_mode_t::campaign:
+			return "coop";
+		case lobby_mode_t::workshop:
+			return "coop_community";
+		default:
+			return "coop_challenge";
+		}
+	}
+
+	bool MatchLobby::outside_courses( const char* map ) noexcept {
+		for( const char* other : maps_outside_courses ) {
+			if( std::strcmp( map, other ) == 0 )
+				return true;
+		}
+
+		return false;
 	}
 
 	bool MatchLobby::join( std::uint64_t lobby ) {

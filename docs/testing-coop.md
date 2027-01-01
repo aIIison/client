@@ -67,6 +67,23 @@ powershell -File tests/game/coop_amc_route.ps1 -From mp_coop_laser_2 -To mp_coop
   taunt (#2413) needs both: `-From mp_coop_rat_maze -To mp_coop_rat_maze -Lag 50 -Settings 'game_options.fps_max = 999'`, and
   `'pace_taunt_accepts = 0'` to see it without the fix.
 
+## How a run starts
+
+`tests/game/coop_run_start.ps1` plays the start of an online All Main Courses run: the host resets alone in the coop
+lobby, the partner joins, the reset is asked for again and runs for both, and then the host and the guest each restart the
+run from its third level. Both players' resets have to be known within 3 seconds, the guest has to be told, nobody may
+leave the session, and the demo of each start has to say that both were reset. It takes about 2 minutes.
+
+- **The lobby's session is pretended.** Two copies on one Steam account have none, so `p2sr_test_lobby pair <folder>`
+  (test mode only, `src/features/coop/test_session.h`) has both tell each other in a folder how far they are, and the
+  guest joins over loopback.
+- **So are the finished levels.** Both start with every level finished, the credits and the hubs among them, which no reset
+  clears. They follow what the game says it stores, so the script turns the console's filter off.
+- **The resets are the game's own.** They would clear what the Steam account has saved, so the script stops before the first
+  one when the account has a finished coop level (`p2sr_expect_state saved_maps 0`), and the saved values have to be the
+  same afterwards.
+- **`sv_lan` stays the same from the first server on.** The game's server crashes when its next one runs in the other mode.
+
 ## What makes it work
 
 Everything stays on loopback: both games start with `-ip 127.0.0.1`, as every test game does, so
@@ -117,6 +134,14 @@ has both players save and load, and compares the timers and splits both games pr
   hand are below.
 - **Anything else that goes through Steam matchmaking**: lobby invites, the coop lobby's partner
   card, quickmatch.
+
+Two people have to try a run's start by hand now and then. It clears the saved coop progress of both, so both have to agree
+first. With the same build on both sides:
+
+1. The host picks Cooperative: All Main Courses, invites the other player, and presses Start with the reset.
+2. Both do the high five at the end of the Calibration Course. The first hub's signs are empty for both.
+3. In Rat Maze, the taunt at the start works.
+4. The host restarts the run, then the guest does.
 
 ## Known flake: the NVIDIA Vulkan driver crashes a copy
 

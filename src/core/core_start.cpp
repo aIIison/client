@@ -78,6 +78,9 @@ namespace p2sr {
 			if( field == "match_session" )
 				return g_client.get< MatchLobby >( ).any_session( );
 
+			if( field == "saved_maps" )
+				return std::to_string( g_client.get< MatchLobby >( ).maps_complete( ) );
+
 			return std::to_string( g_client.game( ).finished_courses( ) );
 		}
 

@@ -3,6 +3,7 @@
 #include "bridge/engine_bridge.h"
 #include "callback.h"
 #include "clock.h"
+#include "console.h"
 #include "coop/coop_link.h"
 #include "core_start.h"
 #include "files.h"
@@ -96,6 +97,10 @@ namespace p2sr {
 		// the settings and the history, which everything below reads.
 		load_config( );
 		open_store( );
+
+		// a test reads what the player is told.
+		if( m_test_mode )
+			ui( ).tell_toasts( []( void*, const char* text ) { console_print( "[p2sr] message: %s\n", text ); }, nullptr );
 
 		// what the rest stands on, the game, and then everything else, each stage after the one before.
 		components( ).install( stage_t::start );
