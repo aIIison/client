@@ -6,6 +6,9 @@
 
 namespace Rml {
 
+// p2sr patch (#2430, third_party/rmlui/P2SR_PATCHES.md): the empty pixels around a glyph without an effect.
+static constexpr int glyph_border = 1;
+
 FontFaceLayer::FontFaceLayer(const SharedPtr<const FontEffect>& _effect) : colour(255, 255, 255)
 {
 	effect = _effect;
@@ -83,6 +86,12 @@ bool FontFaceLayer::Generate(const FontFaceHandleDefault* handle, const FontFace
 			{
 				if (!effect->GetGlyphMetrics(glyph_origin, glyph_dimensions, glyph))
 					continue;
+			}
+			// p2sr patch: an empty pixel around each glyph, for its edge to fade into when it is drawn in a tilt.
+			else if (glyph_dimensions.x > 0 && glyph_dimensions.y > 0)
+			{
+				glyph_origin -= Vector2i(glyph_border);
+				glyph_dimensions += Vector2i(2 * glyph_border);
 			}
 
 			TextureBox box;
@@ -184,7 +193,8 @@ bool FontFaceLayer::GenerateTexture(Vector<byte>& texture_data, Vector2i& textur
 			// Copy the glyph's bitmap data into its allocated texture.
 			if (glyph.bitmap_data)
 			{
-				byte* destination = rectangle.GetTextureData();
+				// p2sr patch: inside its border.
+				byte* destination = rectangle.GetTextureData() + glyph_border * (rectangle.GetTextureStride() + 4);
 				const byte* source = glyph.bitmap_data;
 				const int num_bytes_per_line = glyph.bitmap_dimensions.x * (glyph.color_format == ColorFormat::RGBA8 ? 4 : 1);
 
