@@ -52,7 +52,7 @@ namespace p2sr::loading {
 
 	// whether a frame ends the screen's load when no level started: after the engine finished at menu_frames in the menu
 	// or spawn_seconds anywhere, and without a finish (a load that failed early) at abandon_seconds.
-	bool load_over( bool finished, bool loading, bool at_menu, float frame_time, idle_t& idle ) noexcept;
+	bool load_over( bool finished, bool loading, bool menu, float frame_time, idle_t& idle ) noexcept;
 
 	// more than a level takes that follows from the menu by itself (MenuStart, or a console line that leaves the map
 	// first): it loads under the same screen.
