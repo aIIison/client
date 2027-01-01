@@ -11,6 +11,7 @@
 #include "server/challenge_mode.h"
 #include "server/game_rules.h"
 #include "server/global_state.h"
+#include "unhurt_robots.h"
 #include "vstdlib/key_values_system.h"
 
 // putting the bridge into the running game, on the game thread, and taking it
@@ -407,6 +408,10 @@ namespace p2sr {
 		find_player_placement( );
 		find_global_states( );
 
+		if( !UnhurtRobots::install( m_modules.m_server ) )
+			add_problem( "engine bridge: the robots' damage couldn't be hooked; a recorded partner explodes at what would "
+			             "kill it, and lives on" );
+
 		// the players' funnel fields; nothing is scanned.
 		set_hooked( event_t::crouch_fly );
 
@@ -564,6 +569,7 @@ namespace p2sr {
 		for( auto& drawn : m_crosshair_drawn )
 			drawn.store( -1, std::memory_order_relaxed );
 
+		UnhurtRobots::remove( );
 		m_ProcessUsercmds.remove( );
 		m_command_sources[ 0 ] = m_command_sources[ 1 ] = { };
 		m_StartRun.remove( );

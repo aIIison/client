@@ -4,6 +4,7 @@
 #include "engine/trace.h"
 #include "server/edict.h"
 #include "server/global_state.h"
+#include "unhurt_robots.h"
 
 #include <cstring>
 #include <limits>
@@ -427,6 +428,10 @@ namespace p2sr {
 			return false;
 
 		entity->m_takedamage( ) = mode;
+
+		// only co-op plays a death at a hit that kills nobody.
+		const bool robot = m_server_globals->maxClients > 1;
+		UnhurtRobots::set( player, robot && mode == sdk::DAMAGE_NO ? entity : nullptr );
 		return true;
 	}
 

@@ -324,7 +324,10 @@ fault of the jump check.
 
 Its `m_takedamage` is 0 while its run plays (Exact too) and as the game had it once the partner is off
 (`EngineBridge::set_player_damage`). A turret's spread is random, and a run in which the partner dies is
-a run lost. A run whose partner dies itself is played like any other: P is placed on through it and at the respawn,
+a run lost. No hit reaches it at all (`UnhurtRobots`), or the game plays its death before it asks whether it can be
+hurt: at an end door that opens a few ticks later than the run's it exploded again and again (docs/re/coop.md).
+
+A run whose partner dies itself is played like any other: P is placed on through it and at the respawn,
 and its portals close as the game closes a dead robot's (`demos::robot_track_t::m_deaths`,
 `close_portal_command`). For a P that may recover, that death is no fall: from it to the respawn nothing in our game
 releases it (`dead_at`).
