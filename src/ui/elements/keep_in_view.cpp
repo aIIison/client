@@ -58,7 +58,12 @@ namespace p2sr {
 				if( m_updates == 0 || --m_updates != 0 )
 					return;
 
-				if( Rml::Element* row = GetParentNode( ) )
+				// in a table it sits in a cell, which is less than the row.
+				Rml::Element* row = Closest( ".table-row" );
+				if( !row )
+					row = GetParentNode( );
+
+				if( row )
 					row->ScrollIntoView( { Rml::ScrollAlignment::Nearest, Rml::ScrollAlignment::Nearest,
 					                       Rml::ScrollBehavior::Smooth, Rml::ScrollParentage::Closest } );
 			}
