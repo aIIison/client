@@ -61,13 +61,14 @@ namespace p2sr::tests {
 			       rows[ 2 ].m_fold.m_more == 0;
 		}
 
-		// the built-in list is srconfigs' for Portal 2, and blank lines. the player's own rules come before it.
+		// the built-in list is srconfigs' for Portal 2, a line that our motion blur makes the game print, and blank lines.
+		// the player's own rules come before it.
 		bool test_known_messages( ) {
 			const std::string                   path   = fixture_path( "fixtures/sar_import/srconfigs/srconfigs/con_filter.cfg" );
 			const std::vector< console_rule_t > theirs = console::read_rules( read_text( path ) );
 			const std::vector< console_rule_t > ours   = console::filter_rules( "", true );
 
-			if( theirs.size( ) < 300 || ours.size( ) != theirs.size( ) + 1 || ours.back( ).m_text != "^$" )
+			if( theirs.size( ) < 300 || ours.size( ) != theirs.size( ) + 2 || ours.back( ).m_text != "^$" )
 				return false;
 
 			for( std::size_t at = 0; at < theirs.size( ); ++at ) {

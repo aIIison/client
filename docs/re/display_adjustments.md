@@ -218,6 +218,7 @@ Read on Windows from the code around the variable's name, and seen in the game. 
 - **It leaves some variables alone:** one that the command line sets, and one with a flag of `0x1004080`:
   `FCVAR_ARCHIVE`, `FCVAR_CHEAT` or `1 << 24`, the public SDK's `FCVAR_ARCHIVE_GAMECONSOLE`, which has no other use on a PC.
   For each it prints one warning, `UpdateSystemLevel: ConVar ... must not be marked as FCVAR_ARCHIVE or FCVAR_CHEAT!`.
+  The console's own filter hides it for motion blur.
 - **So** `EngineBridge::keep_from_detail_levels` gives that flag to a variable whose value the client owns. Motion blur is
   one of these once the player used its row; before that it is the game's.
 - **Linux:** `unverified: needs the Linux binaries`. Without the skip the value would go back a few ticks after each level
