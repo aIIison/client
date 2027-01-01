@@ -9,8 +9,8 @@
 #
 # A level works when the game goes on to the next map by itself, the partner let its robot go at the level's end, and it
 # did nothing that a player would notice at once (TestDrive::watch_partner): crouched in the air for more than 3 ticks
-# where its run stood, took what the player holds where its run didn't, or got a hit that would kill (on Windows, until
-# #2437). The result says which, on which map and at which tick of the run, for the first three; the log has them all.
+# where its run stood, took what the player holds where its run didn't, or got a hit that would kill. The result says
+# which, on which map and at which tick of the run, for the first three; the log has them all.
 # How it got there is in the table and fails nothing: a partner that waits, falls and goes back in its run is meant to.
 # Nor does its full width in a door for more than 3 ticks: the Notes column has those.
 # - -Late <ticks>: the driven player waits that long 30 ticks into the run, so it is late for everything by as much.

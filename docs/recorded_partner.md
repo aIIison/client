@@ -1051,8 +1051,7 @@ elsewhere, never in the way.
   - crouched in the air for more than 3 ticks, and no crouch of its run within 3 ticks;
   - what R held the tick before is in P's hands, and its run took nothing out of R's hands within 12 ticks;
   - a hit that would kill P came (`UnhurtRobots::deadly_hits`), also one that was kept from it: it stands where a robot
-    dies. Hits in a row count once, and one where its run died doesn't. Windows only
-    ([#2437](https://github.com/aIIison/client/issues/2437)).
+    dies. Hits in a row count once, and one where its run died doesn't.
 
   The log has a line for each, `test_drive: FAULT on <map> at run tick <tick>: <what>`, and the result repeats it. A
   `NOTE` line fails nothing and is in the Notes column: P's full width (16, where its body has 13) is in a door for more
