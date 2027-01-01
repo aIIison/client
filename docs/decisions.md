@@ -31,6 +31,10 @@ and its point stay as they are until another chamber starts. With a partner onli
 Practice, Select chamber is the Practice screen" of 2026-12-31 and "With a recorded partner, Select chamber is the Practice
 screen" of 2026-12-29 say about takeovers. docs/practice-takeover-plan.md.
 
+### 2027-01-01 · maintainer · Practice doesn't list Tube Ride and Long Fall
+**Decision:** both go from the Practice screen, as the coop hubs did.
+**Means:** #2426: its list and its search leave out `sp_a2_bts6` and `sp_a3_00`. Everything else still knows them.
+
 ### 2027-01-01 · maintainer · The unit tests run on CI, not on the PC
 **Decision:** a build on the maintainer's PC no longer runs the unit tests, because CI runs them anyway.
 **Means:** AGENTS.md, step 5: a change to the code is built locally without the tests and gets one CI run, small changes

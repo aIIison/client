@@ -29,21 +29,24 @@ namespace p2sr::tests {
 		bool test_practice_rows( ) {
 			practice::map_row_t rows[ practice::max_rows ]{ };
 
-			// the chapters hold every map but the two coop hubs, which a search doesn't find either.
+			// the chapters hold every map but the two coop hubs, Tube Ride and Long Fall. a search doesn't find those.
 			const std::size_t total = practice::build_rows( 0, cm::chapter_count, "", rows, practice::max_rows );
-			const bool        hubs  = total == game_map_count - 2 && map_index( "mp_coop_lobby_2" ) == -1 &&
-			                  map_index( "mp_coop_lobby_3" ) == -1 &&
-			                  practice::build_rows( 0, cm::chapter_count, "hub", rows, practice::max_rows ) == 0;
+			bool              left  = total == game_map_count - 4;
+
+			for( const char* file : { "mp_coop_lobby_2", "mp_coop_lobby_3", "sp_a2_bts6", "sp_a3_00" } )
+				left = left && map_index( file ) == -1;
+
+			for( const char* name : { "hub", "tube ride", "long fall" } )
+				left = left && practice::build_rows( 0, cm::chapter_count, name, rows, practice::max_rows ) == 0;
 
 			// so the calibration course is followed by the first chamber.
 			practice::build_rows( 9, 10, "", rows, practice::max_rows );
 			const bool course = text_is( rows[ 0 ].m_file, "mp_coop_start" ) && text_is( rows[ 1 ].m_number, "02" ) &&
 			                    text_is( rows[ 1 ].m_file, "mp_coop_doors" );
 
-			// chapter 5 ends with Tube Ride and the core; chapter 1 is numbered.
+			// chapter 5 ends with the core; chapter 1 is numbered.
 			const std::size_t five = practice::build_rows( 4, 5, "", rows, practice::max_rows );
-			const bool        tube = five > 1 && text_is( rows[ five - 2 ].m_file, "sp_a2_bts6" ) &&
-			                  text_is( rows[ five - 2 ].m_name, "Tube Ride" ) &&
+			const bool        core = five > 1 && text_is( rows[ five - 2 ].m_file, "sp_a2_bts5" ) &&
 			                  text_is( rows[ five - 1 ].m_file, "sp_a2_core" );
 			const std::size_t first    = practice::build_rows( 0, 1, "", rows, practice::max_rows );
 			const bool        numbered = first > 1 && text_is( rows[ 0 ].m_number, "01" ) &&
@@ -57,7 +60,7 @@ namespace p2sr::tests {
 			                   !practice::find_map( "nope", chapter, index ) &&
 			                   !practice::find_map( nullptr, chapter, index );
 
-			return hubs && course && tube && numbered && found;
+			return left && course && core && numbered && found;
 		}
 
 		// what the practice action was asked: the map, " cm" in challenge mode.
@@ -77,14 +80,14 @@ namespace p2sr::tests {
 			const setting_id_t challenge = config.find( practice::PracticeScreen::challenge_setting );
 			screen.set_challenge( true );
 			const bool cm = challenge != invalid_setting && config.toggle( challenge ) &&
-			                screen.start_map( "sp_a1_intro3" ) && log == "sp_a3_01;mp_coop_doors;sp_a1_intro3 cm;";
+			                screen.start_map( "sp_a1_intro3" ) && log == "sp_a3_03;mp_coop_doors;sp_a1_intro3 cm;";
 			screen.remove( );
 			practice::PracticeScreen again;
 			again.use( services );
 			const bool kept = again.install( sources ) && again.challenge( );
 			again.set_challenge( false );
 			const bool off = !config.toggle( challenge ) && again.start_map( "sp_a1_intro4" ) &&
-			                 log == "sp_a3_01;mp_coop_doors;sp_a1_intro3 cm;sp_a1_intro4;";
+			                 log == "sp_a3_03;mp_coop_doors;sp_a1_intro3 cm;sp_a1_intro4;";
 			again.remove( );
 
 			return cm && kept && off;
@@ -115,10 +118,10 @@ namespace p2sr::tests {
 
 			// it opens at the last map.
 			const setting_id_t last = config.find( practice::PracticeScreen::last_map_setting );
-			config.set_text( last, "sp_a2_bts6" );
+			config.set_text( last, "sp_a2_bts5" );
 			const bool opened = screen.open( ) && ui.showing( practice::PracticeScreen::screen_id ) &&
 			                    screen.chapter( ) == 4 &&
-			                    screen.selected( ) == map_index( "sp_a2_bts6" ) &&
+			                    screen.selected( ) == map_index( "sp_a2_bts5" ) &&
 			                    events.listener_count( event_t::frame ) == 1;
 			screen.close( );
 			const bool closed = !ui.showing( practice::PracticeScreen::screen_id ) &&
@@ -128,12 +131,12 @@ namespace p2sr::tests {
 			screen.open( );
 			screen.key( 92 );
 			const bool next = screen.chapter( ) == 5 &&
-			                  screen.selected( ) == map_index( "sp_a3_00" );
+			                  screen.selected( ) == map_index( "sp_a3_01" );
 			screen.key( 93 );
 			screen.key( 93 );
 			screen.key( 91 );
 			screen.key( 72 );
-			const bool started = log == "sp_a3_01;" && text_is( config.text( last ), "sp_a3_01" );
+			const bool started = log == "sp_a3_03;" && text_is( config.text( last ), "sp_a3_03" );
 
 			// coop courses are there too; Escape closes it.
 			screen.select_chapter( 9 );
@@ -143,7 +146,7 @@ namespace p2sr::tests {
 
 			// the console's start selects the map, open or not.
 			const bool console = screen.start_map( "mp_coop_doors" ) && screen.chapter( ) == 9 &&
-			                     !screen.start_map( "nope" ) && log == "sp_a3_01;mp_coop_doors;";
+			                     !screen.start_map( "nope" ) && log == "sp_a3_03;mp_coop_doors;";
 
 			return fresh && opened && closed && next && started && coop && escaped && console &&
 			       challenge_switch_is_kept( config, services, sources, screen, log );
@@ -169,15 +172,15 @@ namespace p2sr::tests {
 			config.set_text( config.find( practice::PracticeScreen::last_map_setting ), "sp_a1_intro3" );
 
 			// open at once.
-			const bool at = screen.open_at( "sp_a2_bts6" ) && screen.chapter( ) == 4 &&
-			                screen.selected( ) == map_index( "sp_a2_bts6" );
+			const bool at = screen.open_at( "sp_a2_bts5" ) && screen.chapter( ) == 4 &&
+			                screen.selected( ) == map_index( "sp_a2_bts5" );
 			screen.close( );
 
 			// closing remembered the map it showed, so an unknown map opens there.
 			const bool unknown = screen.open_at( "my_workshop_map" ) && screen.chapter( ) == 4 &&
-			                     screen.selected( ) == map_index( "sp_a2_bts6" ) &&
+			                     screen.selected( ) == map_index( "sp_a2_bts5" ) &&
 			                     std::strcmp( config.text( config.find( practice::PracticeScreen::last_map_setting ) ),
-			                                  "sp_a2_bts6" ) == 0;
+			                                  "sp_a2_bts5" ) == 0;
 			screen.close( );
 
 			screen.remove( );
@@ -203,9 +206,9 @@ namespace p2sr::tests {
 				return false;
 
 			// one of chapter 5, picked at once, with its place in that chapter.
-			screen.search( "tube RIDE" );
-			const bool one = screen.row_count( ) == 1 && screen.selected( ) == map_index( "sp_a2_bts6" ) &&
-			                 text_is( screen.rows( )[ 0 ].m_number, "04" );
+			screen.search( "neurotoxin SAB" );
+			const bool one = screen.row_count( ) == 1 && screen.selected( ) == map_index( "sp_a2_bts5" ) &&
+			                 text_is( screen.rows( )[ 0 ].m_number, "03" );
 
 			// ten single player chambers and three of coop's. Down goes through them, Enter starts one.
 			screen.search( "laser" );

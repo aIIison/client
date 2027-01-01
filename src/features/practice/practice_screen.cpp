@@ -24,9 +24,13 @@ namespace p2sr::practice {
 		    { "label", ui_value_t::text, offsetof( cm::chapter_tab_t, m_label ), sizeof( cm::chapter_tab_t::m_label ) },
 		};
 
-		// is a map listed in a chapter? the coop hubs never are: there is nothing to practise in them.
+		// is there something to practise in a map? not in the coop hubs, nor in Tube Ride and Long Fall.
+		bool practised( const char* file ) noexcept {
+			return !coop_hub( file ) && std::strcmp( file, "sp_a2_bts6" ) != 0 && std::strcmp( file, "sp_a3_00" ) != 0;
+		}
+
 		bool listed( const cm_map_t& map, std::size_t chapter ) noexcept {
-			return cm::in_chapter( map, chapter ) && !coop_hub( map.m_file );
+			return cm::in_chapter( map, chapter ) && practised( map.m_file );
 		}
 	}
 
