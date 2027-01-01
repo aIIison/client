@@ -34,7 +34,7 @@ namespace p2sr::sandbox {
 		void        full_run( practice::partner_run_t& run ) const;
 		robot_t     player_robot( ) const;
 		void        set_player_robot( robot_t robot );
-		void        takeover_run( const char* map, bool partner, practice::takeover_run_t& run );
+		void        takeover_run( const char* map, robot_t player, bool partner, practice::takeover_run_t& run );
 		void        pick_point( std::int32_t ticks );
 
 		Ui&                            m_ui;

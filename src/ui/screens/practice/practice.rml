@@ -25,9 +25,9 @@
 		run's partner, always adaptive, and partner_goes_on says where its run
 		ends. Where that run can't start (partner_shown) one line stands in for
 		all of it but the choice.
-		Over a paused map (over_map: Select chamber in Practice) no takeover
-		starts, and only the chapters of the session's kind are there: single
-		player (sp_chapters) or coop (coop_chapters).
+		Over a paused map (Select chamber in Practice) only the chapters of the
+		session's kind are there: single player (sp_chapters) or coop
+		(coop_chapters).
 		The Takeover block (takeover) is built the same way: its start choice
 		(take_over), then the run's timeline and the lead-in. The point and the
 		lead-in are each a list of one row for the theme's number template. The
@@ -318,11 +318,10 @@
 						<span class="run-label">Start<span class="kbd">T</span></span>
 						<div class="row">
 							<div class="segment" data-class-selected="!take_over" data-event-click="start_at(0)">From the beginning</div>
-							<div class="segment" data-class-selected="take_over" data-class-disabled="!challenge || over_map" data-event-click="start_at(1)">Take over</div>
+							<div class="segment" data-class-selected="take_over" data-class-disabled="!challenge" data-event-click="start_at(1)">Take over</div>
 						</div>
 					</div>
-					<span class="note swap" data-class-hidden="challenge || over_map">A takeover needs challenge mode.</span>
-					<span class="note swap" data-class-hidden="!over_map">A takeover starts from the main menu.</span>
+					<span class="note swap" data-class-hidden="challenge">A takeover needs challenge mode.</span>
 					<div class="column swap" data-class-hidden="!take_over">
 						<div class="run-compare">
 							<span class="run-label">Take over at</span>

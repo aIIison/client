@@ -370,6 +370,18 @@ namespace p2sr::tests {
 				return false;
 			}
 
+			// the Practice screen shows that chamber: frames until its run is read.
+			bool look_ahead( const char* map ) {
+				m_takeover.look_ahead( map, { } );
+
+				for( int tries = 0; tries < 2000 && m_takeover.run_problem( ); ++tries ) {
+					frame( );
+					std::this_thread::sleep_for( std::chrono::milliseconds( 2 ) );
+				}
+
+				return !m_takeover.run_problem( );
+			}
+
 			bool said( const char* text ) const {
 				return m_toasts.size( ) == 1 && m_toasts[ 0 ].find( text ) != std::string::npos;
 			}
@@ -1096,6 +1108,59 @@ namespace p2sr::tests {
 			return game.play_to_handover( ) && near( game.m_player, 200.0f ) && game.m_restarts == 0;
 		}
 
+		// over a paused map: another chamber's run and point leave the takeover in play as it is, until that one starts.
+		bool test_over_map( ) {
+			constexpr const char* next{ "sp_a1_intro4" };
+			game_t                game;
+
+			if( !game.install( ) )
+				return false;
+
+			game.m_takeover.start( );
+
+			if( !game.wait_for_restart( ) || !game.pick( "Exit" ) )
+				return false;
+
+			game.start_level( chamber );
+
+			if( !game.play_to_handover( ) )
+				return false;
+
+			// the next chamber, and a point of it.
+			write_file( game.m_demo, walked_run( next ) );
+			game.m_state.m_paused = true;
+
+			if( !game.look_ahead( next ) )
+				return false;
+
+			game.m_takeover.set_point( 100 );
+			const bool picked = game.m_takeover.point( ) == 100 && game.m_takeover.running( );
+
+			// back in the game its own run plays again, up to its own point.
+			game.m_takeover.look_away( );
+			game.m_state.m_paused = false;
+			game.restart_level( );
+
+			if( !picked || !game.play_to_handover( ) || !near( game.m_player, 200.0f ) )
+				return false;
+
+			// the next chamber starts.
+			game.m_state.m_paused = true;
+
+			if( !game.look_ahead( next ) )
+				return false;
+
+			game.m_takeover.set_point( 100 );
+			const bool started = game.m_takeover.start_ahead( );
+
+			game.m_takeover.look_away( );
+			game.m_state.m_paused = false;
+			game.m_events.dispatch( level_end_event_t{ chamber, game.m_state.m_tick } );
+			game.start_level( next );
+
+			return started && game.play_to_handover( ) && near( game.m_player, 100.0f );
+		}
+
 		constexpr test_t tests[]{
 		    { "takeover at a point", test_point },
 		    { "takeover at your point", test_own_point },
@@ -1119,6 +1184,7 @@ namespace p2sr::tests {
 		    { "takeover waits for a coop run", test_coop_wait },
 		    { "takeover coop problems", test_coop_problems },
 		    { "takeover from the menu", test_from_menu },
+		    { "takeover over a paused map", test_over_map },
 		};
 	}
 

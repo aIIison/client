@@ -291,10 +291,11 @@ that needs no signature.
 - Measured on `mp_coop_doors` and `mp_coop_fling_3`, as either robot: 10 retries and a full restart hand over on the
   run's tick (a frame of two ticks can make it one early), 3 units off at most, and the partner is on the same tick.
 
-**Set up in the main menu, as built** (`src/features/practice/takeover_card.*`, `tests/game/takeover_menu.ps1`):
+**Set up in the Practice screen, as built** (`src/features/practice/takeover_card.*`, `tests/game/takeover_menu.ps1`):
 - The Practice screen's Takeover block picks the start, the point and the lead-in, in the settings the rest
-  uses. `Takeover::look_ahead` reads the picked chamber's run while no level is there, in Run mode too; `start_ahead`
-  makes the level's first start a takeover. Start does nothing, and says why, while that run can't be played.
+  uses. `Takeover::look_ahead` reads the picked chamber's run while no level is there, in Run mode too, or over a paused
+  map, beside the run of a takeover in play; `start_ahead` makes the level's first start a takeover. Start does
+  nothing, and says why, while that run can't be played.
 - The run is the WR, for a loaded map or not. While the block has a takeover picked, a recorded partner's part of the
   card shows and reads the WR too (`RunPart::run_to_play`).
 
