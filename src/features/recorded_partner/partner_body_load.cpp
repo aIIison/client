@@ -126,24 +126,6 @@ namespace p2sr::recorded_partner {
 		       ( gate.m_kind == demos::gate_kind_t::door && std::strrchr( name, '-' ) == name + length );
 	}
 
-	std::int32_t part_of( const replay_demo_t& demo, const body_item_t& item ) noexcept {
-		if( item.m_kind == body_item_kind_t::gate )
-			return item.m_gates[ 0 ];
-
-		if( item.m_state < 0 )
-			return none;
-
-		// a floor's own gates are the portals it is seen through.
-		const demos::gate_change_t& state = state_of( demo, item );
-
-		for( std::size_t index = 0; index < demo.m_gates.size( ); ++index ) {
-			if( demo.m_gates[ index ].m_kind == state.m_kind && names_part( demo.m_gates[ index ], state.m_name ) )
-				return static_cast< std::int32_t >( index );
-		}
-
-		return none;
-	}
-
 	namespace {
 		// a crouch is over within this many ticks.
 		constexpr std::int32_t crouch_most{ 30 };
