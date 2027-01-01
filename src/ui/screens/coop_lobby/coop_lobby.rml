@@ -25,7 +25,9 @@
 		confirm_reset: Reset progress was pressed once and asks before it
 		runs, as the demos screen's Delete does. start_waits: Start asked
 		it, as a full game run needs both players reset, and it can go on
-		without. A guest (role 2) plays in
+		without. run_level is set when a run that was under way lost its
+		partner: goes_on picks between that level, which needs no reset, and
+		the run's first map. A guest (role 2) plays in
 		the host's mode, so its mode switch is locked and its footer leaves
 		out what only the host does. The panel's bottom leaves room for
 		a toast, so one never sits on its buttons.
@@ -374,8 +376,16 @@
 
 			<div class="column grow other swap" data-class-hidden="!campaign">
 				<span class="detail-name">{{ campaign_label }}</span>
-				<span>Start loads the run's first map for both of you, out of challenge mode.</span>
-				<div class="column step">
+				<div class="column step swap" data-class-hidden="run_level == '' || role == 2">
+					<span class="session-line">Your run is still going</span>
+					<div class="segmented">
+						<div class="segment" data-class-selected="goes_on" data-class-disabled="phase == 3" data-event-click="go_on(1)">Go on</div>
+						<div class="segment" data-class-selected="!goes_on" data-class-disabled="phase == 3" data-event-click="go_on(0)">Start over</div>
+					</div>
+				</div>
+				<span>Start loads {{ lobby_map == '' ? 'the level' : lobby_map }} for both of you, out of challenge mode.</span>
+				<span class="swap" data-class-hidden="!goes_on">The run goes on there with its time and splits, without a progress reset.</span>
+				<div class="column step swap" data-class-hidden="goes_on">
 					<span class="session-line">Coop progress</span>
 					<span>{{ reset_status }}</span>
 					<div class="button swap" data-class-hidden="confirm_reset" data-class-disabled="!can_reset" data-event-click="reset()">Reset progress</div>

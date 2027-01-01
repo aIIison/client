@@ -193,6 +193,11 @@ namespace p2sr::fullgame {
 			return own_run( ) && !m_own_map;
 		}
 
+		// the last of the run's own maps it was on, where a run going goes on.
+		const char* last_map( ) const noexcept {
+			return m_run_map;
+		}
+
 		// is there a run to time here: one that is going, or a map of the category's that isn't played as a chamber?
 		bool run_here( ) const noexcept {
 			return running( ) || m_own_map;

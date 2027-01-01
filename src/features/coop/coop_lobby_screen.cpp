@@ -151,6 +151,8 @@ namespace p2sr::coop_lobby {
 		// the run and its progress reset.
 		bind.value( "campaign", m_view.m_campaign );
 		bind.value( "campaign_label", m_campaign_label );
+		bind.value( "run_level", m_run_level );
+		bind.value( "goes_on", m_view.m_goes_on );
 		bind.value( "reset_status", m_reset_status );
 		bind.value( "can_reset", m_can_reset );
 		bind.value( "confirm_reset", m_confirm_reset );
@@ -189,6 +191,7 @@ namespace p2sr::coop_lobby {
 		bind.event< &CoopLobbyScreen::reset_progress >( "reset" );
 		bind.event< &CoopLobbyScreen::cancel_reset >( "cancel_reset" );
 		bind.event< &CoopLobbyScreen::start_anyway >( "start_anyway" );
+		bind.event< &CoopLobbyScreen::pick_start >( "go_on" );
 		bind.event< &CoopLobbyScreen::overlay_button >( "invite_overlay" );
 		bind.event< &CoopLobbyScreen::invite >( "invite" );
 		bind.event< &CoopLobbyScreen::toggle_star >( "star" );
@@ -285,16 +288,20 @@ namespace p2sr::coop_lobby {
 		return coop_map_known( map ) && ( lobby.m_role == lobby_role_t::guest || host_on( map, campaign ) );
 	}
 
-	// hosts map: a campaign run when campaign names one, or the map has no challenge mode.
+	// hosts map: a campaign run when campaign names one, or the map has no challenge mode. on the way back a run that is
+	// under way is hosted in its level instead.
 	bool CoopLobbyScreen::host_on( const char* map, const char* campaign ) {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
 		const bool                  run     = campaign || coop_map_index( map ) < 0;
 		const lobby_mode_t          mode    = run ? lobby_mode_t::campaign : lobby_mode_t::challenge;
 
-		if( !actions.m_host || !actions.m_host( actions.m_context, map, mode ) )
+		const char* const level = returning( ) ? m_return.m_level : "";
+		if( !actions.m_host || !actions.m_host( actions.m_context, level[ 0 ] ? level : map, mode ) )
 			return false;
 
 		// remember what is played.
+		copy_text( m_run_level, level );
+		m_goes_on = level[ 0 ] != '\0';
 		m_workshop.drop( );
 		m_campaign = run;
 		copy_text( m_campaign_map, run ? map : "" );
@@ -326,6 +333,8 @@ namespace p2sr::coop_lobby {
 			m_campaign = !m_campaign;
 			copy_text( m_campaign_map, "" );
 			copy_text( m_campaign_name, "" );
+			copy_text( m_run_level, "" );
+			m_goes_on = false;
 		}
 
 		if( !m_campaign && coop_map_index( lobby.m_map ) >= 0 )
@@ -573,7 +582,7 @@ namespace p2sr::coop_lobby {
 		return true;
 	}
 
-	// the session on the chamber picked, or on the run's first map.
+	// the session on the chamber picked, or on the run's first map or the level where it goes on.
 	bool CoopLobbyScreen::create_lobby( ) {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
 		const bool                  own_map = !m_campaign && m_workshop.map( )[ 0 ];
@@ -582,7 +591,7 @@ namespace p2sr::coop_lobby {
 			return false;
 		}
 
-		const char*  map  = m_campaign_map;
+		const char*  map  = m_goes_on ? m_run_level : m_campaign_map;
 		lobby_mode_t mode = lobby_mode_t::campaign;
 
 		if( own_map ) {

@@ -23,8 +23,8 @@ namespace p2sr::sandbox {
 		SampleCoopLobby& operator=( const SampleCoopLobby& ) = delete;
 
 		// host (the default): the lobby on Doors, a friend joins and gets ready. campaign: the same for a coop fullgame
-		// run, whose Reset progress runs a pretend pass. guest: a friend's lobby, joined. stars: also gives the friends
-		// list the keys. workshop, workshop-guest: see open_at.
+		// run, whose Reset progress runs a pretend pass. dropped: such a run after its partner left in a later level. guest:
+		// a friend's lobby, joined. stars: also gives the friends list the keys. workshop, workshop-guest: see open_at.
 		bool start( const std::string& screen );
 
 		// once per frame: the partner joins and gets ready on a timer, and a
