@@ -57,8 +57,12 @@ $endings = @{
     $lastLevel            = @('ent_fire vault-coopman_taunt SetStateATrue', 'ent_fire vault-coopman_taunt SetStateBTrue')
 }
 
-# a level of the route: the host's commands that end it, how long it is played before, and what both see of its end.
-function New-Level([string]$Map, [string[]]$Ending) {
+# levels that a player starts again with Reload level before they are played to their end.
+$reloads = @{ mp_coop_race_2 = 'guest'; mp_coop_laser_2 = 'host' }
+
+# a level of the route: the commands that end it and whose they are, how long it is played before, and what both see of
+# its end.
+function New-Level([string]$Map, [string[]]$Ending, [string]$EndedBy = 'host') {
     if (-not $Ending) { $Ending = $endings[$Map] }
     if (-not $Ending) { $Ending = @('ent_fire debug_change_to_next_map Trigger') }
 
@@ -67,11 +71,14 @@ function New-Level([string]$Map, [string[]]$Ending) {
 
     # only the game's own way out of a level plays the movie.
     $seen = if ($Ending[0] -like 'ent_fire *') { 'coop_level_transition' } else { 'level_end' }
-    return @{ Map = $Map; Ending = $Ending; Seconds = $seconds; Seen = $seen }
+    return @{ Map = $Map; Ending = $Ending; EndedBy = $EndedBy; Seconds = $seconds; Seen = $seen }
 }
 
 function Get-Course([int]$Number) {
-    $courses[$Number - 1] | ForEach-Object { New-Level $_ }
+    foreach ($map in $courses[$Number - 1]) {
+        if ($reloads[$map]) { New-Level $map @('p2sr_restart full') $reloads[$map] }
+        New-Level $map
+    }
 }
 
 # the way into a course, from the hub.
@@ -117,21 +124,22 @@ $limit = 90 + 40 * $levels.Count
 function Get-LevelSteps([int]$Number, $Level, [bool]$IsHost) {
     $name = "$Number $($Level.Map)"
     $isLast = $Number -eq $levels.Count
+    $ends = $Level.EndedBy -eq $(if ($IsHost) { 'host' } else { 'guest' })
 
     'p2sr_wait_event coop_level_resume 120'
 
     # the run starts with the players' way into the course, which the intro's movie holds up.
     if ($Level.Map -eq 'mp_coop_start' -and $IsHost) { 'ent_fire teleport_start Enable' }
 
-    # the host is the later one: the guest has looked before the level ends.
-    "p2sr_wait_seconds $($Level.Seconds + [int]$IsHost)"
+    # who ends the level is the later one: the other has looked by then.
+    "p2sr_wait_seconds $($Level.Seconds + [int]$ends)"
     "p2sr_expect_state map $($Level.Map)"
     'p2sr_expect_state partner 1'
     'p2sr_expect_state match_session 0'
     "echo [route] playing $name"
     'p2sr_status'
 
-    if ($IsHost) { $Level.Ending }
+    if ($ends) { $Level.Ending }
     if ($isLast -and $finishes) { Get-FinishSteps $Level $IsHost } else { "p2sr_wait_event $($Level.Seen) 60" }
 
     "echo [route] ended $name"
@@ -238,6 +246,7 @@ function Get-Marks([string]$Side) {
             $marks[$mark].Ticks = [int]$Matches[3]
             $marks[$mark].Splits = $Matches[4]
             $marks[$mark].Skipped = $line -match 'skipped a map'
+            $marks[$mark].Reconnected = $line -match ', reconnected'
         } elseif ($mark -and $line -match 'coop restart: .*, (\d+) (taken|asked)') {
             $marks[$mark].Restarts = $Matches[1]
         }
@@ -303,6 +312,7 @@ if ($finishes) {
     $ends = @($onHost[$finish], $onGuest[$finish] | Where-Object { $_ })
     Test-Check 'both finished the run' ($ends.Count -eq 2 -and -not @($ends | Where-Object { $_.Run -notlike '* finished' }).Count) 'above'
     if (-not $From) { Test-Check 'no map was skipped' (-not @($ends | Where-Object { $_.Skipped }).Count) 'above' }
+    Test-Check 'no level counts as a reconnect' (-not @($ends | Where-Object { $_.Reconnected }).Count) 'above'
 
     $asked = if ($onGuest['asked']) { $onGuest['asked'].Restarts }
     $taken = if ($onHost['asked']) { $onHost['asked'].Restarts }
