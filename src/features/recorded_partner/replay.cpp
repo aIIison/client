@@ -26,6 +26,22 @@ namespace p2sr::recorded_partner {
 			return now->m_ducked || now->m_ducking || soon->m_ducked || soon->m_ducking;
 		}
 
+		// did the run leave a crouch it had begun with a jump? the game finishes it for one that stands there.
+		bool jumps_out_of_crouch( const std::vector< demos::runner_state_t >& states, std::int32_t at ) noexcept {
+			for( std::int32_t tick = at; tick <= at + crouch_most; ++tick ) {
+				const demos::runner_state_t* state = demos::runner_at( states, tick );
+
+				if( !state || state->m_ducked )
+					return false;
+
+				// one in the air already holds its key.
+				if( state->m_jumped )
+					return tick > at;
+			}
+
+			return false;
+		}
+
 		// its portal buttons exchanged.
 		std::uint32_t swapped_shots( std::uint32_t buttons ) noexcept {
 			const std::uint32_t shots = buttons & ( sdk::IN_ATTACK | sdk::IN_ATTACK2 );
@@ -826,7 +842,8 @@ namespace p2sr::recorded_partner {
 		command.m_angles        = idle_view( there->m_command.m_angles );
 		m_played.m_command_tick = std::max( m_played.m_command_tick, track_tick );
 
-		if( crouch_counts( m_demo.m_runner_states, track_tick ) )
+		const std::vector< demos::runner_state_t >& states = m_demo.m_runner_states;
+		if( crouch_counts( states, track_tick ) && !jumps_out_of_crouch( states, track_tick ) )
 			command.m_buttons = there->m_command.m_buttons & sdk::IN_DUCK;
 
 		return true;

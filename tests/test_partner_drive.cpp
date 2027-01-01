@@ -281,6 +281,45 @@ namespace p2sr::tests {
 			       crouches( rig, 1030 );
 		}
 
+		// it waits at 620, where the run has just begun to crouch: as its run was in the end, up when that jumped on from
+		// there and down when it stayed.
+		bool test_replay_waits_crouching( ) {
+			for( const bool jumps_on : { true, false } ) {
+				replay_demo_t demo = straight_run( );
+
+				for( demos::demo_usercmd_t& command : demo.m_commands )
+					command.m_command.m_buttons = sdk::IN_DUCK;
+
+				for( std::int32_t tick = 600; tick < 680; ++tick ) {
+					demos::runner_state_t packet{ };
+					packet.m_tick    = tick;
+					packet.m_ducking = tick >= 619 && tick < 625;
+					packet.m_jumped  = jumps_on && tick >= 622;
+					packet.m_ducked  = !jumps_on && tick >= 625;
+					demo.m_runner_states.push_back( packet );
+				}
+
+				replay_rig_t rig;
+				Replay       replay;
+				replay.set_sources( rig.sources( ), "test" );
+				replay.use( demo, 0 );
+				replay.hold( 620, 50 );
+				replay.start( 1000 );
+
+				for( std::int32_t tick = 1000; tick < 1040; ++tick ) {
+					player_state_t player{ };
+					player.m_known    = true;
+					player.m_position = { std::min( static_cast< float >( tick - 1000 ), 20.0f ), 0.0f, 0.0f };
+					replay.follow( tick, player );
+				}
+
+				if( replay.track( ) != 620.0 || crouches( rig, 1040 ) == jumps_on )
+					return false;
+			}
+
+			return true;
+		}
+
 		// our 1005 is the first run's 545, our 2005 the second's 575.
 		bool drives_own_commands( replay_rig_t& rig ) {
 			player_command_t one{ }, other{ };
@@ -1061,6 +1100,7 @@ namespace p2sr::tests {
 		    { "practice replay own velocity", test_replay_own_velocity },
 		    { "practice replay jump counts", test_replay_jump_counts },
 		    { "practice replay late crouch", test_replay_late_crouch },
+		    { "practice replay waits crouching", test_replay_waits_crouching },
 		    { "practice test drive", test_test_drive },
 		    { "practice test drive miss", test_drive_miss },
 		    { "practice test drive miss further", test_drive_miss_further },
