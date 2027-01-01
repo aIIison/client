@@ -521,9 +521,11 @@ say where it was, it goes in front of P's eye, as far off as the run's (`held_in
 run's was in its nearest packet on that side (`angles_at`): Rat Maze's cube comes out of the pair the other way round,
 passes under the laser 18 ticks later and has to send it to the catcher, which opens the exit door. An object P
 hands over stays in its hands until R takes it (`hands_over`); one it threw to R flies the run's way (Flings' cube).
-P never takes one out of R's hands, unless the run's P did (`handed_over`): there R still holds it at P's pickup in the
-demo, and ours is within `match_reach` of that place. The game lets a use take what the other player holds, so P's use
-presses for it are left out until R lets go (`takes_theirs`). An Exact P does as its run did.
+P never takes one out of R's hands, unless the run's P did (`handed_over`): there R still holds it at P's pickup in
+the demo, or let go of it at most a packet before, as the two demos can show it that far apart, and ours is within
+`match_reach` of that place. The game lets a use take what the other player holds, so P's use presses for it are left
+out until R lets go (`takes_theirs`). So is every use its run made with the object in hand, once R took ours, also
+after R put it down: P's hands are empty by then, and the use would take it back. An Exact P does as its run did.
 
 **What it drops** is moved along the run's path, from the tick after the last packet in hand to its rest
 (`drops_from`), as our physics carries it on differently. Ours is the entity of the run's index when it is

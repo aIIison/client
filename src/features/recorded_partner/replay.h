@@ -598,10 +598,10 @@ namespace p2sr::recorded_partner {
 		bool         on_surface( const vector_t& place, const vector_t& angles ) const;
 		bool         surface_behind( const vector_t& at, const vector_t& out ) const;
 
-		// what the run's client used at a tick, and the portal it used it through, as ours in the command: the
-		// server uses what the client says it found. none of ours: the server looks for itself.
+		// a use with our entities for the run's: the server takes what a command names, else it looks for itself.
 		void         use_ours( const demos::usercmd_t& recorded, std::int32_t tick, player_command_t& command );
 		bool         takes_theirs( std::int32_t tick ) const;
+		bool         carries_theirs( std::int32_t tick ) const;
 		bool         find_used( std::int32_t used, std::int32_t tick, std::int32_t& index );
 		std::int32_t used_through( std::int32_t recorded, std::int32_t tick );
 

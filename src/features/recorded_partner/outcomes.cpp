@@ -444,8 +444,11 @@ namespace p2sr::recorded_partner {
 	}
 
 	bool handed_over( const replay_demo_t& demo, std::int32_t entity, std::int32_t tick ) noexcept {
+		// the two demos can show it a packet apart.
+		const std::int32_t from = tick - demos::packet_ticks;
+
 		return std::any_of( demo.m_taken.begin( ), demo.m_taken.end( ), [ & ]( const demos::taken_t& taken ) {
-			return taken.m_entity == entity && taken.m_tick < tick && ( taken.m_dropped < 0 || taken.m_dropped >= tick );
+			return taken.m_entity == entity && taken.m_tick < tick && ( taken.m_dropped < 0 || taken.m_dropped >= from );
 		} );
 	}
 
