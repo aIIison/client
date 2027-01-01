@@ -451,7 +451,7 @@ namespace p2sr::tests {
 			return *static_cast< takeover_answers_t* >( context );
 		}
 
-		void answer_takeover_run( void* context, const char*, bool partner, practice::takeover_run_t& run ) {
+		void answer_takeover_run( void* context, const char*, robot_t, bool partner, practice::takeover_run_t& run ) {
 			takeover_answers_t& answers = answers_of( context );
 			answers.m_partner           = partner;
 			run.m_problem               = answers.m_problem;
@@ -728,7 +728,10 @@ namespace p2sr::tests {
 		struct partner_session_t {
 			std::string m_log;
 			robot_t     m_player{ robot_t::orange };
+			robot_t     m_takes_over{ robot_t::none };  // the robot the takeover's run was asked for with
 			bool        m_paused{ true };
+
+			takeover::run_timeline_t m_run{ 600, 570, { }, { }, {} };
 
 			bool start( const char* map, bool challenge ) {
 				m_log += std::string( map ) + ( challenge ? " alone cm;" : " alone;" );
@@ -760,6 +763,17 @@ namespace p2sr::tests {
 			bool paused( ) {
 				return m_paused;
 			}
+
+			void takeover_run( const char*, robot_t player, bool, practice::takeover_run_t& run ) {
+				m_takes_over   = player;
+				run.m_demo     = ghost::demo_state_t::ready;
+				run.m_timeline = &m_run;
+			}
+
+			bool take_over( ) {
+				m_log += "takeover;";
+				return true;
+			}
 		};
 
 		practice::practice_actions_t session_actions( partner_session_t& session ) {
@@ -773,9 +787,11 @@ namespace p2sr::tests {
 			actions.m_set_player_robot = member_callback< &partner_session_t::set_player_robot >;
 			actions.m_paused           = member_callback< &partner_session_t::paused >;
 
-			// a takeover is there, but not from here.
 			actions.m_takeover.m_offered   = []( void* ) { return true; };
 			actions.m_takeover.m_look_away = []( void* ) {};
+			actions.m_takeover.m_run       = member_callback< &partner_session_t::takeover_run >;
+			actions.m_takeover.m_start     = member_callback< &partner_session_t::take_over >;
+			actions.m_takeover.m_revision  = []( void* ) { return 0u; };
 
 			return actions;
 		}
@@ -802,17 +818,12 @@ namespace p2sr::tests {
 			config.set_text( last, "sp_a1_intro3" );
 			config.set_text( timing, "strict" );
 			config.set_toggle( with_partner, false );
-			config.set_toggle( config.find( practice::TakeoverCard::start_setting ), true );
 
-			// it opens at the chamber, as it is played, without the takeover chosen at the main menu.
+			// it opens at the chamber, as it is played.
 			const std::int32_t doors  = map_index( "mp_coop_doors" );
 			const bool         opened = screen.open_over_map( "mp_coop_doors", true, true ) && screen.selected( ) == doors &&
 			                    screen.start_with_partner( ) && screen.partner_run( ).m_player == robot_t::orange &&
 			                    !screen.takeover( ).chosen( );
-
-			// a takeover doesn't start from here.
-			screen.key( ui_key::t );
-			const bool refused = !screen.takeover( ).chosen( );
 
 			// other choices, and Escape: nothing changed.
 			screen.key( ui_key::p );
@@ -872,6 +883,17 @@ namespace p2sr::tests {
 			screen.key( ui_key::enter );
 			const bool full_run = session.m_log == "mp_coop_race_2 as blue in the full run;";
 
+			// the next chamber can start with a takeover, for the robot chosen here.
+			session.m_log.clear( );
+			session.m_player = robot_t::orange;
+			screen.open_over_map( "mp_coop_doors", true, true );
+			screen.key( ui_key::t );
+			screen.key( ui_key::p );
+			screen.key( ui_key::down );
+			screen.key( ui_key::enter );
+			const bool takes_over = session.m_log == "mp_coop_race_2 as blue;takeover;" && session.m_takes_over == robot_t::blue;
+			screen.open_over_map( "mp_coop_doors", true, true );
+
 			// it stays while the map is paused, and goes with the pause.
 			game_state_t state{ };
 			copy_text( state.m_map, "mp_coop_doors" );
@@ -881,12 +903,12 @@ namespace p2sr::tests {
 			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
 			const bool goes = !screen.showing( );
 
-			std::printf( "    practice over a map: opened %d refused %d left %d started %d alone %d single %d hub %d "
-			             "both %d full run %d stays %d goes %d (%s)\n",
-			             opened, refused, left, started, alone, single, hub, both, full_run, stays, goes,
+			std::printf( "    practice over a map: opened %d left %d started %d alone %d single %d hub %d "
+			             "both %d full run %d takes over %d stays %d goes %d (%s)\n",
+			             opened, left, started, alone, single, hub, both, full_run, takes_over, stays, goes,
 			             session.m_log.c_str( ) );
 
-			return opened && refused && left && started && alone && single && hub && both && full_run && stays && goes;
+			return opened && left && started && alone && single && hub && both && full_run && takes_over && stays && goes;
 		}
 
 		constexpr test_t tests[]{

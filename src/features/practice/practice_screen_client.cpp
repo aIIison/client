@@ -242,19 +242,23 @@ namespace p2sr::practice {
 
 	// in run mode too: starting it switches to practice.
 	bool PracticeScreen::takeover_offered( ) const {
+		// a partner who is here can't be put where the run was.
+		if( client( ).game_state( ).online_coop( ) )
+			return false;
+
 		const takeover::Takeover& takeover = get< takeover::Takeover >( );
 
 		return takeover.works( ) && takeover.value( ) != 0;
 	}
 
-	void PracticeScreen::read_takeover_run( const char* map, bool partner, takeover_run_t& run ) {
+	void PracticeScreen::read_takeover_run( const char* map, robot_t player, bool partner, takeover_run_t& run ) {
 		takeover::Takeover& takeover = get< takeover::Takeover >( );
 
 		// a recorded partner plays the other robot, else both are the player's.
 		takeover::robots_t robots{ };
 
 		if( cm::coop_map( map ) ) {
-			robots.m_slot = get< recorded_partner::RecordedPartner >( ).player_robot( ) == robot_t::orange ? 1 : 0;
+			robots.m_slot = player == robot_t::orange ? 1 : 0;
 			robots.m_both = !partner;
 		}
 

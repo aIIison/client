@@ -61,6 +61,9 @@ namespace p2sr::takeover {
 		m_sources   = sources;
 		m_installed = true;
 
+		for( ChamberRun& run : m_runs )
+			run.set_sources( &m_sources );
+
 		// on the run's own clock, in the player's own view.
 		m_replay.set_sources( sources.m_replay, "takeover" );
 		m_replay.set_gives_way( false );
@@ -197,16 +200,19 @@ namespace p2sr::takeover {
 		if( !m_installed )
 			return;
 
-		// another chamber or robot: what was on belongs to a level the player left. the same one may be starting.
 		if( m_ahead_map != map || m_ahead_robots.m_slot != robots.m_slot || m_ahead_robots.m_both != robots.m_both ) {
-			stop( );
+			// at the main menu, what was on belongs to a level the player left. the same chamber may be starting.
+			if( !m_sources.m_state->m_map[ 0 ] )
+				stop( );
+
 			m_ahead_map    = map;
 			m_ahead_robots = robots;
+			m_ahead_point  = -1;
 			++m_shown_revision;
 		}
 
-		// at once, so the points of the one before are never shown for it.
-		follow_run( *m_sources.m_state );
+		// at once, so the run of the one before is never shown for it.
+		follow_runs( *m_sources.m_state );
 	}
 
 	void Takeover::look_away( ) {
@@ -218,9 +224,20 @@ namespace p2sr::takeover {
 	}
 
 	bool Takeover::start_ahead( ) {
-		const bool read = !m_ahead_map.empty( ) && m_map == m_ahead_map && !m_problem;
-		if( !m_enabled || running( ) || !read )
+		const bool read = !m_ahead_map.empty( ) && shown( ).is( m_ahead_map, m_ahead_robots ) && !run_problem( );
+		if( !m_enabled || !read )
 			return false;
+
+		const std::int32_t picked = point( );
+		stop( );
+
+		// it is the one in play from here on.
+		if( shows_ahead( ) ) {
+			std::swap( m_run, m_ahead );
+			take_run( );
+			m_ahead->clear( );
+			set_point( picked );
+		}
 
 		wait_for_level( );
 		return true;
@@ -242,152 +259,94 @@ namespace p2sr::takeover {
 		m_phase = phase_t::restarting;
 
 		// both robots' run starts at its own tick, so what moves on the map is as far as in the run.
-		if( m_robots.m_both )
+		if( m_run->robots( ).m_both )
 			m_sources.m_set_run_start( m_sources.m_replay.m_context, m_replay.demo( ).m_run_start );
 
 		changed( );
 	}
 
-	// -- the run --
+	// -- the runs --
 
-	void Takeover::follow_run( const game_state_t& state ) {
-		if( m_loader.done( ) )
-			take_run( );
+	void Takeover::follow_runs( const game_state_t& state ) {
+		if( shows_ahead( ) ) {
+			if( m_ahead->follow( m_ahead_map, m_ahead_robots ) )
+				changed( );
 
-		// the run stays while it is being played, and nothing is read while the player plays: only from a menu, where
-		// its points are picked, or when it is to start.
-		const bool ahead  = state.m_map[ 0 ] == '\0' && !m_ahead_map.empty( );
-		const bool wanted = m_phase == phase_t::reading || ( !running( ) && ( state.m_paused || ahead ) );
-
-		if( !wanted || m_loader.busy( ) )
 			return;
-
-		// is it the run asked for last?
-		void*               context  = m_sources.m_replay.m_context;
-		const std::uint32_t revision = m_sources.m_run_revision( context );
-		const robots_t      robots   = ahead ? m_ahead_robots : m_sources.m_robots( context );
-		const bool          swapped  = robots.m_slot != m_robots.m_slot || robots.m_both != m_robots.m_both;
-
-		const bool  offline = state.m_coop_role == coop_role_t::none || state.m_splitscreen;
-		const bool  chamber = state.m_challenge_mode && offline && !state.m_demo_playback;
-		const char* here    = chamber ? state.m_map : "";
-		const char* map     = ahead ? m_ahead_map.c_str( ) : here;
-
-		// the same demo is another run then.
-		if( swapped || m_map != map )
-			m_path.clear( );
-
-		if( swapped || revision != m_revision || m_map != map ) {
-			m_revision = revision;
-			m_robots   = robots;
-			m_map      = map;
-			ask_for_run( );
 		}
 
+		// the run in play stays while it is played. it is read from a menu, where its point is picked, or when it is to
+		// start.
+		if( m_phase == phase_t::reading || ( !running( ) && ( state.m_paused || !m_ahead_map.empty( ) ) ) )
+			follow_own_run( state );
+	}
+
+	void Takeover::follow_own_run( const game_state_t& state ) {
+		std::string map    = m_run->map( );
+		robots_t    robots = m_run->robots( );
+
+		// at the main menu it stays the last one's.
+		if( state.m_map[ 0 ] ) {
+			const bool offline = state.m_coop_role == coop_role_t::none || state.m_splitscreen;
+			const bool chamber = state.m_challenge_mode && offline && !state.m_demo_playback;
+			map                = chamber ? state.m_map : "";
+			robots             = m_sources.m_robots( m_sources.m_replay.m_context );
+		}
+
+		if( m_run->follow( map, robots ) )
+			take_run( );
+
 		// a start goes on, or says why it can't.
-		if( m_phase != phase_t::reading || m_loader.busy( ) )
+		if( m_phase != phase_t::reading || m_run->busy( ) )
 			return;
 
-		if( m_problem )
-			end( m_problem );
+		if( m_run->problem( ) )
+			end( m_run->problem( ) );
 		else
 			play_again( );
 	}
 
-	void Takeover::ask_for_run( ) {
-		m_demo_state = ghost::demo_state_t::unknown;
-
-		if( m_map.empty( ) ) {
-			no_run( not_a_chamber );
-			return;
-		}
-
-		run_file_t file{ };
-		file.m_map               = m_map;
-		file.m_robots            = m_robots;
-		file.m_user_data         = m_sources.m_user_data;
-		file.m_files.m_game_root = m_sources.m_game_root( );
-
-		m_demo_state = m_sources.m_run_demo( m_sources.m_replay.m_context, m_map.c_str( ), m_robots, file.m_files );
-
-		switch( m_demo_state ) {
-		case ghost::demo_state_t::ready:
-			break;
-
-		case ghost::demo_state_t::downloading:
-			no_run( "The run's demo is downloading: try again in a moment." );
-			return;
-
-		case ghost::demo_state_t::failed:
-			no_run( "The run's demo couldn't be downloaded." );
-			return;
-
-		case ghost::demo_state_t::no_demo:
-			no_run( m_robots.m_both ? "The world record doesn't have both robots' demos." : "The world record has no demo." );
-			return;
-
-		default:
-			no_run( "There is no run to take over from yet: the boards haven't given this chamber's world record." );
-			return;
-		}
-
-		// the same demo is read once.
-		if( file.m_files.m_path == m_path && !m_problem )
-			return;
-
-		no_run( "The run's demo is being read." );
-		m_path      = file.m_files.m_path;
-		m_run_ticks = file.m_files.m_ticks;
-
-		if( !m_loader.start( std::move( file ) ) )
-			no_run( "The run's demo can't be read." );
-	}
-
+	// the run in play is another one now, or none.
 	void Takeover::take_run( ) {
-		loaded_run_t run{ };
-		m_problem = m_loader.take( run );
-
-		if( m_problem ) {
-			no_run( m_problem );
-			return;
-		}
-
-		m_replay.use( run.m_demo, m_robots.m_slot );
-
-		if( m_robots.m_both )
-			m_other.use( run.m_other, 1 - m_robots.m_slot );
-
-		m_timeline = std::move( run.m_timeline );
-		changed( );
-	}
-
-	void Takeover::no_run( const char* why ) {
-		m_problem = why;
-		m_path.clear( );
 		m_replay.clear( );
 		m_other.clear( );
-		m_timeline = { };
+
+		if( !m_run->problem( ) )
+			m_run->give( m_replay, m_other );
+
 		changed( );
 	}
 
 	// -- the point --
 
 	std::int32_t Takeover::point( ) const {
-		const Config& config = *m_sources.m_config;
-
-		if( m_map != config.text( m_point_map_setting ) )
-			return m_timeline.m_latest / 2;
-
-		const double seconds = config.decimal( m_point_setting );
-		return std::clamp( static_cast< std::int32_t >( std::lround( seconds * ticks_per_second ) ), 0, m_timeline.m_latest );
+		return shows_ahead( ) && m_ahead_point >= 0 ? m_ahead_point : point_of( shown( ) );
 	}
 
 	void Takeover::set_point( std::int32_t ticks ) {
+		if( shows_ahead( ) && running( ) )
+			m_ahead_point = std::clamp( ticks, 0, m_ahead->timeline( ).m_latest );
+		else
+			set_point_of( shown( ), ticks );
+	}
+
+	std::int32_t Takeover::point_of( const ChamberRun& run ) const {
+		const Config&      config = *m_sources.m_config;
+		const std::int32_t latest = run.timeline( ).m_latest;
+
+		if( run.map( ) != config.text( m_point_map_setting ) )
+			return latest / 2;
+
+		const double seconds = config.decimal( m_point_setting );
+		return std::clamp( static_cast< std::int32_t >( std::lround( seconds * ticks_per_second ) ), 0, latest );
+	}
+
+	void Takeover::set_point_of( const ChamberRun& run, std::int32_t ticks ) {
 		// in hundredths, as the row in Session settings shows it: a tick is longer than that.
-		const float seconds = static_cast< float >( std::clamp( ticks, 0, m_timeline.m_latest ) ) / ticks_per_second;
+		const float seconds = static_cast< float >( std::clamp( ticks, 0, run.timeline( ).m_latest ) ) / ticks_per_second;
 
 		m_sources.m_config->set_decimal( m_point_setting, std::round( seconds * 100.0f ) / 100.0f );
-		m_sources.m_config->set_text( m_point_map_setting, m_map.c_str( ) );
+		m_sources.m_config->set_text( m_point_map_setting, run.map( ).c_str( ) );
 	}
 
 	void Takeover::changed( ) {
@@ -402,7 +361,7 @@ namespace p2sr::takeover {
 		if( !m_enabled && m_ahead_map.empty( ) )
 			return;
 
-		follow_run( *event.m_state );
+		follow_runs( *event.m_state );
 
 		if( plays( ) )
 			play( *event.m_state, event.m_frame_time );
@@ -413,7 +372,7 @@ namespace p2sr::takeover {
 			return;
 
 		// every start of the chamber plays the run again. another map ends it, and so does a demo of this one.
-		if( !event.m_map || m_map != event.m_map || m_sources.m_state->m_demo_playback ) {
+		if( !event.m_map || m_run->map( ) != event.m_map || m_sources.m_state->m_demo_playback ) {
 			stop( );
 			return;
 		}
@@ -424,7 +383,7 @@ namespace p2sr::takeover {
 		}
 
 		// a level starts with the first robot. a recorded partner that is that one switches itself.
-		if( m_robots.m_both && m_robots.m_slot == 1 )
+		if( m_run->robots( ).m_both && m_run->robots( ).m_slot == 1 )
 			run( coop::switch_command );
 
 		begin( event.m_tick );
@@ -434,10 +393,10 @@ namespace p2sr::takeover {
 	bool Takeover::robots_changed( ) const {
 		const robots_t now = m_sources.m_robots( m_sources.m_replay.m_context );
 
-		if( now.m_both != m_robots.m_both )
+		if( now.m_both != m_run->robots( ).m_both )
 			return true;
 
-		return !now.m_both && now.m_slot != m_robots.m_slot;
+		return !now.m_both && now.m_slot != m_run->robots( ).m_slot;
 	}
 
 	void Takeover::on_level_end( const level_end_event_t& ) {
@@ -495,7 +454,7 @@ namespace p2sr::takeover {
 	}
 
 	bool Takeover::start_run( std::int32_t tick ) {
-		return m_replay.start( tick ) && ( !m_robots.m_both || m_other.start( tick ) );
+		return m_replay.start( tick ) && ( !m_run->robots( ).m_both || m_other.start( tick ) );
 	}
 
 	void Takeover::release( ) {
@@ -504,11 +463,11 @@ namespace p2sr::takeover {
 	}
 
 	void Takeover::aim_at_point( ) {
-		const std::int32_t       ticks = point( );
-		const run_point_t* const event = point_by( m_timeline, ticks );
+		const std::int32_t       ticks = point_of( *m_run );
+		const run_point_t* const event = point_by( m_run->timeline( ), ticks );
 
 		// the row in Session settings shows this run's from here on.
-		set_point( ticks );
+		set_point_of( *m_run, ticks );
 		copy_text( m_point_name, event && event->m_ticks == ticks ? event->m_name : own_point );
 
 		// theirs to pick while the run plays.
@@ -584,7 +543,7 @@ namespace p2sr::takeover {
 
 	// a coop run starts before its robots are dropped in: nobody is alive until then.
 	bool Takeover::player_died( ) {
-		if( !dead( m_replay.slot( ) ) && !( m_robots.m_both && dead( m_other.slot( ) ) ) ) {
+		if( !dead( m_replay.slot( ) ) && !( m_run->robots( ).m_both && dead( m_other.slot( ) ) ) ) {
 			m_alive = true;
 			return false;
 		}
@@ -631,7 +590,7 @@ namespace p2sr::takeover {
 		follow_t             other{ };
 
 		// the other robot's half may end sooner: it stands there.
-		if( m_robots.m_both ) {
+		if( m_run->robots( ).m_both ) {
 			const player_state_t partner = m_sources.m_player( m_sources.m_replay.m_context, m_other.slot( ) );
 			other                        = play_robot( m_other, partner, state, frame_time );
 		}
@@ -684,7 +643,7 @@ namespace p2sr::takeover {
 
 		// the moment they picked is the tick they got the controls on: a retry comes back to that one.
 		if( m_picked ) {
-			set_point( std::max( m_tick - m_replay.demo( ).m_run_start, 1 ) );
+			set_point_of( *m_run, std::max( m_tick - m_replay.demo( ).m_run_start, 1 ) );
 			aim_at_point( );
 		}
 

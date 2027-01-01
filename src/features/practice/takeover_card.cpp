@@ -83,11 +83,12 @@ namespace p2sr::practice {
 
 	// -- what it shows --
 
-	void TakeoverCard::show( const char* map, const char* refusal, bool partner ) {
+	void TakeoverCard::show( const char* map, const char* refusal, robot_t player, bool partner ) {
 		const takeover_actions_t& actions = m_sources.m_actions;
 
 		m_map     = map;
 		m_refusal = refusal;
+		m_player  = player;
 		m_partner = partner;
 		m_offered = map && actions.m_offered && actions.m_offered( m_sources.m_context );
 
@@ -114,7 +115,7 @@ namespace p2sr::practice {
 
 		m_run         = { };
 		m_run.m_ticks = no_time;
-		actions.m_run( m_sources.m_context, m_map, m_partner, m_run );
+		actions.m_run( m_sources.m_context, m_map, m_player, m_partner, m_run );
 		m_revision = actions.m_revision( m_sources.m_context );
 
 		// whose it is, and how fast.
@@ -144,7 +145,7 @@ namespace p2sr::practice {
 	}
 
 	void TakeoverCard::refresh( ) {
-		show( m_map, m_refusal, m_partner );
+		show( m_map, m_refusal, m_player, m_partner );
 		publish( );
 	}
 
@@ -153,7 +154,7 @@ namespace p2sr::practice {
 		if( !m_chosen || actions.m_revision( m_sources.m_context ) == m_revision )
 			return false;
 
-		show( m_map, m_refusal, m_partner );
+		show( m_map, m_refusal, m_player, m_partner );
 		return true;
 	}
 

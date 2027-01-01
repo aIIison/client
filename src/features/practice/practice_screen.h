@@ -278,13 +278,13 @@ namespace p2sr::practice {
 		std::uint32_t partner_revision( ) const;
 		bool          partner_offered( ) const;
 		bool          takeover_offered( ) const;
-		void          read_takeover_run( const char* map, bool partner, takeover_run_t& run );
+		void          read_takeover_run( const char* map, robot_t player, bool partner, takeover_run_t& run );
 
 		// the chapters of one kind, or of both.
 		void offer_chapters( bool single_player, bool coop );
 
 		sources_t m_sources{ };
-		bool      m_over_map{ };   // bound: it is over the pause menu, not at the main menu
+		bool      m_over_map{ };   // it is over the pause menu, not at the main menu
 		bool      m_searching{ };  // the search field has the focus
 
 		// what it remembers.
