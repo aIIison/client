@@ -35,6 +35,7 @@ disassembly; nothing reads them.
 | `CBaseEntity` | `m_flGravity` | float (1) | `0x304` | `0x318` |
 | `CBasePlayer` | `m_hActiveWeapon` | handle (13) | `0x85c` | `0x874` |
 | `CBasePlayer` | `m_hViewModel` (two) | handle (13) | `0xe04` | `0xe1c` |
+| `CBasePlayer` | `m_PortalLocal.m_InAirState` ([demo_playback.md](demo_playback.md#the-crouch-key-in-the-air-m_inairstate)) | integer (5) | `0x1540` | read by name |
 | `CBasePlayer` | `m_PortalLocal.m_hTractorBeam` | handle (13) | `0x154c` | `0x1564` |
 | `CBasePlayer` | `m_StatsThisLevel.iNumPortalsPlaced` | integer (5) | `0x1644` | `0x165c` |
 | `CProp_Portal` | `m_bIsPortal2` | boolean (6) | `0x504` | `0x51c` |

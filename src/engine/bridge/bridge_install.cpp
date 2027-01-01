@@ -537,6 +537,9 @@ namespace p2sr {
 			turn_off( event_t::crouch_fly,
 			          "engine bridge: the player's funnel fields weren't found; crouch_fly is off" );
 
+		if( !player.m_InAirState.known( ) )
+			add_problem( "engine bridge: the player's jump field wasn't found; a recorded partner may crouch in a jump" );
+
 		if( !entity.m_fFlags.known( ) || !player.m_hViewEntity.known( ) )
 			add_problem( "engine bridge: the player's flags or view entity field wasn't found; a player the game holds "
 			             "counts as free" );

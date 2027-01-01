@@ -430,6 +430,15 @@ namespace p2sr {
 		return true;
 	}
 
+	bool EngineBridge::set_player_jumped( std::int32_t player ) {
+		sdk::CBasePlayer* entity = server_here( ) ? player_entity( player ) : nullptr;
+		if( !entity || !sdk::CBasePlayer::fields( ).m_InAirState.known( ) )
+			return false;
+
+		entity->m_InAirState( ) = sdk::air_jumped;
+		return true;
+	}
+
 	bool EngineBridge::give_chapter_setup( bool betsrighter, bool fly, const char*& why ) {
 		sdk::CBasePlayer* player = m_server_active ? player_entity( 0 ) : nullptr;
 		if( !player ) {

@@ -140,8 +140,9 @@ namespace p2sr::tests {
 			// the player's statistics and funnel are in embedded structures.
 			const sdk::typedescription_t stats_fields[]{ data_field( "iNumPortalsPlaced", sdk::FIELD_INTEGER, 0x4 ) };
 			const sdk::datamap_t         stats{ stats_fields, 1, "PortalPlayerStatistics_t", nullptr };
-			const sdk::typedescription_t local_fields[]{ data_field( "m_hTractorBeam", sdk::FIELD_EHANDLE, 0x8 ) };
-			const sdk::datamap_t         local{ local_fields, 1, "CPortalPlayerLocalData", nullptr };
+			const sdk::typedescription_t local_fields[]{ data_field( "m_hTractorBeam", sdk::FIELD_EHANDLE, 0x8 ),
+			                                             data_field( "m_InAirState", sdk::FIELD_INTEGER, 0x4 ) };
+			const sdk::datamap_t         local{ local_fields, 2, "CPortalPlayerLocalData", nullptr };
 			const sdk::typedescription_t player_fields[]{
 			    data_field( "m_hActiveWeapon", sdk::FIELD_EHANDLE, 0x10 ),
 			    data_field( "m_StatsThisLevel", sdk::FIELD_EMBEDDED, 0x20, &stats ),
@@ -159,15 +160,16 @@ namespace p2sr::tests {
 			put( bytes, 0x5, std::uint8_t{ 1 } );
 			put( bytes, 0x10, std::uint32_t{ 0x0003012a } );
 			put( bytes, 0x24, std::int32_t{ 12 } );
+			put( bytes, 0x34, std::int32_t{ 3 } );
 			put( bytes, 0x38, std::uint32_t{ 77 } );
 			put( bytes, 0x3c, std::int32_t{ 2 } );
 
 			// each class reads its own fields through its accessors.
 			sdk::CBasePlayer::find_fields( &player_map );
-			const auto* player = reinterpret_cast< const sdk::CBasePlayer* >( bytes );
-			const bool  read   = player->m_hActiveWeapon( ) == 0x0003012a && player->iNumPortalsPlaced( ) == 12 &&
+			auto*      player = reinterpret_cast< sdk::CBasePlayer* >( bytes );
+			const bool read   = player->m_hActiveWeapon( ) == 0x0003012a && player->iNumPortalsPlaced( ) == 12 &&
 			                  player->m_hTractorBeam( ).m_handle == 77 && player->m_hTractorBeam( ).m_count == 2 &&
-			                  !sdk::CBasePlayer::fields( ).m_hViewModel.known( );
+			                  player->m_InAirState( ) == 3 && !sdk::CBasePlayer::fields( ).m_hViewModel.known( );
 
 			sdk::CProp_Portal::find_fields( &portal_map );
 			const auto* portal = reinterpret_cast< const sdk::CProp_Portal* >( bytes );

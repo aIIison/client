@@ -16,7 +16,7 @@ namespace p2sr::sdk {
 
 	// m_InAirState of a player who jumped; 0 on the ground, 3 off it without a jump. the name is ours
 	// (docs/re/demo_playback.md).
-	inline constexpr std::int64_t air_jumped{ 1 };
+	inline constexpr std::int32_t air_jumped{ 1 };
 
 	// the engine's paint powers: which gel is on a surface, and no_gel for none. the names are ours
 	// (docs/re/engine_events.md).

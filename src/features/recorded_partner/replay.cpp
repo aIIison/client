@@ -516,6 +516,10 @@ namespace p2sr::recorded_partner {
 
 		m_placed_known = apart( to, path.m_position ) == 0.0f;
 
+		// a jump counts only when it leaves the floor on the tick of its press, which ours can miss.
+		if( runner && runner->m_jumped && m_sources.m_set_jumped )
+			m_sources.m_set_jumped( m_sources.m_context, m_slot );
+
 		// near enough to be drawn smoothly? the game's own movement stays on: it runs the run's command from
 		// there, to the run's next place, crouches it and touches the triggers on its way.
 		const float away = apart( player.m_position, to );

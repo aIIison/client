@@ -480,8 +480,16 @@ The recorded partner crouched in jumps its run stood up in, and its shots left f
   Vertical Flings' orange (board demo 95164) presses at 632 with its feet 0.5 units over the floor and is
   off the ground at 635 in the host's demo (95163). Played at 632, ours went from 0 to 3 at 636 and was
   crouched from 661 to 763; pressed at 634 it goes to 1.
-- **Used by:** `demos::read_runner` (`runner_state_t::m_jumped`) and `recorded_partner::time_presses`. The
-  field is found by name in the demo's send tables, so there is no signature on either OS.
+- **So ours is told (#2432).** On every tick the run was in the air from a jump, `Replay::place` sets the
+  state to 1 (`EngineBridge::set_player_jumped`), before the tick's command runs. Runners often hold the crouch key
+  in a jump (18 of 36 in three coop board demos), so one that didn't count crouched ours for all of it.
+  The key stays in the command: the game has to see it to hold back a bounce on gel
+  (`m_bPreventedCrouchJumpThisFrame`, read at `0x1036f47d`).
+- **The state's own steps** (`0x1036e6d0`, each tick): 1 once the player jumped, 2 once gel threw them, 0 on the
+  ground, and 3 when they leave it with neither. A state of 1 that we set is 0 again at the landing.
+- **Used by:** `demos::read_runner` (`runner_state_t::m_jumped`), `recorded_partner::time_presses` and
+  `EngineBridge::set_player_jumped`. The field is found by name, in the demo's send tables and in the server's data
+  map ([entity_fields.md](entity_fields.md)), so there is no signature on either OS.
 - **How found:** the state, `m_bDucking` and `m_nDuckTimeMsecs` per packet in the record's demos and in one
   of our game, then REA (Ghidra) on Windows' `server.dll`: the string `m_bDuckedInAir` to its offset, the
   field's writers to the duck, and the only code that clears the key in a command. The Linux binary wasn't
