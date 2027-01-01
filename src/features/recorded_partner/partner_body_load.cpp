@@ -145,6 +145,9 @@ namespace p2sr::recorded_partner {
 	}
 
 	namespace {
+		// a crouch is over within this many ticks.
+		constexpr std::int32_t crouch_most{ 30 };
+
 		bool wants_crouch( const replay_demo_t& demo, std::int32_t tick ) noexcept {
 			const demos::demo_usercmd_t* command = demos::usercmd_at( demo.m_commands, tick );
 

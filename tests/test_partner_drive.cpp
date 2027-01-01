@@ -19,6 +19,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <iterator>
 #include <string>
@@ -96,8 +97,13 @@ namespace p2sr::tests {
 			std::vector< vector_t >     m_views;
 			std::vector< std::string >  m_problems;
 			std::int32_t                m_jumped{ };  // how often a player was told to count as one who jumped
-			std::int32_t                m_stood{ };   // and to stand in that jump
+			std::int32_t                m_stood{ };   // and its crouch to be over
 			bool                        m_refuse{ };
+
+			// the player's crouch: on its way into one, the milliseconds of that to go, and something in the way of its head.
+			bool         m_ducking{ };
+			std::int32_t m_crouch_left{ };
+			bool         m_no_room{ };
 
 			static bool set_source( void* context, std::int32_t player, command_source_fn_t source,
 			                        void* source_context ) {
@@ -131,11 +137,37 @@ namespace p2sr::tests {
 				return !rig.m_refuse;
 			}
 
-			static bool set_jumped( void* context, std::int32_t, bool stands ) {
-				auto& rig = *static_cast< replay_rig_t* >( context );
-				++rig.m_jumped;
-				rig.m_stood += stands ? 1 : 0;
+			static bool set_jumped( void* context, std::int32_t ) {
+				++static_cast< replay_rig_t* >( context )->m_jumped;
+				return true;
+			}
 
+			static bool end_crouch( void* context, std::int32_t ) {
+				++static_cast< replay_rig_t* >( context )->m_stood;
+				return true;
+			}
+
+			static bool set_crouch_time( void* context, std::int32_t, std::int32_t left ) {
+				static_cast< replay_rig_t* >( context )->m_crouch_left = left;
+				return true;
+			}
+
+			static bool field( void* context, std::int32_t, const char* name, std::int64_t& value ) {
+				const auto& rig = *static_cast< replay_rig_t* >( context );
+
+				if( std::strcmp( name, "m_Local.m_bDucking" ) == 0 )
+					value = rig.m_ducking ? 1 : 0;
+				else if( std::strcmp( name, "m_Local.m_nDuckTimeMsecs" ) == 0 )
+					value = rig.m_crouch_left;
+				else
+					return false;
+
+				return true;
+			}
+
+			static bool sweep( void* context, const vector_t&, const vector_t&, const vector_t&, const vector_t&,
+			                   const std::int32_t*, std::size_t, std::int32_t, sweep_t& out ) {
+				out.m_start_solid = static_cast< replay_rig_t* >( context )->m_no_room;
 				return true;
 			}
 
@@ -159,8 +191,13 @@ namespace p2sr::tests {
 				sources.m_teleport   = teleport;
 				sources.m_place      = place;
 				sources.m_set_jumped = set_jumped;
+				sources.m_end_crouch = end_crouch;
+				sources.m_field      = field;
+				sources.m_sweep      = sweep;
 				sources.m_run        = run;
 				sources.m_context    = this;
+
+				sources.m_set_crouch_time = set_crouch_time;
 
 				return sources;
 			}
@@ -217,8 +254,8 @@ namespace p2sr::tests {
 			       rig.m_speeds[ 1 ].m_x == 60.0f && rig.m_speeds[ 1 ].m_y == 0.0f;
 		}
 
-		// in the air from a jump of its run it counts as one who jumped, on the ground it doesn't. it stands where
-		// its run stood.
+		// in the air from a jump of its run it counts as one who jumped, on the ground it doesn't. crouched there, it
+		// stands where its run stood.
 		bool test_replay_jump_counts( ) {
 			replay_demo_t demo = straight_run( );
 
@@ -241,6 +278,7 @@ namespace p2sr::tests {
 			for( std::int32_t tick = 1005; tick < 1016; ++tick ) {
 				player_state_t player{ };
 				player.m_known    = true;
+				player.m_ducked   = true;
 				player.m_position = { static_cast< float >( tick - 1000 ), 0.0f, 0.0f };
 				replay.follow( tick, player );
 			}
@@ -281,21 +319,55 @@ namespace p2sr::tests {
 			       crouches( rig, 1030 );
 		}
 
-		// it waits at 620, where the run has just begun to crouch: as its run was in the end, up when that jumped on from
-		// there and down when it stayed.
-		bool test_replay_waits_crouching( ) {
-			for( const bool jumps_on : { true, false } ) {
+		// crouched in the air, where its run left the ground without a jump and crouched at 630: it is stood up until just
+		// before that, but not into something.
+		bool test_replay_stands_in_air( ) {
+			for( const bool no_room : { false, true } ) {
 				replay_demo_t demo = straight_run( );
 
-				for( demos::demo_usercmd_t& command : demo.m_commands )
-					command.m_command.m_buttons = sdk::IN_DUCK;
+				for( std::int32_t tick = 600; tick < 680; ++tick ) {
+					demos::runner_state_t packet{ };
+					packet.m_tick     = tick;
+					packet.m_grounded = tick < 610;
+					packet.m_ducked   = tick >= 630;
+					demo.m_runner_states.push_back( packet );
+				}
+
+				replay_rig_t rig;
+				Replay       replay;
+				rig.m_no_room = no_room;
+				replay.set_sources( rig.sources( ), "test" );
+				replay.set_exact( true );
+				replay.use( demo, 0 );
+				replay.start( 1000 );
+
+				for( std::int32_t tick = 1000; tick < 1040; ++tick ) {
+					player_state_t player{ };
+					player.m_known    = true;
+					player.m_ducked   = true;
+					player.m_position = { static_cast< float >( tick - 1000 ), 0.0f, 0.0f };
+					replay.follow( tick, player );
+				}
+
+				// from 610 to 626.
+				if( rig.m_stood != ( no_room ? 0 : 17 ) || rig.m_jumped != 0 )
+					return false;
+			}
+
+			return true;
+		}
+
+		// its run begins to crouch at 615, and is crouched from 625 on. waiting at 620, a crouch it has begun is as far then
+		// as before; at 630 it goes on.
+		bool test_replay_waits_crouching( ) {
+			for( const std::int32_t stands : { 620, 630 } ) {
+				replay_demo_t demo = straight_run( );
 
 				for( std::int32_t tick = 600; tick < 680; ++tick ) {
 					demos::runner_state_t packet{ };
 					packet.m_tick    = tick;
-					packet.m_ducking = tick >= 619 && tick < 625;
-					packet.m_jumped  = jumps_on && tick >= 622;
-					packet.m_ducked  = !jumps_on && tick >= 625;
+					packet.m_ducking = tick >= 615 && tick < 625;
+					packet.m_ducked  = tick >= 625;
 					demo.m_runner_states.push_back( packet );
 				}
 
@@ -303,18 +375,32 @@ namespace p2sr::tests {
 				Replay       replay;
 				replay.set_sources( rig.sources( ), "test" );
 				replay.use( demo, 0 );
-				replay.hold( 620, 50 );
+				replay.hold( stands, 50 );
 				replay.start( 1000 );
+				rig.m_crouch_left = 1000;
+				std::int32_t took{ };
 
-				for( std::int32_t tick = 1000; tick < 1040; ++tick ) {
+				for( std::int32_t tick = 1000; replay.track( ) < 635.0 && tick < 1100; ++tick ) {
 					player_state_t player{ };
 					player.m_known    = true;
-					player.m_position = { std::min( static_cast< float >( tick - 1000 ), 20.0f ), 0.0f, 0.0f };
+					player.m_position = { static_cast< float >( replay.track( ) ) - 600.0f, 0.0f, 0.0f };
+					rig.m_ducking     = replay.track( ) >= 615.0;
 					replay.follow( tick, player );
+
+					// the game's tick.
+					rig.m_crouch_left -= rig.m_ducking ? 16 : 0;
+					took += rig.m_ducking ? 1 : 0;
 				}
 
-				if( replay.track( ) != 620.0 || crouches( rig, 1040 ) == jumps_on )
+				// the ticks from 615 to 635 without the wait, one more or less; or all of them.
+				const std::int32_t counted = ( 1000 - rig.m_crouch_left ) / 16;
+				const bool         right   = stands == 620 ? std::abs( counted - 20 ) <= 1 : counted == took;
+
+				if( replay.track( ) != 635.0 || took <= 60 || !right ) {
+					std::printf( "    replay waits crouching: at %d track %.1f took %d counted %d\n", stands,
+					             replay.track( ), took, counted );
 					return false;
+				}
 			}
 
 			return true;
@@ -1138,6 +1224,7 @@ namespace p2sr::tests {
 		    { "practice replay own velocity", test_replay_own_velocity },
 		    { "practice replay jump counts", test_replay_jump_counts },
 		    { "practice replay late crouch", test_replay_late_crouch },
+		    { "practice replay stands in air", test_replay_stands_in_air },
 		    { "practice replay waits crouching", test_replay_waits_crouching },
 		    { "practice test drive", test_test_drive },
 		    { "practice test drive miss", test_drive_miss },

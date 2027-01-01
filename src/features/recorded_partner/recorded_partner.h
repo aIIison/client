@@ -149,7 +149,12 @@ namespace p2sr::recorded_partner {
 		bool ( *m_set_damage )( void* context, std::int32_t player, std::uint8_t mode );
 
 		// a player counts as one who jumped, as in replay_sources_t. optional: without it the partner may crouch in a jump.
-		bool ( *m_set_jumped )( void* context, std::int32_t player, bool stands );
+		bool ( *m_set_jumped )( void* context, std::int32_t player );
+
+		// a crouch of a player's ends, or takes longer, as in replay_sources_t. optional: without them the partner may
+		// crouch where its run stood.
+		bool ( *m_end_crouch )( void* context, std::int32_t player );
+		bool ( *m_set_crouch_time )( void* context, std::int32_t player, std::int32_t left );
 
 		// the partner fades out or in, as in replay_sources_t. optional: without it one that gets back to its run is
 		// only teleported.

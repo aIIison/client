@@ -411,9 +411,8 @@ namespace p2sr {
 		// smoothing included. the same players as set_view_angles.
 		bool drawn_view( std::int32_t player, vector_t& eye, vector_t& angles ) const noexcept;
 
-		// the view offset (the eye less the origin) of the player the game state shows
-		// as m_player (docs/re/view_offset.md), from the server or, for a coop guest
-		// or a demo, the client. false when not known. read only when asked.
+		// the view offset (the eye less the origin) of the player the game state shows as m_player (docs/re/view_offset.md),
+		// from the server or, for a coop guest or a demo, the client. false when not known. read only when asked.
 		bool player_view_offset( vector_t& offset ) noexcept;
 
 		// the ticks the challenge mode timer has counted this attempt, as of
@@ -444,18 +443,19 @@ namespace p2sr {
 		// m_known is false when that player isn't there or for a coop guest.
 		player_state_t server_player( std::int32_t player ) const noexcept;
 
-		// the server's entities that have a collision box or outputs (map_entities.h).
-		// it walks every entity: once per level, never per frame. false, with the
-		// reason, for a coop guest, in the menu or when the fields aren't known.
+		// the server's entities that have a collision box or outputs (map_entities.h). it walks every entity: once per
+		// level, never per frame. false, with the reason, for a coop guest, in the menu or when the fields aren't known.
 		bool map_entities( map_entities_t& entities, const char*& reason ) const;
 
 		// what may hurt a robot of the server: its m_takedamage, sdk::DAMAGE_NO for nothing (docs/re/map_triggers.md, "Chapter
 		// setups"). a spawn sets it afresh. false when the server doesn't run here or the field isn't found.
 		bool set_player_damage( std::int32_t player, std::uint8_t mode );
 
-		// a player in the air counts as one who jumped until they land, and with stands a crouch of theirs is over
-		// (docs/re/demo_playback.md). false when the server doesn't run here or the field isn't found.
-		bool set_player_jumped( std::int32_t player, bool stands );
+		// a player in the air counts as one who jumped until they land; their crouch is over at once; or the way into it takes
+		// that many milliseconds more (docs/re/demo_playback.md). false when it isn't known or for a coop guest.
+		bool set_player_jumped( std::int32_t player );
+		bool end_player_crouch( std::int32_t player );
+		bool set_player_crouch_time( std::int32_t player, std::int32_t left );
 
 		// a chapter run's setups on the server's local player, as srconfigs gives them through SAR (docs/re/map_triggers.md,
 		// "Chapter setups"): betsrighter takes no damage, the crouch fly next to no gravity. false, with why, if it can't.

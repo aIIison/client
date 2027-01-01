@@ -167,6 +167,23 @@ namespace p2sr::recorded_partner {
 		return hit.m_entity == world.m_runner_entity || ( hit.m_entity >= 0 && hit.m_entity == world.m_held_entity );
 	}
 
+	bool stands_up( const replay_demo_t& demo, std::int32_t at, const vector_t& place,
+	                const body_world_t& world ) noexcept {
+		const demos::runner_state_t* runner = demos::runner_at( demo.m_runner_states, at );
+
+		// on the ground the game does it.
+		if( !runner || runner->m_ducked || runner->m_grounded )
+			return false;
+
+		// without a jump ours may crouch a tick before its run. in a portal's hole neither the packets nor a sweep say.
+		if( !runner->m_jumped && ( crouched_near( demo.m_runner_states, at ) ||
+		                           world.m_portal_near( world.m_context, place, portal_zone ) ) )
+			return false;
+
+		// what was in the way of the run's legs or head can still be there in our game.
+		return step_free( demo, at, place, place, world );
+	}
+
 	bool floor_below( const replay_demo_t& demo, std::int32_t tick, float depth, bool with_world,
 	                  const body_world_t& world, std::int32_t* met ) noexcept {
 		// a floor that takes it up is still under the place it leaves: it

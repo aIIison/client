@@ -26,22 +26,6 @@ namespace p2sr::recorded_partner {
 			return now->m_ducked || now->m_ducking || soon->m_ducked || soon->m_ducking;
 		}
 
-		// did the run leave a crouch it had begun with a jump? the game finishes it for one that stands there.
-		bool jumps_out_of_crouch( const std::vector< demos::runner_state_t >& states, std::int32_t at ) noexcept {
-			for( std::int32_t tick = at; tick <= at + crouch_most; ++tick ) {
-				const demos::runner_state_t* state = demos::runner_at( states, tick );
-
-				if( !state || state->m_ducked )
-					return false;
-
-				// one in the air already holds its key.
-				if( state->m_jumped )
-					return tick > at;
-			}
-
-			return false;
-		}
-
 		// its portal buttons exchanged.
 		std::uint32_t swapped_shots( std::uint32_t buttons ) noexcept {
 			const std::uint32_t shots = buttons & ( sdk::IN_ATTACK | sdk::IN_ATTACK2 );
@@ -174,6 +158,7 @@ namespace p2sr::recorded_partner {
 		m_played.m_command_tick = -1;
 		m_played.m_given_tick   = -1;
 		m_played.m_given_server = -1;
+		m_played.m_crouch_left  = -1;
 		m_shot.m_from           = -1;
 		m_shot.m_fire           = -1;
 		m_shot.m_decided        = -1;
@@ -455,6 +440,7 @@ namespace p2sr::recorded_partner {
 			return follow_t::none;
 
 		idle( standing, tick, player );
+		keep_crouch( at, standing );
 		set_motion( path, at, standing );
 
 		if( !place( player, path, ran, at ) )
@@ -489,6 +475,33 @@ namespace p2sr::recorded_partner {
 		// kept for the end of the run (release).
 		if( m_sources.m_set_damage( m_sources.m_context, m_slot, sdk::DAMAGE_NO ) )
 			m_damage = static_cast< std::uint8_t >( damage );
+	}
+
+	void Replay::keep_crouch( std::int32_t at, bool standing ) {
+		const demos::runner_state_t* runner = demos::runner_at( m_demo.m_runner_states, at );
+
+		// where its run's was whole, ours may become so too.
+		const bool waits = standing && runner && !runner->m_ducked;
+
+		if( ( !waits && m_played.m_crouch_left < 0 ) || !m_sources.m_field || !m_sources.m_set_crouch_time )
+			return;
+
+		std::int64_t begun{ };
+		m_sources.m_field( m_sources.m_context, m_slot + 1, "m_Local.m_bDucking", begun );
+
+		if( begun == 0 ) {
+			m_played.m_crouch_left = -1;
+			return;
+		}
+
+		// still as far as where it began to stand, also on the tick it goes on.
+		if( m_played.m_crouch_left >= 0 )
+			m_sources.m_set_crouch_time( m_sources.m_context, m_slot, static_cast< std::int32_t >( m_played.m_crouch_left ) );
+		else
+			m_sources.m_field( m_sources.m_context, m_slot + 1, "m_Local.m_nDuckTimeMsecs", m_played.m_crouch_left );
+
+		if( !waits )
+			m_played.m_crouch_left = -1;
 	}
 
 	void Replay::set_motion( path_t& path, std::int32_t at, bool standing ) const {
@@ -546,7 +559,10 @@ namespace p2sr::recorded_partner {
 
 		// a jump counts only when it leaves the floor on the tick of its press, which ours can miss.
 		if( runner && runner->m_jumped && m_sources.m_set_jumped )
-			m_sources.m_set_jumped( m_sources.m_context, m_slot, !ducked );
+			m_sources.m_set_jumped( m_sources.m_context, m_slot );
+
+		if( player.m_ducked && m_sources.m_end_crouch && stands_up( m_demo, at, to, body_world( ) ) )
+			m_sources.m_end_crouch( m_sources.m_context, m_slot );
 
 		// near enough to be drawn smoothly? the game's own movement stays on: it runs the run's command from
 		// there, to the run's next place, crouches it and touches the triggers on its way.
@@ -842,8 +858,7 @@ namespace p2sr::recorded_partner {
 		command.m_angles        = idle_view( there->m_command.m_angles );
 		m_played.m_command_tick = std::max( m_played.m_command_tick, track_tick );
 
-		const std::vector< demos::runner_state_t >& states = m_demo.m_runner_states;
-		if( crouch_counts( states, track_tick ) && !jumps_out_of_crouch( states, track_tick ) )
+		if( crouch_counts( m_demo.m_runner_states, track_tick ) )
 			command.m_buttons = there->m_command.m_buttons & sdk::IN_DUCK;
 
 		return true;

@@ -48,17 +48,6 @@ namespace p2sr::recorded_partner {
 		               static_cast< double >( apart( at, run ) ) );
 	}
 
-	bool crouched_near( const std::vector< demos::runner_state_t >& runner, std::int32_t tick ) noexcept {
-		for( std::int32_t near = tick - crouch_ticks; near <= tick + crouch_ticks; ++near ) {
-			const demos::runner_state_t* state = demos::runner_at( runner, near );
-
-			if( state && state->m_ducked )
-				return true;
-		}
-
-		return false;
-	}
-
 	// each server tick: how the player's height against its run changed
 	// since the tick before (a steady drive keeps it), and its crouch
 	// against the run's.

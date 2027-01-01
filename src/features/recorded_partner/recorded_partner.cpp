@@ -100,6 +100,8 @@ namespace p2sr::recorded_partner {
 		out.m_players_collide = sources.m_players_collide;
 		out.m_set_damage      = sources.m_set_damage;
 		out.m_set_jumped      = sources.m_set_jumped;
+		out.m_end_crouch      = sources.m_end_crouch;
+		out.m_set_crouch_time = sources.m_set_crouch_time;
 		out.m_fade            = sources.m_fade;
 
 		return out;
