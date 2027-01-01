@@ -24,6 +24,11 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2027-01-01 · maintainer · Practice has Challenge mode's search
+**Decision:** the Practice screen gets the search that the Challenge mode browser has.
+**Means:** #2420: the same field in the header, with Ctrl+F. It looks through the chapters on offer, so over a paused map
+only through the session's own kind. It starts empty each time, as the screen opens at the chamber played last.
+
 ### 2026-12-31 · maintainer · 1.0.0 is on hold
 **Decision:** 1.0.0 doesn't come out on New Year. It has no new date, and waits for the maintainer's word.
 **Means:** nothing of it was built, tagged or scheduled. The release branch and its draft PR stay as they are and keep
