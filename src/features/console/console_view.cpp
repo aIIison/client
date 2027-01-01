@@ -66,8 +66,11 @@ namespace p2sr::console {
 		std::string     filter;
 		std::size_t     scroll{ };
 		OutputSelection selection;
+
+		std::vector< std::uint64_t > toggled;
 		{
 			const std::lock_guard lock{ m_mutex };
+			toggled   = m_toggled;
 			filter    = m_filter.text( );
 			scroll    = m_shown.m_scroll;
 			selection = m_shown.m_selection;
@@ -79,6 +82,7 @@ namespace p2sr::console {
 		request.m_anchor   = m_anchor;
 		request.m_anchored = m_anchored;
 		request.m_page     = page_lines;
+		request.m_toggled  = &toggled;
 
 		// the lines in view.
 		const view_result_t view = build_view( log, request, m_rows.get( ), row_capacity );
@@ -98,8 +102,10 @@ namespace p2sr::console {
 				m_shown.m_scroll = view.m_scroll;
 
 			// what a press on a row names, for the UI's events.
-			for( std::size_t row = 0; row < view.m_rows; ++row )
+			for( std::size_t row = 0; row < view.m_rows; ++row ) {
 				m_shown.m_lines[ row ] = m_rows[ row ].m_line;
+				m_folds[ row ]         = m_rows[ row ].m_fold;
+			}
 
 			m_shown.m_count = view.m_rows;
 		}

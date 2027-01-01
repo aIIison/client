@@ -74,9 +74,10 @@ namespace p2sr::console {
 		    { "before", ui_value_t::text, offsetof( row_t, m_before ), sizeof( row_t::m_before ) },
 		    { "marked", ui_value_t::text, offsetof( row_t, m_marked ), sizeof( row_t::m_marked ) },
 		    { "after", ui_value_t::text, offsetof( row_t, m_after ), sizeof( row_t::m_after ) },
+		    { "times", ui_value_t::text, offsetof( row_t, m_times ), sizeof( row_t::m_times ) },
+		    { "fold", ui_value_t::text, offsetof( row_t, m_button ), sizeof( row_t::m_button ) },
 		    { "color", ui_value_t::text, offsetof( row_t, m_color ), sizeof( row_t::m_color ) },
 		    { "kind", ui_value_t::integer, offsetof( row_t, m_kind ), 0 },
-
 		};
 
 		const ui_field_t suggestion_fields[]{
@@ -216,7 +217,7 @@ namespace p2sr::console {
 		bind.event< &Console::drag_field >( "field_drag" );
 		bind.event< &Console::press_row >( "output_press" );
 		bind.event< &Console::drag_row >( "output_drag" );
-
+		bind.event< &Console::fold >( "fold" );
 		bind.event< &Console::release >( "release" );
 
 		// the bottom edge's handle: a press on it, the mouse moving anywhere, a double click. arguments:
@@ -503,6 +504,7 @@ namespace p2sr::console {
 			log.clear( );
 			const std::lock_guard lock{ m_mutex };
 			m_shown.m_selection.clear( );
+			m_toggled.clear( );
 		}
 
 		// the clipboard.

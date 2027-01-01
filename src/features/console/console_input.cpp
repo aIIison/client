@@ -2,6 +2,7 @@
 
 #include "text.h"
 
+#include <algorithm>
 #include <cstring>
 
 // what the player does in the console: the mouse, the keys, selections, completion and history.
@@ -81,6 +82,28 @@ namespace p2sr::console {
 
 		if( m_drag == drag_t::output && m_shown.press( row, offset, true ) )
 			++m_state_revision;
+	}
+
+	void Console::fold( std::size_t row, float y, float dp ) {
+		const std::lock_guard lock{ m_mutex };
+		if( row >= m_shown.m_count || m_folds[ row ].m_more == 0 || dp <= 0.0f )
+			return;
+
+		// the rows above it.
+		const float above = ( y / dp - console_header_dp ) / console_line_dp;
+		const auto  room  = static_cast< std::size_t >( std::max( above, 0.0f ) );
+		m_shown.m_scroll  = fold_scroll( m_shown.m_scroll, m_folds[ row ], row, room );
+
+		// a second click takes the first one back.
+		const std::uint64_t message = m_shown.m_lines[ row ];
+		const auto          at      = std::find( m_toggled.begin( ), m_toggled.end( ), message );
+
+		if( at == m_toggled.end( ) )
+			m_toggled.push_back( message );
+		else
+			m_toggled.erase( at );
+
+		++m_state_revision;
 	}
 
 	// a clicked suggestion goes into the line.

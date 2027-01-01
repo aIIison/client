@@ -138,8 +138,10 @@ namespace p2sr::console {
 			// the three newest shown lines, oldest first; the state line isn't among them yet.
 			const std::size_t newest = std::min< std::size_t >( console.row_count( ), 3 );
 
-			for( std::size_t index = newest; index > 0; --index )
-				console_print( "[p2sr] console line: %s\n", console.rows( )[ index - 1 ].m_text );
+			for( std::size_t index = newest; index > 0; --index ) {
+				const row_t& row = console.rows( )[ index - 1 ];
+				console_print( "[p2sr] console line: %s%s\n", row.m_text, row.m_times );
+			}
 
 			// the input line, with its selection in brackets.
 			std::size_t       start{ };
