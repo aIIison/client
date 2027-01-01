@@ -7,6 +7,7 @@
 #include "text.h"
 #include "version.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <system_error>
@@ -218,9 +219,9 @@ namespace p2sr::speedrun {
 	}
 
 	bool Boards::wait_turn( ) {
-		// the first request needn't wait.
-		if( m_asked ) {
-			const auto       next = m_last_request + m_min_interval;
+		const auto next = m_next_turn - ( burst - 1 ) * m_min_interval;
+
+		{
 			std::unique_lock lock{ m_mutex };
 			m_wake.wait_until( lock, next,
 			                   [ this, next ] { return m_stop || std::chrono::steady_clock::now( ) >= next; } );
@@ -230,8 +231,7 @@ namespace p2sr::speedrun {
 		}
 
 		// its turn.
-		m_asked        = true;
-		m_last_request = std::chrono::steady_clock::now( );
+		m_next_turn = std::max( m_next_turn, std::chrono::steady_clock::now( ) ) + m_min_interval;
 
 		return true;
 	}
@@ -272,7 +272,7 @@ namespace p2sr::speedrun {
 			return result;
 		}
 
-		// ask, a second after the last request.
+		// ask, when it is its turn.
 		if( wait_turn( ) )
 			ask( job, cached, result );
 		else

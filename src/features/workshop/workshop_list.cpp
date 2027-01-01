@@ -126,6 +126,11 @@ namespace p2sr::workshop {
 		complete( answer.m_maps );
 		add_maps( m_maps, std::move( answer.m_maps ) );
 		find( );
+
+		// nobody scrolls in a new page yet.
+		if( m_page == 1 )
+			m_picture_rest = at_once;
+
 		write_note( answer.m_problem.c_str( ) );
 		publish_all( );
 	}
@@ -214,7 +219,7 @@ namespace p2sr::workshop {
 
 		// Steam searches its own lists, once the player stops typing.
 		if( !whole_list( list( ) ) ) {
-			m_search_rest = rest_seconds;
+			m_search_rest = typing_seconds;
 			return;
 		}
 

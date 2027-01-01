@@ -75,13 +75,14 @@ namespace p2sr::partner_sets {
 		       matches( folder + "/" + segment.m_run_id + "/" + segment.m_orange, segment, robot_t::orange );
 	}
 
-	// fetch replaces its destination. give it a fresh directory even after an interrupted download.
-	DownloadFolder::DownloadFolder( const std::string& folder ) {
+	// fetch replaces its destination. give it a fresh directory even after an interrupted download, and apart from the
+	// run that downloads beside it.
+	DownloadFolder::DownloadFolder( const std::string& folder, const std::string& run_id ) {
 		if( folder.empty( ) )
 			return;
 
 		const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
-		const auto      path  = fs::u8path( folder ) / ( "fetch-" + std::to_string( stamp ) );
+		const auto      path  = fs::u8path( folder ) / ( "fetch-" + run_id + "-" + std::to_string( stamp ) );
 		std::error_code error;
 		if( fs::create_directory( path, error ) )
 			m_path = path_text( path );

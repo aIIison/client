@@ -214,14 +214,16 @@ namespace p2sr::workshop {
 
 	// the rows as they were; the PB of the map just played may be a new one.
 	void WorkshopScreen::show_again( ) {
-		m_failed       = offline( );
-		m_picture_rest = rest_seconds;
-		m_card_rest    = rest_seconds;
+		m_failed = offline( );
 
 		show_mark( );
 		write_rows( );
 		write_card( );
 		publish_all( );
+
+		// nobody scrolls yet, so nothing has to rest.
+		m_picture_rest = at_once;
+		m_card_rest    = at_once;
 	}
 
 	void WorkshopScreen::read_missing( ) {

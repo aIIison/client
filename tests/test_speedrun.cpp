@@ -402,6 +402,21 @@ namespace p2sr::tests {
 			       result.m_runs.size( ) == 5;
 		}
 
+		// asks for that many runs at once and waits for the answers. speedrun.com knows none of them.
+		bool ask_runs( Boards& boards, int count ) {
+			for( int run = 0; run < count; ++run )
+				boards.run( ( "run" + std::to_string( run ) ).c_str( ) );
+
+			for( int run = 0; run < count; ++run ) {
+				result_t result;
+				if( !wait_result( boards, result ) || result.m_status != status_t::not_found )
+					return false;
+			}
+
+			return true;
+		}
+
+		// past the first few, requests go out an interval apart.
 		bool test_boards_pace( ) {
 			TempFolder     folder{ "speedrun" };
 			fake_network_t network;
@@ -412,29 +427,38 @@ namespace p2sr::tests {
 			if( !start_boards( boards, network, folder, 200 ) )
 				return false;
 
-			// three different answers asked at once go out 200 ms apart.
 			const auto start = std::chrono::steady_clock::now( );
-			boards.board( "coop_amc" );
-			boards.board( "sp" );
-			boards.run( "9me610z7" );
-			result_t result;
-
-			for( int count = 0; count < 3; ++count ) {
-				if( !wait_result( boards, result ) || result.m_status != status_t::ok )
-					return false;
-			}
+			if( !ask_runs( boards, Boards::burst + 2 ) )
+				return false;
 
 			const auto took = std::chrono::steady_clock::now( ) - start;
 
-			// a category with no board is never queued; removing mid-wait
-			// returns at once.
+			return took >= std::chrono::milliseconds{ 400 } &&
+			       network.requests( ) == static_cast< std::size_t >( Boards::burst + 2 );
+		}
+
+		// the first few don't wait for each other, and the one after them does.
+		bool test_boards_burst( ) {
+			TempFolder     folder{ "speedrun" };
+			fake_network_t network;
+			g_now = static_cast< std::int64_t >( std::time( nullptr ) );
+
+			Boards boards;
+
+			// an interval is ten minutes here, so none of these waited for one.
+			if( !start_boards( boards, network, folder, 600'000 ) || !ask_runs( boards, Boards::burst ) )
+				return false;
+
+			// a category with no board is never queued.
 			if( boards.board( "sp_ch1" ) != invalid_request || boards.run( "a/b" ) != invalid_request )
 				return false;
 
+			// removing mid-wait returns at once.
 			boards.board( "coop_any" );
+			std::this_thread::sleep_for( std::chrono::milliseconds{ 50 } );
 			boards.remove( );
 
-			return took >= std::chrono::milliseconds{ 400 } && network.requests( ) == 3 && !boards.installed( ) &&
+			return network.requests( ) == static_cast< std::size_t >( Boards::burst ) && !boards.installed( ) &&
 			       boards.board( "sp" ) == invalid_request;
 		}
 
@@ -484,6 +508,7 @@ namespace p2sr::tests {
 		    { "speedrun back off", test_boards_back_off },
 		    { "speedrun answer that is too large", test_boards_answer_too_large },
 		    { "speedrun pace", test_boards_pace },
+		    { "speedrun burst", test_boards_burst },
 		    { "speedrun live boards (opt-in)", test_live_boards },
 		};
 	}
