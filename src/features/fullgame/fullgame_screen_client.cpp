@@ -176,6 +176,8 @@ namespace p2sr::fullgame {
 		const char*  why   = cm::not_counted_reason( timer.practice( ), timer.not_legal( ) );
 		if( !why && timer.skipped_map( ) )
 			why = "it skipped a map. Start again on the first one";
+		if( !why && timer.reconnected( ) )
+			why = "the connection was lost in it";
 
 		if( !why )
 			return;

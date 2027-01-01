@@ -821,6 +821,47 @@ namespace p2sr::tests {
 			return following && ended && refused;
 		}
 
+		// the connection is lost, both go on from the menu: the run has its mark on either side.
+		bool test_coop_fullgame_reconnect( ) {
+			pair_t pair;
+			if( !pair.install( ) )
+				return false;
+
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+
+			// the guest follows a run.
+			host.load( "mp_coop_doors" );
+			guest.load( "mp_coop_doors" );
+			host.m_fullgame.set_category( "coop_c1", false );
+			host.m_fullgame.start( 100 );
+			pair.deliver_all( );
+			const bool follows = guest.m_fullgame.following( ) && guest.m_fullgame.counts( );
+
+			// both are at the menu.
+			for( player_t* player : { &host, &guest } ) {
+				const coop_role_t role = player->m_role;
+				player->level_end( );
+				player->m_role             = coop_role_t::none;
+				player->m_state.m_map[ 0 ] = '\0';
+				player->frame( 0 );
+				player->m_role = role;
+			}
+
+			// and in the level again.
+			host.load( "mp_coop_doors" );
+			guest.load( "mp_coop_doors" );
+			host.frame( 0 );
+			pair.deliver_all( );
+			const bool same = guest.m_fullgame.following( ) && guest.m_fullgame.run_id( ) == host.m_fullgame.run_id( );
+
+			if( !( follows && same && host.m_fullgame.reconnected( ) && guest.m_fullgame.reconnected( ) ) )
+				std::printf( "  follows=%d same=%d host=%d guest=%d\n", follows, same, host.m_fullgame.reconnected( ),
+				             guest.m_fullgame.reconnected( ) );
+
+			return follows && same && host.m_fullgame.reconnected( ) && guest.m_fullgame.reconnected( );
+		}
+
 		// the host's role is gone for a moment, as at each map change of a real game.
 		void host_reconnects( player_t& host ) {
 			host.m_role = coop_role_t::none;
@@ -867,7 +908,8 @@ namespace p2sr::tests {
 			host.frame( 0 );
 			pair.deliver_all( );
 			const bool over = guest.m_fullgame.state( ) == timer::timer_state_t::finished &&
-			                  guest.m_fullgame.ticks( ) == host.m_fullgame.ticks( );
+			                  guest.m_fullgame.ticks( ) == host.m_fullgame.ticks( ) && host.m_fullgame.counts( ) &&
+			                  guest.m_fullgame.counts( );
 
 			if( !( following && goes_on && over ) )
 				std::printf( "  following=%d goes_on=%d over=%d host=%zu guest=%zu\n", following, goes_on, over,
@@ -1043,6 +1085,7 @@ namespace p2sr::tests {
 		    { "coop fullgame old host", test_coop_fullgame_old_host },
 		    { "coop fullgame foreign resume", test_coop_fullgame_foreign_resume },
 		    { "coop fullgame disconnect", test_coop_fullgame_disconnect },
+		    { "coop fullgame reconnect", test_coop_fullgame_reconnect },
 		    { "coop fullgame map change", test_coop_fullgame_map_change },
 		    { "coop fullgame late guest", test_coop_fullgame_late_guest },
 		    { "coop fullgame late end", test_coop_fullgame_late_end },

@@ -131,19 +131,21 @@ namespace p2sr {
 
 	// a chamber's fastest runs. among equal ones the first is the PB, so it comes first.
 	int Store::impl_t::load_runs( cache_t& cache ) {
-		Statement rows{ m_database, "select r.map, r.category, r.id, r.ticks, r.started_at, p.attempt_id is not null "
+		Statement rows{ m_database, "select r.map, r.category, r.id, r.ticks, r.started_at, p.attempt_id is not null, "
+		                            "r.practice = 2 "
 		                            "from ( select *, row_number( ) over ( partition by map, category order by ticks, id ) "
-		                            "as place from attempts where result = 0 and practice = 0 and source = '' ) r "
+		                            "as place from attempts where result = 0 and practice <> 1 and source = '' ) r "
 		                            "left join pbs p on p.attempt_id = r.id and p.map = r.map and p.category = r.category "
 		                            "where r.place <= ? order by r.map, r.category, r.place" };
 		rows.bind( 1, static_cast< std::int64_t >( max_store_history ) );
 
 		while( rows.next( ) ) {
 			run_t run{ };
-			run.m_id         = rows.integer( 2 );
-			run.m_ticks      = static_cast< std::int32_t >( rows.integer( 3 ) );
-			run.m_started_at = rows.integer( 4 );
-			run.m_pb         = rows.integer( 5 ) != 0;
+			run.m_id          = rows.integer( 2 );
+			run.m_ticks       = static_cast< std::int32_t >( rows.integer( 3 ) );
+			run.m_started_at  = rows.integer( 4 );
+			run.m_pb          = rows.integer( 5 ) != 0;
+			run.m_reconnected = rows.integer( 6 ) != 0;
 			add_chamber( cache, rows.text( 0 ), rows.text( 1 ) ).m_runs.push_back( run );
 		}
 

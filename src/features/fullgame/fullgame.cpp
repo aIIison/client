@@ -205,6 +205,7 @@ namespace p2sr::fullgame {
 		report.value( "began", running( ) ? m_run_began : "none" );
 		report.value( "splits", m_chapter_splits ? "chapters" : "maps" );
 		report.value( "host_run", m_following );
+		report.value( "reconnected", m_reconnected );
 	}
 
 	// what the player is given at the start of a chapter's run.
@@ -374,8 +375,10 @@ namespace p2sr::fullgame {
 		m_from_transition     = false;
 
 		// a followed run is checked by the maps the guest sees.
-		if( running( ) && m_own_map )
+		if( running( ) && m_own_map ) {
 			reach_map( allow_skip );
+			note_reconnect( );
+		}
 
 		if( !own_run( ) || !m_own_map )
 			return;
@@ -438,6 +441,7 @@ namespace p2sr::fullgame {
 		// restart, a disconnect) stops counting here, as any level does, and doesn't lead on.
 		m_from_transition = m_transitioned && running( ) && m_own_map;
 		const bool led_on = m_transitioned || !coop_rules( );
+		m_from_menu       = false;
 		m_resumed         = false;
 		m_transitioned    = false;
 
@@ -500,6 +504,7 @@ namespace p2sr::fullgame {
 		m_challenge_mode = state.m_challenge_mode;
 		m_coop           = state.m_coop_role != coop_role_t::none;
 		m_guest          = state.m_coop_role == coop_role_t::guest;
+		m_from_menu      = m_from_menu || at_menu( state );
 
 		if( m_watching ) {
 			follow_watch( state );
@@ -746,7 +751,9 @@ namespace p2sr::fullgame {
 
 		// a guest that comes back to the host's run keeps the maps it saw and the marks against it.
 		const bool goes_on = m_host_id && m_run_id == before;
-		if( !goes_on )
+		if( goes_on )
+			note_reconnect( );
+		else
 			forget_marks( );
 
 		if( m_sources.m_state )
@@ -945,14 +952,15 @@ namespace p2sr::fullgame {
 			std::snprintf( paused, sizeof( paused ), ", %d paused ticks on Wakeup",
 			               static_cast< int >( wakeup_paused_ticks( ) ) );
 
-		const char* const skipped = m_skipped_map ? ", skipped a map" : "";
+		const char* const skipped     = m_skipped_map ? ", skipped a map" : "";
+		const char* const reconnected = m_reconnected ? ", reconnected" : "";
 
-		char line[ 464 ];
+		char line[ 480 ];
 		std::snprintf( line, sizeof( line ),
-		               "fullgame: %s (%s)%s, %s, %s (%d ticks), %u splits%s, split per %s, loads %s%s%s",
+		               "fullgame: %s (%s)%s, %s, %s (%d ticks), %u splits%s, split per %s, loads %s%s%s%s",
 		               m_category->m_name, m_category->m_id, starts, state, time, static_cast< int >( m_ticks ),
 		               static_cast< unsigned >( m_split_count ), last, m_chapter_splits ? "chapter" : "map",
-		               m_load_removal ? "removed" : "counted", paused, skipped );
+		               m_load_removal ? "removed" : "counted", paused, skipped, reconnected );
 
 		// what keeps it from working, or from being exact.
 		std::string lines = line;
