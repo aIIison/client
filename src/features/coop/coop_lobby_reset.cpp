@@ -292,6 +292,11 @@ namespace p2sr::coop_lobby {
 	// play started: progress isn't reset any more, unless the reset itself loaded the map.
 	void CoopLobbyScreen::on_map_loaded( const map_loaded_event_t& ) {
 		m_left_by_choice = false;
+
+		// Go on and Start over were for this start.
+		m_run_level[ 0 ] = '\0';
+		m_goes_on        = false;
+
 		if( m_reset.active( ) )
 			return;
 

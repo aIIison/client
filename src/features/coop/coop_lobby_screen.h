@@ -26,6 +26,14 @@
 // coop_lobby_actions_t. game thread only.
 namespace p2sr::coop_lobby {
 
+	// an online full game run that is under way: the level it is in, the category's first map and its name. without a
+	// level there is none.
+	struct lobby_run_t {
+		const char* m_level{ "" };
+		const char* m_first_map{ "" };
+		const char* m_category{ "" };
+	};
+
 	// what the screen asks of the client. any may be null.
 	struct coop_lobby_actions_t {
 		// the lobby as the game's session has it; null while it isn't connected to the game (the screen
@@ -61,8 +69,8 @@ namespace p2sr::coop_lobby {
 		// a full game run is under way. null: none ever is.
 		bool ( *m_in_run )( void* context ){ };
 
-		// the level that an online full game run of this player's own is in; "" while none goes. null: none ever does.
-		const char* ( *m_run_level )(void* context){ };
+		// this player's own online full game run. null: none ever goes.
+		lobby_run_t ( *m_own_run )( void* context ){ };
 
 		// the server's dialogue flags; null keeps them.
 		bool ( *m_set_global )( void* context, const char* name, std::int32_t counter );
@@ -282,7 +290,7 @@ namespace p2sr::coop_lobby {
 		bool restart_run( );
 		bool in_run( ) const;
 
-		const char* run_level( ) const;
+		lobby_run_t own_run( ) const;
 
 		// this player's coop progress in the game's own keeping, for the reset's wait.
 		coop_progress_t saved_progress( ) const;
@@ -469,7 +477,8 @@ namespace p2sr::coop_lobby {
 			lobby_role_t        m_role;
 			bool                m_campaign;  // the session played the campaign
 			char                m_map[ 128 ];
-			char                m_level[ 64 ];  // where its run goes on; empty: it starts on m_map
+			char                m_category[ 64 ];  // its run's name, as the lobby's m_campaign_name
+			char                m_level[ 64 ];     // where its run goes on; empty: it starts on m_map
 			char                m_partner[ 64 ];
 			std::uint32_t       m_menu_frames;  // frames at the menu so far
 			float               m_elapsed;      // seconds at the menu

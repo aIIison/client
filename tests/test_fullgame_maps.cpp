@@ -1,5 +1,6 @@
 // which maps are a fullgame run's: on any other the run waits, and only the map it leads to ends it.
 
+#include "coop/coop_lobby_screen.h"
 #include "events.h"
 #include "fullgame/fullgame.h"
 #include "fullgame_test_support.h"
@@ -1035,14 +1036,19 @@ namespace p2sr::tests {
 				return false;
 
 			to_menu( rig );
-			const bool kept = run_is( rig, 150, 1 ) && text_is( rig.m_timer.last_map( ), "mp_coop_doors" );
+			const bool kept = run_is( rig, 150, 1 );
+
+			// what the lobby hears of it.
+			const coop_lobby::lobby_run_t run  = rig.m_client.get< coop_lobby::CoopLobbyScreen >( ).own_run( );
+			const bool                    told = text_is( run.m_level, "mp_coop_doors" ) && text_is( run.m_first_map, "mp_coop_start" ) &&
+			                  text_is( run.m_category, "Cooperative: Any%" );
 
 			// 30 more ticks in it.
 			rig.load( "mp_coop_doors", 100 );
 			rig.m_events.dispatch( coop_level_resume_event_t{ "mp_coop_doors", 100 } );
 			rig.frame( 130 );
 
-			return kept && run_is( rig, 180, 1 );
+			return kept && told && run_is( rig, 180, 1 );
 		}
 
 		// the pause menu's Go to hub ends the level without its video: the run counts on, with its time and splits.

@@ -38,15 +38,23 @@ namespace p2sr::coop_lobby {
 		copy_text( m_return.m_partner, before.m_partner_name );
 
 		// a campaign run this lobby hosted goes back to the run's first map.
-		const bool own_run = m_return.m_campaign && m_campaign && m_campaign_map[ 0 ];
-		copy_text( m_return.m_map, own_run ? m_campaign_map : before.m_map );
+		const bool hosted = m_return.m_campaign && m_campaign && m_campaign_map[ 0 ];
+		copy_text( m_return.m_map, hosted ? m_campaign_map : before.m_map );
+		copy_text( m_return.m_category, m_campaign_name );
 
-		// while it is under way it can go on in its level instead. on its first map it only starts again.
+		// one that is under way, whatever this lobby was opened for, can go on in its level instead. on its first map it
+		// only starts again.
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
-		const char* const           level   = own_run && actions.m_run_level ? actions.m_run_level( actions.m_context ) : "";
+		const bool                  asks    = m_return.m_campaign && actions.m_own_run;
+		const lobby_run_t           run     = asks ? actions.m_own_run( actions.m_context ) : lobby_run_t{ };
 
-		if( std::strcmp( level, m_campaign_map ) != 0 )
-			copy_text( m_return.m_level, level );
+		if( run.m_level[ 0 ] ) {
+			copy_text( m_return.m_map, run.m_first_map );
+			copy_text( m_return.m_category, run.m_category );
+
+			if( std::strcmp( run.m_level, run.m_first_map ) != 0 )
+				copy_text( m_return.m_level, run.m_level );
+		}
 
 		// the rest happens on the frames that follow.
 		if( !m_sources.m_events->add_listener< frame_event_t >( member_callback< &CoopLobbyScreen::on_return_frame >,
@@ -123,11 +131,9 @@ namespace p2sr::coop_lobby {
 	// the lobby over the main menu: a host's hosts again on the same map and mode.
 	void CoopLobbyScreen::reopen( bool host_again ) {
 		char map[ sizeof( m_return.m_map ) ];
-		char name[ 64 ];
 		copy_text( map, m_return.m_map );
-		copy_text( name, m_campaign_name );
 
-		const char* campaign = m_return.m_campaign ? name : nullptr;
+		const char* campaign = m_return.m_campaign ? m_return.m_category : nullptr;
 		const bool  hosts    = host_again && map[ 0 ];
 		const bool  opened   = hosts ? open( map, campaign ) : open( );
 

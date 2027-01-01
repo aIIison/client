@@ -163,8 +163,10 @@ namespace p2sr::sandbox {
 		actions.m_partner         = member_callback< &SampleCoopLobby::partner >;
 		actions.m_send_reset      = &accept_reset;
 		actions.m_reset_confirmed = &accept_reset;
-		actions.m_run_level       = []( void* ) { return "mp_coop_race_2"; };
-		actions.m_workshop        = workshop_actions( );
+		actions.m_own_run         = []( void* ) {
+            return coop_lobby::lobby_run_t{ "mp_coop_race_2", "mp_coop_start", "Cooperative: All Main Courses" };
+		};
+		actions.m_workshop = workshop_actions( );
 
 		return actions;
 	}
