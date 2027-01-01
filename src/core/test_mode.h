@@ -21,6 +21,7 @@ namespace p2sr {
 		wait_seconds,
 		wait_event,
 		expect_state,
+		time_limit,
 		pass,
 		fail,
 	};
@@ -30,7 +31,7 @@ namespace p2sr {
 		std::string      m_text;        // the command, the message, the event or the state field
 		std::string      m_value;       // expect_state: the expected value
 		std::int32_t     m_number{ };   // frames to wait, or the event
-		float            m_seconds{ };  // how long to wait; wait_event: the time limit
+		float            m_seconds{ };  // how long to wait; wait_event and time_limit: the time limit
 		std::size_t      m_line{ };     // the script line, for messages
 	};
 
@@ -43,7 +44,7 @@ namespace p2sr {
 		using command_fn_t = bool ( * )( const char* command );
 		using state_fn_t   = std::string ( * )( const std::string& field );
 
-		// the whole run's time limit.
+		// the whole run's time limit, unless the script gives its own (p2sr_time_limit).
 		static constexpr float default_timeout_seconds{ 300.0f };
 
 		TestMode( ) = default;
@@ -114,6 +115,7 @@ namespace p2sr {
 		std::int32_t               m_frames_left{ };
 		bool                       m_waiting{ };
 		time_point_t               m_started{ };
+		float                      m_time_limit{ default_timeout_seconds };
 		time_point_t               m_step_started{ };
 
 		// how often each event fired, and how many of those the script has used up: a wait takes one firing since the

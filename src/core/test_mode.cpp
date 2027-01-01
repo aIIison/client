@@ -61,7 +61,7 @@ namespace p2sr {
 		// a word that starts like a test step but isn't one. every other word, p2sr_ commands included, is a console
 		// command.
 		bool looks_like_step( const std::string& word ) {
-			for( const char* prefix : { "p2sr_wait", "p2sr_expect", "p2sr_pass", "p2sr_fail" } ) {
+			for( const char* prefix : { "p2sr_wait", "p2sr_expect", "p2sr_time_limit", "p2sr_pass", "p2sr_fail" } ) {
 				if( starts_with( word, prefix ) )
 					return true;
 			}
@@ -85,6 +85,16 @@ namespace p2sr {
 
 			if( !( step.m_seconds > 0.0f ) )
 				return "p2sr_wait_seconds needs a positive number of seconds";
+
+			return { };
+		}
+
+		std::string read_time_limit( const std::string& seconds, test_step_t& step ) {
+			step.m_kind    = test_step_kind_t::time_limit;
+			step.m_seconds = std::strtof( seconds.c_str( ), nullptr );
+
+			if( !( step.m_seconds > 0.0f ) )
+				return "p2sr_time_limit needs a positive number of seconds";
 
 			return { };
 		}
@@ -129,7 +139,7 @@ namespace p2sr {
 			std::string rest;
 			split_word( line, word, rest );
 
-			// the waits and the check.
+			// the waits, the check and the limit.
 			if( word == "p2sr_wait" )
 				return read_wait_frames( rest, step );
 
@@ -141,6 +151,9 @@ namespace p2sr {
 
 			if( word == "p2sr_expect_state" )
 				return read_expect_state( rest, step );
+
+			if( word == "p2sr_time_limit" )
+				return read_time_limit( rest, step );
 
 			// the ends.
 			if( word == "p2sr_pass" ) {
@@ -272,11 +285,12 @@ namespace p2sr {
 		}
 
 		// from the first step.
-		m_next     = 0;
-		m_started  = steady_clock_t::now( );
-		m_finished = false;
-		m_passed   = false;
-		m_waiting  = false;
+		m_next       = 0;
+		m_started    = steady_clock_t::now( );
+		m_time_limit = default_timeout_seconds;
+		m_finished   = false;
+		m_passed     = false;
+		m_waiting    = false;
 		m_fired.fill( 0 );
 		m_used.fill( 0 );
 
@@ -348,9 +362,9 @@ namespace p2sr {
 
 		const steady_clock_t::time_point now = steady_clock_t::now( );
 
-		if( seconds_between( m_started, now ) > default_timeout_seconds ) {
-			finish( false, "the whole test took longer than " +
-			                   std::to_string( static_cast< int >( default_timeout_seconds ) ) + " seconds" );
+		if( seconds_between( m_started, now ) > m_time_limit ) {
+			finish( false, "the whole test took longer than " + std::to_string( static_cast< int >( m_time_limit ) ) +
+			                   " seconds" );
 			return;
 		}
 
@@ -376,6 +390,10 @@ namespace p2sr {
 			return wait_event( step, now );
 		case test_step_kind_t::expect_state:
 			return expect_state( step, state );
+		case test_step_kind_t::time_limit:
+			m_time_limit = step.m_seconds;
+			next_step( );
+			return true;
 		case test_step_kind_t::pass:
 			finish( true, "" );
 			return false;

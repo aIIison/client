@@ -24,7 +24,10 @@ param(
     [switch]$HostInstantSavestates,
     # more of the client's switches for each side
     [string[]]$HostArguments = @(),
-    [string[]]$GuestArguments = @()
+    [string[]]$GuestArguments = @(),
+    # each side's own lines of settings.ini, such as 'fullgame_category = coop_amc'
+    [string[]]$HostSettings = @(),
+    [string[]]$GuestSettings = @()
 )
 
 # How the two games meet:
@@ -70,10 +73,11 @@ $HostScript = (Resolve-Path -LiteralPath $HostScript).Path
 $GuestScript = (Resolve-Path -LiteralPath $GuestScript).Path
 
 # one side: its script, user data, log, profile job and the game once started.
-function New-Side([string]$Name, [string]$Script, [string[]]$Extra, [switch]$InstantSavestates) {
+function New-Side([string]$Name, [string]$Script, [string[]]$Extra, [string[]]$Settings, [switch]$InstantSavestates) {
     $data = Join-Path ([IO.Path]::GetTempPath()) ("p2sr-coop-$Name-" + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path (Join-Path $data 'logs') | Out-Null
-    # the scripts' waits are frames: 60 a second on both sides.
+    Write-TestSettings $data $Settings
+    # the scripts' waits are frames: 60 a second, unless the side's own settings name a limit.
     Initialize-TestConfig -UserData $data -FpsMax 60 -InstantSavestates:$InstantSavestates
     $job = "coop-$Name-" + [guid]::NewGuid().ToString('N').Substring(0, 8)
     [pscustomobject]@{
@@ -217,8 +221,8 @@ $env:SteamGameId = '620'
 for ($attempt = 1; $attempt -le $Attempts; ++$attempt) {
     $hostSwitches = @('-port', "$Port") + $HostArguments
     $sides = @(
-        (New-Side 'host' $HostScript $hostSwitches -InstantSavestates:$HostInstantSavestates),
-        (New-Side 'guest' $GuestScript $GuestArguments)
+        (New-Side 'host' $HostScript $hostSwitches $HostSettings -InstantSavestates:$HostInstantSavestates),
+        (New-Side 'guest' $GuestScript $GuestArguments $GuestSettings)
     )
     $failed = Invoke-CoopRun $sides
 

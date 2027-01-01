@@ -167,11 +167,12 @@ engine draws its first frame.
 | `p2sr_expect_state partner 0\|1` | fails unless the coop partner's player is or isn't seen (real coop: [testing-coop.md](testing-coop.md)) |
 | `p2sr_expect_state match_session 0\|1` | fails unless the game's matchmaking has no session or has one, of any kind; `unknown` until the client found it |
 | `p2sr_expect_state finished_courses <count>` | fails unless Solo Co-op's hub is set to have this many courses finished ([re/coop_campaign.md](re/coop_campaign.md)); -1 is off |
+| `p2sr_time_limit <seconds>` | how long the whole test may take, counted from its start, instead of 300 seconds |
 | `p2sr_pass` | ends the test as passed |
 | `p2sr_fail <message>` | ends the test as failed with that message |
 
 Reaching the end of the script passes the test. A step that fails ends it at once, and the
-message names the script line. The whole test fails after 300 seconds. When the test ends the
+message names the script line. The whole test fails after 300 seconds, or its `p2sr_time_limit`. When the test ends the
 client logs the result and quits the game.
 
 The client always runs `cl_mouseenable 0` first, so a test copy never takes the mouse, whatever
