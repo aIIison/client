@@ -2528,8 +2528,10 @@ Read with REA in `engine.dll` (sha256 `a9c3aa41...`). The issue's finding was re
 - **The count:** `CBaseClient` counts the settings a player has sent in this connection at `+0xa4`, right before the
   settings themselves at `+0xa8`. What handles a player's `NET_SetConVar` (`0x10066020`, which calls `0x10065fc0`) stores
   nothing once the count is above 1000. Each pair adds 1, also one that only repeats a value.
-- **Our `CGameClient` starts 4 bytes later**, at the client's second vtable, so there the count is at **`+0xa0`**. `+0xa4`
-  is the pointer to the settings: writing a 0 there would lose them all.
+- **It is at `+0xa4` of our `CGameClient` too**, seen in the game: with the client found through its connection, whose
+  pointer is at `+0xe0`, the number there was 69, 106 and 140 in three levels one after the other. Code that gets the
+  client's second vtable, as what starts a connection does, has it at `+0xa0`. The pointer after it has the settings:
+  writing a 0 there would lose them all. (The first version of the fix had it at `+0xa0` and did nothing.)
 - **Where it goes back to 0:** in the constructor (`0x10066aa0`), when a player connects (`0x1006648e`) and when a client
   is cleared (`0x10065bff`). Nothing else between `0x10064000` and `0x10068000` (`CBaseClient`) or `0x10128000` and
   `0x10150000` (`CGameClient` and the servers) writes to it.
@@ -2537,7 +2539,7 @@ Read with REA in `engine.dll` (sha256 `a9c3aa41...`). The issue's finding was re
   the server makes its clients inactive (`0x10143a70`), where only a fake client is cleared.
 - **The guest sends everything again:** in state 2 its game puts all its userinfo cvars into one `NET_SetConVar`
   (`CClientState::SetSignonState`, `0x100adf90`, case 2). The issue counted about 27 of the game's and 6 of the client's,
-  so the limit comes after about 30 levels. That number wasn't counted again here.
+  so the limit comes after about 30 levels. In the game it was 34 to 38 a level.
 - **Means:** from then on a P2SR host never sees a new value of the guest's settings: its Restart, its PB, its answer to a
   progress reset. Nobody is told.
 - **Used by:** `src/fixes/coop/guest_settings.cpp`, which sets the count to 0 at each level start of an online host.
@@ -2548,7 +2550,8 @@ Read with REA in `engine.dll` (sha256 `a9c3aa41...`). The issue's finding was re
 - **Evidence:** `ev_7c8a09da6e89` (the limit), `ev_8fe8ce2a0b27` (its caller), `ev_39f89c526906` (the connection),
   `ev_763d729557de` (the clear), `ev_66872981718f` (the level change), `ev_2ec523589f33` (the clients made inactive),
   `ev_48193d2a97ad` (the guest's state), `ev_f931f5e96687` and `ev_21837668062e` (the searches for writes).
-- **Confidence:** observed (static). **Status:** not seen in a game yet. **Linux:** not read, as there was no `engine.so`
+- **Confidence:** observed. **Status:** verified in game on Windows: after 46 levels without it, the host didn't take the
+  guest's Restart (`tests/game/coop_amc_route.ps1`). **Linux:** not read, as there was no `engine.so`
   on this computer; the fix stays off there, [#2462](https://github.com/aIIison/client/issues/2462).
 
 ### The death of a robot that lives on (#2436)
@@ -2586,7 +2589,6 @@ Read with REA in `server.dll` (sha256 `012cfbc8...`).
 | Everything that needs two players: the guest sees the partner's position, its own statistics, `ScoreboardTempUpdate`, the end node's `m_nSkin` | no real online coop session on the analysis machine | online coop, P2SR on the guest only: log the values per tick next to the host's server values |
 | The end node is transmitted to clients (not server-only or culled) | its send table was found, its transmit rules weren't | as above: does the guest's client entity exist and change skin |
 | Snapshot delay and interpolation numbers | from cvar defaults and standard Source behaviour, not traced | log server tick in the snapshot vs arrival time on the guest |
-| A host stops hearing its guest after about 1000 settings, and the count over levels | read in the code only (#2449) | `tests/game/coop_many_loads_host.cfg`, once with `keep_guest_settings` off |
 | `client.dll` facts | script disassembly only, REA timed out | reopen in REA when the provider can load `client.dll` |
 | The guest's own CM statistics restart on the guest's spawn | inferred from the server update code | in coop, compare both players' `fNumSecondsTaken` at the end |
 | Silent detection end to end (no console line on either side) | needs two machines | the steps under "The detection channel" |

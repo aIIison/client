@@ -19,11 +19,11 @@ namespace p2sr::game_options {
 		float       m_minimum;
 		float       m_maximum;
 
-		// the client owns the value: 0 is a value, not "none", so it is set at every start and every level
-		// start and the live value isn't read back; only the row changes it.
+		// the client owns the value: it is set at every start and every level start, the game's detail levels leave it
+		// alone, and the live value isn't read back. only the row changes it.
 		bool m_owned{ };
 
-		// what the setting holds while nothing is kept: outside the range, unless the client owns the value.
+		// what the setting holds until a value is known. one in the range is a value of its own.
 		float m_none{ };
 	};
 
@@ -56,9 +56,9 @@ namespace p2sr::game_options {
 	inline constexpr remembered_cvar_t remembered_save_screenshot{
 	    "save_screenshot", "game_options.save_screenshot", "Remembered screenshots with saves", 0.0f, 1.0f, true };
 
-	// off is a value here, so none is below it. until one is known the client sets none: an autoexec may turn it off.
+	// the game sets it with Shader detail until the player uses the row. off is a value, so none is below it.
 	inline constexpr remembered_cvar_t remembered_motion_blur{
-	    "mat_motion_blur_enabled", "game_options.motion_blur", "Remembered motion blur", 0.0f, 1.0f, false, -1.0f };
+	    "mat_motion_blur_enabled", "game_options.motion_blur", "Remembered motion blur", 0.0f, 1.0f, true, -1.0f };
 
 	// the options the client keeps, each with the row that holds it through loads: without that hold
 	// the game's next load resets the cvar anyway, so nothing is kept. null: no hold needed, always kept.
@@ -96,7 +96,7 @@ namespace p2sr::game_options {
 		}
 
 		// the command that sets the remembered value again ("cl_fov 105");
-		// false when nothing is remembered (an owned option always has a value).
+		// false when nothing is remembered.
 		bool restore_command( char* line, std::size_t size ) const;
 
 		// keeps value when it is in range and differs from what is kept, and saves the config then. false

@@ -24,9 +24,10 @@ namespace p2sr::sdk {
 		// its CBaseClient, which takes the connection's messages, starts here.
 		void* message_handler_vmt;
 
-		std::uint8_t m_unknown_008[ 0x98 ];
+		std::uint8_t m_unknown_008[ 0x9c ];
 		std::int32_t received_settings;  // in this connection. past 1000 the server drops every further one
-		std::uint8_t m_unknown_0a4[ 0x3c ];
+		void*        settings;           // the last value of each
+		std::uint8_t m_unknown_0ac[ 0x34 ];
 		CNetChan*    m_NetChannel;
 		std::uint8_t m_unknown_0e4[ 0x4 ];
 		std::int32_t acknowledged_tick;
@@ -46,7 +47,7 @@ namespace p2sr::sdk {
 	};
 
 	static_assert( offsetof( CGameClient, message_handler_vmt ) == 0x4, "CGameClient ABI changed" );
-	static_assert( offsetof( CGameClient, received_settings ) == 0xa0, "CGameClient ABI changed" );
+	static_assert( offsetof( CGameClient, received_settings ) == 0xa4, "CGameClient ABI changed" );
 	static_assert( offsetof( CGameClient, m_NetChannel ) == 0xe0, "CGameClient ABI changed" );
 	static_assert( offsetof( CGameClient, acknowledged_tick ) == 0xe8, "CGameClient ABI changed" );
 	static_assert( offsetof( CGameClient, acknowledged_tables_tick ) == 0xec, "CGameClient ABI changed" );
@@ -54,14 +55,14 @@ namespace p2sr::sdk {
 
 	// the engine's code that shows where received_settings is (docs/re/coop.md, "The guest's settings after many loads").
 	inline constexpr std::array< Signature, 2 > received_settings_checks{ {
-	    // a new connection starts it at 0, next to the settings themselves
+	    // a new connection starts it at 0, next to the settings themselves. this code counts from message_handler_vmt
 	    {
 	        engine,
 	        "C7 86 A0 00 00 00 00 00 00 00 E8 ? ? ? ? 83 C4 04 85 C0 74 ? 68 ? ? ? ? 8B C8 E8 ? ? ? ? EB 02 33 C0 89 86 A4 00 00 00",
 	        nullptr,
 	    },
 
-	    // the limit of 1000. this code counts from 4 bytes before CGameClient
+	    // the limit of 1000
 	    {
 	        engine,
 	        "81 BE A4 00 00 00 E8 03 00 00 7F",

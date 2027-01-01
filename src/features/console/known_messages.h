@@ -378,6 +378,9 @@ namespace p2sr::console {
 	    { " is full, can't add " },
 	    { "::PrecacheVars: error loading vmt file for " },
 
+	    // ours: the game leaves motion blur to the client (docs/re/display_adjustments.md).
+	    { "^UpdateSystemLevel: ConVar mat_motion_blur_enabled " },
+
 	    // sar_con_filter_suppress_blank_lines.
 	    { "^$" },
 	};

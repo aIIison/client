@@ -44,12 +44,21 @@ namespace p2sr::loading {
 	// table: where the bar heads between them. 100 after the last.
 	std::int32_t next_stage_percent( std::int32_t percent, bool local_server ) noexcept;
 
-	// whether a frame ends the screen's load when no level started: once frames haven't been loading for spawn_seconds
-	// after the engine finished (a load into a menu or a demo), or for abandon_seconds without a finish (a load that
-	// failed early). idle_seconds counts those frames' time; a loading one resets it.
-	inline constexpr float spawn_seconds{ 0.5f };
-	inline constexpr float abandon_seconds{ 2.0f };
-	bool                   load_over( bool finished, bool loading, float frame_time, float& idle_seconds ) noexcept;
+	// the frames since the last one that was loading.
+	struct idle_t {
+		float        m_seconds;
+		std::int32_t m_menu_frames;  // those in a row at the main menu
+	};
+
+	// whether a frame ends the screen's load when no level started: after the engine finished at menu_frames in the menu
+	// or spawn_seconds anywhere, and without a finish (a load that failed early) at abandon_seconds.
+	bool load_over( bool finished, bool loading, bool menu, float frame_time, idle_t& idle ) noexcept;
+
+	// more than a level takes that follows from the menu by itself (MenuStart, or a console line that leaves the map
+	// first): it loads under the same screen.
+	inline constexpr std::int32_t menu_frames{ 8 };
+	inline constexpr float        spawn_seconds{ 0.5f };
+	inline constexpr float        abandon_seconds{ 2.0f };
 
 	// whether a load has stood still long enough for the Leave button: leave_seconds of frames, none of which worked on
 	// it. a frame of busy_frame_seconds did, since the engine loads inside a frame. waiting_seconds counts the others.
@@ -273,7 +282,7 @@ namespace p2sr::loading {
 		bool          m_local_server{ };
 		std::uint32_t m_thread{ };    // the load's, the game thread
 		std::int32_t  m_stage{ -1 };  // the engine's last, for the log
-		float         m_idle_seconds{ };
+		idle_t        m_idle{ };
 		std::int64_t  m_start_us{ };
 		std::int64_t  m_last_update_us{ };
 		load_timing_t m_timing{ };
