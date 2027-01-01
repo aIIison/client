@@ -239,8 +239,8 @@ The Full game screen's Board tab, built with #1420, #1421, #1422 and #1426.
 
 ### How the client uses it
 
-- **One speedrun.com client** on a worker thread, like `Leaderboard`: at most one request a
-  second (far under the limit), a `User-Agent` naming the client and its version, answers cached
+- **One speedrun.com client** on a worker thread, like `Leaderboard`: four requests right after each
+  other, then one a second (under the limit), a `User-Agent` naming the client and its version, answers cached
   in the user data folder (`cache/speedrun/`) for at least the 5 minutes the API asks, and never a
   request from the game thread or per frame. Offline, it shows the last cached board with a quiet
   note, as the challenge mode boards do.

@@ -12,7 +12,7 @@ namespace p2sr::partner_sets {
 
 	// only files from this fetch are removed, even when it stops part way through.
 	struct DownloadFolder {
-		explicit DownloadFolder( const std::string& folder );
+		DownloadFolder( const std::string& folder, const std::string& run_id );
 		~DownloadFolder( );
 		DownloadFolder( const DownloadFolder& )            = delete;
 		DownloadFolder& operator=( const DownloadFolder& ) = delete;

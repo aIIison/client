@@ -97,7 +97,7 @@ namespace p2sr::picker {
 			std::fflush( stdout );
 
 			// fetch clears its destination. give it a fresh folder that removes just this download.
-			partner_sets::DownloadFolder staging{ folder };
+			partner_sets::DownloadFolder staging{ folder, run.m_id };
 			transfer_t                   transfer;
 			run_demos::options_t         options{ };
 			options.m_user_data         = staging.m_path.c_str( );

@@ -95,8 +95,9 @@ namespace p2sr::workshop {
 		// the rows bound at once: those in view, and a few on either side of them.
 		static constexpr std::int32_t row_capacity{ 32 };
 
-		// how long the search field, the list and the marked map rest before Steam is asked.
-		static constexpr float rest_seconds{ 0.3f };
+		// how long the list and the marked map rest before Steam is asked, and the search field after a letter.
+		static constexpr float rest_seconds{ 0.15f };
+		static constexpr float typing_seconds{ 0.3f };
 
 		WorkshopScreen( );
 		~WorkshopScreen( ) override;
@@ -393,7 +394,9 @@ namespace p2sr::workshop {
 		bool                       m_more{ };
 		bool                       m_more_failed{ };  // the next page waits for a scroll
 
-		// what waits for the player to rest: seconds left; 0 or less: nothing waits.
+		// what waits for the player to rest: seconds left; 0 or less: nothing waits. at_once is over with the next frame.
+		static constexpr float at_once{ 1e-6f };
+
 		float m_search_rest{ };
 		float m_picture_rest{ };
 		float m_card_rest{ };

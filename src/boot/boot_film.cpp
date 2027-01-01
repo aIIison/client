@@ -10,7 +10,6 @@
 #include "update_check/semver.h"
 #include "version.h"
 
-#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -36,18 +35,6 @@ namespace p2sr::boot {
 			read_file( data_folder + "/" + settings_file_name, settings );
 
 			return settings;
-		}
-
-		// the newest release, if the answer comes in time.
-		bool ask( const std::string& data_folder, const check_options_t& options, std::atomic_bool& cancel,
-		          release_t& release, std::string& problem ) {
-			std::future< bool > answer = std::async( std::launch::async, &update_check::newest_release,
-			                                         data_folder.c_str( ), std::cref( options ), std::ref( release ),
-			                                         std::ref( problem ) );
-			if( answer.wait_for( answer_time ) != std::future_status::ready )
-				cancel = true;
-
-			return answer.get( );
 		}
 
 		// downloads, checks and unpacks it, while the film says so.
@@ -85,10 +72,17 @@ namespace p2sr::boot {
 		}
 	}
 
-	bool start_film( const folders_t& folders, bool test_mode, bool asks ) {
-		// a restart brought one along, or an update went in behind it. without a data folder the client doesn't start, and
-		// nobody would end the film.
+	// a restart brought one along, or an update went in behind it. without a data folder the client doesn't start, and
+	// nobody would end the film.
+	bool film_starts( const folders_t& folders, bool test_mode ) {
 		if( folders.m_data.empty( ) || os::splash_plays( ) || !startup_film::plays( test_mode ) )
+			return false;
+
+		return os::splash_installed( folders.m_client );
+	}
+
+	bool start_film( const folders_t& folders, bool test_mode, bool asks ) {
+		if( !film_starts( folders, test_mode ) )
 			return false;
 
 		// without the files the volume is at its default.
@@ -121,50 +115,74 @@ namespace p2sr::boot {
 		return true;
 	}
 
-	bool install_behind_film( const folders_t& folders, const update_check::package_kind_t& package, bool test_mode,
-	                          std::string& version ) {
-		const update_check::choices_t choices = update_check::read_choices( read_settings( folders.m_data ) );
-		if( update_check::dev_build( p2sr::version( ) ) || !choices.m_check || !choices.m_install )
-			return false;
+	// -- behind the film --
+
+	FilmUpdate::FilmUpdate( const folders_t& folders, const update_check::package_kind_t& package, bool test_mode,
+	                        bool film )
+	    : m_folders( folders ), m_package( package ) {
+		if( !film )
+			return;
+
+		m_choices = update_check::read_choices( read_settings( m_folders.m_data ) );
+		if( update_check::dev_build( p2sr::version( ) ) || !m_choices.m_check || !m_choices.m_install )
+			return;
 
 		// what the core's check asks for, too.
-		std::atomic_bool cancel{ false };
-		check_options_t  options{ };
-		options.m_user_agent    = user_agent( );
-		options.m_current       = p2sr::version( );
-		options.m_cancel        = &cancel;
-		options.m_prereleases   = choices.m_prereleases;
-		options.m_client_folder = folders.m_client.c_str( );
-		options.m_package       = &package;
+		m_options.m_user_agent    = user_agent( );
+		m_options.m_current       = p2sr::version( );
+		m_options.m_cancel        = &m_cancel;
+		m_options.m_prereleases   = m_choices.m_prereleases;
+		m_options.m_client_folder = m_folders.m_client.c_str( );
+		m_options.m_package       = &m_package;
 
 		// a scripted test has releases of its own.
-		const std::string              test_origin = update_check::test_origin( choices.m_test_url );
-		std::array< std::uint8_t, 32 > test_key{ };
-		if( test_mode && !test_origin.empty( ) ) {
-			const std::string& hex = choices.m_test_key;
-			const bool         key = parse_hex( hex.data( ), hex.size( ), test_key.data( ), test_key.size( ) );
+		m_test_origin = update_check::test_origin( m_choices.m_test_url );
+		if( test_mode && !m_test_origin.empty( ) ) {
+			const std::string& hex = m_choices.m_test_key;
+			const bool         key = parse_hex( hex.data( ), hex.size( ), m_test_key.data( ), m_test_key.size( ) );
 
-			options.m_url         = choices.m_test_url.c_str( );
-			options.m_test_origin = test_origin.c_str( );
-			options.m_test_key    = key ? test_key.data( ) : nullptr;
+			m_options.m_url         = m_choices.m_test_url.c_str( );
+			m_options.m_test_origin = m_test_origin.c_str( );
+			m_options.m_test_key    = key ? m_test_key.data( ) : nullptr;
 		}
 
-		release_t   release;
-		std::string problem;
-		if( !ask( folders.m_data, options, cancel, release, problem ) ) {
-			write_log( "[p2sr] no word on updates in time: %s", problem.c_str( ) );
+		// the start goes on meanwhile.
+		m_deadline = std::chrono::steady_clock::now( ) + answer_time;
+		m_answer   = std::async( std::launch::async, &update_check::newest_release, m_folders.m_data.c_str( ),
+		                         std::cref( m_options ), std::ref( m_release ), std::ref( m_problem ) );
+	}
+
+	FilmUpdate::~FilmUpdate( ) {
+		m_cancel = true;
+	}
+
+	bool FilmUpdate::install( bool film, std::string& version ) {
+		// was anybody asked?
+		if( !m_answer.valid( ) )
+			return false;
+
+		// nobody waits for it without a film, and not for long with one.
+		if( !film || m_answer.wait_until( m_deadline ) != std::future_status::ready )
+			m_cancel = true;
+
+		const bool answered = m_answer.get( );
+		if( !film )
+			return false;
+
+		if( !answered ) {
+			write_log( "[p2sr] no word on updates in time: %s", m_problem.c_str( ) );
 			return false;
 		}
 
-		write_log( "[p2sr] the newest version is %s", release.m_version.c_str( ) );
-		if( !wanted( folders.m_client, release ) )
+		write_log( "[p2sr] the newest version is %s", m_release.m_version.c_str( ) );
+		if( !wanted( m_folders.m_client, m_release ) )
 			return false;
 
-		if( !stage( release, options, cancel, problem ) )
-			write_log( "[p2sr] it doesn't go in at this start: %s", problem.c_str( ) );
-		else if( !keeps_film( folders.m_client ) )
+		if( !stage( m_release, m_options, m_cancel, m_problem ) )
+			write_log( "[p2sr] it doesn't go in at this start: %s", m_problem.c_str( ) );
+		else if( !keeps_film( m_folders.m_client ) )
 			write_log( "[p2sr] it has another startup film than the one that plays, so it goes in at the next start" );
-		else if( install_staged( folders.m_client, package, version ) )
+		else if( install_staged( m_folders.m_client, m_package, version ) )
 			return true;
 
 		os::say_on_splash( { } );

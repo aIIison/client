@@ -3,6 +3,7 @@
 #include "cache.h"
 #include "callback.h"
 #include "client.h"
+#include "fullgame/ordered_pool.h"
 #include "partner_segments.h"
 #include "takeover/run_loader.h"
 #include "version.h"
@@ -28,6 +29,10 @@ namespace p2sr::partner_sets {
 			std::atomic_bool                          m_ready{ };
 			std::unique_ptr< takeover::loaded_run_t > m_pair;
 		};
+
+		// the runs that download at once. each one can hold an archive of some 60 MB in the game's memory, and a Drive
+		// folder's files come several at once already.
+		constexpr std::size_t runs_at_once{ 2 };
 
 		const download_t* download_for( const sources_t& sources, const std::string& id ) {
 			for( const auto& download : sources.m_downloads ) {
@@ -61,17 +66,34 @@ namespace p2sr::partner_sets {
 		void count_missing( );
 		bool needed( const download_t& download ) const;
 		void fetch_missing( );
-		void fetch( const download_t& download );
-		bool progress( std::uint64_t received, std::uint64_t total );
 		void prepare( entry_t* first );
 		void drop_others( const entry_t* first );
 		void read( entry_t& entry );
+
+		// one run of m_missing on its way.
+		struct transfer_t {
+			Loader*     m_loader;
+			std::size_t m_index;
+
+			bool progress( std::uint64_t received, std::uint64_t total );
+		};
+
+		bool        fetch( std::size_t index );
+		bool        finish( std::size_t index );
+		const char* keep_problem( const std::string& reason );
 
 		// the list and its lookups stay at fixed addresses until the loader stops.
 		sources_t               m_sources;
 		std::deque< entry_t >   m_entries;
 		std::string             m_folder;
-		std::set< std::string > m_problems;
+		std::set< std::string > m_problems;  // under m_problems_mutex
+		std::mutex              m_problems_mutex;
+
+		// the runs of this download.
+		std::vector< const download_t* > m_missing;
+
+		// while runs download, whichever of their threads hears of its transfer first reads the level that is asked for.
+		std::mutex m_reading;
 
 		// the screen reads these without waiting for a transfer.
 		std::atomic< phase_t > m_phase{ phase_t::checking };
@@ -244,8 +266,13 @@ namespace p2sr::partner_sets {
 		}
 	}
 
-	// a start on an available level comes first, also in the middle of a download. false when nothing was asked.
+	// a start on an available level comes first, also in the middle of a download. false when nothing was asked, or
+	// another thread is at it.
 	bool PartnerSets::Loader::serve_level( ) {
+		const std::unique_lock reading{ m_reading, std::try_to_lock };
+		if( !reading.owns_lock( ) )
+			return false;
+
 		std::unique_lock lock{ m_mutex };
 		entry_t* const   requested = std::exchange( m_requested, nullptr );
 		const bool       forgets   = std::exchange( m_forget, false );
@@ -284,52 +311,74 @@ namespace p2sr::partner_sets {
 	}
 
 	void PartnerSets::Loader::fetch_missing( ) {
+		m_folder = cache_folder( m_sources.m_user_data );
+		m_missing.clear( );
+
 		for( const auto& download : m_sources.m_downloads ) {
-			if( m_cancel )
-				break;
-
-			if( !needed( download ) )
-				continue;
-
-			fetch( download );
-			++m_finished;
-			progress( 0, 0 );
+			if( needed( download ) )
+				m_missing.push_back( &download );
 		}
+
+		if( !m_cancel )
+			run_demos::run_ordered( m_missing.size( ), runs_at_once, member_callback< &Loader::fetch >,
+			                        member_callback< &Loader::finish >, this );
+
+		// a cancelled run leaves its progress, which the next download would show until its first bytes come.
+		m_received = 0;
+		m_total    = 0;
 
 		count_missing( );
 		m_phase = m_cancel ? phase_t::cancelled : phase_t::idle;
 	}
 
-	bool PartnerSets::Loader::progress( std::uint64_t received, std::uint64_t total ) {
-		m_received = received;
-		m_total    = total;
+	// on the loader again, in the list's order. from the count on the next run's progress shows.
+	bool PartnerSets::Loader::finish( std::size_t ) {
+		m_received = 0;
+		m_total    = 0;
+		++m_finished;
 		serve_level( );
 
 		return !m_cancel;
 	}
 
-	void PartnerSets::Loader::fetch( const download_t& download ) {
-		m_folder = cache_folder( m_sources.m_user_data );
-		DownloadFolder       staging{ m_folder };
+	// -- on a thread of its own for each run --
+
+	// only the first run that isn't finished shows, so the percentage moves as if they came one at a time.
+	bool PartnerSets::Loader::transfer_t::progress( std::uint64_t received, std::uint64_t total ) {
+		if( m_index == m_loader->m_finished ) {
+			m_loader->m_received = received;
+			m_loader->m_total    = total;
+		}
+
+		m_loader->serve_level( );
+
+		return !m_loader->m_cancel;
+	}
+
+	// false when it was cancelled.
+	bool PartnerSets::Loader::fetch( std::size_t index ) {
+		const download_t&    download = *m_missing[ index ];
+		transfer_t           transfer{ this, index };
+		DownloadFolder       staging{ m_folder, download.m_run.m_id };
 		run_demos::options_t options{ };
 		options.m_user_data         = staging.m_path.c_str( );
 		options.m_user_agent        = user_agent( );
 		options.m_transport         = m_sources.m_transport;
 		options.m_transport_context = m_sources.m_transport_context;
 		options.m_cancel            = &m_cancel;
-		options.m_progress          = member_callback< &Loader::progress >;
-		options.m_progress_context  = this;
+		options.m_progress          = member_callback< &transfer_t::progress >;
+		options.m_progress_context  = &transfer;
 
 		auto&      result  = staging.m_result;
 		const bool started = !staging.m_path.empty( ) && run_demos::fetch( download.m_run, options, result );
 		if( result.m_status == run_demos::status_t::cancelled ) {
 			m_cancel = true;
-			return;
+			return false;
 		}
 
 		const char* problem = "The partner folder couldn't be opened";
 		if( !result.m_problems.empty( ) )
-			problem = m_problems.insert( result.m_problems.front( ).m_reason ).first->c_str( );
+			problem = keep_problem( result.m_problems.front( ).m_reason );
 		else if( started )
 			problem = "One of this level's demos is missing or couldn't be saved";
 
@@ -347,6 +396,14 @@ namespace p2sr::partner_sets {
 			entry.m_downloaded = true;
 			++m_downloaded;
 		}
+
+		return !m_cancel;
+	}
+
+	// the reason as the screen can show it from now on.
+	const char* PartnerSets::Loader::keep_problem( const std::string& reason ) {
+		const std::lock_guard lock{ m_problems_mutex };
+		return m_problems.insert( reason ).first->c_str( );
 	}
 
 	// -- read ahead --

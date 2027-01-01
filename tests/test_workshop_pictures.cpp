@@ -16,6 +16,7 @@
 #include "workshop/workshop_pictures.h"
 #include "workshop/workshop_screen.h"
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cstring>
@@ -130,6 +131,7 @@ namespace p2sr::tests {
 			WorkshopScreen       m_screen;
 			std::vector< map_t > m_maps;
 			std::string          m_file = plain_picture( 64, 36, 200 );
+			std::atomic_int      m_sent{ };  // the pictures asked for
 
 			// the address of a map says which copies of its picture come: none of a "broken" one, no large one of a "small" one.
 			void add( std::uint64_t id, const std::string& address ) {
@@ -164,6 +166,8 @@ namespace p2sr::tests {
 			}
 
 			os::http_response_t send_picture( const os::http_request_t& request ) {
+				++m_sent;
+
 				const bool          large = std::strstr( request.m_url, "imw=1920" ) != nullptr;
 				os::http_response_t response;
 
@@ -194,6 +198,14 @@ namespace p2sr::tests {
 				}
 
 				return shown( ) != before;
+			}
+
+			// waits, without a frame, until so many pictures were asked for.
+			bool sends( int count ) const {
+				for( int tries = 0; tries < 5000 && m_sent < count; ++tries )
+					std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+
+				return m_sent == count;
 			}
 
 			// frames until the row has its picture, or not for a while.
@@ -255,6 +267,35 @@ namespace p2sr::tests {
 			check( rig.shown( ).empty( ) && ui_image_count( ) == before );
 
 			return check.m_passed;
+		}
+
+		// a page that opens asks for its pictures in its first frame, the second time too. another map's large one waits
+		// until the mark rests.
+		bool test_page_pictures_at_once( ) {
+			page_rig_t rig;
+			rig.add( 1, std::string{ server_address } + "1/" );
+			rig.add( 2, std::string{ server_address } + "2/" );
+
+			// a small one for each row, and the marked map's large one.
+			checks_t check;
+			check( rig.start( ) );
+			rig.frame( );
+			check( rig.sends( 3 ) && rig.pictured( 0 ) && rig.pictured( 1 ) );
+
+			rig.m_screen.mark( 1 );
+			rig.frame( );
+			std::this_thread::sleep_for( std::chrono::milliseconds( 20 ) );
+			check( rig.m_sent == 3 );
+			rig.frame( WorkshopScreen::rest_seconds );
+			check( rig.sends( 4 ) );
+
+			// closed, they are all gone.
+			rig.m_screen.close( );
+			rig.frame( 1.0f );
+			check( rig.m_screen.open( ) );
+			rig.frame( );
+
+			return check.m_passed && rig.sends( 7 );
 		}
 
 		// waits for both copies of a marked map's picture.
@@ -428,6 +469,7 @@ namespace p2sr::tests {
 		    { "workshop picture behind size", test_behind_size },
 		    { "workshop picture behind softness", test_behind_softness },
 		    { "workshop page backdrop", test_page_backdrop },
+		    { "workshop page pictures at once", test_page_pictures_at_once },
 		    { "workshop picture kept", test_picture_kept },
 		    { "workshop saved picture replaced", test_saved_replaced },
 		    { "workshop saved picture", test_saved_picture },
