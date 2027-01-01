@@ -365,14 +365,17 @@ namespace p2sr::restart {
 		if( !resets_run( plan( ).m_kind ) )
 			return request( );
 
-		// a coop run goes on in the level that restarts: the timer takes it as one more visit.
-		const game_state_t& state   = *m_sources.m_state;
-		const bool          running = m_sources.m_fullgame->state( ) == timer::timer_state_t::running;
-		if( running && state.m_coop_role != coop_role_t::none )
+		// the run is starting again already.
+		if( resetting( ) )
+			return true;
+
+		// a coop run goes on in the level that restarts: the timer takes it as one more visit. no timer has to run, as a
+		// guest of a host without the client has none.
+		const game_state_t& state = *m_sources.m_state;
+		if( state.m_coop_role != coop_role_t::none )
 			return carry_out( plan_level( state ) );
 
-		tell( "Reload level works in challenge mode, workshop maps, Practice and during a coop run. Restart starts your "
-		      "run again." );
+		tell( "Reload level works in challenge mode, workshop maps, Practice and coop. Restart starts your run again." );
 		return false;
 	}
 

@@ -28,6 +28,8 @@ namespace p2sr::tests {
 
 		using game_options::bound_key_t;
 
+		using game_options::game_restart_bound;
+
 		using game_options::held_sources_t;
 
 		using game_options::key_commands;
@@ -642,6 +644,20 @@ namespace p2sr::tests {
 			       game.m_binds[ key ] == "restart_level";
 		}
 
+		// a key with the game's own restart is found in any case and beside other commands. with an argument it isn't one.
+		bool test_game_restart_bound( ) {
+			const std::int32_t key     = settings::key_named( "t" );
+			fake_game_t        game    = sample_game( );
+			const sources_t    sources = game.sources( );
+
+			game.m_binds[ key ] = "say hi; Restart_Level";
+			const bool found    = game_restart_bound( sources );
+
+			game.m_binds[ key ] = "restart_level 1; mp_restart_level";
+
+			return found && !game_restart_bound( sources );
+		}
+
 		// the shortened commands: a bind's old one becomes the new one, its slot or setting kept.
 		bool test_renamed_commands( ) {
 			constexpr const char* renamed[][ 2 ]{
@@ -960,6 +976,7 @@ namespace p2sr::tests {
 		    { "game options old keys leave the files", test_old_keys_retired },
 		    { "game options first start", test_first_start },
 		    { "game options restart_level after the first start", test_restart_level_later },
+		    { "game options the game's own restart is bound", test_game_restart_bound },
 		    { "game options R named for Restart", test_restart_key_named },
 		};
 	}

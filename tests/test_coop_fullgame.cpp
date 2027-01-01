@@ -649,6 +649,47 @@ namespace p2sr::tests {
 			return silent && held && on;
 		}
 
+		// the level restarts in the middle of a run: both keep the run, its splits and its id, and the time goes on from
+		// what it was.
+		bool test_coop_fullgame_level_restart( ) {
+			pair_t    pair;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+
+			if( !pair.install( ) || !follow_state( host ) || !follow_state( guest ) ||
+			    !host.m_fullgame.set_category( "coop_amc", false ) )
+				return false;
+
+			both_load( pair, "mp_coop_start", false );
+			host.m_fullgame.start( 100 );
+			pair.deliver_all( );
+			host.frame( 400 );
+			guest.frame( 400 );
+			const run_id_t id = host.m_fullgame.run_id( );
+
+			// the second map, and the same one again after 50 ticks.
+			for( std::int32_t visit = 0; visit < 2; ++visit ) {
+				both_load( pair, "mp_coop_doors", false );
+				pair.deliver_all( );
+				host.frame( 60 );
+				guest.frame( 60 );
+			}
+
+			bool kept = true;
+
+			for( const player_t* player : { &host, &guest } ) {
+				const fullgame::Timer& timer = player->m_fullgame;
+
+				kept = kept && timer.state( ) == timer::timer_state_t::running && timer.run_id( ) == id &&
+				       timer.split_count( ) == 1 && timer.ticks( ) == 300 + 50 + 50;
+			}
+
+			if( !kept )
+				std::printf( "  guest=%d host=%d\n", guest.m_fullgame.ticks( ), host.m_fullgame.ticks( ) );
+
+			return kept;
+		}
+
 		// an older host counts that chamber as its run's: the guest still goes by the host's count.
 		bool test_coop_fullgame_old_host( ) {
 			pair_t    pair;
@@ -988,6 +1029,7 @@ namespace p2sr::tests {
 		    { "coop fullgame reorder", test_coop_fullgame_reorder },
 		    { "coop fullgame resume", test_coop_fullgame_resume },
 		    { "coop fullgame foreign map", test_coop_fullgame_foreign },
+		    { "coop fullgame level restart", test_coop_fullgame_level_restart },
 		    { "coop fullgame old host", test_coop_fullgame_old_host },
 		    { "coop fullgame foreign resume", test_coop_fullgame_foreign_resume },
 		    { "coop fullgame disconnect", test_coop_fullgame_disconnect },

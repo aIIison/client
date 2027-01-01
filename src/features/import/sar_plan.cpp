@@ -1,6 +1,7 @@
 #include "sar_planner.h"
 
 #include "cfg_text.h"
+#include "game_options/old_keys.h"
 #include "settings/settings_keys.h"
 #include "text.h"
 
@@ -355,10 +356,9 @@ namespace p2sr::sar_import {
 			m_plan.m_binds.push_back( std::move( change ) );
 		}
 
-		// the game's own command restarts only the level.
+		// a key that restarted only the level starts a whole run again from now on.
 		if( restarts_imported )
-			m_plan.m_notes.emplace_back( "Restart starts a full game run again. To restart only the level in a coop run, set a "
-			                             "key for Reload level." );
+			m_plan.m_notes.emplace_back( game_options::restart_moved_text );
 	}
 
 	// the player's svars and cvars, for reading a condition.

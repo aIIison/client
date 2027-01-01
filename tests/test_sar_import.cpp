@@ -1,6 +1,7 @@
 #include "config.h"
 #include "custom_actions/custom_actions.h"
 #include "files.h"
+#include "game_options/old_keys.h"
 #include "game_options/remembered_cvar.h"
 #include "import/sar_apply.h"
 #include "import/sar_condition.h"
@@ -336,7 +337,7 @@ namespace p2sr::tests {
 			const bool others = !bind_of( plan, "K" ) && !bind_of( plan, "L" ) && !bind_of( plan, "M" );
 
 			// the review says which key restarts only the level.
-			const bool told = !plan.m_notes.empty( ) && plan.m_notes[ 0 ].find( "Reload level" ) != std::string::npos;
+			const bool told = !plan.m_notes.empty( ) && plan.m_notes[ 0 ] == game_options::restart_moved_text;
 
 			if( !( commands && aliases && timescale && places && others && told ) )
 				dump( plan );
