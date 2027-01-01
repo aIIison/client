@@ -142,13 +142,7 @@ namespace p2sr::restart {
 				return { reset_kind_t::unavailable, nullptr,
 				         "[p2sr] restart: only in challenge mode, a workshop map, or any map in practice" };
 
-			// the host's restart restarts both players, as the stock one does.
-			// the host's server takes the same command from its guest, as from
-			// the stock pause menu's Restart (docs/re/restart.md).
-			if( guest )
-				return { reset_kind_t::host_level, "mp_restart_level", nullptr };
-
-			return { reset_kind_t::chamber, level_command( state ), nullptr };
+			return plan_level( state );
 		}
 
 		// a run is reset by the host's client for both.
@@ -159,7 +153,7 @@ namespace p2sr::restart {
 		// does: any other run would end the session.
 		const bool online_host = state.m_coop_role == coop_role_t::host && !state.m_splitscreen;
 		if( online_host && category->m_session != fullgame::session_t::coop )
-			return { reset_kind_t::chamber, level_command( state ), nullptr };
+			return plan_level( state );
 
 		// the category starts again from its run save or its first map.
 		const fullgame::start_plan_t plan = fullgame::start_plan( *category, *choice );
@@ -175,6 +169,15 @@ namespace p2sr::restart {
 		}
 
 		return { reset_kind_t::start_map, plan.m_map, nullptr };
+	}
+
+	reset_plan_t plan_level( const game_state_t& state ) noexcept {
+		// the host's restart restarts both players, as the stock one does. its server takes the same command from
+		// the guest, as from the stock pause menu's Restart (docs/re/restart.md).
+		if( state.m_coop_role == coop_role_t::guest )
+			return { reset_kind_t::host_level, "mp_restart_level", nullptr };
+
+		return { reset_kind_t::chamber, level_command( state ), nullptr };
 	}
 
 	bool resets_run( reset_kind_t kind ) noexcept {
@@ -340,7 +343,10 @@ namespace p2sr::restart {
 	}
 
 	bool Restart::request( ) {
-		const reset_plan_t plan = this->plan( );
+		return carry_out( plan( ) );
+	}
+
+	bool Restart::carry_out( const reset_plan_t& plan ) {
 		switch( plan.m_kind ) {
 		case reset_kind_t::chamber:
 			return restart_chamber( plan.m_target );
@@ -359,7 +365,14 @@ namespace p2sr::restart {
 		if( !resets_run( plan( ).m_kind ) )
 			return request( );
 
-		tell( "Reload level works in challenge mode, workshop maps and Practice. Restart starts your run again." );
+		// a coop run goes on in the level that restarts: the timer takes it as one more visit.
+		const game_state_t& state   = *m_sources.m_state;
+		const bool          running = m_sources.m_fullgame->state( ) == timer::timer_state_t::running;
+		if( running && state.m_coop_role != coop_role_t::none )
+			return carry_out( plan_level( state ) );
+
+		tell( "Reload level works in challenge mode, workshop maps, Practice and during a coop run. Restart starts your "
+		      "run again." );
 		return false;
 	}
 

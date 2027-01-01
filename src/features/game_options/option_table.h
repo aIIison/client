@@ -158,8 +158,9 @@ namespace p2sr::game_options {
 	    { option_kind_t::key, special_t::none, "Run", "Restart",
 	      "Restarts the level in challenge mode, workshop maps and Practice, and your whole run in a full game run.",
 	      "p2sr_restart", 0, 0, false, 0, false, nullptr, 0 },
-	    { option_kind_t::key, special_t::none, "Practice", "Reload level",
-	      "Loads the level again in challenge mode, workshop maps and Practice, also where Restart goes back at once.",
+	    { option_kind_t::key, special_t::none, "Run", "Reload level",
+	      "Loads the level again in challenge mode, workshop maps and Practice, also where Restart goes back at once. In a "
+	      "coop run it restarts only the level, for both players, and the run goes on.",
 	      "p2sr_restart full", 0, 0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Practice", "Save bookmark",
 	      "Practice mode: save your position to the bookmark slot set in Session settings.", "p2sr_mark", 0, 0, false, 0, false,

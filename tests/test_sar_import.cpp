@@ -335,10 +335,13 @@ namespace p2sr::tests {
 
 			const bool others = !bind_of( plan, "K" ) && !bind_of( plan, "L" ) && !bind_of( plan, "M" );
 
-			if( !( commands && aliases && timescale && places && others ) )
+			// the review says which key restarts only the level.
+			const bool told = !plan.m_notes.empty( ) && plan.m_notes[ 0 ].find( "Reload level" ) != std::string::npos;
+
+			if( !( commands && aliases && timescale && places && others && told ) )
 				dump( plan );
 
-			return commands && aliases && timescale && places && others;
+			return commands && aliases && timescale && places && others && told;
 		}
 
 		// srconfigs' cm_only do_reset restarts in challenge mode only, as its README binds it, also when none of
