@@ -256,6 +256,11 @@ spaces and `{}()':`. Every line fits `max_coop_line`.
 - The host sends nothing for an attempt until its guest is known; a guest known only mid-attempt
   gets the start with the next line while the attempt still runs, and an attempt whose start
   never went out stays the guest's own.
+- **After a level load** the host doesn't know its guest for a moment: its own client is off the server while it
+  loads, and its next check finds the guest again. What a full game run has to tell waits until then, its end too,
+  and goes out together in the usual order (#2450). The guest's last restart request is kept over the load, so one
+  made in that moment is new. A guest that leaves during a level, a way through the menu or another Steam ID ends
+  all of that.
 - **The partner's PB:** the host's PB rides in its lines (`start` and each `split`). The
   guest's goes in a second userinfo setting, `p2sr_coop_pb` = `<map>,<pb>,<split 0>,...` (ticks,
   `-1` for none, as many splits as fit 200 characters), set with `setinfo` only once the partner
@@ -1266,8 +1271,10 @@ classes' RTTI names in each file and read from the vtables; the same on both sys
   and a partner on another computer.
 
 **As built.** `coop_lobby::ResetWait` is the one wait both paths take after `reset_progress`. It is
-over when `maps_complete` is 0 and a partner on the client confirmed over the coop link, and never
-before 0.1 s, as with nothing to clear the count can't show that the messages went out. Where
+over when `maps_complete` is 0 and a partner on the client confirmed over the coop link. Without that
+answer it takes at least 0.1 s, as with nothing to clear the count can't show that the messages went out.
+The partner is asked a frame after the commands were queued, so its messages are on the way first, and it looks at
+its own count for up to 2 s before it stays silent (#2450). Where
 nothing can answer it is the lobby's old times: 1 s for a stock partner or values that can't be
 read or don't change (a session that refuses stats), 12 s for a partner on the client. Restart
 then starts the course; a level end before that drops the start.

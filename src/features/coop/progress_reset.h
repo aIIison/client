@@ -68,8 +68,8 @@ namespace p2sr::coop_lobby {
 	// change right behind them drops. a timeout ends the wait without confirming the reset.
 	class ResetWait {
 	public:
-		// the least it takes: a few server ticks, so the messages are out even when the progress was clear
-		// before.
+		// the least it takes without the partner's answer: a few server ticks, so the messages are out even when the
+		// progress was clear before.
 		static constexpr float send_seconds{ 0.1f };
 		// how long the messages get where nothing can tell they arrived, and how long a partner on the
 		// client gets to confirm (longer than the 10 s the coop link may take to know it).
@@ -106,6 +106,7 @@ namespace p2sr::coop_lobby {
 		// the request, how long it has waited, and the partner's part.
 		std::uint32_t   m_request{ };
 		float           m_elapsed{ };
+		bool            m_commands_ran{ };
 		bool            m_sent{ };
 		bool            m_confirmed{ };
 		coop_progress_t m_progress{ coop_progress_t::unknown };

@@ -266,6 +266,9 @@ namespace p2sr::coop {
 		// the guest's half of its requests: one line its P2SR host's server runs (send_coop_ask). null: it
 		// asks nothing.
 		bool ( *m_ask )( void* context, const char* line ){ };
+
+		// who the partner is (lobby_state_t::m_partner_id): a host tells its guest from the next one by it. null: 0.
+		std::uint64_t ( *m_partner_id )( void* context ){ };
 	};
 
 	// while it is off the host sends nothing and the guest takes no line, so each player times alone.
@@ -298,9 +301,12 @@ namespace p2sr::coop {
 		// the guest's answer to request came.
 		bool reset_confirmed( std::uint32_t request ) const;
 
-		// the guest's half: called when the host's reset line came. true when this player's progress is cleared:
-		// only then the host gets its answer. null stops.
-		using reset_fn_t = bool ( * )( void* context );
+		// how long a guest looks for its progress to clear after the host's reset line.
+		static constexpr float reset_look_seconds{ 2.0f };
+
+		// the guest's half: called on the frames after the host's reset line, until this player's progress is cleared
+		// (true: only then the host gets its answer) or the time is up (last). null stops.
+		using reset_fn_t = bool ( * )( void* context, bool last );
 		void set_reset_listener( reset_fn_t listener, void* context ) noexcept {
 			m_reset_listener = listener;
 			m_reset_context  = context;
@@ -473,6 +479,7 @@ namespace p2sr::coop {
 		// coop_link_client.cpp: what it asks of the client, and who gets what comes over it.
 		link_sources_t         client_sources( ) const;
 		coop_role_t            player_role( ) const;
+		std::uint64_t          partner_now( ) const;
 		void                   connect( );
 		void                   connect_spawn_fix( );
 		restart_answer_t       restart_for_guest( );
@@ -520,13 +527,17 @@ namespace p2sr::coop {
 		bool guest_take_swap( std::int32_t count, const char* const* arguments );
 		bool guest_take_workshop( std::int32_t count, const char* const* arguments );
 		void take_reset( const sync_line_t& line );
+		void look_for_reset( float frame_time );
 		bool receive_line( std::int32_t count, const char* const* arguments );
 		bool guest_attempt_receive( const sync_line_t& line );
 		void guest_take_start( const sync_line_t& line );
 		void guest_take_split( const sync_line_t& line );
 
 		// the guest's restart request: the host reads it on its frames, the guest takes the answer line.
-		void host_poll_restart( );
+		void host_poll_restart( const game_state_t* state );
+		void follow_missing_guest( const game_state_t* state );
+		void follow_new_guest( );
+		void forget_guest( );
 		void note_restart( );
 		void answer_restart( const char* id );
 		bool guest_take_restart( std::int32_t count, const char* const* arguments );
@@ -575,8 +586,10 @@ namespace p2sr::coop {
 
 		// the same for a fullgame run; a role change ends a followed one.
 		void        host_fullgame_flush( );
+		bool        host_fullgame_send_all( );
 		sync_line_t fullgame_line( sync_kind_t kind ) const;
 		bool        host_fullgame_send_start( const fullgame::Timer& timer );
+		bool        host_fullgame_send_stop( );
 		void        host_fullgame_stop( std::int32_t ticks, bool finished );
 		bool        guest_fullgame_receive( const sync_line_t& line );
 		bool        guest_level_stale( const sync_line_t& line ) const;
@@ -606,6 +619,10 @@ namespace p2sr::coop {
 		void*            m_reset_context{ };
 		WorkshopPartner* m_workshop{ };
 
+		// the guest: its answer to the host's reset line, empty without one, and how long it has looked.
+		char  m_reset_answer[ 32 ]{ };
+		float m_reset_looked{ };
+
 		swap_fn_t m_swap_listener{ };
 		void*     m_swap_context{ };
 		swap_fn_t m_spawn_listener{ };
@@ -618,6 +635,11 @@ namespace p2sr::coop {
 		void*               m_restart_context{ };
 		restart_answer_fn_t m_restart_answer_listener{ };
 		void*               m_restart_answer_context{ };
+
+		// the host: it has a guest, which a level change may hide for a moment.
+		bool          m_guest_known{ };
+		bool          m_between_levels{ };
+		std::uint64_t m_guest_id{ };
 
 		// the host: it set the setting itself for this guest, noted the value the guest
 		// came with, the value last seen, and the frames to the next look.
@@ -740,6 +762,13 @@ namespace p2sr::coop {
 			std::int32_t m_tick;
 			char         m_map[ max_store_map ];
 		};
+
+		// its end, until the guest has it.
+		struct host_end_t {
+			bool         m_set;
+			std::int32_t m_ticks;
+			bool         m_finished;
+		};
 		struct host_fullgame_t {
 			std::uint32_t m_attempt;
 			bool          m_running;
@@ -750,7 +779,10 @@ namespace p2sr::coop {
 			std::size_t   m_splits_sent;
 			host_level_t  m_level;
 			host_level_t  m_resume;
-			bool          m_stop_sent;
+			host_end_t    m_end;
+
+			bool m_guest_follows;  // the guest was sent the start, maybe in a level before this one
+			bool m_waiting;        // something of it couldn't go out yet
 		};
 
 		void host_fullgame_level( std::int32_t tick, const char* map, host_level_t& level );

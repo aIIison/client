@@ -6,18 +6,27 @@
 
 // the coop link's fullgame half: the host's run as it sends it, and the guest's timer following it.
 namespace p2sr::coop {
-	// a guest known only mid-run gets the start, every split and the latest level with the next line.
+	// what can't go out now waits for the guest: on_frame tries again.
 	void Link::host_fullgame_flush( ) {
+		m_host_fullgame.m_waiting = !host_fullgame_send_all( );
+	}
+
+	// a guest known only mid-run gets the start, every split and the latest level. false while something waits.
+	bool Link::host_fullgame_send_all( ) {
 		const fullgame::Timer* timer = m_sources.m_fullgame;
 		host_fullgame_t&       host  = m_host_fullgame;
 
-		// is there a guest to tell, and a run to tell about?
-		if( !timer || !linked( coop_role_t::host ) || !host.m_attempt )
-			return;
+		// is there a run to tell about?
+		if( !timer || ( !host.m_running && !host.m_end.m_set ) )
+			return true;
+
+		// and a guest to tell?
+		if( !linked( coop_role_t::host ) )
+			return false;
 
 		// the start goes first.
 		if( !host.m_start_sent && !host_fullgame_send_start( *timer ) )
-			return;
+			return false;
 
 		// then every split it hasn't had.
 		for( ; host.m_splits_sent < timer->split_count( ); ++host.m_splits_sent ) {
@@ -29,12 +38,15 @@ namespace p2sr::coop {
 			copy_text( line.m_name, split.m_split.m_name );
 
 			if( !host_send( line ) )
-				return;
+				return false;
 		}
 
 		// the level line first: a client without resume lines counts from it.
-		if( host_fullgame_send( sync_kind_t::fullgame_level, host.m_level ) )
-			host_fullgame_send( sync_kind_t::fullgame_resume, host.m_resume );
+		const bool level_sent = host_fullgame_send( sync_kind_t::fullgame_level, host.m_level ) &&
+		                        host_fullgame_send( sync_kind_t::fullgame_resume, host.m_resume );
+
+		// the end comes after all of it.
+		return level_sent && host_fullgame_send_stop( );
 	}
 
 	// a line of the run the host is in.
@@ -48,9 +60,6 @@ namespace p2sr::coop {
 	}
 
 	bool Link::host_fullgame_send_start( const fullgame::Timer& timer ) {
-		if( !m_host_fullgame.m_running )
-			return false;
-
 		// the id goes before it: the guest's run starts with it.
 		if( !m_host_fullgame.m_id_sent ) {
 			sync_line_t id = fullgame_line( sync_kind_t::fullgame_id );
@@ -67,10 +76,13 @@ namespace p2sr::coop {
 
 		m_host_fullgame.m_start_sent = host_send( line );
 
-		if( m_host_fullgame.m_start_sent )
-			m_sent_run = timer.run_id( );
+		if( !m_host_fullgame.m_start_sent )
+			return false;
 
-		return m_host_fullgame.m_start_sent;
+		m_host_fullgame.m_guest_follows = true;
+		m_sent_run                      = timer.run_id( );
+
+		return true;
 	}
 
 	// the run's time and splits now, at tick on map: the next level or resume line.
@@ -130,22 +142,28 @@ namespace p2sr::coop {
 		if( !host.m_running )
 			return;
 
-		host.m_running = false;
-
 		// a guest without the start has nothing to stop.
-		if( !host.m_start_sent || host.m_stop_sent )
-			return;
+		host.m_running        = false;
+		host.m_end.m_set      = host.m_guest_follows;
+		host.m_end.m_ticks    = ticks;
+		host.m_end.m_finished = finished;
 
-		// the splits go before the stop.
 		host_fullgame_flush( );
-		if( !linked( coop_role_t::host ) )
-			return;
+	}
+
+	// false while it waits to go out.
+	bool Link::host_fullgame_send_stop( ) {
+		host_end_t& end = m_host_fullgame.m_end;
+		if( !end.m_set )
+			return true;
 
 		sync_line_t line = fullgame_line( sync_kind_t::fullgame_stop );
-		line.m_ticks     = ticks;
-		line.m_finished  = finished;
-		line.m_splits    = static_cast< std::int32_t >( host.m_splits_sent );
-		host.m_stop_sent = host_send( line );
+		line.m_ticks     = end.m_ticks;
+		line.m_finished  = end.m_finished;
+		line.m_splits    = static_cast< std::int32_t >( m_host_fullgame.m_splits_sent );
+		end.m_set        = !host_send( line );
+
+		return !end.m_set;
 	}
 
 	bool Link::guest_fullgame_receive( const sync_line_t& line ) {
@@ -326,6 +344,13 @@ namespace p2sr::coop {
 		m_host_fullgame.m_running      = before.m_running && goes_on;
 		m_host_fullgame.m_start_tick   = before.m_start_tick;
 		m_host_fullgame.m_id           = before.m_id;
+
+		// a run that is over still owes the guest its end.
+		if( same_run ) {
+			m_host_fullgame.m_guest_follows = before.m_guest_follows;
+			m_host_fullgame.m_end           = before.m_end;
+			m_host_fullgame.m_waiting       = before.m_end.m_set;
+		}
 
 		// the host's run numbers keep counting up.
 		m_host_fullgame.m_attempt = before.m_attempt;

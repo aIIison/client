@@ -127,10 +127,14 @@ namespace p2sr::coop_lobby {
 		publish( );
 	}
 
-	bool CoopLobbyScreen::reset_by_host( ) {
+	bool CoopLobbyScreen::reset_by_host( bool last ) {
 		const coop_lobby_actions_t& actions  = m_sources.m_actions;
 		const coop_progress_t       progress = actions.m_progress ? actions.m_progress( actions.m_context )
 		                                                          : coop_progress_t::unknown;
+
+		// the new values may still come: the player is told once, when they have or when it took too long.
+		if( progress != coop_progress_t::cleared && !last )
+			return false;
 
 		// the host is the partner it was reset with.
 		copy_text( m_reset_partner, partner_name( state( ) ) );

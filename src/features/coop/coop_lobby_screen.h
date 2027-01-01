@@ -217,8 +217,8 @@ namespace p2sr::coop_lobby {
 		}
 
 		// the coop link: a P2SR host reset this guest's progress. true when the game shows it as cleared, which is what
-		// the host may be told.
-		bool reset_by_host( );
+		// the host may be told. last: it won't be asked again, so the player hears of it either way.
+		bool reset_by_host( bool last );
 
 		// back to the lobby when the partner is gone (partner_return.h): how long it waits for the menu
 		// before it gives up.

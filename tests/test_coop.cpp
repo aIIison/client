@@ -621,6 +621,12 @@ namespace p2sr::tests {
 			return silent && ignored && local && alone && quiet;
 		}
 
+		// the guest's frames for this long.
+		void guest_looks( player_t& guest, float seconds ) {
+			for( float elapsed = 0.0f; elapsed < seconds; elapsed += 0.016f )
+				guest.frame( 1 );
+		}
+
 		// the progress reset: the guest takes the host's line and answers on its next frame, and the host reads
 		// the answer for that request only. a stock guest gets nothing, and anything off the format is refused.
 		bool test_coop_reset_progress( ) {
@@ -649,16 +655,17 @@ namespace p2sr::tests {
 			const bool sent = host.m_link.send_reset( 1 ) && host.m_sent.size( ) == 1 &&
 			                  host.m_sent[ 0 ] == "reset_progress 7 1" && host.m_reset == "7.1";
 			const bool waiting = !host.m_link.reset_confirmed( 1 );
-			const bool taken   = pair.deliver( 0 ) && guest.m_resets == 1 && guest.m_reset.empty( );
+			const bool taken   = pair.deliver( 0 ) && guest.m_reset.empty( );
 			guest.frame( 1 );
-			const bool told   = guest.m_reset == "7.1";
+			const bool told   = guest.m_resets == 1 && guest.m_reset == "7.1";
 			const bool answer = host.m_link.reset_confirmed( 1 ) && !host.m_link.reset_confirmed( 2 ) &&
 			                    !guest.m_link.reset_confirmed( 1 );
 
-			// a guest whose game still shows old progress takes the line and doesn't confirm it.
-			guest.m_cleared = false;
-			const bool kept = host.m_link.send_reset( 3 ) && pair.deliver( 1 ) && guest.m_resets == 2 &&
-			                  !host.m_link.reset_confirmed( 3 );
+			// a guest whose game keeps showing old progress looks for two seconds, and doesn't confirm it.
+			guest.m_cleared  = false;
+			const bool asked = host.m_link.send_reset( 3 ) && pair.deliver( 1 );
+			guest_looks( guest, 2.1f );
+			const bool kept = asked && guest.m_resets == 2 && !host.m_link.reset_confirmed( 3 );
 
 			// both answer with the shared timer off, too.
 			host.m_link.switch_to( false );
@@ -689,6 +696,29 @@ namespace p2sr::tests {
 			                    !stock.deliver_text( "reset_progress 7 1" ) && stock.m_guest.m_resets == 0;
 
 			return formatted && sent && waiting && taken && told && answer && kept && off && one_way && silent;
+		}
+
+		// the host's line can come before the guest's game took the new values: it confirms once they are there, and the
+		// guest is told once.
+		bool test_coop_link_late_reset( ) {
+			pair_t pair;
+			if( !pair.install( ) )
+				return false;
+
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+			guest.m_cleared = false;
+
+			if( !host.m_link.send_reset( 1 ) || !pair.deliver( 0 ) )
+				return false;
+
+			guest_looks( guest, 0.5f );
+			const bool quiet = guest.m_resets == 0 && !host.m_link.reset_confirmed( 1 );
+
+			guest.m_cleared = true;
+			guest_looks( guest, 3.0f );
+
+			return quiet && guest.m_resets == 1 && host.m_link.reset_confirmed( 1 );
 		}
 
 		// the guest's synced final time is the official one: recorded coop board times (centiseconds) show
@@ -765,6 +795,7 @@ namespace p2sr::tests {
 		    { "coop link disconnect", test_coop_link_disconnect },
 		    { "coop link stock", test_coop_link_stock },
 		    { "coop reset progress", test_coop_reset_progress },
+		    { "coop reset progress late", test_coop_link_late_reset },
 		    { "coop final time", test_coop_final_time },
 		};
 	}
