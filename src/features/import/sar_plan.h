@@ -72,7 +72,7 @@ namespace p2sr::sar_import {
 		std::vector< triggers::trigger_set_t > m_triggers;
 		std::vector< place_change_t >          m_places;
 		std::vector< skip_t >                  m_skipped;
-		// for the review: the files that bind imported keys again, and that the client keeps them.
+		// for the review, about the keys: which one restarts only the level, and the files that bind imported keys again.
 		std::vector< std::string > m_notes;
 		std::vector< file_read_t > m_files;
 

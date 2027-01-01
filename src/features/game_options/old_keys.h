@@ -87,6 +87,14 @@ namespace p2sr::game_options {
 	// the mark that the move is done, a state value.
 	inline constexpr const char* old_keys_moved_setting{ "game_options.old_keys_moved" };
 
+	// whether a key has the game's own restart_level, which a first start gives to Restart.
+	bool game_restart_bound( const sources_t& sources );
+
+	// what a player with such a key is told, at a first start and in the SAR import.
+	inline constexpr const char* restart_moved_text{
+	    "In a full game run your restart key starts the whole run again. To restart only the level in coop, set a key for "
+	    "Reload level in Keys & mouse." };
+
 	// at a first start: the keys of the old settings become game binds, and Restart takes the place of the game's
 	// restart_level, or else R while the player has nothing on it. then sets the mark. only once the game has run
 	// its config, which starts with unbindall. returns how many binds it made; none once the mark is set.

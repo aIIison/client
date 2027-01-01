@@ -4,6 +4,7 @@
 #include "client.h"
 #include "client_callbacks.h"
 #include "console.h"
+#include "ui.h"
 
 #include <cstddef>
 
@@ -34,6 +35,7 @@ namespace p2sr::game_options {
 			binds.m_command = member_callback< &Client::run_command >;
 
 			// move them.
+			const bool restarted = game_restart_bound( binds );
 			move_old_commands( binds );
 			const std::size_t moved = move_old_keys( config( ), binds );
 
@@ -41,6 +43,10 @@ namespace p2sr::game_options {
 			if( moved > 0 )
 				console_detail( "[p2sr] binds: %u key%s got the client's commands (the Keys & mouse page lists them)\n",
 				                static_cast< unsigned >( moved ), moved == 1 ? "" : "s" );
+
+			// a key that restarted only the level starts a whole run again from now on.
+			if( moved > 0 && restarted )
+				ui( ).toast( restart_moved_text, toast_t::warning );
 		}
 
 		bool m_moved{ };

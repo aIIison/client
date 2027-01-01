@@ -656,10 +656,13 @@ namespace p2sr::tests {
 			if( rig.m_commands != reset_commands || rig.m_globals != cleared )
 				return false;
 
-			// the key again meanwhile resets nothing twice.
+			// the key again meanwhile resets nothing twice, and Reload level doesn't stop it.
 			rig.frames( 20 );
 
-			if( !rig.m_restart.request( ) || rig.m_commands != reset_commands || rig.m_started.size( ) != started )
+			if( !rig.m_restart.request( ) || !rig.m_restart.request_reload( ) )
+				return false;
+
+			if( rig.m_commands != reset_commands || rig.m_started.size( ) != started )
 				return false;
 
 			// a run that began meanwhile goes on until the progress is cleared: then the course starts again.
@@ -804,34 +807,80 @@ namespace p2sr::tests {
 			       rig.m_fullgame.state( ) == timer::timer_state_t::running;
 		}
 
-		// Reload level leaves a full game run as it is and says on the screen where it works.
-		bool reload_keeps_run( reset_rig_t& rig ) {
-			if( !play_solo_run( rig ) || rig.m_restart.request_reload( ) )
+		// Reload level leaves a single player run as it is and says on the screen where it works.
+		bool reload_refuses( reset_rig_t& rig ) {
+			if( !rig.m_fullgame.set_category( "sp", false ) )
 				return false;
 
-			if( rig.m_fullgame.state( ) != timer::timer_state_t::running || rig.m_fullgame.ticks( ) != 300 ||
-			    rig.m_resets != 0 )
+			rig.m_fullgame.set_enabled( true );
+			rig.m_fullgame.start( 100 );
+			copy_text( rig.m_state.m_map, "sp_a1_intro3" );
+
+			if( rig.m_restart.request_reload( ) || rig.m_fullgame.state( ) != timer::timer_state_t::running )
 				return false;
 
-			if( !rig.m_started.empty( ) || !rig.m_loaded.empty( ) || !rig.m_commands.empty( ) )
-				return false;
-
-			return rig.m_toasts.size( ) == 1 && rig.m_toasts[ 0 ] == "Reload level works in challenge mode, workshop maps "
-			                                                         "and Practice. Restart starts your run again.";
+			return rig.m_commands.empty( ) && rig.m_started.empty( ) && rig.m_loaded.empty( ) && rig.m_toasts.size( ) == 1 &&
+			       rig.m_toasts[ 0 ] == "Reload level works in challenge mode, workshop maps, Practice and coop. Restart "
+			                            "starts your run again.";
 		}
 
-		// a guest's too, whose run the host would reset for both.
-		bool reload_keeps_host_run( reset_rig_t& rig ) {
+		// the same level again, 50 ticks after the key and with its resume at tick 20.
+		void level_restarts( reset_rig_t& rig ) {
+			rig.m_events.dispatch( level_end_event_t{ "mp_coop_doors", 450 } );
+
+			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
+			rig.m_events.dispatch( level_start_event_t{ "mp_coop_doors", 10 } );
+			rig.m_events.dispatch( coop_level_resume_event_t{ "mp_coop_doors", 20 } );
+
+			rig.m_state.m_tick = 120;
+			rig.frames( 1 );
+		}
+
+		// in a coop run it restarts only the level: the run, its splits and its id stay, and its time goes on.
+		bool reload_keeps_coop_run( reset_rig_t& rig ) {
+			// its levels count from their resume, as in the game.
+			rig.m_events.set_available( event_t::coop_level_resume, true );
+			rig.m_events.set_available( event_t::coop_level_transition, true );
+
+			if( !play_solo_run( rig ) )
+				return false;
+
+			// the single player run before it ended.
+			rig.m_resets = 0;
+
+			const fullgame::Timer& timer  = rig.m_fullgame;
+			const run_id_t         id     = timer.run_id( );
+			const std::size_t      splits = timer.split_count( );
+
+			if( !rig.m_restart.request_reload( ) || rig.m_commands != std::vector< std::string >{ "mp_restart_level" } )
+				return false;
+
+			level_restarts( rig );
+
+			return timer.state( ) == timer::timer_state_t::running && timer.run_id( ) == id && timer.split_count( ) == splits &&
+			       timer.ticks( ) == 350 + 100 && rig.m_resets == 0 && rig.m_started.empty( ) && rig.m_globals.empty( ) &&
+			       !rig.m_restart.resetting( );
+		}
+
+		// the guest's key sends the same command, and never asks the host's client to start the run again. it needs no
+		// run here, as a guest of a host without the client has none.
+		bool reload_as_guest( reset_rig_t& rig ) {
 			rig.m_state.m_splitscreen = false;
 			rig.m_state.m_coop_role   = coop_role_t::guest;
 			rig.m_p2sr_host           = true;
+			rig.m_fullgame.reset_run( );
+			rig.m_commands.clear( );
 
-			const bool asked = rig.m_restart.request_reload( );
+			const bool sent = rig.m_restart.request_reload( ) && rig.m_restart.waiting( );
+
+			// the level ends: it showed.
+			rig.m_events.dispatch( level_end_event_t{ "mp_coop_doors", 150 } );
 
 			rig.m_state.m_coop_role   = coop_role_t::host;
 			rig.m_state.m_splitscreen = true;
 
-			return !asked && rig.m_asked == 0 && !rig.m_restart.waiting( ) && rig.m_toasts.size( ) == 2;
+			return sent && !rig.m_restart.waiting( ) && rig.m_asked == 0 &&
+			       rig.m_commands == std::vector< std::string >{ "mp_restart_level" };
 		}
 
 		// in a workshop map both restart the level, and a run that waits meanwhile stays.
@@ -853,13 +902,16 @@ namespace p2sr::tests {
 			return rig.install( folder.path( ) ) && play_solo_run( rig ) && workshop_map_restarts( rig );
 		}
 
-		// in challenge mode and in Practice Reload level restarts the level, and says nothing.
+		// in a coop run, in challenge mode and in Practice Reload level restarts the level, and says nothing.
 		bool test_reload_level( ) {
 			const TempFolder folder{ "restart_reload" };
 			reset_rig_t      rig;
 
-			if( !rig.install( folder.path( ) ) || !reload_keeps_run( rig ) || !reload_keeps_host_run( rig ) )
+			if( !rig.install( folder.path( ) ) || !reload_refuses( rig ) || !reload_keeps_coop_run( rig ) ||
+			    !reload_as_guest( rig ) )
 				return false;
+
+			rig.m_commands.clear( );
 
 			// in Practice.
 			rig.m_mode = run_mode_t::practice;
@@ -873,7 +925,7 @@ namespace p2sr::tests {
 
 			return rig.m_restart.request_reload( ) &&
 			       rig.m_commands == std::vector< std::string >{ "mp_restart_level", "mp_restart_level" } &&
-			       rig.m_toasts.size( ) == 2 && rig.m_started.empty( );
+			       rig.m_toasts.size( ) == 1 && rig.m_started.empty( );
 		}
 
 		// a timeout with completed maps must not start the course. an unreadable game gets a warning.

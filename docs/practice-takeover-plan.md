@@ -49,7 +49,7 @@ upload. No new guard is needed. The route line is practice only too (Decided, 1)
 - **Session settings > Savestates & bookmarks > Instant restart**, on by default. The row is there because the state
   costs memory. Without instant savestates it says what they need, as the savestate controls do.
 - **A real restart** stays available: **Restart** in the pause menu loads the level again (its note says so), and
-  Controls > Practice gets a **Reload level** bind (`p2sr_restart full`).
+  Controls > Run gets a **Reload level** bind (`p2sr_restart full`).
 - **It isn't jarring.** The player lands a few seconds before the moment they can go: the drop in coop, the opening of
   the arrival elevator's door in single player. The rest of the wait is skipped. **Lead-in**, a row under it, sets the
   time: 1 to 6 s or **Whole start**, 3 s by default, which leaves time to place oneself for an elevator door prewalk.
