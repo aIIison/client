@@ -169,6 +169,8 @@ namespace p2sr::recorded_partner {
 	const demos::gate_t&        entry_of( const replay_demo_t& demo, const body_item_t& item ) noexcept;
 	const demos::gate_t&        exit_of( const replay_demo_t& demo, const body_item_t& item ) noexcept;
 	const demos::gate_change_t& state_of( const replay_demo_t& demo, const body_item_t& item ) noexcept;
+	// the door or moving part it goes past or stands on, the first of its name in m_gates; -1 for none.
+	std::int32_t part_of( const replay_demo_t& demo, const body_item_t& item ) noexcept;
 
 	// -- our game, as the rules read it --
 

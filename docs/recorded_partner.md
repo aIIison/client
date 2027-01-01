@@ -202,6 +202,8 @@ changes, and an open idle counts as a close. A door of ours that has been in tha
 had, give or take `door_late` (2) ticks, isn't in the way; in the air, where P can't wait for it, `max_step`
 (4). A door whose model moves collides through the `phys_bone_follower` entities it owns, which have no name,
 so those are swept too.
+A moving part that comes down to P, which then steps onto it, has to be low enough for that step (`still_over`): P put
+into its side is crushed (Rat Maze's crusher, when R pressed its button a few ticks late).
 A moving part that P fell straight down past is the floor that opened under it (`m_dropped`): P stands on it until ours
 has been open as long. The lifts at the end of the old Aperture levels open only once both players stand in theirs.
 

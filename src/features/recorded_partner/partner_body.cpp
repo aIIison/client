@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <iterator>
 
 // what the partner's body does about its next step, asked of our game every
 // server tick (docs/recorded_partner.md, "The partner's body").
@@ -450,6 +451,48 @@ namespace p2sr::recorded_partner {
 			return false;
 		}
 
+		// how far the moving part takes its run up in a tick, by the ticks around one that are all on it.
+		float rise_at( const replay_demo_t& demo, const body_item_t& ride, std::int32_t tick ) noexcept {
+			const std::int32_t from = std::max( std::min( tick, ride.m_until - max_step ), ride.m_tick );
+			const std::int32_t to   = std::min( from + max_step, ride.m_until );
+			const float        rose = place_at( demo, to ).m_z - place_at( demo, from ).m_z;
+
+			return rose / static_cast< float >( std::max( to - from, 1 ) );
+		}
+
+		// how high its feet were in the last packet up to a tick: between two packets the path already rises onto what it
+		// steps on next.
+		float stood_at( const replay_demo_t& demo, std::int32_t tick ) noexcept {
+			const auto after = std::upper_bound( demo.m_moments.begin( ), demo.m_moments.end( ), tick,
+			                                     []( std::int32_t wanted, const demos::demo_moment_t& one ) {
+				                                     return wanted < one.m_tick;
+			                                     } );
+
+			return after == demo.m_moments.begin( ) ? place_at( demo, tick ).m_z : std::prev( after )->m_position.m_z;
+		}
+
+		// the moving part it steps onto on this step comes down to it, and is still more than a step over its feet. put into
+		// the part's side, it would be crushed (Rat Maze).
+		bool still_over( const replay_demo_t& demo, const body_item_t& item, std::int32_t tick,
+		                 const body_world_t& world ) noexcept {
+			if( item.m_kind != body_item_kind_t::floor || item.m_tick != tick || !on_ground_at( demo, tick - 1 ) )
+				return false;
+
+			// shortcut: a brush that hangs on the part isn't swept, as only the part has its name; find those too when a run
+			// steps onto one that comes down.
+			const std::int32_t part = part_of( demo, item );
+
+			if( part < 0 || rise_at( demo, item, tick + 1 ) > -lies_rise )
+				return false;
+
+			vector_t at = place_beside( demo, tick, world );
+			at.m_z      = stood_at( demo, tick - 1 );
+
+			const body_move_t move{ tick, at, at, body_lift, hull_half };
+
+			return sweep_body( demo, move, world.m_gate_entities[ part ], world ).m_solid;
+		}
+
 		// a light bridge is in the way of the body from one place to another, or
 		// a door or moving part.
 		body_reason_t in_way( const replay_demo_t& demo, std::int32_t tick, const vector_t& from, const vector_t& to,
@@ -461,6 +504,9 @@ namespace p2sr::recorded_partner {
 				return body_reason_t::bridge;
 
 			for( const body_item_t& item : demo.m_items ) {
+				if( still_over( demo, item, tick, world ) )
+					return body_reason_t::door;
+
 				if( item.m_kind != body_item_kind_t::gate )
 					continue;
 
@@ -843,15 +889,6 @@ namespace p2sr::recorded_partner {
 			}
 
 			return best;
-		}
-
-		// how far the moving part takes its run up in a tick, by the ticks around one that are all on it.
-		float rise_at( const replay_demo_t& demo, const body_item_t& ride, std::int32_t tick ) noexcept {
-			const std::int32_t from = std::max( std::min( tick, ride.m_until - max_step ), ride.m_tick );
-			const std::int32_t to   = std::min( from + max_step, ride.m_until );
-			const float        rose = place_at( demo, to ).m_z - place_at( demo, from ).m_z;
-
-			return rose / static_cast< float >( std::max( to - from, 1 ) );
 		}
 
 		// the nearest place of its ride on a moving part, once ours has taken it as high as the run's was there, and not on

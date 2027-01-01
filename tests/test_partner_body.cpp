@@ -514,6 +514,63 @@ namespace p2sr::tests {
 			       step( run, 50, game ) == body_reason_t::floor;
 		}
 
+		// it steps onto a moving part at 21, 15 over the floor, that takes it up or down from there. the packet of 20 is
+		// missing, so its path is halfway up by then.
+		body_run_t step_onto_part( float rise ) {
+			body_run_t run;
+			run.walk( 30 );
+
+			for( std::size_t tick = 21; tick <= 30; ++tick )
+				run.m_demo.m_moments[ tick ].m_position.m_z = 15.0f + rise * static_cast< float >( tick - 21 );
+
+			run.m_demo.m_moments.erase( run.m_demo.m_moments.begin( ) + 20 );
+			run.m_partner.m_grounds.push_back( { 22, 77 } );
+			run.gate( "crusher", gate_kind_t::mover, 5, 40, { 500.0f, 0.0f, 0.0f }, 0, 77 );
+
+			demos::gate_change_t moves{ };
+			moves.m_tick   = 5;
+			moves.m_kind   = gate_kind_t::mover;
+			moves.m_prop   = demos::gate_prop_t::movement;
+			moves.m_value  = 1;
+			moves.m_entity = 77;
+			copy_text( moves.m_name, sizeof( moves.m_name ), "crusher" );
+			run.m_demo.m_gate_changes.push_back( moves );
+			run.build( );
+
+			return run;
+		}
+
+		// where the top of our part is as it steps onto it.
+		float g_part_top{ };
+
+		bool sweep_part( void*, const vector_t& from, const vector_t&, const vector_t& mins, const vector_t&,
+		                 const std::int32_t* only, std::size_t, std::int32_t, sweep_t& out ) {
+			// there is a floor, and nothing but the part is in the way.
+			out.m_start_solid = only && only[ 0 ] == door_entity && from.m_z + mins.m_z < g_part_top;
+			out.m_hit         = !only || out.m_start_solid;
+
+			return true;
+		}
+
+		body_reason_t onto_part( const body_run_t& run, float top ) {
+			body_game_t  game;
+			body_world_t world = game.world( );
+			world.m_sweep      = sweep_part;
+			g_part_top         = top;
+
+			return step_blocked( run.m_demo, 21, world );
+		}
+
+		// one that comes down to it has to be low enough to step onto, or it is put into its side and crushed (Rat Maze's
+		// crusher, with a player a few ticks late). one that goes up would only get further away.
+		bool test_part_comes_down( ) {
+			const body_run_t down = step_onto_part( -2.5f );
+			const body_run_t up   = step_onto_part( 2.5f );
+
+			return onto_part( down, 23.0f ) == body_reason_t::door && onto_part( down, 18.0f ) == body_reason_t::none &&
+			       onto_part( up, 23.0f ) == body_reason_t::none;
+		}
+
 		// one that takes it up is looked for under the place it leaves, one that
 		// takes it down under the next (Propulsion Retrieval's plates at 884).
 		bool floor_moves_with( float rise ) {
@@ -1192,6 +1249,7 @@ namespace p2sr::tests {
 		    { "partner body stops at a door", test_stops_at_door },
 		    { "partner body two doors of a name", test_two_doors_of_a_name },
 		    { "partner body step floor", test_step_floor },
+		    { "partner body part comes down", test_part_comes_down },
 		    { "partner body step funnel", test_step_funnel },
 		    { "partner body rest in a funnel", test_rest_funnel },
 		    { "partner body rest in a hole", test_rest_hole },
