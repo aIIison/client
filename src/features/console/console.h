@@ -68,6 +68,9 @@ namespace p2sr::console {
 		// whether the loading screen shows.
 		bool ( *m_loading )( void* context ){ };
 
+		// game thread, as it opens: the player's own filters may have changed.
+		void ( *m_read_filters )( void* context ){ };
+
 		void* m_context;
 
 		std::string m_history_path;  // empty: the history isn't kept

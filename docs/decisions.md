@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2027-01-01 · maintainer · The console hides known messages, as SAR's does
+**Decision:** the client's console filters its output the way SAR's console filter does, with srconfigs' list as the default.
+**Means:** [#2446](https://github.com/aIIison/client/issues/2446): rules block or allow a text, and the first one that fits
+decides. srconfigs' rules for Portal 2 are built in and on by default. *Settings > General > Console* has a switch for them
+and opens a text file for the player's own, which come first and may be SAR's own lines. A hidden line never gets into the
+console, so it doesn't come back; the game's own console and log file keep it. The Filter box of 2026-12-08 stays and looks
+through what is left.
+
 ### 2027-01-01 · maintainer · The console counts repeats and folds long messages
 **Decision:** in the client's console a message that comes again raises a count instead of adding a line, and a long
 message can be folded.

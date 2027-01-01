@@ -5,6 +5,7 @@
 #include "bridge/engine_bridge.h"
 #include "client.h"
 #include "client_callbacks.h"
+#include "console_filters.h"
 #include "console_takeover.h"
 #include "custom_actions/custom_actions.h"
 #include "game_display.h"
@@ -94,6 +95,8 @@ namespace p2sr::console {
 
 		// a load that hangs runs frames, so the console opens over it.
 		sources.m_loading = component_callback< &loading::LoadingScreen::showing >;
+
+		sources.m_read_filters = component_callback< &ConsoleFilters::read_own >;
 
 		return sources;
 	}

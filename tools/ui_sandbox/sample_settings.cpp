@@ -259,6 +259,10 @@ namespace p2sr::sandbox {
 			    number( "console_notify_time", "Console", "Seconds they stay", "", setting_type_t::integer, 8.0, 1.0,
 			            60.0 ),
 			    text( "console_filter", "Console", "Filter", "Shows only the lines with this text.", "" ),
+			    toggle( "console_hide_known", "client", "Console", "Hide known game messages",
+			            "Leaves out what the game prints all the time. Hidden lines don't come back.", true ),
+			    toggle( "console_own_filters", "client", "Console", "Your own filters",
+			            "Lines to hide or to keep, in a text file. SAR's work too.", false ),
 
 			    // the chat's.
 			    number( "chat_line_seconds", "Chat", "Seconds a chat line stays", "Before it fades.",
@@ -505,6 +509,7 @@ namespace p2sr::sandbox {
 		                       nullptr,
 		                       { "save", "export" },
 		                       { "Save bookmark", "Load bookmark" } } );
+		screen.set_row_tool( { "console_own_filters", nullptr, &do_nothing, nullptr, { }, { }, { "Open file" } } );
 		screen.set_row_tool( { "ehm_serial", nullptr, &do_nothing, nullptr, { "check" }, { "Set slot serial" } } );
 	}
 

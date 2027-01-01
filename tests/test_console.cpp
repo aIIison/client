@@ -6,6 +6,7 @@
 #include "console_capture.h"
 #include "console_log.h"
 #include "console_takeover.h"
+#include "console_test_support.h"
 #include "events.h"
 #include "fake_object.h"
 #include "files.h"
@@ -31,22 +32,6 @@
 
 namespace p2sr::tests {
 	namespace {
-		// log visitor: adds one line and a '|' to the string.
-		bool join_line( void* context, const console_line_t& line ) {
-			auto& text = *static_cast< std::string* >( context );
-			text += std::string{ line.m_text, line.m_length } + "|";
-
-			return true;
-		}
-
-		// the lines from the newest back, joined with '|'.
-		std::string newest_lines( const ConsoleLog& log ) {
-			std::string out;
-			log.visit( &join_line, &out );
-
-			return out;
-		}
-
 		// log visitor: keeps the newest line and stops.
 		bool keep_newest( void* context, const console_line_t& line ) {
 			*static_cast< const console_line_t** >( context ) = &line;

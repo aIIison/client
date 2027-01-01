@@ -289,7 +289,10 @@ namespace p2sr::console {
 		m_paused = m_sources.m_pause && m_sources.m_pause( m_sources.m_context );
 		m_key_to_game.store( false, std::memory_order_relaxed );
 
-		// what the game has now.
+		// what the game and the player's filters have now.
+		if( m_sources.m_read_filters )
+			m_sources.m_read_filters( m_sources.m_context );
+
 		refresh_keys( );
 		refresh_commands( );
 

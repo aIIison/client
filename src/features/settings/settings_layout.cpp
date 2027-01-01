@@ -293,6 +293,8 @@ namespace p2sr::settings {
 		    { "console_height", slider },
 		    { "console_notify_lines" },
 		    { "console_notify_time", { }, "Seconds at the top left" },
+		    { "console_hide_known" },
+		    { "console_own_filters" },
 		    { "console_details", advanced, "Show client details" },
 		    { "console_filter", advanced },
 		};
