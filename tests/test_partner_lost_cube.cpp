@@ -655,9 +655,47 @@ namespace p2sr::tests {
 			       expect( rig.m_ends == 1 && rig.tries( ) == 0, "it goes back for what they took" );
 		}
 
-		// the first time too: they hold the one it is about to pick up.
+		// its run presses use with the cube in hand, and lets go of it. ours has empty hands by then, so either press
+		// would take the cube back: out of their hands, or from beside it.
+		bool test_presses_without_it( ) {
+			replay_demo_t demo = cube_run( );
+			press_use( demo, 720 );
+
+			// the second key stays down until after the drop.
+			for( std::int32_t tick = let_go - 2; tick < let_go + 5; ++tick )
+				press_use( demo, tick );
+
+			for( const bool puts_down : { false, true } ) {
+				cube_rig_t rig( demo );
+				rig.play_to( 680 );
+				rig.hold( -1 );
+				rig.runner_takes( cube );
+				rig.play( 5 );
+
+				if( puts_down )
+					rig.runner_takes( -1 );
+
+				// it stays near the partner, whose run goes on with it in hand.
+				const std::int32_t before = rig.m_presses;
+
+				for( std::int32_t tick = 0; tick < 300; ++tick ) {
+					rig.m_entities[ cube ].m_position = rig.in_hand( );
+					rig.play( 1 );
+				}
+
+				if( !expect_number( rig.m_presses - before, 0, "its presses without what they took" ) ||
+				    !expect( rig.m_hand < 0, "what they took is back in its hands" ) )
+					return false;
+			}
+
+			return true;
+		}
+
+		// the first time too: they hold the one it is about to pick up. its run pressed once more just after.
 		bool test_runner_first( ) {
-			cube_rig_t rig;
+			replay_demo_t demo = cube_run( );
+			press_use( demo, taken + 3 );
+			cube_rig_t rig( demo );
 			rig.runner_takes( cube );
 			rig.play( 900 );
 
@@ -722,6 +760,7 @@ namespace p2sr::tests {
 
 			return expect_number( static_cast< std::int32_t >( handed( taken + 1, lies_at ) ), 1, "it doesn't take what they hand over" ) &&
 			       expect( handed( -1, lies_at ) == 1, "it doesn't take what they never let go of" ) &&
+			       expect( handed( taken - 2, lies_at ) == 1, "it doesn't take what the demos show let go of a packet early" ) &&
 			       expect( handed( taken - 5, lies_at ) == 0, "it takes what they had put down by then" ) &&
 			       expect( handed( taken + 1, far_off ) == 0, "it takes it from far off" );
 		}
@@ -1391,6 +1430,7 @@ namespace p2sr::tests {
 		    { "partner lost cube hands over again", test_hands_over_again },
 		    { "partner lost cube runner took it", test_runner_took_it },
 		    { "partner lost cube waits on its way", test_waits_on_its_way },
+		    { "partner lost cube presses without it", test_presses_without_it },
 		    { "partner lost cube runner first", test_runner_first },
 		    { "partner lost cube runner throws", test_runner_throws },
 		    { "partner lost cube runner brings", test_runner_brings },

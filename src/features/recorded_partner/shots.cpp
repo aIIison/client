@@ -32,6 +32,20 @@ namespace p2sr::recorded_partner {
 			return ( buttons & button_of( outcome.m_portal ) ) != 0 && !settled( outcome );
 		}
 
+		bool uses_at( const std::vector< demos::demo_usercmd_t >& commands, std::int32_t tick ) noexcept {
+			const demos::demo_usercmd_t* command = demos::usercmd_at( commands, tick );
+
+			return command && ( command->m_command.m_buttons & sdk::IN_USE ) != 0;
+		}
+
+		// where the use key that is down at a tick went down.
+		std::int32_t use_pressed( const std::vector< demos::demo_usercmd_t >& commands, std::int32_t tick ) noexcept {
+			while( uses_at( commands, tick - 1 ) )
+				--tick;
+
+			return tick;
+		}
+
 		// a portal of the other player's this near where the run had it stands there, in units: a new one that
 		// overlaps it by no more than that is moved clear by the game.
 		constexpr float same_place{ 16.0f };
@@ -384,10 +398,19 @@ namespace p2sr::recorded_partner {
 		command.m_used_through = static_cast< std::int16_t >( through );
 	}
 
-	// its use at a tick is for an object that the runner holds in our game, and the run's didn't hand over.
+	// its use at a tick would take what is the runner's in our game, and the run's didn't hand over there.
 	bool Replay::takes_theirs( std::int32_t tick ) const {
+		if( m_exact )
+			return false;
+
+		// what it does is decided where the key went down: left out from there on, it isn't pressed anew later.
+		const std::int32_t pressed = use_pressed( m_demo.m_commands, tick );
+
+		if( carries_theirs( pressed ) )
+			return true;
+
 		for( const partner_outcome_t& outcome : m_demo.m_outcomes ) {
-			if( !outcome_in_hand( outcome.m_kind ) || outcome.m_tick < tick || outcome.m_tick > tick + use_lead )
+			if( !outcome_in_hand( outcome.m_kind ) || outcome.m_tick < pressed || outcome.m_tick > pressed + use_lead )
 				continue;
 
 			// what of ours is it?
@@ -398,6 +421,26 @@ namespace p2sr::recorded_partner {
 				continue;
 
 			if( holds( 1 - m_slot, index ) && !may_take( outcome, index, found.m_position ) )
+				return true;
+		}
+
+		return false;
+	}
+
+	// the run has an object in hand at a tick that the runner took in our game: a use there finds empty hands.
+	bool Replay::carries_theirs( std::int32_t tick ) const {
+		for( const partner_held_t& held : m_demo.m_held ) {
+			if( !carries( held, tick ) )
+				continue;
+
+			// until its pickup's turn is over, a use can still be the one that takes it.
+			const bool may_come = tick <= held.m_from + outcome_late;
+			const bool handed   = may_come && handed_over( m_demo, held.m_entity, held.m_from );
+
+			if( holds_ours( 1 - m_slot, held.m_entity ) && !handed )
+				return true;
+
+			if( !may_come && theirs( held.m_entity ) )
 				return true;
 		}
 

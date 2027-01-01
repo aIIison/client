@@ -381,13 +381,10 @@ namespace p2sr::recorded_partner {
 			return std::string( known ? found.m_class : "object" ) + " " + std::to_string( index );
 		}
 
-		// its run's player took an object out of the other's hands near a tick. the two demos can show that a packet
-		// apart.
+		// its run's player took an object out of the other's hands near a tick.
 		bool handed_over_near( const replay_demo_t& demo, std::int32_t tick ) noexcept {
 			for( const partner_held_t& held : demo.m_held ) {
-				const std::int32_t from = held.m_from - demos::packet_ticks;
-
-				if( std::abs( held.m_from - tick ) <= use_lead && handed_over( demo, held.m_entity, from ) )
+				if( std::abs( held.m_from - tick ) <= use_lead && handed_over( demo, held.m_entity, held.m_from ) )
 					return true;
 			}
 
