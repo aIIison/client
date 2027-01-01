@@ -116,8 +116,9 @@ there are only the object links.
 - **A step longer than `jump_reach`** (64 units a tick: a portal, going back) is a teleport, drawn
   without the motion in between.
 - **In a jump of its run** P counts as one who jumped (`EngineBridge::set_player_jumped`), even where its own jump
-  didn't: only then does the game leave out a crouch key held in the air. Where its run stood in
-  that jump, a crouch of ours is over at once.
+  didn't: only then does the game leave out a crouch key held in the air.
+- **Crouched in the air where its run stood** (`stands_up`), as after a release, its crouch is over at once, if there is
+  room for the whole body. Without a jump that isn't done within 3 ticks of a crouch of its run or in a portal's hole.
 - **Its crouch key** counts only from just before its run crouched: one that lagged pressed it up to 16 ticks earlier.
 - **Leaving the ground** P gets the rise its run has over the next step (`give_rise`): the game puts a
   player just over the floor who isn't rising fast back down.
@@ -166,11 +167,11 @@ that is. When what P holds is about to turn a laser on something the run struck,
 at most `phase_lead` (60) ticks before, until our laser's think falls where the run's did. Only once P
 has our object in its hands.
 
-**Standing** (`idle`): no commands but crouch and view. Between two jumps with the crouch key held it stays up: its run
-jumped again before that crouch was done (`jumps_out_of_crouch`). It looks where its run looked, or at R within
-512 units, turning at most 1.5 degrees a tick; once it goes on, its view eases back over 15 ticks. While it carries
-something it keeps looking where its run did: the object turns with its view, off the button it holds down with it
-(Wall Intro).
+**Standing** (`idle`): no commands but crouch and view. A crouch it has begun waits with it, as far as its
+run's was there (`keep_crouch`): its run may have jumped before it was whole. It looks where its run looked,
+or at R within 512 units, turning at most 1.5 degrees a tick; once it goes on, its view eases back over 15
+ticks. While it carries something it keeps looking where its run did: the object turns with its view, off the
+button it holds down with it (Wall Intro).
 
 ## The partner's body
 

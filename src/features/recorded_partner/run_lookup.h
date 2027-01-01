@@ -2,6 +2,7 @@
 
 #include "demo_files/demo_gates.h"
 #include "demo_files/demo_robot_track.h"
+#include "demo_files/demo_runner.h"
 #include "demo_files/map_io.h"
 #include "demos/demo_values.h"
 #include "player_size.h"
@@ -20,9 +21,6 @@ namespace p2sr::recorded_partner {
 	// no tick, entity, press or link: what a lookup by number answers when there is none.
 	inline constexpr std::int32_t none{ -1 };
 
-	// a crouch is over within this many ticks.
-	inline constexpr std::int32_t crouch_most{ 30 };
-
 	// -- a robot's way --
 
 	// the robot's moment at or before tick, null before the first or in a gap
@@ -35,6 +33,11 @@ namespace p2sr::recorded_partner {
 	bool trip( std::int32_t from_tick, const vector_t& from, std::int32_t to_tick, const vector_t& to ) noexcept;
 	// a robot's step from one moment into the next one: that, or marked as one (mark_trips).
 	bool tripped( const demos::track_moment_t& from, const demos::track_moment_t& to ) noexcept;
+
+	// a crouch of ours within this many ticks of one of the run's player is taken for the same one.
+	inline constexpr std::int32_t crouch_ticks{ 3 };
+	// the run's player was crouched within crouch_ticks of a tick.
+	bool crouched_near( const std::vector< demos::runner_state_t >& runner, std::int32_t tick ) noexcept;
 
 	// -- the gates --
 

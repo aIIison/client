@@ -616,7 +616,8 @@ namespace p2sr::recorded_partner {
 
 	bool Replay::sweep( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs,
 	                    const std::int32_t* only, std::size_t count, std::int32_t skip, sweep_t& out ) {
-		return m_sources.m_sweep( m_sources.m_context, from, to, mins, maxs, only, count, skip, out );
+		return m_sources.m_sweep &&
+		       m_sources.m_sweep( m_sources.m_context, from, to, mins, maxs, only, count, skip, out );
 	}
 
 	bool Replay::sweep_past( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs,

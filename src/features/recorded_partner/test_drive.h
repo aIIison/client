@@ -21,9 +21,6 @@ namespace p2sr::recorded_partner {
 	inline constexpr std::int32_t check_ticks{ 300 };
 	// a view further from the run's than this, in degrees, is counted.
 	inline constexpr float view_tolerance{ 1.0f };
-	// the ticks either side of one where the run's player crouched that a
-	// crouch of ours is taken for the same one.
-	inline constexpr std::int32_t crouch_ticks{ 3 };
 	// a change of the player's height against the run's from one tick to
 	// the next further than this, in units, is a teleport, left out of how
 	// steady it was.
@@ -116,9 +113,6 @@ namespace p2sr::recorded_partner {
 	};
 
 	motion_t compare_motion( const frame_sample_t* frames, std::size_t count ) noexcept;
-
-	// the run's player was crouched within crouch_ticks of a tick.
-	bool crouched_near( const std::vector< demos::runner_state_t >& runner, std::int32_t tick ) noexcept;
 
 	// -- the drives --
 

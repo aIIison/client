@@ -86,6 +86,7 @@ namespace p2sr::recorded_partner {
 
 		m_fell                    = reason;
 		m_placed_known            = false;
+		m_played.m_crouch_left    = -1;
 		m_recovery.m_fall         = { };
 		m_recovery.m_fall.m_tick  = whole_tick( );
 		m_recovery.m_fall.m_since = server_tick;

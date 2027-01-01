@@ -53,6 +53,9 @@ namespace p2sr::recorded_partner {
 		sources.m_set_view   = engine_callback< &EngineBridge::set_view_angles >;
 		sources.m_set_damage = engine_callback< &EngineBridge::set_player_damage >;
 		sources.m_set_jumped = engine_callback< &EngineBridge::set_player_jumped >;
+		sources.m_end_crouch = engine_callback< &EngineBridge::end_player_crouch >;
+
+		sources.m_set_crouch_time = engine_callback< &EngineBridge::set_player_crouch_time >;
 
 		// it fades where it would pop.
 		sources.m_fade = engine_callback< &EngineBridge::set_player_fade >;

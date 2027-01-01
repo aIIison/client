@@ -35,6 +35,17 @@ namespace p2sr::recorded_partner {
 		return to.m_trip || trip( from.m_tick, from.m_position, to.m_tick, to.m_position );
 	}
 
+	bool crouched_near( const std::vector< demos::runner_state_t >& runner, std::int32_t tick ) noexcept {
+		for( std::int32_t near = tick - crouch_ticks; near <= tick + crouch_ticks; ++near ) {
+			const demos::runner_state_t* state = demos::runner_at( runner, near );
+
+			if( state && state->m_ducked )
+				return true;
+		}
+
+		return false;
+	}
+
 	// -- the gates --
 
 	const char* opener_name( const replay_demo_t& demo, const demos::gate_t& gate ) noexcept {

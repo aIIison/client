@@ -493,14 +493,19 @@ The recorded partner crouched in jumps its run stood up in, and its shots left f
   - the run lagged: its packets are 15 ticks apart there, and its server took the crouch key 16 ticks after the press
     (Lasers' orange, pressed at 732, crouching from 749; Funnel Laser's at 983 and 998).
 
-  So in a jump in which the run stood, `set_player_jumped` ends ours (`m_Local.m_bDucked`, `m_bDucking` and
+  So in the air where the run stood, `end_player_crouch` ends ours (`m_Local.m_bDucked`, `m_bDucking` and
   `m_nDuckTimeMsecs` 0, `FL_DUCKING` off; the game puts the eye back up in the same tick), and out of a jump the key
   counts only from a packet before the run's crouch (`Replay::crouch_counts`).
+- **The way into a crouch takes 25 ticks**, also in the air (Funnel Redirect's blue, begun in a funnel at 910).
+  `m_nDuckTimeMsecs` starts at 1000 and loses 16 a tick while `m_bDucking` is set; at 600 the crouch is whole. Let go
+  and pressed again in the air on that way, the key makes it whole at once (Wall Intro's blue at 1242, orange at 845).
+  So for a partner that waits the key stays held, and the time stays as it was (`set_player_crouch_time`).
 - **The state's own steps** (`0x1036e6d0`, each tick): 1 once the player jumped, 2 once gel threw them, 0 on the
   ground, and 3 when they leave it with neither. A state of 1 that we set is 0 again at the landing.
 - **Used by:** `demos::read_runner` (`runner_state_t::m_jumped`, `m_ducking`), `recorded_partner::time_presses` and
-  `EngineBridge::set_player_jumped`. The field is found by name, in the demo's send tables and in the server's data
-  map ([entity_fields.md](entity_fields.md)), so there is no signature on either OS.
+  `EngineBridge::set_player_jumped`, `end_player_crouch` and `set_player_crouch_time`. The fields are found by name, in
+  the demo's send tables and in the server's data map ([entity_fields.md](entity_fields.md)), so there is no signature
+  on either OS.
 - **How found:** the state, `m_bDucking` and `m_nDuckTimeMsecs` per packet in the record's demos and in one
   of our game, then REA (Ghidra) on Windows' `server.dll`: the string `m_bDuckedInAir` to its offset, the
   field's writers to the duck, and the only code that clears the key in a command. The Linux binary wasn't

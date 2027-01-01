@@ -49,6 +49,7 @@ namespace p2sr::recorded_partner {
 	bool Replay::begin_way( std::int32_t server_tick, const vector_t& at ) {
 		leave_object( );
 		m_recovery.m_alone_since = none;
+		m_played.m_crouch_left   = -1;
 		set_stand( body_reason_t::back, server_tick );
 		m_way.m_at    = at;
 		m_way.m_began = server_tick;

@@ -344,8 +344,7 @@ namespace p2sr::recorded_partner {
 		// no command was given yet, and no shot waits.
 		void forget_commands( );
 
-		// a level's start: the track, its stand and the views; then the run's
-		// objects, presses and outcomes, all still to come.
+		// a level's start: the track, its stand and the views; then the run's objects, presses and outcomes.
 		void reset_clock( );
 		void reset_objects( );
 
@@ -357,7 +356,8 @@ namespace p2sr::recorded_partner {
 
 		// nothing hurts the player. a spawn sets it afresh.
 		void stop_damage( );
-
+		// at each tick of its run, before it is placed: a crouch it has begun waits while it stands.
+		void keep_crouch( std::int32_t at, bool standing );
 		// the velocity it goes on with from its place there, and how far beside its path it is.
 		void set_motion( path_t& path, std::int32_t at, bool standing ) const;
 		void own_velocity( path_t& path, std::int32_t at ) const;

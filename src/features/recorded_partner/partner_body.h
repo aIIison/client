@@ -304,6 +304,9 @@ namespace p2sr::recorded_partner {
 	// portal nothing can be. met is the entity in it, 0 the world.
 	bool step_free( const replay_demo_t& demo, std::int32_t tick, const vector_t& from, const vector_t& to,
 	                const body_world_t& world, std::int32_t* met = nullptr ) noexcept;
+	// crouched at a place in the air, where its run stood at a tick, it has room to stand as well.
+	bool stands_up( const replay_demo_t& demo, std::int32_t at, const vector_t& place,
+	                const body_world_t& world ) noexcept;
 
 	// -- beside its path (partner_aside.h) --
 
