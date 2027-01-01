@@ -18,7 +18,7 @@
 
 // viewsnaps: per map, a route of steps that each turn a mouse count or a few into an exact view change. arming a step
 // sets the player's sensitivity, m_yaw and count divider for it, and Reset mouse puts their own back. the client never
-// moves the view and doesn't notice a snap landing. nothing runs per frame but the few seconds of show_unarmed's card.
+// moves the view and doesn't notice a snap landing. nothing runs per frame.
 namespace p2sr::viewsnaps {
 	inline constexpr const char* divider_setting{ "viewsnap_divider" };
 	inline constexpr const char* auto_divider_setting{ "viewsnap_auto_divider" };
@@ -64,22 +64,23 @@ namespace p2sr::viewsnaps {
 	struct hint_view_t {
 		bool m_shown{ };
 
-		// the armed snap's kind ("Snap", "Mini-snap"), "Armed", the route's name before its first snap, or that a load
-		// armed none.
+		// the armed snap's kind ("Snap", "Mini-snap") or "Armed". before the first snap: that one is available, or the
+		// name of a route with an intro.
 		std::string m_title;
 
 		// the armed snap, from 1, of m_steps; 0 for none.
 		std::size_t m_step{ };
 		std::size_t m_steps{ };
 
-		// the first row's label: "Move", "Setup" (the route's intro) or "Reset".
+		// the first row's label: "Move", "Route", "Setup" (the route's intro) or "Reset".
 		std::string m_label;
 
 		// what to do: which way ("1 up 1 right") or the route's own hint ("1 down, then Arm next snap").
 		std::string m_move;
 		std::string m_aim;   // a mini-snap's rough turn, aimed by eye (mini_aim)
 		std::string m_lock;  // the axis held still: "Pitch locked" (lock_hint)
-		std::string m_note;  // one short warning: mouse smoothing, zoom, or why none is armed
+		std::string m_key;   // before the first snap: the key that arms it
+		std::string m_note;  // one short warning: mouse smoothing, zoom, or that Arm next snap has no key
 	};
 
 	struct sources_t {
@@ -122,8 +123,12 @@ namespace p2sr::viewsnaps {
 		// the hint changed; may be null.
 		void ( *m_hint )( void* context, const hint_view_t& view ){ };
 
-		// whether Arm next snap has a key (arm_key_set), asked at a load and by Try snap. null: it has one.
-		bool ( *m_arm_key_set )( void* context ){ };
+		// the key of Arm next snap (arm_key), KEY_NONE for none: asked at a load, by Try snap and for the card. null: it
+		// has one, which the card doesn't name.
+		std::int32_t ( *m_arm_key )( void* context ){ };
+
+		// a demo plays, which is offered no snap. null: none does.
+		bool ( *m_demo )( void* context ){ };
 
 		// the player's view, pitch and yaw in degrees: false at the menu.
 		// null: Record snap from this view can't record.
@@ -339,7 +344,7 @@ namespace p2sr::viewsnaps {
 		void        hold( const char* name, const std::string& text );
 		void        restore( );
 		void        disarm( );
-		bool        arm_key_set( ) const;
+		bool        arm_key_bound( ) const;
 
 		// what the last load did with the route's first snap, for the demos: by the rules, the settings and the route, not
 		// by what the hint shows. what the player arms or puts back later doesn't change it.
@@ -366,11 +371,6 @@ namespace p2sr::viewsnaps {
 
 		// the armed snap is one of the route in use. it isn't when that route is gone: another map or mode, or an edit.
 		bool armed_in_route( ) const;
-
-		// the card that says why a load armed nothing: for a while, once per chamber.
-		void show_unarmed( const char* map );
-		void hide_unarmed( );
-		void count_down( const frame_event_t& event );
 
 		// what they are doing now (viewsnaps_client.cpp).
 		void report_route( Report& report ) const;
@@ -473,10 +473,7 @@ namespace p2sr::viewsnaps {
 		bool            m_load_armed{ };  // this load armed it, and its level start hasn't come
 		load_answer_t   m_load_answer{ };
 		hint_view_t     m_view;
-
-		// the card that says why a load armed nothing: the chamber it was shown for, and the seconds it has left.
-		std::string m_unarmed_map;
-		float       m_unarmed_left{ };
+		bool            m_played{ };  // the route's last snap was armed in this level: no card offers it again
 
 		own_mouse_t m_own;  // the mouse as it was before the snap
 

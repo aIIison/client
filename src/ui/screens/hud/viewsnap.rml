@@ -9,9 +9,9 @@
 	     title row, then a row per instruction (which way to move, a
 	     mini-snap's aim, the locked axis) and a short warning (mouse
 	     smoothing, zoom). Each row shows while it has a text; the
-	     'viewsnap' data model is features/viewsnaps. The HUD holds it
-	     hidden, faded, while no snap is armed. For a while it also says
-	     why a load armed none, as a title and a warning. -->
+	     'viewsnap' data model is features/viewsnaps. Before the first
+	     snap it says that one is available, and which key arms it. The
+	     HUD holds it hidden, faded, without a route. -->
 	<style>
 		#hud-content {
 			width: 250dp;
@@ -36,6 +36,7 @@
 	<div id="hud-content" class="hud-panel glide">
 		<div class="line"><span class="hud-title">{{ title }}</span><span class="mono strong swap" data-class-hidden="!has_count">{{ count }}</span></div>
 		<div class="line swap" data-class-hidden="!has_move"><span class="text-3">{{ label }}</span><span class="viewsnap-value">{{ move }}</span></div>
+		<div class="line swap" data-class-hidden="!has_key"><span class="text-3">Press</span><span class="viewsnap-value">{{ key }}</span></div>
 		<div class="line swap" data-class-hidden="!has_aim"><span class="text-3">Aim</span><span class="viewsnap-value">{{ aim }}</span></div>
 		<div class="line swap" data-class-hidden="!has_lock"><span class="text-3">Lock</span><span class="viewsnap-value">{{ lock }}</span></div>
 		<div class="viewsnap-note swap" data-class-hidden="!has_note">{{ note }}</div>

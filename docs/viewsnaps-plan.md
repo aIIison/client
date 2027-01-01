@@ -251,8 +251,9 @@ struct snap_route_t {
   angles go through the shared formatters.
   Since #1368 a card like the attempt element's, in the bottom left corner by default (the status
   chips' margins): the snap's kind and "1 / 2" on the title row, then a row each for Move, a
-  mini-snap's Aim and the Lock, and one short warning line (mouse smoothing, zoom). Where a load armed nothing for want
-  of a key, the card says so instead: once per chamber, for about ten seconds. Like srconfigs the client never detects
+  mini-snap's Aim and the Lock, and one short warning line (mouse smoothing, zoom). While nothing is armed and
+  the map has a route, the card says that a viewsnap is available, with the route's name and the key that arms it, or
+  that Arm next snap has no key; not again in that level once the route's last snap was armed. Like srconfigs the client never detects
   that a snap landed: no
   "landed" message, no automatic next snap and no bar toward the target (that would be an aim
   assist); the player presses Arm next snap, Previous snap or Reset mouse. A restarted map or a
