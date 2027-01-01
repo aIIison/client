@@ -168,18 +168,94 @@ namespace p2sr::tests {
 			if( step( run, 29, game ) != body_reason_t::none || step( run, 70, game ) != body_reason_t::none )
 				return false;
 
-			// ours has been open for as long as the run's, 20 ticks at 50: its
+			// ours has been open for as long as the run's, 20 ticks at 50, but for two: its
 			// panels may be a tick behind. not for as long: they are in the way.
 			game.m_gate = true;
 
-			for( const std::int32_t age : { 20, 19 } ) {
+			for( const std::int32_t age : { 18, 17 } ) {
 				game.m_gate_age = age;
 
-				if( step( run, 50, game ) != ( age == 20 ? body_reason_t::none : body_reason_t::door ) )
+				if( step( run, 50, game ) != ( age == 18 ? body_reason_t::none : body_reason_t::door ) )
 					return false;
 			}
 
 			return true;
+		}
+
+		// a game in which the door's leaf stands across the partner's way: its face at an x, its edge at a y.
+		struct leaf_game_t : body_game_t {
+			float m_face{ 178.0f };
+			float m_edge{ -100.0f };
+
+			static bool meets_leaf( void* context, const vector_t& from, const vector_t& to, const vector_t&,
+			                        const vector_t& maxs, const std::int32_t* only, std::size_t, std::int32_t,
+			                        sweep_t& out ) {
+				const auto& game  = static_cast< const leaf_game_t& >( *static_cast< body_game_t* >( context ) );
+				const bool  door  = only && only[ 0 ] == door_entity && to.m_y + maxs.m_y > game.m_edge;
+				out.m_start_solid = door && from.m_x + maxs.m_x > game.m_face;
+				out.m_hit         = door && to.m_x + maxs.m_x > game.m_face;
+
+				return true;
+			}
+
+			body_reason_t at( const body_run_t& run, std::int32_t tick ) {
+				body_world_t around = world( );
+				around.m_sweep      = meets_leaf;
+
+				return step_blocked( run.m_demo, tick, around );
+			}
+		};
+
+		// at a shut door it stops where a player would, and not in the leaf. its run went on through it.
+		bool test_stops_at_door( ) {
+			// at 4 units a tick past the door's middle on the step to 46. the door opened at 35.
+			body_run_t walks;
+			walks.walk( 100 );
+			walks.door( { 182.0f, 0.0f, 20.0f }, 1, 35, 90 );
+			body_run_t jumps = walks;
+			walks.build( );
+
+			// at 160 a player has 2 units left, at 164 they would be 2 in the leaf.
+			leaf_game_t shut;
+			shut.m_gate = false;
+
+			if( shut.at( walks, 40 ) != body_reason_t::none || shut.at( walks, 41 ) != body_reason_t::door )
+				return false;
+
+			// ours opened three ticks after the run's, or two.
+			leaf_game_t opens;
+
+			for( const std::int32_t age : { 3, 4 } ) {
+				opens.m_gate_age = age;
+
+				if( opens.at( walks, 41 ) != ( age == 3 ? body_reason_t::door : body_reason_t::none ) )
+					return false;
+			}
+
+			// an open leaf beside its way, which only the full width meets.
+			leaf_game_t beside = shut;
+			beside.m_edge      = 14.0f;
+
+			for( std::int32_t tick = 38; tick <= 50; ++tick ) {
+				if( beside.at( walks, tick ) != body_reason_t::none )
+					return false;
+			}
+
+			// pressed against it in its run, a little in the leaf by the track's error.
+			leaf_game_t pressed = shut;
+			pressed.m_face      = 175.5f;
+
+			if( pressed.at( walks, 41 ) != body_reason_t::door )
+				return false;
+
+			// in the air it meets the leaf at the same place, but can't wait for one that opens a few ticks later.
+			jumps.m_partner.m_grounds.push_back( { 31, -1 } );
+			jumps.m_partner.m_grounds.push_back( { 61, 0 } );
+			jumps.build( );
+			opens.m_gate_age = 2;
+
+			return shut.at( jumps, 40 ) == body_reason_t::none && shut.at( jumps, 41 ) == body_reason_t::door &&
+			       opens.at( jumps, 41 ) == body_reason_t::none && opens.at( walks, 41 ) == body_reason_t::door;
 		}
 
 		bool test_step_way( ) {
@@ -189,12 +265,13 @@ namespace p2sr::tests {
 			run.door( { 198.0f, 0.0f, 20.0f }, 1, 30, 70 );
 			run.build( );
 
-			// nothing in the way: the step is free, swept with the body's hulls and without a floor check.
+			// nothing in the way: the step is free, swept with the body's hulls, at the door with the player's too, and
+			// without a floor check.
 			body_game_t game;
 			game.m_gate = false;
 
-			if( step( run, 50, game ) != body_reason_t::none || game.m_sweeps != 2 || game.m_floors != 0 ||
-			    game.m_mins.m_x != -body_half || game.m_mins.m_z != body_lift || game.m_maxs.m_y != body_half ||
+			if( step( run, 50, game ) != body_reason_t::none || game.m_sweeps != 3 || game.m_floors != 0 ||
+			    game.m_mins.m_x != -hull_half || game.m_mins.m_z != body_lift || game.m_maxs.m_y != hull_half ||
 			    game.m_maxs.m_z != body_top || game.m_runner_mins.m_x != -body_half || game.m_runner_mins.m_z != 0.0f )
 				return false;
 
@@ -312,6 +389,48 @@ namespace p2sr::tests {
 				                  []( const body_item_t& one ) { return one.m_kind == body_item_kind_t::gate; } );
 				if( item == run.m_demo.m_items.end( ) || item->m_tick != 46 + waits ||
 				    run.m_demo.m_gate_changes[ static_cast< std::size_t >( item->m_state ) ].m_tick != 35 + waits )
+					return false;
+			}
+
+			return true;
+		}
+
+		// two end doors of one name, one behind the other: each is gone past at its own middle, also where the run ends
+		// between them (Flings).
+		bool test_two_doors_of_a_name( ) {
+			for( const std::int32_t last : { 60, 100 } ) {
+				body_run_t run;
+				run.walk( last );
+
+				// at 4 units a tick past the first on the step to 46, the second on the one to 76. both opened at 35.
+				const float places[]{ 182.0f, 302.0f };
+
+				for( const float place : places ) {
+					demos::gate_change_t change{ };
+					change.m_tick     = 35;
+					change.m_kind     = gate_kind_t::door;
+					change.m_prop     = demos::gate_prop_t::playback_rate;
+					change.m_value    = 1;
+					change.m_entity   = static_cast< std::int32_t >( place );
+					change.m_position = { place, 0.0f, 20.0f };
+					copy_text( change.m_name, sizeof( change.m_name ), "@exit_door" );
+					run.m_demo.m_gate_changes.push_back( change );
+				}
+
+				run.m_demo.m_gates = demos::gates_from( run.m_demo.m_gate_changes );
+				run.build( );
+
+				std::vector< std::int32_t > passes;
+
+				for( const body_item_t& item : run.m_demo.m_items ) {
+					if( item.m_kind == body_item_kind_t::gate )
+						passes.push_back( item.m_tick );
+				}
+
+				const std::vector< std::int32_t > expected =
+				    last == 60 ? std::vector< std::int32_t >{ 46 } : std::vector< std::int32_t >{ 46, 76 };
+
+				if( passes != expected )
 					return false;
 			}
 
@@ -1070,6 +1189,8 @@ namespace p2sr::tests {
 		    { "partner body step way", test_step_way },
 		    { "partner body step runner", test_step_runner },
 		    { "partner body door state", test_door_state },
+		    { "partner body stops at a door", test_stops_at_door },
+		    { "partner body two doors of a name", test_two_doors_of_a_name },
 		    { "partner body step floor", test_step_floor },
 		    { "partner body step funnel", test_step_funnel },
 		    { "partner body rest in a funnel", test_rest_funnel },
