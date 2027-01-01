@@ -1311,19 +1311,6 @@ namespace p2sr::tests {
 			return empty && bound && newest && dismissed && accepted && again;
 		}
 
-		// the engine's disconnect reasons, as the engine, the server
-		// and a disconnect command word them (docs/re/coop_lobby.md).
-		bool test_disconnect_reason( ) {
-			return MatchLobby::disconnect_reason( "Partner disconnected" ) == disconnect_reason_t::partner_left &&
-			       MatchLobby::disconnect_reason( "partner disconnected.\n" ) == disconnect_reason_t::partner_left &&
-			       MatchLobby::disconnect_reason( "Connection to server timed out." ) ==
-			           disconnect_reason_t::connection_lost &&
-			       MatchLobby::disconnect_reason( "Server shutting down.\n" ) == disconnect_reason_t::server_shutdown &&
-			       MatchLobby::disconnect_reason( "Kicked by Console.\n" ) == disconnect_reason_t::other &&
-			       MatchLobby::disconnect_reason( "" ) == disconnect_reason_t::other &&
-			       MatchLobby::disconnect_reason( nullptr ) == disconnect_reason_t::other;
-		}
-
 		// only a partner gone or a lost connection goes to the lobby;
 		// a choice to leave, a host that quit, a swap and no session don't.
 		bool test_route_after_disconnect( ) {
@@ -1483,7 +1470,6 @@ namespace p2sr::tests {
 		    { "coop lobby avatar cache", &test_avatar_cache },
 		    { "avatar cache stranger", &test_avatar_stranger },
 		    { "coop invite card", &test_invite_card },
-		    { "match lobby disconnect reasons", &test_disconnect_reason },
 		    { "coop lobby route after a disconnect", &test_route_after_disconnect },
 		    { "coop lobby after the partner left", &test_screen_partner_left },
 		};

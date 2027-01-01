@@ -522,8 +522,7 @@ namespace p2sr::tests {
 			       demos::to_prune( index, 5, 10 ).empty( );
 		}
 
-		// a run's folder is one attempt, pruned whole and never when
-		// it holds a PB; loose demos count as before.
+		// a run's folder is pruned whole, and never when it holds a PB. runs and loose demos are counted apart.
 		bool test_run_prune( ) {
 			demo_t      index[ 8 ]{ };
 			const char* files[]{ "fullgame/sp/c_reset/02_b.dem",
@@ -540,15 +539,13 @@ namespace p2sr::tests {
 
 			index[ 6 ].m_pb = true;  // one PB demo keeps its whole folder
 
-			// keep two: the newest folder and z stay; b's folder goes whole, y goes.
-			const std::vector< std::string > prune    = demos::to_prune( index, 8, 2 );
+			// keep one: the newest folder and z stay; b's folder goes whole, y goes.
+			const std::vector< std::string > prune    = demos::to_prune( index, 8, 1 );
 			const std::vector< std::string > expected = { "fullgame/sp/b_reset/02_b.dem",
 			                                              "fullgame/sp/b_reset/01_a.dem", "y.dem" };
 
-			// keep one: z goes too.
-			const std::vector< std::string > tighter = demos::to_prune( index, 8, 1 );
-
-			const bool passed = prune == expected && tighter.size( ) == 4 && tighter[ 0 ] == "z.dem" &&
+			// keep two: both folders and both loose demos.
+			const bool passed = prune == expected && demos::to_prune( index, 8, 2 ).empty( ) &&
 			                    demos::to_prune( index, 8, 0 ).empty( );
 			if( !passed ) {
 				for( const std::string& file : prune )
@@ -558,7 +555,44 @@ namespace p2sr::tests {
 			return passed;
 		}
 
-		// only a run's folder is one attempt: in any other each demo counts, and a PB there keeps nothing but itself.
+		demo_t demo_named( const std::string& file ) {
+			demo_t demo{ };
+			copy_text( demo.m_file, file );
+
+			return demo;
+		}
+
+		// an unfinished coop run outlives all the attempts after it, and goes whole once too many runs came after it.
+		bool test_unfinished_run_prune( ) {
+			constexpr std::size_t run_demos{ 40 };
+			constexpr std::size_t attempts{ 150 };
+			constexpr std::size_t keep{ 100 };
+
+			// newest first.
+			std::vector< demo_t > index;
+
+			for( std::size_t attempt = 0; attempt < attempts; ++attempt )
+				index.push_back( demo_named( "attempt_" + std::to_string( attempt ) + ".dem" ) );
+
+			for( std::size_t number = run_demos; number > 0; --number )
+				index.push_back( demo_named( "fullgame/coop_amc/a_reset/" + std::to_string( number ) + ".dem" ) );
+
+			// only attempts go.
+			const std::vector< std::string > attempts_gone = demos::to_prune( index.data( ), index.size( ), keep );
+			const bool                       run_stays     = attempts_gone.size( ) == attempts - keep &&
+			                       std::none_of( attempts_gone.begin( ), attempts_gone.end( ),
+			                                     []( const std::string& file ) { return demos::run_demo( file.c_str( ) ); } );
+
+			// as many runs after it.
+			for( std::size_t run = 0; run < keep; ++run )
+				index.insert( index.begin( ), demo_named( "fullgame/coop_amc/b" + std::to_string( run ) + "_reset/1.dem" ) );
+
+			const std::size_t gone = demos::to_prune( index.data( ), index.size( ), keep ).size( );
+
+			return run_stays && gone == attempts - keep + run_demos && demos::to_prune( index.data( ), index.size( ), 0 ).empty( );
+		}
+
+		// only a run's folder is kept as one: in any other each demo counts, and a PB there keeps nothing but itself.
 		bool test_folder_prune( ) {
 			demo_t      index[ 6 ]{ };
 			const char* files[]{ "workshop/12/map_d.dem",
@@ -573,11 +607,11 @@ namespace p2sr::tests {
 
 			index[ 5 ].m_pb = true;
 
-			// keep two: the map's newest and the run, whose second demo doesn't count again.
-			const std::vector< std::string > two{ "workshop/12/map_c.dem", "workshop/12/map_b.dem" };
+			// keep one: the map's newest, and the run.
+			const std::vector< std::string > one{ "workshop/12/map_c.dem", "workshop/12/map_b.dem" };
 
-			return demos::to_prune( index, 6, 2 ) == two &&
-			       demos::to_prune( index, 6, 3 ) == std::vector< std::string >{ "workshop/12/map_b.dem" };
+			return demos::to_prune( index, 6, 1 ) == one &&
+			       demos::to_prune( index, 6, 2 ) == std::vector< std::string >{ "workshop/12/map_b.dem" };
 		}
 
 		// the demos part over the rig's recorder and store; keep is "Demos to keep".
@@ -1095,6 +1129,7 @@ namespace p2sr::tests {
 		    { "demos positions", test_positions },
 		    { "demos prune", test_prune },
 		    { "demos run prune", test_run_prune },
+		    { "demos unfinished run prune", test_unfinished_run_prune },
 		    { "demos folder prune", test_folder_prune },
 		    { "demos level recording", test_level_demo },
 		    { "demos workshop recording", test_workshop_recording },

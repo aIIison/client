@@ -1,5 +1,6 @@
 #include "match_lobby.h"
 
+#include "bridge/coop_logic.h"
 #include "callback.h"
 #include "console.h"
 #include "frontend_interface.h"
@@ -10,6 +11,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 // the coop lobby's match session. match_lobby_steam.cpp has its Steam side.
 namespace p2sr {
@@ -40,6 +42,31 @@ namespace p2sr {
 
 			return false;
 		}
+
+		// the engine's and the server's words for leaving a map (docs/re/coop_lobby.md), without the names and the
+		// numbers that some have around them. a longer text comes before one it contains.
+		constexpr const char* known_reasons[]{
+		    "#GameUI_Disconnect_TooManyCommands",
+		    "Partner disconnected",
+		    "Connection to server timed out",
+		    "Steam connection lost",
+		    "Connection lost",
+		    "Connection closing",
+		    "Server shutting down",
+		    "Client dropped by server",
+		    "Disconnect by server",
+		    "timed out",
+		    "overflowed reliable channel",
+		    "Buffer overflow in net message",
+		    "Kicked and banned",
+		    "Kicked by",
+		    "VAC banned",
+		    "No Steam logon",
+		    "Not logged on",
+		    "differs from the server's",
+		    "Missing map",
+		    "Cannot continue without model",
+		};
 
 		// whether game/mode is a coop session's: coop, coop_challenge or coop_community.
 		bool coop_mode_text( const char* mode ) noexcept {
@@ -266,11 +293,13 @@ namespace p2sr {
 		if( !matches( "OnEngineDisconnectReason" ) )
 			return;
 
-		// the engine left a map: the server said so, it timed out, or a disconnect command ran. m_state is still the
-		// session as it was in the map.
+		// the engine left a map: the server said so, it timed out, or a disconnect command ran.
+		const char* const reason = sdk::key_text( m_symbols, event, "reason" );
+		log_disconnect( reason );
+
+		// m_state is still the session as it was in the map.
 		if( m_sources.m_disconnected )
-			m_sources.m_disconnected( m_sources.m_context,
-			                          disconnect_reason( sdk::key_text( m_symbols, event, "reason" ) ), m_state );
+			m_sources.m_disconnected( m_sources.m_context, disconnect_reason( reason ), m_state );
 
 		m_dirty = true;
 	}
@@ -291,6 +320,20 @@ namespace p2sr {
 			return disconnect_reason_t::server_shutdown;
 
 		return disconnect_reason_t::other;
+	}
+
+	std::string MatchLobby::disconnect_line( const char* text, coop_role_t role, const char* map ) {
+		const char* words = "a text that isn't the game's own";
+
+		for( const char* known : known_reasons ) {
+			if( contains_without_case( text, known ) ) {
+				words = known;
+				break;
+			}
+		}
+
+		return std::string{ "[p2sr] the engine left the map: " } + words + " (role " + coop_role_name( role ) + ", map " +
+		       map + ")";
 	}
 
 	sdk::IMatchSession* MatchLobby::session( ) const noexcept {

@@ -14,6 +14,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace p2sr {
@@ -205,6 +206,10 @@ namespace p2sr {
 		// which reason the text of an OnEngineDisconnectReason event means (docs/re/coop_lobby.md).
 		static disconnect_reason_t disconnect_reason( const char* text ) noexcept;
 
+		// the log's line for that text. only words the game itself has go into it: some of its texts name a player, and a
+		// disconnect command can hold any.
+		static std::string disconnect_line( const char* text, coop_role_t role, const char* map );
+
 		// whether the match framework has a session of any kind, an offline one too, asked right now: "1" or "0", or
 		// "unknown" until the framework is there. state( ) shows online coop sessions alone.
 		const char* any_session( ) const noexcept;
@@ -243,6 +248,7 @@ namespace p2sr {
 			MatchLobby& m_lobby;
 		};
 
+		void log_disconnect( const char* reason ) const;
 		void on_frame( const frame_event_t& event );
 		void on_event( const sdk::KeyValues* event );
 

@@ -329,7 +329,7 @@ namespace p2sr::demos {
 		if( ticks >= 0 && !m_in_level )
 			m_files.flush( );
 
-		// the clean-up counts it as one attempt, before the index has any of its demos.
+		// the clean-up counts it as one run, before the index has any of its demos.
 		demo_t run{ };
 		copy_text( run.m_file, run_folder( m_run_category.c_str( ), m_run_started_at, ticks, m_interval ) + "/" );
 		run.m_pb = pb;
