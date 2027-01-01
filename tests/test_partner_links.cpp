@@ -577,8 +577,12 @@ namespace p2sr::tests {
 		}
 
 		bool test_object( ) {
-			// the partner holds object 7 from 400 to 450, never taken from anywhere.
-			replay_demo_t demo = partner_demo( );
+			// the partner holds object 7 from 400 to 450, never taken from anywhere. it pressed for it at 398.
+			replay_demo_t         demo = partner_demo( );
+			demos::demo_usercmd_t press{ };
+			press.m_tick              = 398;
+			press.m_command.m_buttons = sdk::IN_USE;
+			demo.m_commands.push_back( press );
 			walk( demo, 1, 500, { }, { 500.0f, 0.0f, 0.0f } );
 			partner_held_t held{ };
 			held.m_entity = 7;
@@ -591,14 +595,24 @@ namespace p2sr::tests {
 
 			// the runner took it from its place at 300.
 			demos::taken_t taken{ };
-			taken.m_entity = 7;
-			taken.m_tick   = 300;
+			taken.m_entity  = 7;
+			taken.m_tick    = 300;
+			taken.m_dropped = -1;
 			demo.m_taken.push_back( taken );
 			build_links( demo, nullptr, nullptr );
 			const link_t* brought = find_link( demo, link_kind_t::object );
 
-			bool lies = brought && brought->m_made == 300 && brought->m_used == 400 && brought->m_block == 399 &&
+			bool lies = brought && brought->m_made == 300 && brought->m_used == 400 && brought->m_block == 397 &&
 			            brought->m_reach < 0.0f && brought->m_near == match_reach;
+
+			// they let go of it at 350: it has to be out of their hands.
+			lies                        = lies && !brought->m_let_go;
+			demo.m_taken[ 0 ].m_dropped = 350;
+			build_links( demo, nullptr, nullptr );
+			brought = find_link( demo, link_kind_t::object );
+			lies    = lies && brought && brought->m_let_go && brought->m_made == 350;
+
+			demo.m_taken[ 0 ].m_dropped = -1;
 
 			// still 120 units off when it set out for it (Bridge Catch): as near will do.
 			demo.m_held[ 0 ].m_coming.push_back( { 390, { 400.0f, 120.0f, 0.0f }, { }, { }, 0u, 0u, 390 } );

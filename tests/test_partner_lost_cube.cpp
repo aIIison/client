@@ -116,6 +116,7 @@ namespace p2sr::tests {
 			std::int32_t  m_hand{ -1 };  // what it holds
 			std::size_t   m_read{ };     // of the client's lines
 			std::uint32_t m_buttons{ };
+			std::int32_t  m_presses{ };      // of use, by its commands
 			vector_t      m_was_held_at{ };  // the runner's cube, the last time they had it
 
 			explicit cube_rig_t( replay_demo_t demo = cube_run( ) ) : hold_rig_t( std::move( demo ), true, true ) {
@@ -185,6 +186,7 @@ namespace p2sr::tests {
 				const std::uint32_t buttons = command( m_now ).m_buttons;
 				const bool          uses    = ( buttons & ~m_buttons & sdk::IN_USE ) != 0;
 				m_buttons                   = buttons;
+				m_presses += uses ? 1 : 0;
 
 				if( uses && m_hand >= 0 )
 					hold( -1 );
@@ -661,7 +663,40 @@ namespace p2sr::tests {
 
 			return expect( apart( rig.m_entities[ cube ].m_position, lies_at ) == 0.0f, "what they hold is moved" ) &&
 			       expect( rig.m_hand < 0 && rig.lines_with( "\"Use\"" ) == 0, "what they hold is taken from them" ) &&
+			       expect_number( rig.m_presses, 0, "its presses for what they hold" ) &&
 			       expect( rig.m_ends == 1 && rig.tries( ) == 0, "it goes back for what they hold" );
+		}
+
+		// the run's runner threw it: it waits for one who still holds it, and catches that throw by its own press.
+		bool test_runner_throws( ) {
+			demos::taken_t theirs{ };
+			theirs.m_entity  = cube;
+			theirs.m_tick    = 620;
+			theirs.m_dropped = waits_at - 5;
+
+			replay_demo_t demo = cube_run( );
+			demo.m_taken       = { theirs };
+			build_links( demo, nullptr, nullptr );
+
+			for( const bool recovers : { false, true } ) {
+				cube_rig_t rig( demo );
+				rig.m_replay.set_recovers( recovers );
+				rig.m_replay.start( 1000 );
+				rig.runner_takes( cube );
+				rig.play( 300 );
+
+				if( !expect_number( rig.m_replay.whole_tick( ), waits_at, "where it waits for the throw" ) ||
+				    !expect_number( rig.m_presses, 0, "its presses before the throw" ) )
+					return false;
+
+				rig.runner_takes( -1 );
+				rig.play( 20 );
+
+				if( !expect( rig.m_hand == cube && rig.lines_with( "\"Use\"" ) == 0, "it doesn't catch the throw itself" ) )
+					return false;
+			}
+
+			return true;
 		}
 
 		// how often it is given what the runner holds at a place, which the run's runner let go of at a tick.
@@ -1357,6 +1392,7 @@ namespace p2sr::tests {
 		    { "partner lost cube runner took it", test_runner_took_it },
 		    { "partner lost cube waits on its way", test_waits_on_its_way },
 		    { "partner lost cube runner first", test_runner_first },
+		    { "partner lost cube runner throws", test_runner_throws },
 		    { "partner lost cube runner brings", test_runner_brings },
 		    { "partner lost cube not there yet", test_not_there_yet },
 		    { "partner undone work", test_undone },

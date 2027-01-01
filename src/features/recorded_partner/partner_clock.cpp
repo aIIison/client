@@ -518,11 +518,12 @@ namespace p2sr::recorded_partner {
 		const double       start = static_cast< double >( m_demo.m_run_start );
 		const step_start_t before{ m_into, m_aside };
 
-		// while it stood, it was given no commands: it starts with the next one.
+		// while it stood, at a link too, it was given no commands: it starts with the next one.
+		const bool    starts = m_blocked_link >= 0 && m_rate > 0.0;
 		std::int32_t  played{ };
 		body_reason_t reason = m_rate > 0.0 ? m_stand : body_reason_t::none;
 
-		for( ; m_rate > 0.0 && played < ran && reason == body_reason_t::none; ++played ) {
+		for( ; m_rate > 0.0 && !starts && played < ran && reason == body_reason_t::none; ++played ) {
 			// does it come to a new tick of the track?
 			const double next  = std::min( m_into + m_rate, std::max( m_stop, m_into ) );
 			const bool   steps = std::floor( start + next ) > std::floor( start + m_into );
@@ -547,7 +548,7 @@ namespace p2sr::recorded_partner {
 			set_stand( reason, server_tick );
 
 		// the ticks left over it stood.
-		if( reason != body_reason_t::none ) {
+		if( starts || reason != body_reason_t::none ) {
 			m_stood += ran - played;
 			m_waited += ran - played;
 		}

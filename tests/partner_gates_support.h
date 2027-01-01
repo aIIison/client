@@ -640,7 +640,7 @@ namespace p2sr::tests {
 		rig.follow( 1000, 1150 );
 		const bool stands = rig.m_replay.track( ) == 650.0 && rig.m_replay.blocked_link( ) == 0;
 		free( );
-		rig.follow( 1151, 1152 );
+		rig.follow( 1151, 1153 );
 
 		const bool goes = rig.m_replay.track( ) > 650.0 && rig.m_replay.link_states( )[ 0 ].m_free;
 		if( !( stands && goes ) )

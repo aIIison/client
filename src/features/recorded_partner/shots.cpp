@@ -359,6 +359,12 @@ namespace p2sr::recorded_partner {
 	// -- its uses --
 
 	void Replay::use_ours( const demos::usercmd_t& recorded, std::int32_t tick, player_command_t& command ) {
+		// the game lets a use take what the other player holds.
+		if( ( command.m_buttons & sdk::IN_USE ) != 0 && takes_theirs( tick ) ) {
+			command.m_buttons &= ~sdk::IN_USE;
+			return;
+		}
+
 		if( recorded.m_used <= 0 || !m_sources.m_entity )
 			return;
 
@@ -376,6 +382,26 @@ namespace p2sr::recorded_partner {
 
 		command.m_used         = static_cast< std::int16_t >( index );
 		command.m_used_through = static_cast< std::int16_t >( through );
+	}
+
+	// its use at a tick is for an object that the runner holds in our game, and the run's didn't hand over.
+	bool Replay::takes_theirs( std::int32_t tick ) const {
+		for( const partner_outcome_t& outcome : m_demo.m_outcomes ) {
+			if( !outcome_in_hand( outcome.m_kind ) || outcome.m_tick < tick || outcome.m_tick > tick + use_lead )
+				continue;
+
+			// what of ours is it?
+			std::int32_t    index{ -1 };
+			server_entity_t found{ };
+
+			if( !ours( outcome.m_entity, outcome.m_position, index, found ) )
+				continue;
+
+			if( holds( 1 - m_slot, index ) && !may_take( outcome, index, found.m_position ) )
+				return true;
+		}
+
+		return false;
 	}
 
 	// our portal for the run's one of that index at a tick; -1 for none.

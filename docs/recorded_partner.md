@@ -153,7 +153,8 @@ slowing down before a wait.
 3. **The floor** under P gone: it is released, also while something else holds it there.
 4. **Each step** is asked for in turn: a tie, then a link, then the body. The first that says no stops P
    there. The step a tick ended on is asked for on that tick, as its command goes out then, and not again
-   on the next: P's own shot in that command may have moved the pair it goes through.
+   on the next: P's own shot in that command may have moved the pair it goes through. A P that stood gets no
+   commands, so it goes on a tick after its wait ends, with the run's next one: that may be the press it waited for.
 
 A player who does the run's half on time sees the run's partner tick for tick. A late one makes P late by
 exactly its waits.
@@ -444,6 +445,9 @@ What P waits for that its body can't see. `partner_links.{h,cpp}`:
   (`map_io.h`), up to 8 deep.
 - **The lag** (gates and gel, at most 60 ticks) is how long the thing had been so when P came. A door's
   swing is why. A fizzler P only shoots through is off at once.
+- **An object R brought** counts from when the run's R let go of it, if that was before the block tick, and ours isn't
+  there while our R still holds it (`m_let_go`). P waits before its use press for it, so a throw is caught by that press
+  (Team Retrieval's ball).
 - **An object out of a dropper** that P catches in flight comes when somebody sets the dropper off, and a late R does so
   late: P waits until ours of its name is made, and as old as the run's was then (`dropper_link`).
 - **Unreadable** in our game: not waited for, and logged.
@@ -514,7 +518,8 @@ run's was in its nearest packet on that side (`angles_at`): Rat Maze's cube come
 passes under the laser 18 ticks later and has to send it to the catcher, which opens the exit door. An object P
 hands over stays in its hands until R takes it (`hands_over`); one it threw to R flies the run's way (Flings' cube).
 P never takes one out of R's hands, unless the run's P did (`handed_over`): there R still holds it at P's pickup in the
-demo, and ours is within `match_reach` of that place.
+demo, and ours is within `match_reach` of that place. The game lets a use take what the other player holds, so P's use
+presses for it are left out until R lets go (`takes_theirs`). An Exact P does as its run did.
 
 **What it drops** is moved along the run's path, from the tick after the last packet in hand to its rest
 (`drops_from`), as our physics carries it on differently. Ours is the entity of the run's index when it is

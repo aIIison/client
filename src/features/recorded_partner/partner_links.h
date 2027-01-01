@@ -60,8 +60,10 @@ namespace p2sr::recorded_partner {
 		// place), and that distance in the recording (-1 when not used).
 		vector_t m_place;
 		float    m_reach;
-		// an object link's: as near as the run's was when the partner set out for it.
+		// an object link's: as near as the run's was when the partner set out for it, and whether the run's runner had
+		// let go of it by then. if so, one of ours that is still in the runner's hands isn't there yet.
 		float m_near;
+		bool  m_let_go;
 
 		// a gel link's: the gel its move needs (gel_move_t).
 		std::int32_t m_power;

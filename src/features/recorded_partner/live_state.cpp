@@ -544,7 +544,7 @@ namespace p2sr::recorded_partner {
 				return nearest_named( link.m_target, link.m_place, away ) >= 0;
 			}
 
-			return coming( link.m_place, link.m_near );
+			return coming( link );
 
 		case link_kind_t::gel:
 			return gel_there( link, live.m_entity );

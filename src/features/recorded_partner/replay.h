@@ -57,8 +57,7 @@ namespace p2sr::recorded_partner {
 		// goes, but a level already started for the slot keeps its start.
 		void load( const run_files_t& files, std::int32_t slot );
 
-		// the read is done; take( ) makes it the replay's, false (and nothing
-		// to play) when the demo couldn't be read.
+		// the read is done; take( ) makes it the replay's, false (and nothing to play) when the demo couldn't be read.
 		bool done( ) const noexcept {
 			return m_load.m_done.load( std::memory_order_acquire );
 		}
@@ -601,6 +600,7 @@ namespace p2sr::recorded_partner {
 		// what the run's client used at a tick, and the portal it used it through, as ours in the command: the
 		// server uses what the client says it found. none of ours: the server looks for itself.
 		void         use_ours( const demos::usercmd_t& recorded, std::int32_t tick, player_command_t& command );
+		bool         takes_theirs( std::int32_t tick ) const;
 		bool         find_used( std::int32_t used, std::int32_t tick, std::int32_t& index );
 		std::int32_t used_through( std::int32_t recorded, std::int32_t tick );
 
@@ -612,8 +612,8 @@ namespace p2sr::recorded_partner {
 		// our object for the run's at a place: its index, class and place.
 		bool ours( std::int32_t entity, const vector_t& position, std::int32_t& index, server_entity_t& found ) const;
 
-		// one of our objects that can be carried is near where the run's was at a catch's wait.
-		bool coming( const vector_t& place, float reach ) const;
+		// one of our objects that can be carried is near where the run's was at a catch's wait, and as free.
+		bool coming( const link_t& link ) const;
 
 		// ours of what it holds, kept in the player's hands.
 		void hold_objects( std::int32_t tick, const path_t& player );

@@ -618,6 +618,18 @@ namespace p2sr::recorded_partner {
 				out.push_back( link );
 		}
 
+		// when the run's runner let go of it by a tick; none when they still had it then, or never had.
+		std::int32_t let_go_by( const replay_demo_t& demo, std::int32_t entity, std::int32_t tick ) noexcept {
+			std::int32_t let_go = none;
+
+			for( const demos::taken_t& taken : demo.m_taken ) {
+				if( taken.m_entity == entity && taken.m_tick <= tick )
+					let_go = taken.m_dropped <= tick ? taken.m_dropped : none;
+			}
+
+			return let_go;
+		}
+
 		void object_links( const replay_demo_t& demo, const demos::robot_track_t* runner, std::vector< link_t >& out ) {
 			for( const partner_held_t& held : demo.m_held ) {
 				if( held.m_from <= demo.m_run_start || held.m_path.empty( ) )
@@ -632,7 +644,9 @@ namespace p2sr::recorded_partner {
 
 				link_t link  = make_link( link_kind_t::object, brought, held.m_from );
 				link.m_place = held.m_path.front( ).m_position;
-				finish_link( demo, link, held.m_from );
+
+				// it waits before its press for it: what is thrown to it is caught by that.
+				finish_link( demo, link, press_act( demo, sdk::IN_USE, held.m_from ) );
 
 				// it can still be on its way then, in the runner's hands or thrown.
 				path_t     was{ };
@@ -642,6 +656,13 @@ namespace p2sr::recorded_partner {
 					link.m_near = apart( was.m_position, link.m_place ) + hull_half;
 
 				link.m_near = std::max( link.m_near, match_reach );
+
+				// it is brought once the runner lets go of it.
+				const std::int32_t let_go = let_go_by( demo, held.m_entity, link.m_block );
+				link.m_let_go             = let_go >= 0;
+
+				if( link.m_let_go )
+					link.m_made = let_go;
 
 				if( runner )
 					as_near( link, *runner, link.m_place, held.m_from );
