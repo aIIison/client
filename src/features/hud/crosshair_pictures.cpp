@@ -203,7 +203,23 @@ namespace p2sr::crosshair {
 		return "";
 	}
 
-	picture_error_t load_picture( const std::string& path, image_t& out ) {
+	std::string picture_file( const std::string& folder, const std::string& name ) {
+		std::error_code        error;
+		const std::string      wanted = name + ".png";
+		fs::directory_iterator entry{ fs::u8path( folder ), error };
+
+		for( fs::directory_iterator end; !error && entry != end; entry.increment( error ) ) {
+			const std::string file = path_text( entry->path( ).filename( ) );
+
+			// only the extension's case is free.
+			if( starts_with( file, name.c_str( ) ) && equal_without_case( file.c_str( ), wanted.c_str( ) ) )
+				return file;
+		}
+
+		return wanted;
+	}
+
+	picture_error_t load_picture( const std::string& path, image_t& out, blake3_digest_t* digest ) {
 		out = { };
 		std::string bytes;
 
@@ -228,6 +244,12 @@ namespace p2sr::crosshair {
 		if( out.m_width > max_picture_side || out.m_height > max_picture_side ) {
 			out = { };
 			return picture_error_t::too_large;
+		}
+
+		if( digest ) {
+			Blake3 hash;
+			hash.update( bytes.data( ), bytes.size( ) );
+			*digest = hash.finish( );
 		}
 
 		return picture_error_t::none;

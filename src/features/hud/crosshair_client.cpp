@@ -4,6 +4,7 @@
 #include "client.h"
 #include "client_callbacks.h"
 #include "crosshair_styles.h"
+#include "demos/demo_stamps.h"
 #include "game_display.h"
 #include "report.h"
 #include "settings/open_settings.h"
@@ -130,6 +131,9 @@ namespace p2sr::crosshair {
 
 		// the stock crosshair follows the custom one.
 		sources.m_stock_changed = component_callback< &Crosshair::update_stock >;
+
+		// a recording demo says which pictures are drawn.
+		sources.m_pictures_loaded = component_callback< &demos::DemoStamps::write_pictures >;
 
 		return sources;
 	}

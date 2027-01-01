@@ -428,7 +428,9 @@ namespace p2sr::tests {
 			const auto&       config = *static_cast< const Config* >( context );
 			const bool        cross  = config.text( config.find( setting ) ) == std::string{ "cross" };
 			const std::string name   = cross ? "cross.png" : "other.PNG";
-			files.push_back( { name, g_picture_folder + "/" + name } );
+			blake3_digest_t   digest{ };
+			file_blake3( g_picture_folder + "/" + name, digest );
+			files.push_back( { name, digest } );
 		}
 
 		// four recorded crosshair settings and one that isn't.
@@ -565,6 +567,7 @@ namespace p2sr::tests {
 			config.set_toggle( config.find( "unrelated" ), true );
 			sink.m_tick = 25;
 			config.set_text( config.find( "crosshair_picture" ), "other" );
+			stamps.write_pictures( "crosshair_picture" );
 			const std::string path = folder.file( "demo.dem" );
 			sink.m_tick            = 30;
 			sink.close( path, false );

@@ -3,6 +3,7 @@
 // the crosshair in a game made here.
 
 #include "config.h"
+#include "demos/demo_stamps.h"
 #include "events.h"
 #include "hud/crosshair.h"
 #include "hud/crosshair_shapes.h"
@@ -39,6 +40,7 @@ namespace p2sr::tests {
 		int                          m_previews{ };
 		Ui*                          m_ui{ };
 		const char*                  m_user_data{ };
+		demos::DemoStamps*           m_stamps{ };  // the demo that hears of loaded pictures
 		Crosshair                    m_crosshair;
 
 		bool install( ) {
@@ -53,6 +55,7 @@ namespace p2sr::tests {
 			sources.m_quickinfo       = read_quickinfo;
 			sources.m_stock_changed   = count_stock_change;
 			sources.m_window_height   = read_window_height;
+			sources.m_pictures_loaded = record_pictures;
 			sources.m_set_preview     = set_preview;
 			sources.m_settings_open   = read_settings_open;
 
@@ -103,6 +106,11 @@ namespace p2sr::tests {
 
 		static void count_stock_change( void* context ) {
 			++static_cast< crosshair_rig_t* >( context )->m_stock_changes;
+		}
+
+		static void record_pictures( void* context, const char* setting ) {
+			if( demos::DemoStamps* const stamps = static_cast< crosshair_rig_t* >( context )->m_stamps )
+				stamps->write_pictures( setting );
 		}
 
 		static bool read_settings_open( void* context ) {

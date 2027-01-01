@@ -38,44 +38,26 @@ namespace p2sr::demos {
 	// -- what is recorded --
 
 	namespace {
-		struct hashed_file_t {
-			std::string     m_name;
-			blake3_digest_t m_digest;  // zeros: unreadable
-		};
-
-		hashed_file_t hashed( const setting_file_t& file ) {
-			blake3_digest_t digest{ };
-
-			if( !file_blake3( file.m_path, digest ) )
-				digest = { };
-
-			return { file.m_name, digest };
-		}
-
-		// the setting recorded covers, or null; with its files hashed.
-		const setting_info_t* covered( const recorded_settings_t& recorded, setting_id_t setting,
-		                               std::vector< hashed_file_t >& files ) {
+		// the setting, when it is one of those recorded; else null.
+		const setting_info_t* covered( const recorded_settings_t& recorded, setting_id_t setting ) {
 			const setting_info_t* info = recorded.m_config ? recorded.m_config->info( setting ) : nullptr;
 
 			if( !info )
 				return nullptr;
 
-			// is it one of the names?
 			const std::vector< std::string >& names = recorded.m_names;
+			const bool                        named = std::find( names.begin( ), names.end( ), info->m_name ) != names.end( );
 
-			if( std::find( names.begin( ), names.end( ), info->m_name ) == names.end( ) )
-				return nullptr;
+			return named ? info : nullptr;
+		}
 
-			// what does it draw?
-			std::vector< setting_file_t > drawn;
+		std::vector< setting_file_t > files_of( const recorded_settings_t& recorded, const char* setting ) {
+			std::vector< setting_file_t > files;
 
 			if( recorded.m_files )
-				recorded.m_files( recorded.m_context, info->m_name, drawn );
+				recorded.m_files( recorded.m_context, setting, files );
 
-			for( const setting_file_t& file : drawn )
-				files.push_back( hashed( file ) );
-
-			return info;
+			return files;
 		}
 
 		// the recorded settings the Config has.
@@ -98,27 +80,30 @@ namespace p2sr::demos {
 
 	// -- as messages --
 
-	bool setting_messages( const recorded_settings_t& recorded, setting_id_t setting,
-	                       std::vector< stamp::MessageWriter >& out ) {
-		std::vector< hashed_file_t > files;
-		const setting_info_t*        info = covered( recorded, setting, files );
+	bool setting_message( const recorded_settings_t& recorded, setting_id_t setting,
+	                      std::vector< stamp::MessageWriter >& out ) {
+		const setting_info_t* info = covered( recorded, setting );
 
 		if( !info )
 			return false;
 
-		// its value, then its pictures.
 		const std::string value = setting_text( *recorded.m_config, setting );
 		out.push_back( stamp::setting( info->m_name, value.c_str( ) ) );
-
-		for( const hashed_file_t& file : files )
-			out.push_back( stamp::picture( info->m_name, file.m_name.c_str( ), file.m_digest ) );
 
 		return true;
 	}
 
+	void picture_messages( const recorded_settings_t& recorded, const char* setting,
+	                       std::vector< stamp::MessageWriter >& out ) {
+		for( const setting_file_t& file : files_of( recorded, setting ) )
+			out.push_back( stamp::picture( setting, file.m_name.c_str( ), file.m_digest ) );
+	}
+
 	void all_setting_messages( const recorded_settings_t& recorded, std::vector< stamp::MessageWriter >& out ) {
-		for( const setting_id_t setting : recorded_ids( recorded ) )
-			setting_messages( recorded, setting, out );
+		for( const setting_id_t setting : recorded_ids( recorded ) ) {
+			setting_message( recorded, setting, out );
+			picture_messages( recorded, recorded.m_config->info( setting )->m_name, out );
+		}
 	}
 
 	// -- as lines --
@@ -126,8 +111,7 @@ namespace p2sr::demos {
 	namespace {
 		void print_setting( const recorded_settings_t& recorded, setting_id_t setting, print_fn_t print,
 		                    void* context ) {
-			std::vector< hashed_file_t > files;
-			const setting_info_t*        info = covered( recorded, setting, files );
+			const setting_info_t* info = covered( recorded, setting );
 
 			if( !info )
 				return;
@@ -136,7 +120,7 @@ namespace p2sr::demos {
 			const std::string value = name + " = " + setting_text( *recorded.m_config, setting );
 			print( context, value.c_str( ) );
 
-			for( const hashed_file_t& file : files ) {
+			for( const setting_file_t& file : files_of( recorded, info->m_name ) ) {
 				const bool        read    = file.m_digest != blake3_digest_t{ };
 				const std::string hash    = read ? blake3_hex( file.m_digest ) : "unreadable";
 				const std::string picture = "picture " + name + " = " + file.m_name + " " + hash;

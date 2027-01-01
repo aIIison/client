@@ -102,6 +102,13 @@ namespace p2sr::crosshair {
 	inline constexpr std::int32_t preview_side{ 128 };
 	inline constexpr float        preview_scale{ 2.0f };
 
+	// a chosen picture's file in the pictures folder ('/'), and the BLAKE3 of the PNG it was loaded from: zeros when it
+	// couldn't be used, and shapes are drawn instead.
+	struct picture_file_t {
+		std::string     m_name;
+		blake3_digest_t m_digest;
+	};
+
 	struct crosshair_sources_t {
 		Events*    m_events;
 		Config*    m_config;
@@ -145,6 +152,9 @@ namespace p2sr::crosshair {
 		// a setting changed, and the stock crosshair may follow it; null:
 		// nobody is told.
 		void ( *m_stock_changed )( void* context );
+
+		// the pictures of a style setting were loaded, or couldn't be: picture_files has them. null: nobody is told.
+		void ( *m_pictures_loaded )( void* context, const char* setting );
 		void* m_context;
 
 		// draws the pictures and shows the toasts; null: no pictures, the
@@ -218,6 +228,9 @@ namespace p2sr::crosshair {
 		const char* left_out_sets( ) const noexcept {
 			return m_sets.m_left_out.c_str( );
 		}
+
+		// the files of the pictures a style setting chose, as they were loaded; none while it chooses none.
+		void picture_files( const char* setting, std::vector< picture_file_t >& files ) const;
 
 		// the folder's path (UTF-8), empty without a user data folder.
 		const std::string& folder( ) const noexcept {
@@ -309,6 +322,7 @@ namespace p2sr::crosshair {
 			char                        m_name[ 32 ]{ };
 			char                        m_source[ 64 ]{ };
 			std::vector< std::uint8_t > m_pixels;  // straight RGBA, for the preview
+			blake3_digest_t             m_digest{ };
 		};
 
 		// what was built since the layer was cleared.
@@ -366,8 +380,9 @@ namespace p2sr::crosshair {
 		// loads the chosen pictures, only the ones whose choice changed. one that
 		// can't be used is reported and the shapes stay.
 		void load_pictures( bool toast );
-		void load_crosshair_picture( bool resample, bool toast );
-		void load_picture_set( bool resample, bool toast );
+		bool load_crosshair_picture( bool resample, bool toast );
+		bool load_picture_set( bool resample, bool toast );
+		void load_set_files( bool toast );
 		bool load_one( const std::string& path, const char* label, const char* kind, picture_t& out, bool toast );
 		void report_unusable( const char* label, const char* kind, picture_error_t error, bool toast );
 		void drop( picture_t& picture );
@@ -429,6 +444,7 @@ namespace p2sr::crosshair {
 
 		// the loaded pictures.
 		std::string   m_picture_choice;  // the crosshair picture's name; "" for none
+		std::string   m_picture_file;    // and its file's
 		std::string   m_set_choice;      // the picture set's
 		bool          m_nearest{ };      // they were loaded for Point scaling
 		picture_t     m_picture{ };

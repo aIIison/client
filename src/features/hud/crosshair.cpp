@@ -325,7 +325,7 @@ namespace p2sr::crosshair {
 			return 0;
 
 		image_t image{ };
-		if( load_picture( m_folder + "/" + name + ".png", image ) != picture_error_t::none )
+		if( load_picture( m_folder + "/" + picture_file( m_folder, name ), image ) != picture_error_t::none )
 			return 0;
 
 		return image.m_width;
