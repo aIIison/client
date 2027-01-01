@@ -63,6 +63,7 @@ namespace p2sr::recorded_partner {
 		keep,
 		sync,
 		ready,
+		beside,  // one of the two pushed itself along the other from there on: it doesn't go on alone
 	};
 
 	struct tie_t {
@@ -70,7 +71,7 @@ namespace p2sr::recorded_partner {
 		touch_t    m_touch;
 		// b: where the partner stands; a sync's first such tick.
 		std::int32_t m_block;
-		// what it stands before: e of a keep, the touch of a sync, the act of a ready.
+		// what it stands before: e of a keep, the touch of a sync, the act of a ready. a beside's own m_block.
 		std::int32_t m_end;
 		// a sync's a_R: the run's runner's last tick on the ground before the touch; -1 for the rest.
 		std::int32_t m_takeoff;
@@ -89,7 +90,7 @@ namespace p2sr::recorded_partner {
 
 	// the thing's kind as a word: portals, bridge, funnel, gate, body, object.
 	const char* thing_kind_name( thing_kind_t kind ) noexcept;
-	// the tie's: keep, sync, ready.
+	// the tie's: keep, sync, ready, beside.
 	const char* tie_kind_name( tie_kind_t kind ) noexcept;
 
 	// -- finding them --

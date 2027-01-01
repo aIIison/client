@@ -1,8 +1,11 @@
 #include "runner_touches.h"
 
+#include "player_size.h"
 #include "replay.h"
+#include "runner_way.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <iterator>
 
@@ -584,6 +587,84 @@ namespace p2sr::recorded_partner {
 				}
 			}
 		}
+	}
+
+	// -- side by side with the partner --
+
+	namespace {
+		// how long friction takes at most for what one had of speed as they met.
+		constexpr std::int32_t slowed_ticks{ 20 };
+		// and a speed that only pushing off something gives, measured over so many ticks.
+		constexpr float        pushed_speed{ walk_speed * 1.1f };
+		constexpr std::int32_t pushed_ticks{ 6 };
+
+		// both stand, one's side against the other's.
+		bool against( const touch_scan_t& scan, const demos::track_moment_t& runner ) noexcept {
+			box_t partner{ };
+
+			if( !on_ground_at( scan.m_runner_stands, runner.m_tick ) || !on_ground_at( scan.m_demo, runner.m_tick ) ||
+			    !partner_box( scan, runner.m_tick, partner ) )
+				return false;
+
+			const box_t own    = box_at( runner.m_position, runner.m_ducked );
+			const float across = std::max( side_on( &vector_t::m_x, own, partner ).m_gap,
+			                               side_on( &vector_t::m_y, own, partner ).m_gap );
+
+			return std::fabs( across ) <= box_slack && side_on( &vector_t::m_z, own, partner ).m_gap < 0.0f;
+		}
+
+		// a robot was pushed along, from a place to another pushed_ticks later.
+		bool pushed( const vector_t& from, const vector_t& to ) noexcept {
+			const float away = std::hypot( to.m_x - from.m_x, to.m_y - from.m_y );
+			return away * ticks_per_second / static_cast< float >( pushed_ticks ) > pushed_speed;
+		}
+
+		// one of the two was, between two ticks.
+		bool one_pushed( const touch_scan_t& scan, std::int32_t first, std::int32_t last ) noexcept {
+			for( std::int32_t tick = first + slowed_ticks; tick + pushed_ticks <= last; ++tick ) {
+				path_t   own{ }, own_next{ };
+				vector_t place{ }, next{ };
+
+				if( runner_place( scan.m_runner.m_moments, tick, place ) &&
+				    runner_place( scan.m_runner.m_moments, tick + pushed_ticks, next ) && pushed( place, next ) )
+					return true;
+
+				if( path_at( scan.m_demo.m_moments, tick, own ) &&
+				    path_at( scan.m_demo.m_moments, tick + pushed_ticks, own_next ) &&
+				    pushed( own.m_position, own_next.m_position ) )
+					return true;
+			}
+
+			return false;
+		}
+	}
+
+	std::vector< touch_t > side_by_side( const touch_scan_t& scan ) {
+		const std::vector< demos::track_moment_t >& moments = scan.m_runner.m_moments;
+		std::vector< touch_t >                      found;
+
+		for( std::size_t index = 0; index < moments.size( ); ) {
+			const std::size_t begin = index;
+
+			while( index < moments.size( ) && moments[ index ].m_tick > scan.m_demo.m_run_start &&
+			       against( scan, moments[ index ] ) )
+				++index;
+
+			// not here.
+			if( index == begin ) {
+				++index;
+				continue;
+			}
+
+			// a chance bump is over before anyone gets faster.
+			const std::int32_t first = moments[ begin ].m_tick;
+			const std::int32_t last  = moments[ index - 1 ].m_tick;
+
+			if( one_pushed( scan, first, last ) )
+				found.push_back( body_touch( scan, first, last ) );
+		}
+
+		return found;
 	}
 
 	std::int32_t last_in_place( const touch_scan_t& scan, const touch_t& touch, std::int32_t from ) noexcept {

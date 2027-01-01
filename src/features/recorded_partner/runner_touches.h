@@ -22,6 +22,10 @@ namespace p2sr::recorded_partner {
 	// stands on the partner, hits, gates (with the map's entities), objects.
 	void find_touches( touch_scan_t& scan, const demos::map_io_t* io );
 
+	// the stretches in which one of the two pushed itself along the other's side, faster than a walk: touches of the
+	// partner's body, but none of m_touches, as nothing of it has to stay where it is.
+	std::vector< touch_t > side_by_side( const touch_scan_t& scan );
+
 	// the last tick before a bridge was made at which the runner was in the air where it came: a late one would have it in
 	// their way. -1 when they weren't there from a tick on.
 	std::int32_t last_in_place( const touch_scan_t& scan, const touch_t& touch, std::int32_t from ) noexcept;

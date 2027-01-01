@@ -82,6 +82,46 @@ namespace p2sr::tests {
 			       !play.holds( 99, elsewhere, true );
 		}
 
+		// they come together at 40 and go on side by side, the runner 32 beside the partner, at so many units a tick.
+		tie_run_t side_by_side_run( float speed, std::int32_t until ) {
+			const float end = 100.0f + speed * static_cast< float >( until - 40 );
+
+			tie_run_t run;
+			run.partner( 0, { } );
+			run.partner( 40, { 100.0f, 0.0f, 0.0f } );
+			run.partner( until, { end, 0.0f, 0.0f } );
+			run.runner( 0, { 0.0f, 132.0f, 0.0f } );
+			run.runner( 40, { 100.0f, 32.0f, 0.0f } );
+			run.runner( until, { end, 32.0f, 0.0f } );
+
+			return run;
+		}
+
+		bool test_play_beside( ) {
+			play_t play( side_by_side_run( 4.5f, 100 ) );
+
+			// a walk, and a bump at the same speed.
+			play_t walk( side_by_side_run( 2.9f, 100 ) );
+			play_t bump( side_by_side_run( 4.5f, 52 ) );
+
+			if( play.m_states.size( ) != 1 || play.tie( ).m_kind != tie_kind_t::beside || play.tie( ).m_block != 40 ||
+			    !walk.m_states.empty( ) || !bump.m_states.empty( ) )
+				return false;
+
+			// where they come together it waits for one who is late, and not for one on time or ahead.
+			const bool waits = !play.holds( 39, elsewhere, true ) && play.holds( 40, elsewhere, true ) &&
+			                   play.holds( 40, 30 ) && !play.holds( 40, 40 ) && !play.holds( 40, 60 );
+
+			// one who walks up from behind it is late too, until they stand against it.
+			const vector_t behind{ 67.0f, 0.0f, 0.0f };
+			const bool     comes = play.holds( 40, behind, true );
+			play.m_speed         = 0.0f;
+			const bool stands    = !play.holds( 40, behind, true );
+
+			// and one far past the end isn't waited for.
+			return waits && comes && stands && !play.holds( 40, { 900.0f, 32.0f, 0.0f }, true );
+		}
+
 		// on its bridge or in its funnel from 40 to until; shot away at 100.
 		tie_run_t ride_run( std::int32_t until ) {
 			tie_run_t run;
@@ -386,6 +426,7 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "partner relations play keep trips", test_play_keep_trips },
+		    { "partner relations play beside", test_play_beside },
 		    { "partner relations play keep touch", test_play_keep_touch },
 		    { "partner relations play sync", test_play_sync },
 		    { "partner relations play ready", test_play_ready },

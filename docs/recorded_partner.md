@@ -361,7 +361,9 @@ thing is straight below R. The recording and our game are asked the same:
 **A hit** is a collision the recording doesn't name: R in the air, its box within `hit_reach` (8) of the
 thing's, coming toward it at `bump_loss` (100 units a second) or more, and that speed gone within
 `hit_gap` (4) ticks. Gravity takes 10 a tick, so only a collision does that. On the way out, with
-neither robot doing anything after it, a bump off P isn't a tie: robots crowd at the exit.
+neither robot doing anything after it, a bump off P isn't a tie: robots crowd at the exit. Walking side against side is
+told apart from that by what it gives: about 250 units a second where a walk is 175. In the records it is always the last
+second of a run, 42 ticks or more (Doors, Lasers, Laser Crusher, Funnel Drill, Cooperative Polarity), and a bump 6.
 
 **The ties.** A touch gives at most one of each:
 
@@ -370,6 +372,7 @@ neither robot doing anything after it, a bump off P isn't a tie: robots crowd at
 | **keep**: "Keeping this for you" | P ended the thing after the touch began | stands on its last ground tick before that act, until R's touch is over, or as far along as the run's R was at that tick. A pair asks for as many trips as the run's R had made |
 | **sync**: "Waiting for your jump" | R touched it in a flight, and P made it during that flight | from the first ground tick after R's takeoff (none at rest in a funnel) to the touch, it is never further than R is along that flight. Hanging still, at the end of a funnel or in a portal's hole, R could wait as on the ground (`could_wait`): the flight begins as they leave it |
 | **ready**: "Waiting for you to get in place" | P threw R an object; or it opened a gate that closes by itself; or it did the act of a keep or sync in the air, with no ground to stand on; or R goes through a pair once more after the keep | stands on its last ground tick before the act until R is in time for the touch |
+| **beside**: "Waiting for you to get in place" | the two walked side against side on the ground (`side_by_side`), and one of them was still over 1.1 times a walk after 20 ticks: it pushed itself along the other | stands on the first tick of that until R is as far along, stands against P, or is past its end |
 
 - **The measure** is the record's pace: both push along a way they know and trust the other to be there. A
   wait ends at once when what it waits for is there, and in doubt P goes. None is added for a player who
