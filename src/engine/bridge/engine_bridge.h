@@ -76,8 +76,6 @@ namespace p2sr {
 	public:
 		static constexpr std::size_t max_problems{ 16 };
 
-		using status_fn_t = void ( * )( void* context, print_fn_t print, void* print_context );
-
 		~EngineBridge( );
 		EngineBridge( )                                = default;
 		EngineBridge( const EngineBridge& )            = delete;
@@ -455,6 +453,10 @@ namespace p2sr {
 		// setups"). a spawn sets it afresh. false when the server doesn't run here or the field isn't found.
 		bool set_player_damage( std::int32_t player, std::uint8_t mode );
 
+		// a player in the air counts as one who jumped (sdk::air_jumped) until they land: the game leaves out their crouch
+		// key (docs/re/demo_playback.md). false when the server doesn't run here or the field isn't found.
+		bool set_player_jumped( std::int32_t player );
+
 		// a chapter run's setups on the server's local player, as srconfigs gives them through SAR (docs/re/map_triggers.md,
 		// "Chapter setups"): betsrighter takes no damage, the crouch fly next to no gravity. false, with why, if it can't.
 		bool give_chapter_setup( bool betsrighter, bool fly, const char*& why );
@@ -520,7 +522,6 @@ namespace p2sr {
 		bool send_coop_sync( const char* line );
 
 		// the guest's half: every sync line from a P2SR host, its arguments after the command name. null stops.
-		using coop_sync_fn_t = void ( * )( void* context, std::int32_t count, const char* const* arguments );
 		void set_coop_sync_listener( coop_sync_fn_t listener, void* context ) noexcept {
 			m_coop_sync_listener = listener;
 			m_coop_sync_context  = context;
@@ -580,7 +581,6 @@ namespace p2sr {
 
 		// p2sr_trace 0|1 calls trace; metrics gets every rendered frame with its input reads and render stages. both
 		// outlive the bridge. call before install( ); null leaves p2sr_trace out.
-		using trace_fn_t = void ( * )( void* context, bool enabled );
 		void set_frame_trace( FrameMetrics* metrics, trace_fn_t trace, void* context ) noexcept;
 
 		// who is told, on the game thread, that a frame's drawing is recorded; null for nobody.

@@ -99,6 +99,7 @@ namespace p2sr::recorded_partner {
 		out.m_sweep_past      = sources.m_sweep_past;
 		out.m_players_collide = sources.m_players_collide;
 		out.m_set_damage      = sources.m_set_damage;
+		out.m_set_jumped      = sources.m_set_jumped;
 		out.m_fade            = sources.m_fade;
 
 		return out;

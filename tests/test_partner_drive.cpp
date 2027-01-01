@@ -95,6 +95,7 @@ namespace p2sr::tests {
 			std::vector< vector_t >     m_speeds;  // with each placement
 			std::vector< vector_t >     m_views;
 			std::vector< std::string >  m_problems;
+			std::int32_t                m_jumped{ };  // how often a player was told to count as one who jumped
 			bool                        m_refuse{ };
 
 			static bool set_source( void* context, std::int32_t player, command_source_fn_t source,
@@ -129,6 +130,12 @@ namespace p2sr::tests {
 				return !rig.m_refuse;
 			}
 
+			static bool set_jumped( void* context, std::int32_t ) {
+				++static_cast< replay_rig_t* >( context )->m_jumped;
+
+				return true;
+			}
+
 			static bool run( void*, const char* ) {
 				return true;
 			}
@@ -148,6 +155,7 @@ namespace p2sr::tests {
 				sources.m_set_source = set_source;
 				sources.m_teleport   = teleport;
 				sources.m_place      = place;
+				sources.m_set_jumped = set_jumped;
 				sources.m_run        = run;
 				sources.m_context    = this;
 
@@ -204,6 +212,35 @@ namespace p2sr::tests {
 
 			return rig.m_speeds.size( ) == 2 && rig.m_speeds[ 0 ].m_x == 61.5f && rig.m_speeds[ 0 ].m_y == 2.0f &&
 			       rig.m_speeds[ 1 ].m_x == 60.0f && rig.m_speeds[ 1 ].m_y == 0.0f;
+		}
+
+		// in the air from a jump of its run it counts as one who jumped, on the ground it doesn't.
+		bool test_replay_jump_counts( ) {
+			replay_demo_t demo = straight_run( );
+
+			for( const std::int32_t tick : { 605, 608, 612 } ) {
+				demos::runner_state_t packet{ };
+				packet.m_tick     = tick;
+				packet.m_jumped   = tick == 608;
+				packet.m_grounded = !packet.m_jumped;
+				demo.m_runner_states.push_back( packet );
+			}
+
+			replay_rig_t rig;
+			Replay       replay;
+			replay.set_sources( rig.sources( ), "test" );
+			replay.set_exact( true );
+			replay.use( demo, 0 );
+			replay.start( 1000 );
+
+			for( std::int32_t tick = 1005; tick < 1016; ++tick ) {
+				player_state_t player{ };
+				player.m_known    = true;
+				player.m_position = { static_cast< float >( tick - 1000 ), 0.0f, 0.0f };
+				replay.follow( tick, player );
+			}
+
+			return rig.m_placed.size( ) == 11 && rig.m_jumped == 4;
 		}
 
 		// our 1005 is the first run's 545, our 2005 the second's 575.
@@ -984,6 +1021,7 @@ namespace p2sr::tests {
 		    { "practice test drive out of way", test_drive_out_of_way },
 		    { "practice replay two slots", test_replay_two_slots },
 		    { "practice replay own velocity", test_replay_own_velocity },
+		    { "practice replay jump counts", test_replay_jump_counts },
 		    { "practice test drive", test_test_drive },
 		    { "practice test drive miss", test_drive_miss },
 		    { "practice test drive miss further", test_drive_miss_further },
