@@ -102,11 +102,11 @@ namespace p2sr::tests {
 			const bool stands = full && still && rig.m_replay.track( ) == 650.0 && rig.m_replay.blocked_link( ) == 0 &&
 			                    rig.m_replay.waited( ) > 0;
 
-			// the door opens and it goes after its lag.
+			// the door opens and it goes after its lag, with the first tick's command.
 			rig.m_value = 1;
-			rig.follow( 1151, 1155 );
-			const bool lagging = rig.m_replay.track( ) == 650.0;
-			rig.follow( 1156, 1156 );
+			rig.follow( 1151, 1156 );
+			const bool lagging = rig.m_replay.track( ) == 650.0 && rig.command( 1157 ).m_angles.m_y == 51.0f;
+			rig.follow( 1157, 1157 );
 			const bool goes = rig.m_replay.track( ) == 651.0 && rig.m_replay.link_states( )[ 0 ].m_free &&
 			                  rig.m_replay.link_states( )[ 0 ].m_blocked > 0;
 
@@ -121,9 +121,9 @@ namespace p2sr::tests {
 			again.follow( 1154, 1154 );
 			const bool reset = again.m_replay.link_states( )[ 0 ].m_since < 0;
 			again.m_value    = 1;
-			again.follow( 1155, 1159 );
+			again.follow( 1155, 1160 );
 			const bool over = reset && again.m_replay.track( ) == 650.0;
-			again.follow( 1160, 1160 );
+			again.follow( 1161, 1161 );
 
 			const bool after = over && again.m_replay.track( ) == 651.0;
 			if( !( stands && lagging && goes && after ) )
@@ -708,6 +708,14 @@ namespace p2sr::tests {
 			auto       brought = rig_at_link( object );
 			const auto bring   = [ & ] { bring_cube( *brought, place ); };
 			all                = stands_then_goes( *brought, bring, "object" ) && all;
+
+			// one the run's runner had let go of isn't there while ours still holds it.
+			object.m_let_go = true;
+			auto held       = rig_at_link( object );
+			bring_cube( *held, place );
+			held->set( 2, "m_hAttachedObject", 7 );
+			const auto let_go = [ & ] { held->set( 2, "m_hAttachedObject", -1 ); };
+			all               = stands_then_goes( *held, let_go, "object in their hands" ) && all;
 
 			return all;
 		}

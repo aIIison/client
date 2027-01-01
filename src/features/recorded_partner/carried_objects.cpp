@@ -325,15 +325,18 @@ namespace p2sr::recorded_partner {
 		return m_sources.m_field( m_sources.m_context, slot + 1, "m_hAttachedObject", held ) && held == index;
 	}
 
-	bool Replay::coming( const vector_t& place, float reach ) const {
+	bool Replay::coming( const link_t& link ) const {
 		server_entity_t found{ };
 
 		if( !m_sources.m_entity )
 			return false;
 
 		for( std::int32_t index = 1; index < max_entity_index; ++index ) {
-			if( m_sources.m_entity( m_sources.m_context, index, found ) && carriable( found.m_class ) &&
-			    apart( found.m_position, place ) <= reach )
+			if( !m_sources.m_entity( m_sources.m_context, index, found ) || !carriable( found.m_class ) ||
+			    apart( found.m_position, link.m_place ) > link.m_near )
+				continue;
+
+			if( !link.m_let_go || !holds( 1 - m_slot, index ) )
 				return true;
 		}
 

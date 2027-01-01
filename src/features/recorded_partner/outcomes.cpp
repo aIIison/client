@@ -451,13 +451,13 @@ namespace p2sr::recorded_partner {
 
 	// what the runner holds, or put down elsewhere, stays theirs, unless the run took it out of their hands there.
 	bool Replay::may_take( const partner_outcome_t& outcome, std::int32_t index, const vector_t& at ) const {
-		if( !recovers( ) )
+		if( m_exact )
 			return true;
 
 		if( holds( 1 - m_slot, index ) )
 			return handed_over( m_demo, outcome.m_entity, outcome.m_tick ) && apart( at, outcome.m_position ) <= match_reach;
 
-		if( !runner_had( index ) || apart( at, outcome.m_position ) <= match_reach )
+		if( !recovers( ) || !runner_had( index ) || apart( at, outcome.m_position ) <= match_reach )
 			return true;
 
 		// or did they bring it for the partner, and put it down nearby?
