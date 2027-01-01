@@ -41,9 +41,6 @@ namespace p2sr::sandbox {
 		    { "sp", "Single Player" }, { "coop", "Coop" }, { "coop_amc", "Coop AMC" } };
 		constexpr setting_choice_t starts[]{
 		    { "new_game", "New game" }, { "container", "Container Ride save" }, { "vault", "Vault save" } };
-		constexpr setting_choice_t points[]{ { "own", "Your point" },
-		                                     { "7.42 Blue portal", "7.42 Blue portal" },
-		                                     { "12.10 Exit door opens", "12.10 Exit door opens" } };
 		constexpr setting_choice_t robots[]{ { "blue", "Atlas (blue)" }, { "orange", "P-body (orange)" } };
 		constexpr setting_choice_t styles[]{ { "classic", "Classic" },
 		                                     { "classic_dot", "Classic with a centre dot" },
@@ -162,12 +159,11 @@ namespace p2sr::sandbox {
 			    recorded_partner::timing_setting_info( ),
 
 			    // the takeover's.
-			    choice( "takeover_point", "Practice", "Take over at",
-			            "The world record plays up to here, then you play on. Your point is when you press the Take over "
-			            "key.",
-			            "own", points, std::size( points ) ),
+			    number( "takeover_point", "Practice", "Take over at",
+			            "Seconds the world record plays before you do. At 0 you press Take over when you want.",
+			            setting_type_t::decimal, 12.4, 0.0, 3600.0 ),
 			    number( "takeover_lead_in", "Practice", "Lead-in",
-			            "How many seconds of the run you see before the point.", setting_type_t::decimal, 2.0, 0.0,
+			            "How many seconds of the run you see before the point.", setting_type_t::decimal, 1.0, 0.0,
 			            5.0 ),
 
 			    // the triggers' rows.

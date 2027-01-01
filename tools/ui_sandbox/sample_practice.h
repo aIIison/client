@@ -3,6 +3,7 @@
 #include "config.h"
 #include "events.h"
 #include "practice/practice_screen.h"
+#include "takeover/run_timeline.h"
 #include "ui.h"
 
 #include <string>
@@ -34,6 +35,7 @@ namespace p2sr::sandbox {
 		robot_t     player_robot( ) const;
 		void        set_player_robot( robot_t robot );
 		void        takeover_run( const char* map, bool partner, practice::takeover_run_t& run );
+		void        pick_point( std::int32_t ticks );
 
 		Ui&                            m_ui;
 		Config                         m_config;
@@ -42,5 +44,9 @@ namespace p2sr::sandbox {
 		recorded_partner::demo_state_t m_demo{ };
 		robot_t                        m_player{ robot_t::blue };
 		ghost::demo_state_t            m_takeover_demo{ };
+
+		// the run taken over, and the moment of it that is picked.
+		takeover::run_timeline_t m_run;
+		std::int32_t             m_point{ };
 	};
 }

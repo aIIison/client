@@ -13,6 +13,7 @@
 #include "elements/place_slot.h"
 #include "elements/row_window.h"
 #include "elements/scroll_spy.h"
+#include "elements/timeline_element.h"
 #include "callback.h"
 #include "clock.h"
 #include "files.h"
@@ -287,6 +288,7 @@ namespace p2sr {
 		register_row_window_element( );
 		register_scroll_spy_element( );
 		register_focus_field_element( );
+		register_timeline_element( );
 
 		// one context for the screens and one for the HUD, sized by the first frame.
 		m_context     = Rml::CreateContext( "p2sr", { 1280, 720 } );

@@ -271,13 +271,23 @@ namespace p2sr::practice {
 	}
 
 	void PracticeScreen::type_number( std::int32_t row, const char* text ) {
+		if( row == TakeoverTimeline::row_id ) {
+			m_takeover.type_point( text );
+			return;
+		}
+
 		number_row( row ).type( text );
-		publish( );
+		m_takeover.refresh( );
 	}
 
 	void PracticeScreen::press_number( std::int32_t row, control_steps_t steps ) {
+		if( row == TakeoverTimeline::row_id ) {
+			m_takeover.press_point( steps );
+			return;
+		}
+
 		number_row( row ).press( steps );
-		publish( );
+		m_takeover.refresh( );
 	}
 
 	void PracticeScreen::slide_number( std::int32_t row, float place ) {

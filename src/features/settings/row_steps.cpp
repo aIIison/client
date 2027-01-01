@@ -30,6 +30,7 @@ namespace p2sr::settings {
 		    { "chat_line_seconds", fixed_steps( 1.0 ) },
 		    { "console_height", fixed_steps( 5.0 ) },
 		    { "instant_restart_lead", listed_steps( start_leads ) },
+		    { "takeover_point", fixed_steps( 0.1 ) },
 		    { "takeover_lead_in", listed_steps( takeover_leads ) },
 		    { "practice_timescale", listed_steps( timescales ) },
 		    { "leaderboard_demo_cache_mb", listed_steps( cache_sizes ) },

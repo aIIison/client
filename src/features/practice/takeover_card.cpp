@@ -1,13 +1,12 @@
 #include "takeover_card.h"
 
-#include "callback.h"
 #include "display_format.h"
 #include "find_or_add.h"
 #include "screen_input.h"
 #include "takeover/takeover.h"
 #include "text.h"
 
-#include <cstring>
+#include <cmath>
 
 namespace p2sr::practice {
 	const char* takeover_demo_text( const takeover_run_t& run ) noexcept {
@@ -59,14 +58,8 @@ namespace p2sr::practice {
 		bind.value( "takeover_state", m_state );
 		bind.value( "takeover_demo", m_demo );
 
-		bind_card_row( bind, "takeover_points", m_point );
+		bind.also( m_timeline.bind( bind ) );
 		bind_card_row( bind, "takeover_lead_ins", m_lead_in.row( ) );
-
-		Dropdown::source_t points{ };
-		points.m_fill    = member_callback< &TakeoverCard::fill_points >;
-		points.m_pick    = member_callback< &TakeoverCard::pick_point >;
-		points.m_context = this;
-		bind.also( m_points.bind( *m_sources.m_ui, m_model, points ) );
 
 		bind_events( bind );
 		return bind.m_bound;
@@ -74,6 +67,8 @@ namespace p2sr::practice {
 
 	void TakeoverCard::bind_events( model_binder_t& bind ) {
 		bind.event< &TakeoverCard::pick_start >( "start_at" );
+		bind.event< &TakeoverCard::slide_point >( "takeover_slide" );
+		bind.event< &TakeoverCard::jump_point >( "takeover_jump" );
 		bind.event< &TakeoverCard::retry >( "takeover_retry" );
 	}
 
@@ -90,10 +85,6 @@ namespace p2sr::practice {
 
 	void TakeoverCard::show( const char* map, const char* refusal, bool partner ) {
 		const takeover_actions_t& actions = m_sources.m_actions;
-
-		// an open list has the points of the run before.
-		if( m_map != map )
-			m_points.close( );
 
 		m_map     = map;
 		m_refusal = refusal;
@@ -114,8 +105,6 @@ namespace p2sr::practice {
 	}
 
 	void TakeoverCard::look_away( ) {
-		m_points.close( );
-
 		if( m_sources.m_actions.m_look_away )
 			m_sources.m_actions.m_look_away( m_sources.m_context );
 	}
@@ -142,16 +131,16 @@ namespace p2sr::practice {
 		copy_text( m_demo, takeover_demo_text( m_run ) );
 	}
 
-	// the two settings; the takeover adds them after the screen is there.
 	void TakeoverCard::build_rows( ) {
-		const Config* config = m_sources.m_config;
-		if( !config )
-			return;
-
 		m_lead_in.read( );
-		m_point_setting = config->find( takeover::point_setting );
-		if( const setting_info_t* info = point_info( ) )
-			copy_text( m_point.m_value, info->m_choices[ point_index( ) ].m_label );
+
+		if( !m_chosen || !m_ready ) {
+			m_timeline.clear( );
+			return;
+		}
+
+		const float lead_in = m_lead_in.row( ).m_number * ticks_per_second;
+		m_timeline.show( *m_run.m_timeline, m_run.m_point, static_cast< std::int32_t >( std::lround( lead_in ) ) );
 	}
 
 	void TakeoverCard::refresh( ) {
@@ -164,8 +153,6 @@ namespace p2sr::practice {
 		if( !m_chosen || actions.m_revision( m_sources.m_context ) == m_revision )
 			return false;
 
-		// the points may be another run's now.
-		m_points.close( );
 		show( m_map, m_refusal, m_partner );
 		return true;
 	}
@@ -211,56 +198,28 @@ namespace p2sr::practice {
 
 	// -- the point --
 
-	const setting_info_t* TakeoverCard::point_info( ) const noexcept {
-		return m_sources.m_config ? m_sources.m_config->info( m_point_setting ) : nullptr;
-	}
-
-	std::size_t TakeoverCard::point_index( ) const noexcept {
-		const setting_choice_t* choices = point_info( )->m_choices;
-		const char*             chosen  = m_sources.m_config->text( m_point_setting );
-
-		for( std::size_t index = 0; choices[ index ].m_id; ++index ) {
-			if( std::strcmp( choices[ index ].m_id, chosen ) == 0 )
-				return index;
-		}
-
-		return 0;
-	}
-
-	bool TakeoverCard::fill_points( std::int32_t, Dropdown& list ) {
-		const setting_info_t* info = point_info( );
-		if( !info || !m_ready )
-			return false;
-
-		const std::size_t current = point_index( );
-
-		for( std::size_t index = 0; info->m_choices[ index ].m_id; ++index )
-			list.add( info->m_choices[ index ].m_label, index == current );
-
-		return true;
-	}
-
-	void TakeoverCard::pick_point( std::int32_t, std::size_t index ) {
-		const setting_info_t* info = point_info( );
-		if( !info || !m_ready )
+	void TakeoverCard::pick_point( std::int32_t ticks ) {
+		if( !m_chosen || !m_ready )
 			return;
 
-		m_sources.m_config->set_text( m_point_setting, info->m_choices[ index ].m_id );
-		build_rows( );
-		publish( );
+		m_sources.m_actions.m_pick( m_sources.m_context, ticks );
+		refresh( );
 	}
 
-	void TakeoverCard::step_point( std::int32_t direction ) {
-		const setting_info_t* info = point_info( );
-		if( !info || !m_ready )
-			return;
+	void TakeoverCard::type_point( const char* text ) {
+		pick_point( m_timeline.typed( text ) );
+	}
 
-		const std::size_t current = point_index( );
+	void TakeoverCard::press_point( control_steps_t steps ) {
+		pick_point( m_timeline.stepped( steps.m_count ) );
+	}
 
-		if( direction < 0 && current > 0 )
-			pick_point( 0, current - 1 );
-		else if( direction > 0 && info->m_choices[ current + 1 ].m_id )
-			pick_point( 0, current + 1 );
+	void TakeoverCard::slide_point( float place ) {
+		pick_point( m_timeline.at( place ) );
+	}
+
+	void TakeoverCard::jump_point( std::int32_t direction ) {
+		pick_point( m_timeline.jumped( direction ) );
 	}
 
 	// -- the lead-in --
@@ -273,7 +232,7 @@ namespace p2sr::practice {
 		else
 			m_lead_in.press( { 1.0 } );
 
-		publish( );
+		refresh( );
 	}
 
 	// -- the keyboard --
@@ -293,10 +252,16 @@ namespace p2sr::practice {
 
 		switch( key ) {
 		case ui_key::page_up:
-			step_point( -1 );
+			jump_point( -1 );
 			return true;
 		case ui_key::page_down:
-			step_point( 1 );
+			jump_point( 1 );
+			return true;
+		case ui_key::comma:
+			press_point( { -fine_steps } );
+			return true;
+		case ui_key::period:
+			press_point( { fine_steps } );
 			return true;
 		case ui_key::l:
 			longer_lead_in( );

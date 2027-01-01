@@ -441,6 +441,10 @@ namespace p2sr::tests {
 			const char*   m_problem{ };
 			std::uint32_t m_revision{ };
 			bool          m_partner{ };
+
+			// a run of ten seconds, and the moment picked in it.
+			takeover::run_timeline_t m_run{ 600, 570, { }, { }, {} };
+			std::int32_t             m_point{ 285 };
 		};
 
 		takeover_answers_t& answers_of( void* context ) {
@@ -452,6 +456,8 @@ namespace p2sr::tests {
 			answers.m_partner           = partner;
 			run.m_problem               = answers.m_problem;
 			run.m_demo                  = answers.m_problem ? ghost::demo_state_t::failed : ghost::demo_state_t::ready;
+			run.m_timeline              = &answers.m_run;
+			run.m_point                 = answers.m_point;
 		}
 
 		bool log_takeover_start( void* context ) {
@@ -476,6 +482,9 @@ namespace p2sr::tests {
 			takeover.m_start                       = &log_takeover_start;
 			takeover.m_revision                    = []( void* context ) { return answers_of( context ).m_revision; };
 			takeover.m_retry                       = []( void* context ) { answers_of( context ).m_log += "retry;"; };
+			takeover.m_pick                        = []( void* context, std::int32_t ticks ) {
+                answers_of( context ).m_point = ticks;
+			};
 
 			return actions;
 		}
@@ -488,11 +497,9 @@ namespace p2sr::tests {
 			Events             events;
 			takeover_answers_t answers;
 
-			constexpr setting_choice_t points[]{ { "own", "Your point" }, { "2.10 Cube", "2.10 Cube" }, {} };
-			const setting_id_t         point   = config.add( { takeover::point_setting, "client", "Practice", "Take over at", "",
-			                                                   setting_type_t::choice, 0.0, 0.0, 0.0, "own", points, 2 } );
-			const setting_id_t         lead_in = config.add( { takeover::lead_in_setting, "client", "Practice", "Lead-in", "",
-			                                                   setting_type_t::decimal, 5.0, 0.0, 5.0, nullptr } );
+			answers.m_run.m_points.push_back( { 126, 126, takeover::point_kind_t::pickup, "Cube" } );
+			const setting_id_t lead_in = config.add( { takeover::lead_in_setting, "client", "Practice", "Lead-in", "",
+			                                           setting_type_t::decimal, 5.0, 0.0, 5.0, nullptr } );
 
 			practice::PracticeScreen screen;
 
@@ -511,11 +518,13 @@ namespace p2sr::tests {
 			const bool on = screen.takeover( ).chosen( ) &&
 			                config.toggle( config.find( practice::TakeoverCard::start_setting ) );
 
-			// the point stops at the list's end, the lead-in goes around.
+			// back to what happened before, on by a tick, and the last thing stays the last. the lead-in goes around.
+			screen.key( ui_key::page_up );
+			const bool cube = answers.m_point == 126 && text_is( screen.takeover( ).timeline( ).since( ), "Cube" );
+			screen.key( ui_key::period );
 			screen.key( ui_key::page_down );
-			screen.key( ui_key::page_down );
-			const bool picked = text_is( config.text( point ), "2.10 Cube" ) &&
-			                    text_is( screen.takeover( ).point( ).m_value, "2.10 Cube" );
+			const bool picked = cube && answers.m_point == 127 &&
+			                    text_is( screen.takeover( ).timeline( ).since( ), "0.01 s after Cube" );
 			screen.key( ui_key::l );
 			const bool shortest = config.decimal( lead_in ) == 0.0f;
 			screen.key( ui_key::l );
@@ -540,6 +549,38 @@ namespace p2sr::tests {
 
 			return needs_challenge && off && on && picked && shortest && longer && started && refused && retried &&
 			       !answers.m_partner;
+		}
+
+		// the timeline's numbers: what its controls do with the point, and what it says of one.
+		bool test_takeover_timeline( ) {
+			practice::TakeoverTimeline timeline;
+			takeover::run_timeline_t   run{ 600, 570, { }, { }, {} };
+			run.m_points.push_back( { 126, 126, takeover::point_kind_t::pickup, "Cube" } );
+
+			// 4.75 into it: - and + go to the next tenth, Alt by one tick, and nothing goes past the ends.
+			timeline.show( run, 285, 60 );
+			const bool steps = timeline.stepped( 1.0 ) == 288 && timeline.stepped( -1.0 ) == 282 && timeline.stepped( 0.1 ) == 286 &&
+			                   timeline.stepped( 100.0 ) == 570 && timeline.stepped( -100.0 ) == 0;
+
+			const bool places = timeline.at( 0.5f ) == 300 && timeline.at( 1.0f ) == 570 && timeline.at( 0.0f ) == 0;
+			const bool typed  = timeline.typed( "3.5" ) == 210 && timeline.typed( "0:03.50" ) == 210 && timeline.typed( "99" ) == 570 &&
+			                   timeline.typed( "-4" ) == 0 && timeline.typed( "soon" ) == 285;
+			const bool says = text_is( timeline.row( ).m_value, "4.75" ) && text_is( timeline.since( ), "2.65 s after Cube" );
+
+			// back to the cube, from there to the start, and on to it again.
+			const bool back = timeline.jumped( -1 ) == 126 && timeline.jumped( 1 ) == 285;
+			timeline.show( run, 126, 60 );
+			const bool start = timeline.jumped( -1 ) == 0;
+			timeline.show( run, 60, 60 );
+			const bool before = text_is( timeline.since( ), "1.00 s after the start" );
+			timeline.show( run, 0, 60 );
+			const bool whole = text_is( timeline.since( ), "The whole run plays" ) && timeline.jumped( 1 ) == 126;
+
+			if( !steps || !places || !typed || !says || !back || !start || !before || !whole )
+				std::printf( "    takeover timeline: steps %d places %d typed %d says %d back %d start %d before %d whole %d\n",
+				             steps, places, typed, says, back, start, before, whole );
+
+			return steps && places && typed && says && back && start && before && whole;
 		}
 
 		// with the Challenge mode switch off the partner is the full run's. while that can't start the map starts alone,
@@ -855,6 +896,7 @@ namespace p2sr::tests {
 		    { "practice screen search", test_practice_search },
 		    { "practice screen partner card", test_practice_partner_card },
 		    { "practice screen takeover", test_practice_takeover },
+		    { "practice screen takeover timeline", test_takeover_timeline },
 		    { "practice partner of the full run", test_practice_full_run_partner },
 		    { "practice partner by default", test_practice_partner_default },
 		    { "practice screen over a map", test_practice_over_map },

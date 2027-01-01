@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2027-01-01 · maintainer · A takeover's point is picked on a timeline, and its lead-in is 1 second
+**Decision:** any moment of the run can be the point, not only the ones where something happens. Of four mockups the
+maintainer chose the timeline in the Practice screen's panel, without the map of the run's way. The lead-in is 1 second by
+default instead of 2.
+**Means:** #2424: the point is a time in the run (`takeover_point`, in seconds) that belongs to the map it was picked on.
+The list of points is gone; its events are the timeline's marks. "Your point" is the time 0: the run plays until the Take
+over key. docs/practice-takeover-plan.md, section 2, has the details.
+
 ### 2027-01-01 · maintainer · Practice doesn't list the coop hubs
 **Decision:** both coop hubs go from the Practice screen.
 **Means:** #2422: its list and its search leave out `mp_coop_lobby_2` and `mp_coop_lobby_3`. Fullgame runs, demos and the

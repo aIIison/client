@@ -33,6 +33,8 @@ namespace p2sr::ui_key {
 	inline constexpr std::int32_t w{ 34 };
 	inline constexpr std::int32_t x{ 35 };
 	inline constexpr std::int32_t z{ 37 };
+	inline constexpr std::int32_t comma{ 40 };
+	inline constexpr std::int32_t period{ 42 };
 	inline constexpr std::int32_t numpad_0{ 51 };
 	inline constexpr std::int32_t numpad_9{ 60 };
 	inline constexpr std::int32_t numpad_enter{ 61 };

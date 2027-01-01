@@ -1,9 +1,11 @@
 #include "graph_element.h"
 
+#include "line_mesh.h"
+
 #include <RmlUi/Core.h>
 
-#include <algorithm>
-#include <cmath>
+#include <utility>
+#include <vector>
 
 namespace p2sr {
 	namespace {
@@ -11,31 +13,11 @@ namespace p2sr {
 		constexpr float line_width{ 1.5f };
 		constexpr float edge_width{ 0.75f };
 
-		// a join's offset may grow this much past half the line's width.
-		constexpr float miter_limit{ 3.0f };
-
-		Rml::Vector2f normalized( Rml::Vector2f value ) noexcept {
-			const float length = std::sqrt( value.x * value.x + value.y * value.y );
-			return length > 0.0f ? Rml::Vector2f{ value.x / length, value.y / length } : Rml::Vector2f{ 0.0f, -1.0f };
-		}
-
-		// two triangles over four vertices given row by row.
-		void add_quad( Rml::Mesh& mesh, int a, int b, int c, int d ) {
-			mesh.indices.insert( mesh.indices.end( ), { a, b, c, c, b, d } );
-		}
-
-		void add_vertex( Rml::Mesh& mesh, Rml::Vector2f position, Rml::ColourbPremultiplied colour ) {
-			mesh.vertices.push_back( { position, colour, { 0.0f, 0.0f } } );
-		}
-
 		// one build of a graph: its values over its box, and how the line looks.
 		struct plot_t {
 			const Rml::String* m_values{ };  // null without any
 			Rml::Vector2f      m_size;
-			Rml::Colourb       m_colour;
-			float              m_opacity{ };
-			float              m_half{ };  // half the line's width, pixels
-			float              m_edge{ };  // its soft edge
+			line_look_t        m_look;
 
 			std::size_t count( ) const noexcept {
 				return m_values ? m_values->size( ) : 0;
@@ -47,7 +29,7 @@ namespace p2sr {
 
 			// where a point is drawn: the line stays inside the box at the top and the bottom.
 			Rml::Vector2f point( std::size_t index ) const noexcept {
-				const float inset    = m_half + m_edge;
+				const float inset    = m_look.m_half + m_look.m_edge;
 				const float step     = m_size.x / static_cast< float >( count( ) - 1 );
 				const float fraction = graph_fraction( ( *m_values )[ index ] );
 
@@ -55,62 +37,6 @@ namespace p2sr {
 				         inset + ( m_size.y - 2.0f * inset ) * ( 1.0f - fraction ) };
 			}
 		};
-
-		// the line through a run of points, its two soft edges fading out.
-		void add_line( Rml::Mesh& mesh, const plot_t& plot, std::size_t start, std::size_t end ) {
-			const Rml::ColourbPremultiplied line  = plot.m_colour.ToPremultiplied( plot.m_opacity );
-			const Rml::ColourbPremultiplied none  = plot.m_colour.ToPremultiplied( 0.0f );
-			const int                       first = static_cast< int >( mesh.vertices.size( ) );
-
-			for( std::size_t index = start; index < end; ++index ) {
-				// the directions into the point and out of it; a run's ends have only one.
-				const Rml::Vector2f at     = plot.point( index );
-				const Rml::Vector2f before = index > start ? normalized( at - plot.point( index - 1 ) )
-				                                           : normalized( plot.point( index + 1 ) - at );
-				const Rml::Vector2f after  = index + 1 < end ? normalized( plot.point( index + 1 ) - at ) : before;
-
-				// each point's offset across the line, mitred between its two
-				// segments so the width stays even through a bend.
-				const Rml::Vector2f across = normalized( { -( before.y + after.y ), before.x + after.x } );
-				const float         cosine = std::max( std::fabs( across.x * -before.y + across.y * before.x ),
-				                                       1.0f / miter_limit );
-				const float         inner  = plot.m_half / cosine;
-				const float         outer  = ( plot.m_half + plot.m_edge ) / cosine;
-				add_vertex( mesh, at + across * outer, none );
-				add_vertex( mesh, at + across * inner, line );
-				add_vertex( mesh, at - across * inner, line );
-				add_vertex( mesh, at - across * outer, none );
-
-				if( index == start )
-					continue;
-
-				// joined to the point before it: an edge, the line and an edge.
-				const int vertex = first + static_cast< int >( ( index - start ) * 4 );
-
-				for( int strip = 0; strip < 3; ++strip )
-					add_quad( mesh, vertex - 4 + strip, vertex + strip, vertex - 3 + strip, vertex + 1 + strip );
-			}
-		}
-
-		// the line of every run of points; a point alone draws nothing.
-		void add_runs( Rml::Mesh& mesh, const plot_t& plot ) {
-			std::size_t start = 0;
-			while( start < plot.count( ) ) {
-				// the next run, up to the first point that is missing.
-				while( start < plot.count( ) && !plot.shows( start ) )
-					++start;
-
-				std::size_t end = start;
-				while( end < plot.count( ) && plot.shows( end ) )
-					++end;
-
-				// a line needs two points.
-				if( end - start >= 2 )
-					add_line( mesh, plot, start, end );
-
-				start = end;
-			}
-		}
 
 		class GraphElement final : public Rml::Element {
 
@@ -173,12 +99,10 @@ namespace p2sr {
 
 				// what to draw, in pixels.
 				plot_t plot;
-				plot.m_values  = values( );
-				plot.m_size    = GetBox( ).GetSize( Rml::BoxArea::Content );
-				plot.m_colour  = computed.color( );
-				plot.m_opacity = computed.opacity( );
-				plot.m_half    = line_width * dp * 0.5f;
-				plot.m_edge    = edge_width * dp;
+				plot.m_values = values( );
+				plot.m_size   = GetBox( ).GetSize( Rml::BoxArea::Content );
+				plot.m_look   = { computed.color( ).ToPremultiplied( computed.opacity( ) ), line_width * dp * 0.5f,
+				                  edge_width * dp };
 
 				if( plot.m_size.x <= 0.0f || plot.m_size.y <= 0.0f )
 					return;
@@ -188,8 +112,27 @@ namespace p2sr {
 				m_geometry = render->MakeGeometry( std::move( mesh ) );
 			}
 
-			Rml::Geometry m_geometry;
-			bool          m_dirty{ true };
+			// the line of every run of points; a point alone draws nothing.
+			void add_runs( Rml::Mesh& mesh, const plot_t& plot ) {
+				m_points.clear( );
+
+				for( std::size_t index = 0; index < plot.count( ); ++index ) {
+					if( plot.shows( index ) ) {
+						m_points.push_back( plot.point( index ) );
+						continue;
+					}
+
+					// one is missing: the line breaks there.
+					add_line( mesh, m_points.data( ), m_points.size( ), plot.m_look );
+					m_points.clear( );
+				}
+
+				add_line( mesh, m_points.data( ), m_points.size( ), plot.m_look );
+			}
+
+			Rml::Geometry                m_geometry;
+			std::vector< Rml::Vector2f > m_points;  // one run's; kept for its storage
+			bool                         m_dirty{ true };
 		};
 	}
 

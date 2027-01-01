@@ -1,9 +1,9 @@
 #pragma once
 
 #include "config.h"
-#include "elements/dropdown.h"
 #include "number_row.h"
 #include "run/ghost.h"
+#include "takeover_timeline.h"
 #include "ui.h"
 #include "ui_bind.h"
 
@@ -12,7 +12,7 @@
 
 // the Takeover block of the Practice screen's card (features/takeover): whether the picked chamber starts with a run
 // that plays up to a point, and which point and lead-in. it binds itself into the screen's data model, and changes
-// the same settings as the rows elsewhere. game thread only.
+// the same point and lead-in as the rows elsewhere. game thread only.
 namespace p2sr::practice {
 	// the run a takeover plays on a map, its WR, as the card shows it.
 	struct takeover_run_t {
@@ -20,6 +20,10 @@ namespace p2sr::practice {
 		const char*         m_problem;         // why it can't be taken over yet; null when it can
 		std::int32_t        m_ticks;           // its time; no_time while unknown
 		char                m_runners[ 160 ];  // "a & b (WR)"; empty while unknown
+
+		// the run from start to end, and the moment the player takes over at; only without a problem.
+		const takeover::run_timeline_t* m_timeline;
+		std::int32_t                    m_point;
 	};
 
 	// what the block asks of the client. all of it or, with m_offered null or false, nothing.
@@ -30,6 +34,9 @@ namespace p2sr::practice {
 		// the block looks away.
 		void ( *m_run )( void* context, const char* map, bool partner, takeover_run_t& run );
 		void ( *m_look_away )( void* context );
+
+		// the player takes over at this moment of it, in ticks; 0 for the one they press the key at.
+		void ( *m_pick )( void* context, std::int32_t ticks );
 
 		// moves when the run, its demo or its points may have changed.
 		std::uint32_t ( *m_revision )( void* context );
@@ -70,14 +77,17 @@ namespace p2sr::practice {
 		// it can.
 		void show( const char* map, const char* refusal, bool partner );
 
+		// shows it again after a change: the timeline shows the lead-in too.
+		void refresh( );
+
 		// nothing is asked for any more: the screen closed.
 		void look_away( );
 
 		// once a frame while open; true when what it shows changed.
 		bool tick( );
 
-		// its keys: T the start, Page Up and Page Down the point, L the lead-in, D a failed download again. false for
-		// any other.
+		// its keys: T the start, Page Up, Page Down, comma and period the point, L the lead-in, D a failed download
+		// again. false for any other.
 		bool key( std::int32_t key );
 
 		// Start takes over.
@@ -92,8 +102,8 @@ namespace p2sr::practice {
 			return m_run;
 		}
 
-		const card_row_t& point( ) const noexcept {
-			return m_point;
+		const TakeoverTimeline& timeline( ) const noexcept {
+			return m_timeline;
 		}
 
 		NumberRow& lead_in( ) noexcept {
@@ -101,23 +111,23 @@ namespace p2sr::practice {
 		}
 
 		void choose( bool take_over );
-		void step_point( std::int32_t direction );
+
+		// the point's number: typed, or by its - and +.
+		void type_point( const char* text );
+		void press_point( control_steps_t steps );
 
 	private:
 		void bind_events( model_binder_t& bind );
-		void refresh( );
 		void build_run( );
 		void build_rows( );
 		void publish( );
 		void toast( const char* text );
 
-		// the point's row: its choices, and the one chosen among them (the player's own for one of another run).
-		const setting_info_t* point_info( ) const noexcept;
-		std::size_t           point_index( ) const noexcept;
-		void                  pick_point( std::int32_t row, std::size_t index );
-		bool                  fill_points( std::int32_t row, Dropdown& list );
+		void pick_point( std::int32_t ticks );
 
 		// what the document's controls do.
+		void slide_point( float place );
+		void jump_point( std::int32_t direction );
 		void pick_start( std::int32_t take_over );
 		void longer_lead_in( );
 		void retry( );
@@ -126,7 +136,6 @@ namespace p2sr::practice {
 		ui_model_t m_model{ invalid_model };
 
 		setting_id_t m_start_setting{ invalid_setting };
-		setting_id_t m_point_setting{ invalid_setting };
 
 		// the chamber shown.
 		const char* m_map{ };
@@ -134,18 +143,17 @@ namespace p2sr::practice {
 		bool        m_partner{ };
 
 		// bound values.
-		bool           m_offered{ };
-		bool           m_chosen{ };
-		bool           m_ready{ };  // the run can be taken over
-		bool           m_known{ };  // its runners are known
-		bool           m_timed{ };
-		std::int32_t   m_state{ };  // m_run.m_demo
-		takeover_run_t m_run{ };
-		char           m_time[ 16 ]{ };
-		char           m_demo[ 64 ]{ };
-		card_row_t     m_point{ };
-		NumberRow      m_lead_in;
-		Dropdown       m_points;
-		std::uint32_t  m_revision{ };
+		bool             m_offered{ };
+		bool             m_chosen{ };
+		bool             m_ready{ };  // the run can be taken over
+		bool             m_known{ };  // its runners are known
+		bool             m_timed{ };
+		std::int32_t     m_state{ };  // m_run.m_demo
+		takeover_run_t   m_run{ };
+		char             m_time[ 16 ]{ };
+		char             m_demo[ 64 ]{ };
+		TakeoverTimeline m_timeline;
+		NumberRow        m_lead_in;
+		std::uint32_t    m_revision{ };
 	};
 }

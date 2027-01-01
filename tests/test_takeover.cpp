@@ -357,13 +357,14 @@ namespace p2sr::tests {
 				return !m_driven && m_takeover.running( );
 			}
 
-			// the point's place in the list whose name ends so.
+			// the point whose name this is.
 			bool pick( const char* name ) {
-				const setting_choice_t* choices = m_takeover.points( ).choices( );
+				for( const takeover::run_point_t& point : m_takeover.timeline( ).m_points ) {
+					if( std::strcmp( point.m_name, name ) != 0 )
+						continue;
 
-				for( std::size_t index = 0; choices[ index ].m_id; ++index ) {
-					if( std::strstr( choices[ index ].m_label, name ) )
-						return m_config.set_text( m_config.find( takeover::point_setting ), choices[ index ].m_id );
+					m_takeover.set_point( point.m_ticks );
+					return true;
 				}
 
 				return false;
@@ -449,7 +450,8 @@ namespace p2sr::tests {
 			return game.m_restarts == 2 && game.play_to_handover( ) && game.m_player.m_x == handed_over.m_x;
 		}
 
-		// with Your point the run plays in view until the key; a retry comes back to that moment by itself.
+		// at 0 the run plays in view until the key; a retry comes back to that moment by itself, and so does the next
+		// takeover here.
 		bool test_own_point( ) {
 			game_t game;
 
@@ -461,6 +463,7 @@ namespace p2sr::tests {
 			if( !game.wait_for_restart( ) )
 				return false;
 
+			game.m_takeover.set_point( 0 );
 			game.start_level( chamber );
 
 			for( int frames = 0; frames < 90; ++frames )
@@ -484,19 +487,62 @@ namespace p2sr::tests {
 			if( !game.play_to_handover( ) || game.m_player.m_x != taken.m_x )
 				return false;
 
-			// the next one picks a new moment; without it, the run ends.
-			game.m_takeover.stop( );
-			game.m_takeover.start( );
-
-			if( !game.wait_for_restart( ) )
+			// the timeline has it now. back at 0 nobody presses the key, and the run ends.
+			if( std::abs( static_cast< float >( game.m_takeover.point( ) ) - taken.m_x ) > 2.0f )
 				return false;
 
-			game.start_level( chamber );
+			game.m_takeover.set_point( 0 );
+			game.restart_level( );
 
 			for( int frames = 0; frames < run_ticks; ++frames )
 				game.frame( );
 
 			return !game.m_takeover.running( ) && !game.m_driven && game.said( "The run is over" );
+		}
+
+		// a takeover starts at any tick: in the run's middle until one is picked, and never later than half a second
+		// before its end. one picked here is kept while another map is looked at, and isn't that map's.
+		bool test_any_tick( ) {
+			game_t game;
+
+			if( !game.install( ) )
+				return false;
+
+			game.m_takeover.start( );
+
+			if( !game.wait_for_restart( ) )
+				return false;
+
+			takeover::Takeover& takeover = game.m_takeover;
+			const std::int32_t  latest   = run_ticks - takeover::end_ticks;
+			const bool          middle   = takeover.point( ) == latest / 2;
+
+			// every tick is kept as it is.
+			bool kept = true;
+
+			for( std::int32_t ticks = 0; ticks <= latest; ++ticks ) {
+				takeover.set_point( ticks );
+				kept = kept && takeover.point( ) == ticks;
+			}
+
+			takeover.set_point( run_ticks );
+			const bool last = takeover.point( ) == latest;
+
+			// at one where nothing happens.
+			takeover.set_point( 137 );
+			game.start_level( chamber );
+			const bool named  = std::strcmp( game.m_shown.m_name, "Your point" ) == 0;
+			const bool played = game.play_to_handover( ) && near( game.m_player, 137.0f );
+
+			// another map has its own, here none at all.
+			game.m_config.set_text( game.m_config.find( takeover::point_map_setting ), "sp_a1_intro2" );
+			const bool elsewhere = takeover.point( ) == latest / 2;
+
+			if( !middle || !kept || !last || !named || !played || !elsewhere )
+				std::printf( "    any tick: middle %d kept %d last %d named %d played %d elsewhere %d\n", middle, kept, last,
+				             named, played, elsewhere );
+
+			return middle && kept && last && named && played && elsewhere;
 		}
 
 		// the button, another map and leaving Practice each give the controls and the game's speed back.
@@ -1053,6 +1099,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "takeover at a point", test_point },
 		    { "takeover at your point", test_own_point },
+		    { "takeover at any tick", test_any_tick },
 		    { "takeover ends", test_ends },
 		    { "takeover ends by itself", test_ends_by_itself },
 		    { "takeover late challenge mode", test_late_challenge_mode },

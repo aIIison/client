@@ -97,10 +97,10 @@ namespace p2sr::takeover {
 			return nullptr;
 		}
 
-		// -- its points --
+		// -- its timeline --
 
 		// the splits come from the demo itself, played through the chamber's split triggers.
-		void find_run_points( const run_file_t& file, loaded_run_t& run ) {
+		run_timeline_t run_timeline( const run_file_t& file, const replay_demo_t& demo ) {
 			const std::string&                      root = file.m_files.m_game_root;
 			std::array< split_t, max_store_splits > splits{ };
 
@@ -116,7 +116,8 @@ namespace p2sr::takeover {
 			boards::replayed_run_t replayed{ };
 			boards::replay_demo( replay, replayed );
 
-			run.m_points = find_points( run.m_demo, file.m_files.m_ticks, splits.data( ), replayed.m_count );
+			const std::int32_t ticks = file.m_files.m_ticks;
+			return read_timeline( demo, ticks, find_points( demo, ticks, splits.data( ), replayed.m_count ) );
 		}
 	}
 
@@ -124,7 +125,7 @@ namespace p2sr::takeover {
 		if( const char* problem = read_robot( file.m_files, file.m_robots.m_slot, file.m_map, run.m_demo ) )
 			return problem;
 
-		find_run_points( file, run );
+		run.m_timeline = run_timeline( file, run.m_demo );
 
 		if( !file.m_robots.m_both )
 			return nullptr;

@@ -68,7 +68,7 @@ namespace p2sr::takeover {
 			return false;
 
 		// another point or lead-in was chosen since? then the level loads, and that one is kept.
-		pick_point( );
+		aim_at_point( );
 
 		if( m_target != m_kept_target || m_lead_in != m_kept_lead_in )
 			return false;

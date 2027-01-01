@@ -6,7 +6,10 @@
 #include "sandbox_common.h"
 #include "takeover/takeover.h"
 #include "text.h"
+#include "ticks.h"
 
+#include <algorithm>
+#include <cmath>
 #include <iterator>
 #include <utility>
 
@@ -33,18 +36,57 @@ namespace p2sr::sandbox {
 			return demo_state_t::downloading;
 		}
 
-		// the points of a made-up run on Fizzler Intro.
-		constexpr setting_choice_t points[]{
-		    { "own", "Your point" },
-		    { "2.10 Blue portal", "2.10 Blue portal" },
-		    { "4.85 Fizzler door opens", "4.85 Fizzler door opens" },
-		    { "7.31 Cube", "7.31 Cube" },
-		    { "11.62 Exit door opens", "11.62 Exit door opens" },
-		    { nullptr, nullptr },
-		};
+		// -- a made-up run on Fizzler Intro --
+
+		constexpr std::int32_t run_ticks{ 782 };  // 13.03
+
+		// how fast its runner is so many seconds into it, in units a second: they speed up by jumping, stop for the
+		// cube, and fly through the portals.
+		float speed_at( float seconds ) noexcept {
+			constexpr std::pair< float, float > speeds[]{ { 0.0f, 0.0f }, { 0.6f, 175.0f }, { 2.1f, 290.0f }, { 2.2f, 240.0f }, { 4.8f, 340.0f }, { 4.9f, 90.0f }, { 5.6f, 210.0f }, { 7.2f, 300.0f }, { 7.3f, 20.0f }, { 7.9f, 15.0f }, { 8.4f, 185.0f }, { 9.6f, 420.0f }, { 11.6f, 455.0f }, { 11.7f, 260.0f }, { 13.1f, 380.0f } };
+
+			// between the two around it.
+			const auto  later = [ seconds ]( const auto& one ) { return one.first > seconds; };
+			const auto  to    = std::find_if( std::begin( speeds ) + 1, std::end( speeds ) - 1, later );
+			const auto  from  = to - 1;
+			const float part  = ( seconds - from->first ) / ( to->first - from->first );
+
+			return from->second + ( to->second - from->second ) * part + 8.0f * std::sin( seconds * 9.0f );
+		}
+
+		takeover::run_point_t run_point( std::int32_t ticks, const char* name ) {
+			takeover::run_point_t point{ };
+			point.m_tick  = ticks;
+			point.m_ticks = ticks;
+			copy_text( point.m_name, name );
+
+			return point;
+		}
+
+		takeover::run_timeline_t sample_run( ) {
+			recorded_partner::replay_demo_t demo{ };
+			float                           x{ };
+
+			for( std::int32_t tick = 0; tick <= run_ticks; ++tick ) {
+				demos::demo_moment_t moment{ };
+				moment.m_tick     = tick;
+				moment.m_velocity = { std::max( speed_at( static_cast< float >( tick ) / ticks_per_second ), 0.0f ), 0.0f, 0.0f };
+				moment.m_position = { x, 0.0f, 0.0f };
+				demo.m_moments.push_back( moment );
+				x += moment.m_velocity.m_x / ticks_per_second;
+			}
+
+			demos::demo_usercmd_t last{ };
+			last.m_tick = run_ticks;
+			demo.m_commands.push_back( last );
+
+			return takeover::read_timeline( demo, run_ticks,
+			                                { run_point( 126, "Blue portal" ), run_point( 291, "Fizzler door opens" ),
+			                                  run_point( 439, "Cube" ), run_point( 697, "Exit door opens" ) } );
+		}
 	}
 
-	SamplePractice::SamplePractice( Ui& ui ) : m_ui( ui ) {
+	SamplePractice::SamplePractice( Ui& ui ) : m_ui( ui ), m_run( sample_run( ) ), m_point( m_run.m_latest / 2 ) {
 	}
 
 	bool SamplePractice::start( const std::string& badge, const std::string& partner, const std::string& takeover ) {
@@ -98,10 +140,8 @@ namespace p2sr::sandbox {
 	}
 
 	practice::takeover_actions_t SamplePractice::takeover_actions( ) {
-		// its two rows, as the takeover adds them.
-		m_config.add( { takeover::point_setting, "client", "Practice", "Take over at", "", setting_type_t::choice, 0.0,
-		                0.0, 0.0, "4.85 Fizzler door opens", points, std::size( points ) - 1 } );
-		m_config.add( { takeover::lead_in_setting, "client", "Practice", "Lead-in", "", setting_type_t::decimal, 2.0,
+		// the lead-in's row, as the takeover adds it.
+		m_config.add( { takeover::lead_in_setting, "client", "Practice", "Lead-in", "", setting_type_t::decimal, 1.0,
 		                0.0, 5.0, nullptr } );
 
 		practice::takeover_actions_t actions{ };
@@ -111,6 +151,7 @@ namespace p2sr::sandbox {
 		actions.m_start     = []( void* ) { return true; };
 		actions.m_retry     = []( void* ) {};
 		actions.m_run       = member_callback< &SamplePractice::takeover_run >;
+		actions.m_pick      = member_callback< &SamplePractice::pick_point >;
 
 		return actions;
 	}
@@ -179,8 +220,14 @@ namespace p2sr::sandbox {
 		if( m_takeover_demo == ghost::demo_state_t::unknown )
 			return;
 
-		run.m_ticks = 782;  // 13.03
+		run.m_ticks    = run_ticks;
+		run.m_timeline = &m_run;
+		run.m_point    = m_point;
 		copy_text( run.m_runners, "Luke (WR)" );
+	}
+
+	void SamplePractice::pick_point( std::int32_t ticks ) {
+		m_point = ticks;
 	}
 
 	robot_t SamplePractice::player_robot( ) const {

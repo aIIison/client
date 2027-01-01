@@ -1,15 +1,14 @@
 #pragma once
 
 #include "recorded_partner/run_demo.h"
-#include "run_points.h"
+#include "run_timeline.h"
 
 #include <atomic>
 #include <cstdint>
 #include <string>
 #include <thread>
-#include <vector>
 
-// reads the run a player takes over from: its demo, and the points in it. read_run( ) takes a while and reads files,
+// reads the run a player takes over from: its demo, and its timeline. read_run( ) takes a while and reads files,
 // so the game thread leaves it to a RunLoader.
 namespace p2sr::takeover {
 	// the split-screen player whose run it is, and whether the takeover plays the other robot too: in Solo Co-op
@@ -30,7 +29,7 @@ namespace p2sr::takeover {
 	struct loaded_run_t {
 		recorded_partner::replay_demo_t m_demo{ };
 		recorded_partner::replay_demo_t m_other{ };  // the other robot's half, when both are played
-		std::vector< run_point_t >      m_points;
+		run_timeline_t                  m_timeline;
 	};
 
 	// null, or why the run can't be played, in the player's words.

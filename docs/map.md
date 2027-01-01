@@ -59,7 +59,7 @@ src/
     recorded_partner/  a coop partner replayed from a demo
     partner_screen/    the screen that starts a full coop run with a recorded partner, and downloads its demos
     partner_session/   a full coop run with a recorded partner, level after level
-    takeover/          taking over from a recorded run: its points, playing up to one, the handover
+    takeover/          taking over from a recorded run: its timeline, playing up to a point, the handover
     coop/              the link between two clients, the lobby, host swap, robot switch, chat
     demos/             recording, signing, stamping and playing demos, and the Demos screen
     demo_files/        reading what a demo or a map file holds; changes nothing in the game

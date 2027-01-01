@@ -175,12 +175,17 @@ player used a slot of theirs, the next restart takes the 29 to 46 ms.
 
 ### What the player sees
 
-- **The Practice screen** (challenge mode): **Take over** beside From the start, with **Take over at** (a list) and
-  **Lead-in** (0 to 5 s, 2 by default). While it is on, both rows are in **Session settings > Savestates and
-  restarts** too, in the place of Wait after a restart.
-- **The list** has the run's points with time and name: "3.42 Blue portal", "5.10 Door opens", "7.85 Ramp".
+- **The Practice screen** (challenge mode): **Take over** beside From the beginning, with **Take over at**, the run's
+  timeline and **Lead-in** (0 to 5 s, 1 by default). While it is on, both numbers are in **Session settings > Savestates
+  and restarts** too, in the place of Wait after a restart.
+- **The timeline** (`src/ui/elements/timeline_element.h`) shows the run's speed from start to end: what is skipped, what
+  the player watches (the lead-in) and what they play. Any tick of it can be the point: by dragging, by - and + (a tenth
+  of a second), typed, or by `,` and `.` (one tick). What happens in the run is marked, and Page Up and Page Down go from
+  one to the next. Next to it stand how long ago the last of those was, and the runner's speed.
+- **The point** belongs to the map it was picked on; a run without one starts in its middle. The latest is half a second
+  before the end. At 0 the whole run plays, and the key picks the moment.
 - **Controls > Practice > Take over:** starts at the chosen point; pressed while the run is still playing, it takes that
-  very moment as the point ("Your point", first in the list); after the handover it is the retry.
+  very moment as the point, which the timeline then shows; after the handover it is the retry.
 - **On screen:** the run plays in the player's own view. A HUD line in our style shows the point's name and counts down;
   at 0 the player has control. No sound in the first version.
 - **After it** the HUD's timer, splits and delta go on against the run. The gap is 0 at the handover, so the delta is
