@@ -6,10 +6,9 @@
 #include <cstdint>
 #include <iterator>
 
-// every official Portal 2 map: the challenge mode chambers (cm_maps.h) and
-// the maps a playthrough passes that have no challenge mode. Fullgame runs
-// name and split them; the Practice screen lists them in play order, without the
-// coop hubs.
+// every official Portal 2 map: the challenge mode chambers (cm_maps.h) and the maps a playthrough passes that have no
+// challenge mode. Fullgame runs name and split them; the Practice screen lists them in play order, without the coop
+// hubs.
 namespace p2sr {
 	// a map without challenge mode.
 	struct transition_map_t {
