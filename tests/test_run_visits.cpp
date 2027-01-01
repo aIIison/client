@@ -669,6 +669,224 @@ namespace p2sr::tests {
 			       sums_up( back, "all 2 visits 400" );
 		}
 
+		// -- a guest, told what the host's client sends --
+
+		constexpr run_id_t host_run{ 1 };
+		constexpr run_id_t other_run{ 2 };
+
+		struct guest_run_t {
+			guest_run_t( ) {
+				for( const cm_map_t& map : cm_maps ) {
+					if( map.m_mode == cm_mode_t::coop && map.m_chapter <= 5 )
+						m_chambers.push_back( map.m_file );
+				}
+			}
+
+			// the host's run starts while the guest is on its first map.
+			bool install( const char* category, Config* config = nullptr ) {
+				m_category                 = category;
+				m_game.m_state.m_coop_role = coop_role_t::guest;
+
+				if( !m_game.install( m_folder.path( ), config ) )
+					return false;
+
+				m_game.load( any_category( category )->m_first_map, 0 );
+
+				return follow( host_run );
+			}
+
+			bool follow( const run_id_t& id ) {
+				return m_timer.follow_start( m_category, 0, id );
+			}
+
+			// the chambers from first on, up to the one before last.
+			void play( std::size_t first, std::size_t last ) {
+				for( std::size_t chamber = first; chamber < last; ++chamber ) {
+					m_game.level_end( 100 );
+					m_game.load( m_chambers[ chamber ], 0 );
+				}
+			}
+
+			void lose_host( ) {
+				m_timer.follow_stop( m_timer.ticks( ), false, "losing the coop host" );
+				m_game.level_end( 100 );
+			}
+
+			// into the chamber the host is in now. the run comes before the level starts or after it.
+			bool come_back( std::size_t chamber, const run_id_t& id, bool loading = false ) {
+				if( loading && !follow( id ) )
+					return false;
+
+				m_game.load( m_chambers[ chamber ], 0 );
+
+				return loading || follow( id );
+			}
+
+			// the host's finish. is the run in the guest's store?
+			bool finish_stored( ) {
+				m_timer.follow_stop( 9000, true, "the coop host's finish" );
+
+				chamber_stats_t stats{ };
+				const bool      found = m_game.flush( m_folder.path( ) ) &&
+				                   m_game.m_store.chamber( "mp_coop_start", "fullgame:coop_amc", stats );
+
+				return found && stats.m_finished == 1 && stats.m_pb_ticks == 9000;
+			}
+
+			const char*                m_category{ };
+			std::vector< const char* > m_chambers;  // the main courses'
+			TempFolder                 m_folder{ "guest_run" };
+			fullgame_rig_t             m_game;
+			fullgame::Timer&           m_timer{ m_game.m_timer };
+		};
+
+		// a guest whose own category is another one sees its finish until the next map or the menu.
+		bool test_finish_stays( ) {
+			for( const bool menu : { false, true } ) {
+				Config      config;
+				guest_run_t guest;
+
+				if( !guest.install( "coop_any", &config ) )
+					return false;
+
+				fullgame::Timer& timer = guest.m_timer;
+				timer.follow_split( "Calibration", 300 );
+				guest.play( 0, 1 );
+				timer.follow_split( "Doors", 500 );
+				timer.follow_stop( 500, true, "the coop host's finish" );
+
+				// another setting of the timer's changes nothing either.
+				const bool chosen = config.set_toggle( config.find( fullgame::chapter_splits_setting ), true );
+				guest.m_game.frame( 300 );
+				const bool stays = text_is( timer.category( ).m_id, "coop_any" ) && timer.ticks( ) == 500 && timer.run_here( ) &&
+				                   split_is( timer, 0, "Calibration", 300 ) && split_is( timer, 1, "Doors", 500 );
+
+				// on to the next map, or out of the game.
+				guest.m_game.level_end( 400 );
+
+				if( menu ) {
+					guest.m_game.m_state.m_map[ 0 ] = '\0';
+					guest.m_game.frame( 0 );
+				}
+				else
+					guest.m_game.load( "mp_coop_lobby_3", 0 );
+
+				const bool back = text_is( timer.category( ).m_id, fullgame::default_category );
+
+				if( !( chosen && stays && back ) ) {
+					std::printf( "  menu=%d chosen=%d stays=%d back=%d\n", menu, chosen, stays, back );
+					return false;
+				}
+			}
+
+			return true;
+		}
+
+		// the host's next run has its own category, and its reset gives the guest's back at once.
+		bool test_finish_then_run( ) {
+			Config      config;
+			guest_run_t guest;
+
+			if( !guest.install( "coop_any", &config ) )
+				return false;
+
+			guest.m_timer.follow_stop( 500, true, "the coop host's finish" );
+			guest.m_category = "coop_amc";
+
+			if( !guest.follow( other_run ) || !text_is( guest.m_timer.category( ).m_id, "coop_amc" ) )
+				return false;
+
+			guest.lose_host( );
+
+			return text_is( guest.m_timer.category( ).m_id, fullgame::default_category );
+		}
+
+		// back in the same run, the chambers from before the drop count.
+		bool test_comes_back_stored( ) {
+			for( const bool loading : { false, true } ) {
+				guest_run_t guest;
+
+				if( !guest.install( "coop_amc" ) )
+					return false;
+
+				guest.play( 0, 5 );
+				guest.lose_host( );
+
+				if( !guest.come_back( 5, host_run, loading ) )
+					return false;
+
+				guest.play( 6, guest.m_chambers.size( ) );
+
+				if( !guest.finish_stored( ) || guest.m_timer.skipped_map( ) )
+					return false;
+			}
+
+			return true;
+		}
+
+		// what the host played meanwhile is missing: a chamber at the finish, a course's level at once.
+		bool test_comes_back_later( ) {
+			guest_run_t guest;
+
+			if( !guest.install( "coop_amc" ) )
+				return false;
+
+			guest.play( 0, 5 );
+			guest.lose_host( );
+
+			if( !guest.come_back( 6, host_run ) )
+				return false;
+
+			guest.play( 7, guest.m_chambers.size( ) );
+			const bool missing = !guest.finish_stored( ) && guest.m_timer.skipped_map( );
+
+			// course 1, which starts in the first chamber.
+			for( const std::size_t chamber : { 2, 3 } ) {
+				guest_run_t course;
+
+				if( !course.install( "coop_c1" ) )
+					return false;
+
+				course.play( 1, 2 );
+				course.lose_host( );
+
+				if( !course.come_back( chamber, host_run ) || course.m_timer.skipped_map( ) != ( chamber == 3 ) )
+					return false;
+			}
+
+			return missing;
+		}
+
+		// a mark against the run is still there after the drop, and isn't in the host's next run.
+		bool test_comes_back_marked( ) {
+			for( const bool same : { true, false } ) {
+				guest_run_t guest;
+
+				if( !guest.install( "coop_amc" ) )
+					return false;
+
+				// a setting that isn't legal and practice mode, each for a moment. then a map is left out.
+				guest.m_game.m_not_legal = 4;
+				guest.m_game.frame( 10 );
+				guest.m_game.m_not_legal = 0;
+				guest.m_timer.on_mode( run_mode_t::practice );
+				guest.m_timer.on_mode( run_mode_t::run );
+				guest.play( 0, 1 );
+				guest.play( 2, 3 );
+				guest.lose_host( );
+
+				if( !guest.come_back( 3, same ? host_run : other_run ) )
+					return false;
+
+				const fullgame::Timer& timer = guest.m_timer;
+
+				if( ( timer.not_legal( ) == 4 ) != same || timer.practice( ) != same || timer.skipped_map( ) != same )
+					return false;
+			}
+
+			return true;
+		}
+
 		constexpr test_t tests[]{
 		    { "run visits long runs", test_long_runs },
 		    { "run visits missing part", test_missing_part },
@@ -681,6 +899,11 @@ namespace p2sr::tests {
 		    { "run visits late id", test_late_id_told },
 		    { "run visits unresolved", test_unresolved_told },
 		    { "run visits reconnect", test_reconnect_told },
+		    { "run visits finish stays", test_finish_stays },
+		    { "run visits finish then run", test_finish_then_run },
+		    { "run visits comes back stored", test_comes_back_stored },
+		    { "run visits comes back later", test_comes_back_later },
+		    { "run visits comes back marked", test_comes_back_marked },
 		};
 	}
 

@@ -16,6 +16,8 @@ namespace p2sr::fullgame {
 		if( running( ) )
 			end( attempt_result_t::reset, m_ticks, "the coop host's next run" );
 
+		m_host_category = true;
+
 		if( host_category != m_category ) {
 			m_category = host_category;
 			judge_map( );
@@ -30,14 +32,21 @@ namespace p2sr::fullgame {
 		m_host_starts = false;
 		m_host_run_id = { };
 
-		if( !running( ) )
+		if( !running( ) ) {
+			back_to_own_category( );
 			return false;
+		}
 
 		m_in_level = in_level;
 
-		// a guest that is still loading isn't on the host's map yet.
-		if( !m_in_level )
+		// a guest that comes back may have missed the hub between two courses. a run of every chamber is judged by
+		// them at its finish.
+		if( m_category->m_required_courses )
 			m_furthest_map[ 0 ] = '\0';
+
+		// one that is still loading isn't on the host's map yet.
+		if( m_in_level && m_own_map )
+			visit_level( );
 
 		// the host's run counts from its start tick: a coop course starts at the host's resume, any other run
 		// after it.
@@ -117,10 +126,19 @@ namespace p2sr::fullgame {
 		end( finished ? attempt_result_t::finished : attempt_result_t::reset, ticks, why );
 		m_counting = false;
 
-		// the player's own category applies again.
-		read_settings( );
+		// a finish stays on the screen, in the host's category, until the next map. a reset has nothing to show.
+		if( !finished )
+			back_to_own_category( );
 
 		return true;
+	}
+
+	void Timer::back_to_own_category( ) {
+		if( !m_host_category || running( ) )
+			return;
+
+		m_host_category = false;
+		read_settings( );
 	}
 
 	bool Timer::host_counted( ) const noexcept {

@@ -286,8 +286,8 @@ namespace p2sr::fullgame {
 		// the host's id for the run came after its start: the run going has that one from now on.
 		bool follow_id( const run_id_t& id );
 
-		// the host's end of the run with its final time; not finished is a reset. the category setting
-		// applies again afterwards. why: what ended it.
+		// the host's end of the run with its final time; not finished is a reset. a finish stays in the host's category
+		// until the next map or the menu, then the category setting applies again. why: what ended it.
 		bool follow_stop( std::int32_t ticks, bool finished, const char* why );
 
 		// the running (or last) run's id: a new one each run, a coop guest's is the host's.
@@ -435,7 +435,16 @@ namespace p2sr::fullgame {
 		// -- its visits (fullgame_splits.cpp) --
 
 		// a new run's history; a coop host's run that is known already goes on with the visits it had.
-		void start_history( const run_id_t& before );
+		void start_history( bool goes_on );
+
+		// nothing counts against a new run, and it was nowhere yet.
+		void forget_marks( );
+
+		// the run is on the map that loaded: does that leave one out?
+		void reach_map( bool allow_skip );
+
+		// the run is in the map's level.
+		void visit_level( );
 
 		// a level that counted ends with the run at total, after ticks of its own.
 		void end_visit( std::int32_t ticks, std::int32_t total, visit_end_t how );
@@ -482,6 +491,9 @@ namespace p2sr::fullgame {
 		bool start_at_resume( ) const noexcept;
 
 		// -- following a coop host --
+
+		// the player's own category, once the host's run is over.
+		void back_to_own_category( );
 
 		// a followed run's time at tick in the level it counts in.
 		std::int32_t followed_ticks( std::int32_t tick ) const noexcept;
@@ -600,7 +612,8 @@ namespace p2sr::fullgame {
 
 		// a followed run: the host's latest count, for the level on m_follow_map.
 		bool         m_following{ };
-		bool         m_host_starts{ };  // the run about to start is a host's, with this id
+		bool         m_host_category{ };  // the category is the host's, for its run and its finish
+		bool         m_host_starts{ };    // the run about to start is a host's, with this id
 		run_id_t     m_host_run_id{ };
 		bool         m_host_id{ };  // the run's id is the host's
 		run_id_t     m_run_id{ };
