@@ -537,7 +537,9 @@ namespace p2sr::coop {
 		void guest_take_start( const sync_line_t& line );
 		void guest_take_split( const sync_line_t& line );
 
-		// the guest's restart request: the host reads it on its frames, the guest takes the answer line.
+		// the guest's restart request: the host reads it on its frames, the guest takes the answer line. one that wasn't
+		// answered goes with its level.
+		void withdraw_restart( );
 		void host_poll_restart( const game_state_t* state );
 		void follow_missing_guest( const game_state_t* state );
 		void follow_new_guest( );

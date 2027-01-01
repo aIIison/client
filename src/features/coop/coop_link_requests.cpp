@@ -280,6 +280,15 @@ namespace p2sr::coop {
 		return true;
 	}
 
+	// both may press Restart: the host is loading by the time the guest's request gets there, and would restart the new run.
+	void Link::withdraw_restart( ) {
+		if( !m_restart_pending[ 0 ] )
+			return;
+
+		set_setting( restart_setting, coop_setting_none );
+		m_restart_pending[ 0 ] = '\0';
+	}
+
 	void Link::host_poll_restart( const game_state_t* state ) {
 		// a guest that left is set up again when one comes back.
 		if( !connected( coop_role_t::host ) ) {

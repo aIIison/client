@@ -47,12 +47,14 @@ function Get-WaySteps([bool]$IsHost) {
     "p2sr_wait_seconds $waitSeconds"
 }
 
-# one player restarts the run. the one who doesn't has looked by then.
+# the host, the guest or both restart the run. the one who doesn't has looked by then. of both the guest presses later: the
+# host is loading the run's first level by then, and the guest doesn't know it yet.
 function Get-RestartSteps([string]$Who, [bool]$IsHost) {
     Get-WaySteps $IsHost
     'p2sr_expect_state match_session 0'
     "echo [start] restart by $Who"
-    if (($Who -eq 'host') -eq $IsHost) { 'p2sr_restart' }
+    if ($Who -eq 'both' -and -not $IsHost) { 'p2sr_wait_seconds 2' }
+    if ($Who -in 'both', $(if ($IsHost) { 'host' } else { 'guest' })) { 'p2sr_restart' }
     $startSteps
     'p2sr_status'
 }
@@ -122,6 +124,7 @@ function Get-Script([bool]$IsHost) {
     'p2sr_status'
     Get-RestartSteps 'host' $IsHost
     Get-RestartSteps 'guest' $IsHost
+    Get-RestartSteps 'both' $IsHost
     Get-EarlyRestartSteps $IsHost
 
     'p2sr_expect_state match_session 0'
@@ -231,6 +234,7 @@ Test-Check 'together: the reset is asked for again' ((Get-Part 'host' 'together'
 Test-Start 'together' 0 2
 Test-Start 'restart by host' $waitSeconds
 Test-Start 'restart by guest' $waitSeconds
+Test-Start 'restart by both' $waitSeconds
 Test-Start 'restart while the guest loads' -1
 
 # what each start's demo says of the reset before it. over a bad connection a reset takes long enough for a demo of its own.
@@ -240,7 +244,7 @@ $resets = @(
         ForEach-Object { (Get-DemoReport $validator $_.FullName) -match 'state coop_run_reset = off own=reset' }
 )
 $unanswered = @($resets -notmatch 'partner=answered')
-Test-Check 'the demo of each of the four starts says that both players'' progress was reset' ($resets.Count -ge 4 -and -not $unanswered) "$($unanswered.Count) of $($resets.Count) without the partner's"
+Test-Check 'the demo of each of the five starts says that both players'' progress was reset' ($resets.Count -ge 5 -and -not $unanswered) "$($unanswered.Count) of $($resets.Count) without the partner's"
 
 # the account's own.
 foreach ($side in 'host', 'guest') {

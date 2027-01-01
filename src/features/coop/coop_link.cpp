@@ -590,6 +590,8 @@ namespace p2sr::coop {
 		// level stays.
 		if( m_guest.m_start_applied )
 			m_guest.m_closed = true;
+
+		withdraw_restart( );
 	}
 
 	void Link::on_cm_timer_start( const cm_timer_start_event_t& event ) {
