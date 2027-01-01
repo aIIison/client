@@ -173,8 +173,14 @@
 			transition: opacity background-color color 0.12s quadratic-out;
 		}
 
-		.line:hover .fold, .fold.folded {
+		.line:hover .fold {
 			opacity: 1;
+		}
+
+		/* no fade: new lines move the rows, and it stays in place. */
+		.fold.folded {
+			opacity: 1;
+			transition: background-color color 0.12s quadratic-out;
 		}
 
 		.fold:hover {
@@ -333,7 +339,7 @@
 
 		<div class="log" data-event-mousescroll="scroll(ev.wheel_delta_y)">
 			<div class="lines">
-				<div class="line" text-hit="" data-for="row, index : rows" data-style-color="row.color" data-event-mousedown="output_press(index, ev.text_offset, ev.button, ev.shift_key, ev.mouse_x, ev.mouse_y)" data-event-mousemove="output_drag(index, ev.text_offset)"><span>{{ row.before }}</span><span class="marked">{{ row.marked }}</span><span>{{ row.after }}</span><span class="times">{{ row.times }}</span><span class="fold" data-if="row.fold != ''" data-class-folded="row.folded" data-event-click="fold(index)">{{ row.fold }}</span></div>
+				<div class="line" text-hit="" data-for="row, index : rows" data-style-color="row.color" data-event-mousedown="output_press(index, ev.text_offset, ev.button, ev.shift_key, ev.mouse_x, ev.mouse_y)" data-event-mousemove="output_drag(index, ev.text_offset)"><span>{{ row.before }}</span><span class="marked">{{ row.marked }}</span><span>{{ row.after }}</span><span class="times">{{ row.times }}</span><span class="fold" data-if="row.fold != ''" data-class-folded="row.folded" data-event-click="fold(index, ev.mouse_y, ev.dp_ratio)">{{ row.fold }}</span></div>
 			</div>
 			<div class="newest reveal" data-class-hidden="!scrolled" data-event-click="action('newest')">Jump to the newest line</div>
 		</div>

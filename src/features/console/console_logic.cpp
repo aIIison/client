@@ -498,6 +498,16 @@ namespace p2sr::console {
 		return text;
 	}
 
+	std::size_t fold_scroll( std::size_t scroll, const fold_t& fold, std::size_t row, std::size_t room ) noexcept {
+		const std::size_t more = fold.m_more;
+		if( !fold.m_folded )
+			return scroll > more ? scroll - more : 0;
+
+		// the rows below it make place first.
+		const std::size_t missing = more > row ? more - row : 0;
+		return scroll + more - std::min( missing, room );
+	}
+
 	void mark_rows( row_t* rows, std::size_t count, const OutputSelection& selection ) noexcept {
 		for( std::size_t index = 0; index < count; ++index ) {
 			row_t&            row    = rows[ index ];
@@ -559,16 +569,18 @@ namespace p2sr::console {
 
 		// the button on a message's first line.
 		void show_fold( const view_walk_t& walk, const console_line_t& line, row_t& row ) noexcept {
-			row.m_fold[ 0 ] = '\0';
-			row.m_folded    = walk.m_folded && line.m_part == 0;
+			row.m_button[ 0 ] = '\0';
+			row.m_fold        = { };
 
 			if( line.m_part > 0 || walk.m_more == 0 )
 				return;
 
+			row.m_fold = { walk.m_more, walk.m_folded };
+
 			if( !walk.m_folded )
-				copy_text( row.m_fold, "Fold" );
+				copy_text( row.m_button, "Fold" );
 			else
-				std::snprintf( row.m_fold, sizeof( row.m_fold ), walk.m_more == 1 ? "%u more line" : "%u more lines",
+				std::snprintf( row.m_button, sizeof( row.m_button ), walk.m_more == 1 ? "%u more line" : "%u more lines",
 				               static_cast< unsigned >( walk.m_more ) );
 		}
 

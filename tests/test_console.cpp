@@ -191,9 +191,9 @@ namespace p2sr::tests {
 			console::view_request_t      request{ "", 0, 0, false, 2, &toggled };
 
 			console::view_result_t view = console::build_view( log, request, rows, 8 );
-			if( !( view.m_rows == 4 && view.m_matching == 8 && text_is( rows[ 1 ].m_fold, "Fold" ) &&
-			       !rows[ 0 ].m_fold[ 0 ] && text_is( rows[ 2 ].m_text, "long" ) &&
-			       text_is( rows[ 2 ].m_fold, "4 more lines" ) && rows[ 2 ].m_folded && !rows[ 3 ].m_fold[ 0 ] ) )
+			if( !( view.m_rows == 4 && view.m_matching == 8 && text_is( rows[ 1 ].m_button, "Fold" ) &&
+			       !rows[ 0 ].m_button[ 0 ] && text_is( rows[ 2 ].m_text, "long" ) &&
+			       text_is( rows[ 2 ].m_button, "4 more lines" ) && rows[ 2 ].m_fold.m_folded && !rows[ 3 ].m_button[ 0 ] ) )
 				return false;
 
 			// past the top, a page of what shows.
@@ -206,14 +206,22 @@ namespace p2sr::tests {
 			request.m_scroll = 0;
 			toggled          = { rows[ 0 ].m_line, rows[ 0 ].m_line + 5 };
 			view             = console::build_view( log, request, rows, 8 );
-			if( !( view.m_rows == 7 && text_is( rows[ 0 ].m_fold, "1 more line" ) && text_is( rows[ 1 ].m_text, "5" ) &&
-			       text_is( rows[ 5 ].m_fold, "Fold" ) && !rows[ 5 ].m_folded ) )
+			if( !( view.m_rows == 7 && text_is( rows[ 0 ].m_button, "1 more line" ) && text_is( rows[ 1 ].m_text, "5" ) &&
+			       text_is( rows[ 5 ].m_button, "Fold" ) && !rows[ 5 ].m_fold.m_folded ) )
+				return false;
+
+			// it opens over the rows below it, goes up for what doesn't fit there, and never out of the top.
+			if( !( console::fold_scroll( 3, { 4, true }, 9, 20 ) == 7 && console::fold_scroll( 0, { 4, true }, 1, 20 ) == 1 &&
+			       console::fold_scroll( 0, { 30, true }, 1, 20 ) == 10 ) )
+				return false;
+
+			if( !( console::fold_scroll( 7, { 4, false }, 9, 20 ) == 3 && console::fold_scroll( 1, { 4, false }, 5, 20 ) == 0 ) )
 				return false;
 
 			toggled.clear( );
 			request.m_filter = "4";
 			view             = console::build_view( log, request, rows, 8 );
-			if( !( view.m_rows == 1 && text_is( rows[ 0 ].m_text, "4" ) && !rows[ 0 ].m_fold[ 0 ] ) )
+			if( !( view.m_rows == 1 && text_is( rows[ 0 ].m_text, "4" ) && !rows[ 0 ].m_button[ 0 ] ) )
 				return false;
 
 			// a folded long line still says how often it came.
@@ -223,7 +231,7 @@ namespace p2sr::tests {
 			request.m_filter = "";
 			view             = console::build_view( log, request, rows, 8 );
 
-			return view.m_rows == 5 && rows[ 0 ].m_folded && rows[ 0 ].m_times == times_sign + "2";
+			return view.m_rows == 5 && rows[ 0 ].m_fold.m_folded && rows[ 0 ].m_times == times_sign + "2";
 		}
 
 		// a line longer than a slot goes on in the next one, a UTF-8

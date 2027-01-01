@@ -102,8 +102,10 @@ namespace p2sr::console {
 				m_shown.m_scroll = view.m_scroll;
 
 			// what a press on a row names, for the UI's events.
-			for( std::size_t row = 0; row < view.m_rows; ++row )
+			for( std::size_t row = 0; row < view.m_rows; ++row ) {
 				m_shown.m_lines[ row ] = m_rows[ row ].m_line;
+				m_folds[ row ]         = m_rows[ row ].m_fold;
+			}
 
 			m_shown.m_count = view.m_rows;
 		}

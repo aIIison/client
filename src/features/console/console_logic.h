@@ -229,6 +229,16 @@ namespace p2sr::console {
 	std::string selection_text( const ConsoleLog& log, const char* filter, const OutputSelection& selection,
 	                            std::size_t& lines );
 
+	// what a row that starts a message of more lines can do.
+	struct fold_t {
+		std::uint32_t m_more;    // the message's lines after the first; 0: nothing to fold
+		bool          m_folded;  // they are hidden
+	};
+
+	// the scroll once the message on a row opens or folds. its first line stays where it is, and goes up by at most room
+	// rows when the rest doesn't fit below it.
+	std::size_t fold_scroll( std::size_t scroll, const fold_t& fold, std::size_t row, std::size_t room ) noexcept;
+
 	// one shown line of the log, as the screen binds it: its whole text, and the same split around the
 	// selected part.
 	struct row_t {
@@ -239,12 +249,12 @@ namespace p2sr::console {
 		char m_marked[ text_capacity ];
 
 		char          m_after[ text_capacity ];
-		char          m_times[ 16 ];  // shown_times
-		char          m_fold[ 24 ];   // what the message's fold button says, on its first line; empty without one
-		bool          m_folded;       // the rest of the message is hidden
-		char          m_color[ 8 ];   // "#RRGGBB"
-		std::int32_t  m_kind;         // console_kind_t
-		std::uint64_t m_line;         // the line's sequence
+		char          m_times[ 16 ];   // shown_times
+		char          m_button[ 24 ];  // what the button that folds its message says; empty without one
+		fold_t        m_fold;
+		char          m_color[ 8 ];  // "#RRGGBB"
+		std::int32_t  m_kind;        // console_kind_t
+		std::uint64_t m_line;        // the line's sequence
 	};
 
 	// splits each row's text around what selection holds of it.
@@ -289,6 +299,10 @@ namespace p2sr::console {
 	// outside needs. console.rml keeps the same limits in its layout (the bar's min-height, .below's).
 	inline constexpr float console_min_height_dp{ 220.0f };
 	inline constexpr float console_bottom_margin_dp{ 48.0f };
+
+	// the header above the output and one line of it, as console.rml has them.
+	inline constexpr float console_header_dp{ 56.0f };
+	inline constexpr float console_line_dp{ 19.0f };
 
 	// a percentage of a screen screen pixels high, dp pixels per dp, as the pixels it takes within the
 	// limits.
