@@ -459,20 +459,20 @@ namespace p2sr::tests {
 		// the full update hold: notice, hold, and its ways out.
 		bool test_coop_spawn_hold( ) {
 			using step_t     = spawn_hold_step_t;
-			const bool start = spawn_hold_step( true, 0.25f, false, false, -1, 0.0f ) == step_t::notice &&
-			                   spawn_hold_step( true, 0.1f, false, false, -1, 0.0f ) == step_t::none &&
-			                   spawn_hold_step( false, 0.5f, false, false, -1, 0.0f ) == step_t::none &&
-			                   spawn_hold_step( true, 0.5f, true, false, -1, 0.0f ) == step_t::none;
+			const bool start = spawn_hold_step( true, 0.25f, false, false, -1.0f, 0.0f ) == step_t::notice &&
+			                   spawn_hold_step( true, 0.1f, false, false, -1.0f, 0.0f ) == step_t::none &&
+			                   spawn_hold_step( false, 0.5f, false, false, -1.0f, 0.0f ) == step_t::none &&
+			                   spawn_hold_step( true, 0.5f, true, false, -1.0f, 0.0f ) == step_t::none;
 			const bool notice =
-			    spawn_hold_step( true, 0.25f, false, false, 0, 0.0f ) == step_t::none &&
-			    spawn_hold_step( true, 0.25f, false, false, spawn_hold_notice_frames - 1, 0.0f ) == step_t::none &&
-			    spawn_hold_step( true, 0.25f, false, false, spawn_hold_notice_frames, 0.0f ) == step_t::hold &&
-			    spawn_hold_step( false, 0.25f, false, false, 2, 0.0f ) == step_t::release &&
-			    spawn_hold_step( true, 0.25f, true, false, 2, 0.0f ) == step_t::release;
-			const bool hold = spawn_hold_step( true, 0.25f, true, true, 4, 1.0f ) == step_t::none &&
-			                  spawn_hold_step( false, 0.25f, true, true, 4, 1.0f ) == step_t::resume &&
-			                  spawn_hold_step( true, 0.25f, true, true, 4, spawn_hold_seconds ) == step_t::resume &&
-			                  spawn_hold_step( true, 0.25f, false, true, 4, 1.0f ) == step_t::release;
+			    spawn_hold_step( true, 0.25f, false, false, 0.0f, 0.0f ) == step_t::none &&
+			    spawn_hold_step( true, 0.25f, false, false, spawn_hold_notice_seconds - 0.01f, 0.0f ) == step_t::none &&
+			    spawn_hold_step( true, 0.25f, false, false, spawn_hold_notice_seconds, 0.0f ) == step_t::hold &&
+			    spawn_hold_step( false, 0.25f, false, false, 0.05f, 0.0f ) == step_t::release &&
+			    spawn_hold_step( true, 0.25f, true, false, 0.05f, 0.0f ) == step_t::release;
+			const bool hold = spawn_hold_step( true, 0.25f, true, true, 0.1f, 1.0f ) == step_t::none &&
+			                  spawn_hold_step( false, 0.25f, true, true, 0.1f, 1.0f ) == step_t::resume &&
+			                  spawn_hold_step( true, 0.25f, true, true, 0.1f, spawn_hold_seconds ) == step_t::resume &&
+			                  spawn_hold_step( true, 0.25f, false, true, 0.1f, 1.0f ) == step_t::release;
 
 			return start && notice && hold;
 		}
