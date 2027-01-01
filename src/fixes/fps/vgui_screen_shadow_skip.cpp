@@ -2,13 +2,12 @@
 
 #include "client/globals.h"
 #include "fixes.h"
-
-#include <cstring>
+#include "game_maps.h"
 
 namespace p2sr {
 
 	bool vgui_shadow_skip_map( const char* map ) noexcept {
-		return map && ( std::strcmp( map, "mp_coop_lobby_3" ) == 0 || std::strcmp( map, "mp_coop_lobby_2" ) == 0 );
+		return coop_hub( map );
 	}
 
 	VguiScreenShadowSkip* VguiScreenShadowSkip::m_instance{ };

@@ -119,9 +119,8 @@ namespace p2sr::fullgame {
 	}
 
 	bool leads_to( const category_t& category, const char* map, const char* next ) noexcept {
-		// the hub, or the one from before Art Therapy.
 		if( category.m_coop )
-			return std::strcmp( next, "mp_coop_lobby_3" ) == 0 || std::strcmp( next, "mp_coop_lobby_2" ) == 0;
+			return coop_hub( next );
 
 		// the map after it in play order.
 		const std::size_t place = play_place( next );

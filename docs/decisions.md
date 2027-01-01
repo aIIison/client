@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2027-01-01 · maintainer · Practice doesn't list the coop hubs
+**Decision:** both coop hubs go from the Practice screen.
+**Means:** #2422: its list and its search leave out `mp_coop_lobby_2` and `mp_coop_lobby_3`. Fullgame runs, demos and the
+HUD's map search still know them.
+
+### 2027-01-01 · maintainer · A takeover's lead-in is called Lead-in everywhere
+**Decision:** the Practice screen names it as the Session settings do, instead of describing it.
+**Means:** #2422: the row under "Take over at" in Practice is "Lead-in".
+
 ### 2027-01-01 · maintainer · Practice has Challenge mode's search
 **Decision:** the Practice screen gets the search that the Challenge mode browser has.
 **Means:** #2420: the same field in the header, with Ctrl+F. It looks through the chapters on offer, so over a paused map

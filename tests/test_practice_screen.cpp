@@ -29,8 +29,16 @@ namespace p2sr::tests {
 		bool test_practice_rows( ) {
 			practice::map_row_t rows[ practice::max_rows ]{ };
 
-			// the chapters hold every map.
+			// the chapters hold every map but the two coop hubs, which a search doesn't find either.
 			const std::size_t total = practice::build_rows( 0, cm::chapter_count, "", rows, practice::max_rows );
+			const bool        hubs  = total == game_map_count - 2 && map_index( "mp_coop_lobby_2" ) == -1 &&
+			                  map_index( "mp_coop_lobby_3" ) == -1 &&
+			                  practice::build_rows( 0, cm::chapter_count, "hub", rows, practice::max_rows ) == 0;
+
+			// so the calibration course is followed by the first chamber.
+			practice::build_rows( 9, 10, "", rows, practice::max_rows );
+			const bool course = text_is( rows[ 0 ].m_file, "mp_coop_start" ) && text_is( rows[ 1 ].m_number, "02" ) &&
+			                    text_is( rows[ 1 ].m_file, "mp_coop_doors" );
 
 			// chapter 5 ends with Tube Ride and the core; chapter 1 is numbered.
 			const std::size_t five = practice::build_rows( 4, 5, "", rows, practice::max_rows );
@@ -49,7 +57,7 @@ namespace p2sr::tests {
 			                   !practice::find_map( "nope", chapter, index ) &&
 			                   !practice::find_map( nullptr, chapter, index );
 
-			return total == game_map_count && tube && numbered && found;
+			return hubs && course && tube && numbered && found;
 		}
 
 		// what the practice action was asked: the map, " cm" in challenge mode.

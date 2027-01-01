@@ -212,7 +212,7 @@
 							<div data-for="row : takeover_points" data-class-disabled="!takeover_ready"><template src="p2sr-dropdown"/></div>
 						</div>
 						<div class="run-compare">
-							<span class="run-label">Seconds before it<span class="kbd">L</span></span>
+							<span class="run-label">Lead-in<span class="kbd">L</span></span>
 							<div data-for="row : takeover_lead_ins"><template src="p2sr-number-field"/></div>
 						</div>
 						<div class="stat-line"><span>Runner</span><span class="runners" data-class-empty="!takeover_known">{{ takeover_runners }}</span></div>
