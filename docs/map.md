@@ -347,7 +347,7 @@ Without a download source (`page_sources_t::m_download`) the page never opens an
 ## Adding something
 
 The build finds a new file by itself, a test file too. Three commands tell you whether a change is
-right: `pwsh scripts/build.ps1` builds and runs the unit tests, `pwsh scripts/format.ps1 -Check` checks
+right: `pwsh scripts/build.ps1` builds and runs the unit tests (`-SkipTests` leaves them to CI), `pwsh scripts/format.ps1 -Check` checks
 the layout and the style, and `python scripts/lint.py` shows on Windows what the Linux build would warn
 about. How the code should look is in [style.md](style.md#readable-code).
 

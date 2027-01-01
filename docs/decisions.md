@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2027-01-01 · maintainer · The unit tests run on CI, not on the PC
+**Decision:** a build on the maintainer's PC no longer runs the unit tests, because CI runs them anyway.
+**Means:** AGENTS.md, step 5: a change to the code is built locally without the tests and gets one CI run, small changes
+too. Before, a small change had its tests run locally and was merged without CI. Docs and comments still need neither. A
+test that is being written or fixed is run alone, by its name.
+
 ### 2027-01-01 · maintainer · A takeover's point is picked on a timeline, and its lead-in is 1 second
 **Decision:** any moment of the run can be the point, not only the ones where something happens. Of four mockups the
 maintainer chose the timeline in the Practice screen's panel, without the map of the run's way. The lead-in is 1 second by
