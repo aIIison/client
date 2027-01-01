@@ -1,10 +1,12 @@
 #include "partner_relations.h"
 
 #include "given_objects.h"
+#include "player_size.h"
 #include "replay.h"
 #include "runner_touches.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <utility>
@@ -16,9 +18,13 @@ namespace p2sr::recorded_partner {
 		constexpr const char* why_kept{ "nothing to wait for: made before the runner's flight, not ended after it" };
 		constexpr const char* why_flew{ "no ground under the partner before its act" };
 
+		// the runner's side is against the partner's this near it, in units.
+		constexpr float side_reach{ 2.0f };
+
 		// defined with the ties below.
 		void add_ties( const touch_scan_t& scan, const touch_t& touch, std::vector< tie_t >& ties,
 		               std::vector< untied_t >* untied );
+		void add_beside( const touch_scan_t& scan, std::vector< tie_t >& ties );
 
 		demos::demo_moment_t demo_moment_of( const demos::track_moment_t& one ) noexcept {
 			demos::demo_moment_t moment{ };
@@ -58,6 +64,8 @@ namespace p2sr::recorded_partner {
 			if( !touch.m_given || touch.m_timed )
 				add_ties( scan, touch, ties, untied );
 		}
+
+		add_beside( scan, ties );
 
 		std::stable_sort( ties.begin( ), ties.end( ),
 		                  []( const tie_t& left, const tie_t& right ) { return left.m_block < right.m_block; } );
@@ -271,6 +279,12 @@ namespace p2sr::recorded_partner {
 			if( untied && !trips.m_any && ties.size( ) == before )
 				untied->push_back( { touch, flown < 0 ? why_kept : why_flew } );
 		}
+
+		// where one of the two pushed itself along the other, the partner doesn't go on alone.
+		void add_beside( const touch_scan_t& scan, std::vector< tie_t >& ties ) {
+			for( const touch_t& touch : side_by_side( scan ) )
+				add_tie( scan, make_tie( tie_kind_t::beside, touch, touch.m_first, touch.m_first ), ties );
+		}
 	}
 
 	// -- the ties, played --
@@ -332,6 +346,32 @@ namespace p2sr::recorded_partner {
 			return runner.m_grounded && apart( runner.m_velocity, { } ) < standing_speed &&
 			       away_at( moments, tie.m_touch.m_first - 1, runner.m_position ) <
 			           away_at( moments, tie.m_takeoff, runner.m_position );
+		}
+
+		// they stand against the partner, which is where it was on a tick.
+		bool stands_against( const replay_demo_t& demo, std::int32_t tick, const player_state_t& runner ) noexcept {
+			path_t partner{ };
+
+			if( !runner.m_grounded || apart( runner.m_velocity, { } ) >= standing_speed ||
+			    !path_at( demo.m_moments, tick, partner ) )
+				return false;
+
+			const vector_t& own    = runner.m_position;
+			const vector_t& theirs = partner.m_position;
+			const float     across = std::max( std::fabs( own.m_x - theirs.m_x ), std::fabs( own.m_y - theirs.m_y ) );
+
+			return across <= player_width + side_reach && std::fabs( own.m_z - theirs.m_z ) < player_height;
+		}
+
+		// they are past a touch: nearer to where it ended than to anywhere the run's runner was before.
+		bool went_past( const replay_demo_t& demo, const tie_t& tie, const player_state_t& runner ) noexcept {
+			const std::int32_t last  = tie.m_touch.m_last;
+			const float        there = away_at( demo.m_runner_moments, last, runner.m_position );
+
+			return std::none_of( demo.m_runner_moments.begin( ), demo.m_runner_moments.end( ),
+			                     [ & ]( const demos::track_moment_t& one ) {
+				                     return one.m_tick < last && apart( one.m_position, runner.m_position ) < there;
+			                     } );
 		}
 
 		// where they are on the run's way from one tick to another: on from where they
@@ -417,6 +457,13 @@ namespace p2sr::recorded_partner {
 
 		case tie_kind_t::ready:
 			return !in_time( moments, now, touch.m_last, tie.m_slack, runner );
+
+		case tie_kind_t::beside:
+			if( !runner.m_known )
+				return true;
+
+			return !in_time( moments, known_at( moments, now ), touch.m_last, 1, runner ) &&
+			       !stands_against( demo, tick, runner ) && !went_past( demo, tie, runner );
 		}
 
 		return false;
@@ -466,6 +513,8 @@ namespace p2sr::recorded_partner {
 			return "sync";
 		case tie_kind_t::ready:
 			return "ready";
+		case tie_kind_t::beside:
+			return "beside";
 		}
 
 		return "?";

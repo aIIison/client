@@ -57,6 +57,7 @@ namespace p2sr::recorded_partner {
 			case tie_kind_t::sync:
 				return body_reason_t::sync;
 			case tie_kind_t::ready:
+			case tie_kind_t::beside:
 				break;
 			}
 

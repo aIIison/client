@@ -35,6 +35,7 @@ namespace p2sr::tests {
 		using recorded_partner::outcome_kind_t;
 		using recorded_partner::outcome_late;
 		using recorded_partner::partner_outcome_t;
+		using recorded_partner::runner_place;
 		using recorded_partner::there_from;
 		using recorded_partner::tie_holds;
 		using recorded_partner::tie_state_t;
@@ -1164,6 +1165,32 @@ namespace p2sr::tests {
 			return found;
 		}
 
+		// where the two push along each other, one on the run's pace isn't waited for.
+		bool holds_up( const char* name, const replay_demo_t& demo, std::string& out ) {
+			bool found{ };
+
+			for( const tie_t& tie : demo.m_ties ) {
+				player_state_t runner{ };
+				runner.m_known    = true;
+				runner.m_grounded = true;
+				runner.m_velocity = { 175.0f, 0.0f, 0.0f };
+
+				// the newest command the server ran can be that of the tick before.
+				for( const std::int32_t behind : { 0, 1 } ) {
+					if( tie.m_kind != tie_kind_t::beside ||
+					    !runner_place( demo.m_runner_moments, tie.m_block + 1 - behind, runner.m_position ) ||
+					    !tie_holds( demo, tie, runner, tie.m_block, behind, { } ) )
+						continue;
+
+					print( out, "    %s: the partner waits at %d for one on the run's pace, %d behind\n", name, tie.m_block,
+					       behind );
+					found = true;
+				}
+			}
+
+			return found;
+		}
+
 		struct record_pair_t {
 			const char* m_name;
 			const char* m_blue;
@@ -1213,7 +1240,8 @@ namespace p2sr::tests {
 					        run.m_counts[ at ] );
 					++run.m_counts[ at ][ "sides read" ];
 
-					if( stands_in_air( pair.m_name, sides[ side ].m_demo, run.m_texts[ at ] ) )
+					if( stands_in_air( pair.m_name, sides[ side ].m_demo, run.m_texts[ at ] ) ||
+					    holds_up( pair.m_name, sides[ side ].m_demo, run.m_texts[ at ] ) )
 						run.m_good[ at ] = false;
 
 					for( const tie_t& tie : sides[ side ].m_demo.m_ties ) {
@@ -1226,8 +1254,8 @@ namespace p2sr::tests {
 		}
 
 		// every record pair (tests/game/partner_full_runs.ps1), both sides:
-		// reports only, but fails when a pair's sides start apart, a tie
-		// breaks its rule's own order or something stands the partner in the air.
+		// reports only, but fails when a pair's sides start apart, a tie breaks its rule's own order, something stands the
+		// partner in the air, or it waits for a wallstrafe of one who is on time.
 		bool test_record_pairs( ) {
 			static constexpr record_pair_t pairs[]{
 			    { "Doors", "184545", "184544" },

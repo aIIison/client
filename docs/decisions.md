@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2027-01-01 · maintainer · The partner waits where the two push each other along
+**Decision:** the Adaptive partner waits for the player wherever the two need each other's bodies, a wallstrafe off one
+another on the way to an end door included.
+**Means:** [#2434](https://github.com/aIIison/client/issues/2434): a new tie, **beside** (docs/recorded_partner.md, "Ties").
+This replaces the last sentence of "The partner's plan covers hits and timed jumps" of 2026-12-21, by which the prewalk
+needed no rule.
+
 ### 2027-01-01 · maintainer · Select chamber in Practice starts a takeover too
 **Decision:** the Practice screen over a paused map offers Take over as it does in the main menu.
 **Means:** [#2428](https://github.com/aIIison/client/issues/2428): the chamber shown has a run of its own, so a takeover in play
