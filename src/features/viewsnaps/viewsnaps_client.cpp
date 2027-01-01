@@ -77,16 +77,20 @@ namespace p2sr::viewsnaps {
 			return state.m_map[ 0 ] != '\0' && state.m_player.m_known;
 		}
 
+		bool demo_plays( void* context ) {
+			return client_of( context ).game_state( ).m_demo_playback;
+		}
+
 		bool zoom_held( void* context ) {
 			return ( client_of( context ).game_state( ).m_player.m_buttons & sdk::IN_ZOOM ) != 0;
 		}
 
-		bool arm_key_bound( void* context ) {
+		std::int32_t bound_arm_key( void* context ) {
 			const Client& client = client_of( context );
 
-			return arm_key_set( engine_callback< &EngineBridge::key_binding >, context,
-			                    client.get< custom_actions::CustomActions >( ).actions( ),
-			                    client.get< settings::FeatureSettings >( ).here( ) );
+			return arm_key( engine_callback< &EngineBridge::key_binding >, context,
+			                client.get< custom_actions::CustomActions >( ).actions( ),
+			                client.get< settings::FeatureSettings >( ).here( ) );
 		}
 
 		void toast_line( void* context, const char* text, bool warning ) {
@@ -183,14 +187,15 @@ namespace p2sr::viewsnaps {
 		sources.m_where    = &where_player;
 		sources.m_view     = &player_view;
 		sources.m_zoomed   = &zoom_held;
+		sources.m_demo     = &demo_plays;
 		sources.m_run_mode = component_callback< &run_mode::RunMode::in_run_mode >;
 
 		// what they show.
 		sources.m_toast = &toast_line;
 		sources.m_hint  = component_callback< &ViewsnapHud::show >;
 
-		// the key a load needs to arm.
-		sources.m_arm_key_set = &arm_key_bound;
+		// the key a load needs to arm, and the card names.
+		sources.m_arm_key = &bound_arm_key;
 
 		// the game's mouse read. until it is hooked at the first frame, nobody calls these.
 		sources.m_set_divider = &set_count_divider;
@@ -276,11 +281,8 @@ namespace p2sr::viewsnaps {
 
 	// the card's text may be the player's own, so only what kind it is.
 	void Viewsnaps::report_hint( Report& report ) const {
-		const char* card = "setup";
-
-		if( m_unarmed_left > 0.0f )
-			card = "why_not_armed";
-		else if( armed( ) )
+		const char* card = m_route && !m_route->m_intro.empty( ) ? "setup" : "available";
+		if( armed( ) )
 			card = "step";
 
 		const bool wanted = on( ) && m_installed && config( ).toggle( m_show_hint );
