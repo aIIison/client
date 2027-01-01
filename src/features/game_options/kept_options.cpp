@@ -160,7 +160,7 @@ namespace p2sr::game_options {
 		const remembered_cvar_t& option  = *kept_options[ index ].m_option;
 		const setting_id_t       setting = m_options[ index ].setting( );
 
-		if( config( ).saved( setting ) != 0.0 )
+		if( config( ).saved( setting ) != option.m_none )
 			return;
 
 		// does the game know it, and is it in the option's range?
