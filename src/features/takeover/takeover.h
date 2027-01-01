@@ -5,7 +5,6 @@
 #include "events.h"
 #include "feature.h"
 #include "game_state.h"
-#include "point_list.h"
 #include "practice/practice.h"
 #include "recorded_partner/replay.h"
 #include "run/ghost.h"
@@ -20,8 +19,11 @@
 namespace p2sr::takeover {
 	// -- settings --
 
-	// the point to take over at, and how long the run shows before it, in seconds.
+	// the point to take over at, in seconds into the run, and the map it was picked on.
 	inline constexpr const char* point_setting{ "takeover_point" };
+	inline constexpr const char* point_map_setting{ "takeover_point_map" };
+
+	// how long the run shows before it, in seconds.
 	inline constexpr const char* lead_in_setting{ "takeover_lead_in" };
 
 	// -- what it needs --
@@ -176,10 +178,15 @@ namespace p2sr::takeover {
 			return m_shown_revision;
 		}
 
-		// the points of the run on this map.
-		const PointList& points( ) const noexcept {
-			return m_points;
+		// the run on this map from start to end; empty while there is none.
+		const run_timeline_t& timeline( ) const noexcept {
+			return m_timeline;
 		}
+
+		// the moment of it the player takes over at, in ticks since its start: its middle until they pick one. 0 is the
+		// one at which they press the key.
+		std::int32_t point( ) const;
+		void         set_point( std::int32_t ticks );
 
 	private:
 		enum class phase_t : std::uint8_t {
@@ -239,7 +246,7 @@ namespace p2sr::takeover {
 		void                       begin( std::int32_t level_tick );
 		bool                       start_run( std::int32_t tick );
 		void                       release( );
-		void                       pick_point( );
+		void                       aim_at_point( );
 		void                       hurry( );
 		void                       speed_up( );
 		void                       end_hurry( );
@@ -271,13 +278,14 @@ namespace p2sr::takeover {
 		phase_t            m_phase{ phase_t::off };
 
 		setting_id_t m_point_setting{ invalid_setting };
+		setting_id_t m_point_map_setting{ invalid_setting };
 		setting_id_t m_lead_in_setting{ invalid_setting };
 
 		// the run, the other robot's half of it when both are played, and what the last answer about it was for.
 		recorded_partner::Replay m_replay;
 		recorded_partner::Replay m_other;
 		robots_t                 m_robots;
-		PointList                m_points;
+		run_timeline_t           m_timeline;
 		RunLoader                m_loader;
 		std::string              m_map;
 		std::string              m_path;          // the demo read, or being read; empty for none
@@ -296,7 +304,6 @@ namespace p2sr::takeover {
 		std::int32_t m_tick{ };
 		std::int32_t m_target{ -1 };
 		std::int32_t m_lead_in{ };
-		std::int32_t m_own_point{ -1 };
 		bool         m_picked{ };  // the key was pressed for it, and the next frame hands over
 		bool         m_alive{ };   // the robots it plays were alive in this run
 		char         m_point_name[ max_store_split_name ]{ };

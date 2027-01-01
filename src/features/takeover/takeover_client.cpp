@@ -9,6 +9,7 @@
 #include "coop/remote_view.h"
 #include "coop/robot_switch.h"
 #include "demos/demos.h"
+#include "display_format.h"
 #include "fps/multicore.h"
 #include "practice/practice_rows.h"
 #include "recorded_partner/recorded_partner.h"
@@ -163,19 +164,22 @@ namespace p2sr::takeover {
 
 		// -- p2sr_takeover --
 
-		// lists the run's points, and picks the one of that number.
-		void pick_by_number( const PointList& points, const char* number ) {
-			Config&                 config  = g_client.config( );
-			const setting_choice_t* choices = points.choices( );
-			std::int32_t            picked{ -1 };
-
+		// lists what happens in the run, and takes over at the one of that number: 0 when the key is pressed.
+		void pick_by_number( Takeover& takeover, const char* number ) {
+			std::int32_t picked{ -1 };
+			std::int32_t index{ };
 			parse_whole( number, picked );
 
-			for( std::size_t index = 0; index < PointList::choice_count && choices[ index ].m_id; ++index ) {
-				console_print( "[p2sr] takeover: %zu %s\n", index, choices[ index ].m_label );
+			if( picked == 0 )
+				takeover.set_point( 0 );
 
-				if( static_cast< std::int32_t >( index ) == picked )
-					config.set_text( config.find( point_setting ), choices[ index ].m_id );
+			for( const run_point_t& point : takeover.timeline( ).m_points ) {
+				char time[ 16 ];
+				display::format_time( point.m_ticks, time, sizeof( time ) );
+				console_print( "[p2sr] takeover: %d %s %s\n", ++index, time, point.m_name );
+
+				if( index == picked )
+					takeover.set_point( point.m_ticks );
 			}
 		}
 
@@ -186,7 +190,7 @@ namespace p2sr::takeover {
 			if( command.ArgC( ) < 2 )
 				takeover.press( );
 			else
-				pick_by_number( takeover.points( ), command.Arg( 1 ) );
+				pick_by_number( takeover, command.Arg( 1 ) );
 		}
 	}
 

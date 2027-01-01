@@ -9,7 +9,7 @@
 # The network must reach the boards.
 param(
     [ValidateSet('single', 'orange', 'both')][string[]]$Cases = @('single', 'orange', 'both'),
-    # which of the run's points, by its number in the list; 0 is Your point.
+    # which of the run's points, by its number in the list; 0 is the moment the key is pressed.
     [int]$Point = 2,
     # how far our game may be from the run at the handover, in units.
     [double]$Units = 3.0,

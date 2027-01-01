@@ -35,8 +35,8 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
    repository (gitignored), never as new folders next to it.
 4. **Stay in scope.** Each issue lists the folders you may touch. Don't edit anything else.
    If you truly must, stop and comment on the issue first.
-5. **Build, test, format** before you mark a PR ready:
-   `pwsh scripts/build.ps1` (configures, builds and runs the tests for your OS), then
+5. **Build and format** before you mark a PR ready, and leave the unit tests to CI:
+   `pwsh scripts/build.ps1 -SkipTests` (configures and builds for your OS), then
    `pwsh scripts/format.ps1 -Check` (layout, and the rules of docs/style.md a script can judge).
    On Windows, `python scripts/lint.py` shows clang's warnings for the files you changed, which
    would fail the Linux build.
@@ -47,12 +47,12 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
    |---|---|
    | docs | nothing |
    | comments | the format check |
-   | tests only, a rename, a row, a text, a condition, a refactor that does the same as before | one local build with the unit tests, and the format check |
-   | hooks, signatures, gameplay, build files, code for the OS you can't build, a new feature | that, one CI run, and the game run the issue asks for |
+   | tests only, a rename, a row, a text, a condition, a refactor that does the same as before | one local build, the format check, and one CI run, which has the unit tests |
+   | hooks, signatures, gameplay, build files, code for the OS you can't build, a new feature | that, and the game run the issue asks for |
 
-   Without a CI run, put `[skip ci]` in the last commit's message and merge; the nightly run on main covers both
-   OSes. When CI does run, Windows **and** Linux must pass. Never run anything a second time that already passed on
-   the same code.
+   CI runs the unit tests on both OSes, so don't run them all on your own PC too; one you are writing or fixing, run by
+   its name. Windows **and** Linux must pass. Docs and comments need no CI run: put `[skip ci]` in the last commit's
+   message and merge. Never run anything a second time that already passed on the same code.
 6. **Open a draft PR early and push often.** After your first real commit, push the branch and
    open a draft PR that says `Closes #<n>` and fills in the template, with a short
    **Status / what's left** section at the top that you keep current. Push a WIP commit at every

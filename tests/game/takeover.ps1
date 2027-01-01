@@ -10,7 +10,7 @@
 param(
     [string[]]$Maps = @('sp_a1_intro5', 'sp_a2_laser_chaining', 'sp_a2_sphere_peek', 'sp_a2_dual_lasers',
         'sp_a2_trust_fling'),
-    # which of the run's points, by its number in the list; 0 is Your point.
+    # which of the run's points, by its number in the list; 0 is the moment the key is pressed.
     [int]$Point = 5,
     [double]$Units = 1.0,
     [string]$Demos = '',

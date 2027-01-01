@@ -1,5 +1,5 @@
 #include "files.h"
-#include "takeover/run_points.h"
+#include "takeover/run_timeline.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
@@ -39,6 +39,7 @@ namespace p2sr::tests {
 				demo_moment_t moment{ };
 				moment.m_tick     = run_start + tick;
 				moment.m_position = { static_cast< float >( tick ), 0.0f, 0.0f };
+				moment.m_velocity = { ticks_per_second, 0.0f, 0.0f };
 				demo.m_moments.push_back( moment );
 			}
 
@@ -300,6 +301,36 @@ namespace p2sr::tests {
 			       } );
 		}
 
+		// -- the whole run --
+
+		// the speed at each tick, what happens around a moment, and the last one a player can take over at: half a
+		// second before the run's end, or before the demo's when that was cut short.
+		bool test_timeline( ) {
+			replay_demo_t demo = walking_run( );
+			add_portal( demo, 200, 1 );
+
+			const takeover::run_timeline_t run     = takeover::read_timeline( demo, run_ticks, find_points( demo, run_ticks, nullptr, 0 ) );
+			const bool                     lengths = run.m_ticks == run_ticks && run.m_latest == run_ticks - takeover::end_ticks &&
+			                     run.m_speeds.size( ) == run_ticks + 1 && run.m_curve.size( ) == takeover::max_curve;
+
+			// a unit a tick is 60 a second all the way.
+			const bool even = std::all_of( run.m_speeds.begin( ), run.m_speeds.end( ),
+			                               []( float speed ) { return speed > 59.0f && speed < 61.0f; } );
+
+			const run_point_t* const portal = takeover::point_by( run, 200 );
+			const bool               around = portal && portal->m_ticks == 200 && takeover::point_by( run, 599 ) == portal &&
+			                    takeover::point_after( run, 199 ) == portal && !takeover::point_by( run, 199 ) &&
+			                    !takeover::point_after( run, 200 );
+
+			demo.m_commands.back( ).m_tick = run_start + 300;
+			const bool cut_short           = takeover::read_timeline( demo, run_ticks, { } ).m_latest == 300 - takeover::end_ticks;
+
+			if( !lengths || !even || !around || !cut_short )
+				std::printf( "    run timeline: lengths %d even %d around %d cut short %d\n", lengths, even, around, cut_short );
+
+			return lengths && even && around && cut_short;
+		}
+
 		// -- real demos --
 
 		// the run's time. a guest's demo hardly has the timer, so there its length tells.
@@ -382,6 +413,7 @@ namespace p2sr::tests {
 		    { "run points near portals", test_near_portals },
 		    { "run points most", test_most_points },
 		    { "run points cut short", test_cut_short },
+		    { "run points timeline", test_timeline },
 		    { "run points board demos", test_board_demos },
 		};
 	}

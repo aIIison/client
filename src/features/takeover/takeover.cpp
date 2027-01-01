@@ -29,6 +29,12 @@ namespace p2sr::takeover {
 
 		constexpr const char* unplayable{ "The run can't be played in this game." };
 
+		// the longest run a point is kept for, in seconds.
+		constexpr double longest_run{ 3600.0 };
+
+		// what the line calls a moment nothing happens at.
+		constexpr const char* own_point{ "Your point" };
+
 		// what the line says while the player is to pick the moment.
 		constexpr const char* pick_moment{ "Press Take over to take the controls" };
 	}
@@ -74,23 +80,27 @@ namespace p2sr::takeover {
 
 	bool Takeover::add_settings( ) {
 		setting_info_t point = practice::practice_setting( point_setting, "Take over at",
-		                                                   "The world record plays up to here, then you do. Your point: where you press "
-		                                                   "Take over." );
-		point.m_type         = setting_type_t::choice;
-		point.m_default_text = own_point_id;
-		point.m_choices      = m_points.choices( );
-		point.m_choice_count = PointList::choice_count;
+		                                                   "Seconds the world record plays before you do. At 0 you press Take over when you want." );
+		point.m_type         = setting_type_t::decimal;
+		point.m_maximum      = longest_run;
 		m_point_setting      = find_or_add( *m_sources.m_config, point );
+
+		setting_info_t map  = practice::practice_setting( point_map_setting, "Take over map", "The map the point was picked on." );
+		map.m_type          = setting_type_t::text;
+		map.m_default_text  = "";
+		map.m_store         = setting_store_t::state;
+		m_point_map_setting = find_or_add( *m_sources.m_config, map );
 
 		setting_info_t lead_in = practice::practice_setting( lead_in_setting, "Lead-in",
 		                                                     "How many seconds of the run you see before the point." );
 		lead_in.m_type         = setting_type_t::decimal;
-		lead_in.m_default      = 2.0;
+		lead_in.m_default      = 1.0;
 		lead_in.m_minimum      = 0.0;
 		lead_in.m_maximum      = 5.0;
 		m_lead_in_setting      = find_or_add( *m_sources.m_config, lead_in );
 
-		return m_point_setting != invalid_setting && m_lead_in_setting != invalid_setting;
+		return m_point_setting != invalid_setting && m_point_map_setting != invalid_setting &&
+		       m_lead_in_setting != invalid_setting;
 	}
 
 	bool Takeover::listen( ) {
@@ -141,7 +151,6 @@ namespace p2sr::takeover {
 			// this very moment, on the next frame.
 			m_picked = true;
 			m_target = m_tick;
-			m_sources.m_config->set_text( m_point_setting, own_point_id );
 			break;
 
 		case phase_t::yours:
@@ -173,7 +182,6 @@ namespace p2sr::takeover {
 		m_sources.m_set_run_start( m_sources.m_replay.m_context, -1 );
 
 		m_phase        = phase_t::off;
-		m_own_point    = -1;
 		m_tried_target = -1;
 		m_refused      = false;
 		changed( );
@@ -349,7 +357,7 @@ namespace p2sr::takeover {
 		if( m_robots.m_both )
 			m_other.use( run.m_other, 1 - m_robots.m_slot );
 
-		m_points.set( std::move( run.m_points ) );
+		m_timeline = std::move( run.m_timeline );
 		changed( );
 	}
 
@@ -358,8 +366,28 @@ namespace p2sr::takeover {
 		m_path.clear( );
 		m_replay.clear( );
 		m_other.clear( );
-		m_points.set( { } );
+		m_timeline = { };
 		changed( );
+	}
+
+	// -- the point --
+
+	std::int32_t Takeover::point( ) const {
+		const Config& config = *m_sources.m_config;
+
+		if( m_map != config.text( m_point_map_setting ) )
+			return m_timeline.m_latest / 2;
+
+		const double seconds = config.decimal( m_point_setting );
+		return std::clamp( static_cast< std::int32_t >( std::lround( seconds * ticks_per_second ) ), 0, m_timeline.m_latest );
+	}
+
+	void Takeover::set_point( std::int32_t ticks ) {
+		// in hundredths, as the row in Session settings shows it: a tick is longer than that.
+		const float seconds = static_cast< float >( std::clamp( ticks, 0, m_timeline.m_latest ) ) / ticks_per_second;
+
+		m_sources.m_config->set_decimal( m_point_setting, std::round( seconds * 100.0f ) / 100.0f );
+		m_sources.m_config->set_text( m_point_map_setting, m_map.c_str( ) );
 	}
 
 	void Takeover::changed( ) {
@@ -455,7 +483,7 @@ namespace p2sr::takeover {
 		m_tick   = m_replay.demo( ).m_run_start;
 		m_picked = false;
 		m_alive  = false;
-		pick_point( );
+		aim_at_point( );
 
 		// is there enough of it before the lead-in to hurry through?
 		if( m_target >= 0 && m_lead_in - m_tick > worth_hurrying )
@@ -475,19 +503,23 @@ namespace p2sr::takeover {
 		m_other.release( );
 	}
 
-	void Takeover::pick_point( ) {
-		const Config&      config = *m_sources.m_config;
-		const run_point_t* point  = m_points.find( config.text( m_point_setting ) );
+	void Takeover::aim_at_point( ) {
+		const std::int32_t       ticks = point( );
+		const run_point_t* const event = point_by( m_timeline, ticks );
 
-		m_target = point ? point->m_tick : m_own_point;
-		copy_text( m_point_name, point ? point->m_name : own_point_name );
+		// the row in Session settings shows this run's from here on.
+		set_point( ticks );
+		copy_text( m_point_name, event && event->m_ticks == ticks ? event->m_name : own_point );
 
-		if( m_target < 0 )
+		// theirs to pick while the run plays.
+		if( ticks == 0 ) {
+			m_target = -1;
 			return;
+		}
 
-		m_target = takeover_tick( m_replay.demo( ), m_target );
+		m_target = takeover_tick( m_replay.demo( ), m_replay.demo( ).m_run_start + ticks );
 
-		const float seconds = config.decimal( m_lead_in_setting );
+		const float seconds = m_sources.m_config->decimal( m_lead_in_setting );
 		m_lead_in           = m_target - static_cast< std::int32_t >( std::lround( seconds * ticks_per_second ) );
 	}
 
@@ -652,8 +684,8 @@ namespace p2sr::takeover {
 
 		// the moment they picked is the tick they got the controls on: a retry comes back to that one.
 		if( m_picked ) {
-			m_own_point = m_tick;
-			m_target    = takeover_tick( m_replay.demo( ), m_own_point );
+			set_point( std::max( m_tick - m_replay.demo( ).m_run_start, 1 ) );
+			aim_at_point( );
 		}
 
 		count_try( );

@@ -8,7 +8,7 @@
 
 // a number setting on the Practice screen's card, as the theme's p2sr-number-field template shows and changes it.
 namespace p2sr::practice {
-	// a row as the theme's number and dropdown templates bind it.
+	// a row as the theme's number template binds it.
 	struct card_row_t {
 		std::int32_t m_id;
 		char         m_value[ 64 ];

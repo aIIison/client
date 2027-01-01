@@ -59,7 +59,7 @@ src/
     recorded_partner/  a coop partner replayed from a demo
     partner_screen/    the screen that starts a full coop run with a recorded partner, and downloads its demos
     partner_session/   a full coop run with a recorded partner, level after level
-    takeover/          taking over from a recorded run: its points, playing up to one, the handover
+    takeover/          taking over from a recorded run: its timeline, playing up to a point, the handover
     coop/              the link between two clients, the lobby, host swap, robot switch, chat
     demos/             recording, signing, stamping and playing demos, and the Demos screen
     demo_files/        reading what a demo or a map file holds; changes nothing in the game
@@ -347,7 +347,7 @@ Without a download source (`page_sources_t::m_download`) the page never opens an
 ## Adding something
 
 The build finds a new file by itself, a test file too. Three commands tell you whether a change is
-right: `pwsh scripts/build.ps1` builds and runs the unit tests, `pwsh scripts/format.ps1 -Check` checks
+right: `pwsh scripts/build.ps1` builds and runs the unit tests (`-SkipTests` leaves them to CI), `pwsh scripts/format.ps1 -Check` checks
 the layout and the style, and `python scripts/lint.py` shows on Windows what the Linux build would warn
 about. How the code should look is in [style.md](style.md#readable-code).
 

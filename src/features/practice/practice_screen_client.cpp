@@ -99,6 +99,7 @@ namespace p2sr::practice {
 		actions.m_revision  = component_callback< &takeover::Takeover::revision >;
 		actions.m_start     = component_callback< &takeover::Takeover::start_ahead >;
 		actions.m_look_away = component_callback< &takeover::Takeover::look_away >;
+		actions.m_pick      = component_callback< &takeover::Takeover::set_point >;
 
 		return actions;
 	}
@@ -257,10 +258,12 @@ namespace p2sr::practice {
 			robots.m_both = !partner;
 		}
 
-		// its points are read from now on.
+		// it is read from now on.
 		takeover.look_ahead( map, robots );
-		run.m_problem = takeover.run_problem( );
-		run.m_demo    = takeover.demo_state( );
+		run.m_problem  = takeover.run_problem( );
+		run.m_demo     = takeover.demo_state( );
+		run.m_timeline = &takeover.timeline( );
+		run.m_point    = takeover.point( );
 
 		// the WR's time and runners, once the boards know them.
 		timer::board_run_t record{ };
