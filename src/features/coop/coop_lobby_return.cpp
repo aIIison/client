@@ -4,6 +4,7 @@
 #include "text.h"
 
 #include <cstdio>
+#include <cstring>
 
 // back to the coop lobby when the partner is gone.
 namespace p2sr::coop_lobby {
@@ -39,6 +40,13 @@ namespace p2sr::coop_lobby {
 		// a campaign run this lobby hosted goes back to the run's first map.
 		const bool own_run = m_return.m_campaign && m_campaign && m_campaign_map[ 0 ];
 		copy_text( m_return.m_map, own_run ? m_campaign_map : before.m_map );
+
+		// while it is under way it can go on in its level instead. on its first map it only starts again.
+		const coop_lobby_actions_t& actions = m_sources.m_actions;
+		const char* const           level   = own_run && actions.m_run_level ? actions.m_run_level( actions.m_context ) : "";
+
+		if( std::strcmp( level, m_campaign_map ) != 0 )
+			copy_text( m_return.m_level, level );
 
 		// the rest happens on the frames that follow.
 		if( !m_sources.m_events->add_listener< frame_event_t >( member_callback< &CoopLobbyScreen::on_return_frame >,
@@ -107,7 +115,8 @@ namespace p2sr::coop_lobby {
 			return false;
 		}
 
-		reopen( host && !in_session );
+		// a session that is still there moves to the level where the run goes on.
+		reopen( host && ( !in_session || m_return.m_level[ 0 ] ) );
 		return true;
 	}
 
@@ -145,18 +154,40 @@ namespace p2sr::coop_lobby {
 	// says why the lobby is back.
 	void CoopLobbyScreen::notice_return( ) {
 		const char* partner = m_return.m_partner;
-		char        text[ 112 ];
+		const char* next    = m_view.m_goes_on ? "invite them back and the run goes on" : "invite someone to play again";
+		char        text[ 128 ];
 
 		if( m_return.m_reason == disconnect_reason_t::partner_left )
-			std::snprintf( text, sizeof( text ), "%s left: invite someone to play again",
-			               coop::partner_at_start( partner ) );
+			std::snprintf( text, sizeof( text ), "%s left: %s", coop::partner_at_start( partner ), next );
 		else if( m_return.m_role == lobby_role_t::host )
-			std::snprintf( text, sizeof( text ), "Lost the connection to %s: invite someone to play again",
-			               coop::partner_inside( partner ) );
+			std::snprintf( text, sizeof( text ), "Lost the connection to %s: %s", coop::partner_inside( partner ), next );
 		else
 			std::snprintf( text, sizeof( text ), "Lost the connection to %s", partner[ 0 ] ? partner : "the host" );
 
 		notice( text );
+	}
+
+	bool CoopLobbyScreen::pick_start( bool goes_on ) {
+		const coop_lobby_actions_t& actions  = m_sources.m_actions;
+		const bool                  guest    = m_view.m_role == static_cast< std::int32_t >( lobby_role_t::guest );
+		const bool                  starting = m_view.m_phase == static_cast< std::int32_t >( lobby_phase_t::game );
+		if( !m_view.m_campaign || !m_run_level[ 0 ] || guest || starting )
+			return false;
+
+		// an open session moves with it, as it does for a chamber.
+		const char* const map   = goes_on ? m_run_level : m_campaign_map;
+		const bool        moved = !m_view.m_in_session ||
+		                   ( actions.m_host && actions.m_host( actions.m_context, map, lobby_mode_t::campaign ) );
+
+		if( !moved ) {
+			notice( "The lobby couldn't change its level" );
+			return false;
+		}
+
+		m_goes_on = goes_on;
+		refresh( );
+
+		return true;
 	}
 
 	void CoopLobbyScreen::end_return( const char* outcome ) {

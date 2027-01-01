@@ -163,6 +163,7 @@ namespace p2sr::sandbox {
 		actions.m_partner         = member_callback< &SampleCoopLobby::partner >;
 		actions.m_send_reset      = &accept_reset;
 		actions.m_reset_confirmed = &accept_reset;
+		actions.m_run_level       = []( void* ) { return "mp_coop_race_2"; };
 		actions.m_workshop        = workshop_actions( );
 
 		return actions;
@@ -266,7 +267,7 @@ namespace p2sr::sandbox {
 
 	bool SampleCoopLobby::press_start( ) {
 		m_pass_frames = 0;
-		say( campaign_session( m_lobby ) ? "Both players would load the run's first map now"
+		say( campaign_session( m_lobby ) ? "Both players would load the run's map now"
 		                                 : "Both players would load the chamber now" );
 
 		return true;
@@ -388,6 +389,17 @@ namespace p2sr::sandbox {
 		// the Fullgame screen's New game on a coop category.
 		if( screen == "campaign" )
 			return m_screen.open( "mp_coop_start", "Cooperative: All Main Courses" );
+
+		// the same run, and the way back to the lobby once its partner left.
+		if( screen == "dropped" ) {
+			if( !m_screen.open( "mp_coop_start", "Cooperative: All Main Courses" ) )
+				return false;
+
+			lobby_state_t before = m_lobby;
+			copy_text( before.m_partner_name, "P-body" );
+
+			return m_screen.disconnected( disconnect_reason_t::partner_left, before, false );
+		}
 
 		if( !m_screen.open( "mp_coop_doors" ) )
 			return false;

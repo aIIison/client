@@ -43,7 +43,7 @@ namespace p2sr::coop_lobby {
 
 	void CoopLobbyScreen::refresh_workshop( const lobby_state_t& lobby ) {
 		m_workshop.follow( lobby );
-		build_view( lobby, m_campaign, m_view, !m_campaign && m_workshop.map( )[ 0 ] );
+		build_view( lobby, m_campaign, m_view, !m_campaign && m_workshop.map( )[ 0 ], m_goes_on );
 
 		if( !m_view.m_workshop )
 			return;
