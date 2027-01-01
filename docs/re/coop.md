@@ -141,7 +141,8 @@ What the client must never do, so a stock partner keeps working:
    keep it out ([coop workshop maps](#coop-workshop-maps-1909)).
 7. **Stay under the userinfo budget.** A server stores at most 1000 userinfo pairs per
    connection and drops the rest silently ([userinfo](#userinfo-settings-what-a-server-does-with-a-key-it-doesnt-know)),
-   so the userinfo setting is for detection, not for a stream of updates.
+   so the userinfo setting is for detection, not for a stream of updates. A P2SR host starts the count over at each
+   level ([the guest's settings](#the-guests-settings-after-many-loads-2449)); a stock host doesn't.
 
 ### The detection channel
 
@@ -2497,6 +2498,36 @@ sends the game's own command `go_to_hub`: no signature, address or hook.
   goes to the server. **Status:** not seen in a game yet. **Linux:** inferred, `ClientCmd` is slot 7 there as well, as
   `GetPlayerInfo` is slot 8 on both.
 
+### The guest's settings after many loads (#2449)
+
+Read with REA in `engine.dll` (sha256 `a9c3aa41...`). The issue's finding was read again from the start, and holds.
+
+- **The count:** `CBaseClient` counts the settings a player has sent in this connection at `+0xa4`, right before the
+  settings themselves at `+0xa8`. What handles a player's `NET_SetConVar` (`0x10066020`, which calls `0x10065fc0`) stores
+  nothing once the count is above 1000. Each pair adds 1, also one that only repeats a value.
+- **Our `CGameClient` starts 4 bytes later**, at the client's second vtable, so there the count is at **`+0xa0`**. `+0xa4`
+  is the pointer to the settings: writing a 0 there would lose them all.
+- **Where it goes back to 0:** in the constructor (`0x10066aa0`), when a player connects (`0x1006648e`) and when a client
+  is cleared (`0x10065bff`). Nothing else between `0x10064000` and `0x10068000` (`CBaseClient`) or `0x10128000` and
+  `0x10150000` (`CGameClient` and the servers) writes to it.
+- **A level change does none of these.** It puts each connected client back to signon state 2 (`0x101460f0`). Before that
+  the server makes its clients inactive (`0x10143a70`), where only a fake client is cleared.
+- **The guest sends everything again:** in state 2 its game puts all its userinfo cvars into one `NET_SetConVar`
+  (`CClientState::SetSignonState`, `0x100adf90`, case 2). The issue counted about 27 of the game's and 6 of the client's,
+  so the limit comes after about 30 levels. That number wasn't counted again here.
+- **Means:** from then on a P2SR host never sees a new value of the guest's settings: its Restart, its PB, its answer to a
+  progress reset. Nobody is told.
+- **Used by:** `src/fixes/coop/guest_settings.cpp`, which sets the count to 0 at each level start of an online host.
+- **Declared in:** `src/source_sdk/engine/game_client.h`, `CGameClient::received_settings`.
+- **Signatures (Windows), both found once in this build and in the one before (`49ac3268...`):** the connection's start of
+  the count with the settings' pointer after it, `C7 86 A0 00 00 00 00 00 00 00 E8 ...`, and the limit,
+  `81 BE A4 00 00 00 E8 03 00 00 7F`. Without both the fix stays off.
+- **Evidence:** `ev_7c8a09da6e89` (the limit), `ev_8fe8ce2a0b27` (its caller), `ev_39f89c526906` (the connection),
+  `ev_763d729557de` (the clear), `ev_66872981718f` (the level change), `ev_2ec523589f33` (the clients made inactive),
+  `ev_48193d2a97ad` (the guest's state), `ev_f931f5e96687` and `ev_21837668062e` (the searches for writes).
+- **Confidence:** observed (static). **Status:** not seen in a game yet. **Linux:** not read, as there was no `engine.so`
+  on this computer; the fix stays off there, [#2462](https://github.com/aIIison/client/issues/2462).
+
 ### The death of a robot that lives on (#2436)
 
 Read with REA in `server.dll` (sha256 `012cfbc8...`).
@@ -2528,7 +2559,7 @@ Read with REA in `server.dll` (sha256 `012cfbc8...`).
 | Everything that needs two players: the guest sees the partner's position, its own statistics, `ScoreboardTempUpdate`, the end node's `m_nSkin` | no real online coop session on the analysis machine | online coop, P2SR on the guest only: log the values per tick next to the host's server values |
 | The end node is transmitted to clients (not server-only or culled) | its send table was found, its transmit rules weren't | as above: does the guest's client entity exist and change skin |
 | Snapshot delay and interpolation numbers | from cvar defaults and standard Source behaviour, not traced | log server tick in the snapshot vs arrival time on the guest |
-| The 1000-pair userinfo budget resets on a map change or reconnect | the counter's reset wasn't traced | change `p2sr_coop` more than 1000 times in one session, with `developer 1` |
+| A host stops hearing its guest after about 1000 settings, and the count over levels | read in the code only (#2449) | `tests/game/coop_many_loads_host.cfg`, once with `keep_guest_settings` off |
 | `client.dll` facts | script disassembly only, REA timed out | reopen in REA when the provider can load `client.dll` |
 | The guest's own CM statistics restart on the guest's spawn | inferred from the server update code | in coop, compare both players' `fNumSecondsTaken` at the end |
 | Silent detection end to end (no console line on either side) | needs two machines | the steps under "The detection channel" |

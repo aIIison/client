@@ -103,10 +103,6 @@ namespace p2sr {
 
 		static inline Hook< bool( sdk::CGameClient*, int tick ) > m_UpdateAcknowledgedFramecount;
 
-		// the server's client object behind the guest's channel; null when it
-		// isn't one.
-		sdk::CGameClient* client( sdk::INetChannelInfo* channel ) const noexcept;
-
 		// one connection: the same guest coming back is another one.
 		struct connection_t {
 			bool        m_online;
