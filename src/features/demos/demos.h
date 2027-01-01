@@ -113,9 +113,9 @@ namespace p2sr::demos {
 	// PB has none, even if an older one does.
 	bool find_pb_demo( const Store& store, const char* map, demo_t& pb );
 
-	// the demos to delete so at most keep non-PB attempts remain: given the index newest first, the files beyond the
-	// limit that aren't PBs. a run's folder is one attempt: kept or deleted whole, and kept forever when one of its
-	// demos is a PB.
+	// the demos to delete so at most keep attempts and as many runs remain besides the PBs: given the index newest first,
+	// the files beyond the limit that aren't PBs. a run is kept or deleted whole, and kept forever when one of its demos
+	// is a PB.
 	std::vector< std::string > to_prune( const demo_t* demos, std::size_t count, std::size_t keep );
 
 	// how many demos that aren't personal bests are kept: the "demos_keep" setting (0 keeps them all), added to
@@ -160,7 +160,7 @@ namespace p2sr::demos {
 		Store*        m_store;     // may be null: nothing is indexed
 		DemoRecorder* m_recorder;  // may be null: nothing is recorded
 		std::string   m_folder;    // <user data>/demos
-		std::size_t   m_keep;      // non-PB attempts to keep (a run is one); 0 keeps everything. set_keep( ) changes it
+		std::size_t   m_keep;      // non-PB attempts to keep, and as many runs; 0 keeps everything. set_keep( ) changes it
 
 		// wall clock for names and the index; null uses the system clock.
 		std::int64_t ( *m_unix_time )( );
@@ -203,7 +203,7 @@ namespace p2sr::demos {
 			return m_folder;
 		}
 
-		// how many non-PB attempts to keep, from the next demo on: changing it deletes nothing.
+		// how many non-PB attempts to keep, and as many runs, from the next demo on: changing it deletes nothing.
 		void set_keep( std::size_t keep ) noexcept {
 			m_sources.m_keep = keep;
 		}

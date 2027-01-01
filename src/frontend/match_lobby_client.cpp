@@ -6,6 +6,7 @@
 #include "client_callbacks.h"
 #include "console.h"
 #include "coop/coop_lobby_screen.h"
+#include "core_start.h"
 #include "report.h"
 #include "workshop_map.h"
 
@@ -41,6 +42,13 @@ namespace p2sr {
 		sources.m_failed = component_callback< &CoopLobbyScreen::session_failed >;
 
 		return sources;
+	}
+
+	// into the log file: it is still there when the player reports the run, and the console isn't.
+	void MatchLobby::log_disconnect( const char* reason ) const {
+		const game_state_t& state = client( ).game_state( );
+
+		early_log( "%s", disconnect_line( reason, state.m_coop_role, state.m_map ).c_str( ) );
 	}
 
 	void MatchLobby::follow( ) {

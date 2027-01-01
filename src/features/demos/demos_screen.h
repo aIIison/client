@@ -19,8 +19,8 @@
 // filtered, with a card for the selected one: Play, rename, Delete and what its file says of itself. Built when it
 // opens; while it is closed no frame reaches it. Everything on the game thread.
 namespace p2sr::demos {
-	// the most demos the screen lists, the newest. there may be more: a full game run has about 60 and counts as one
-	// of the 100 that are kept.
+	// the most demos the screen lists, the newest. there may be more: a full game run has about 60, and 100 runs are kept
+	// besides 100 attempts.
 	inline constexpr std::size_t max_listed{ 512 };
 
 	// the card's verification lines that a read left empty get the em dash, so none is ever blank.

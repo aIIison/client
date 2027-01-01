@@ -324,8 +324,9 @@ namespace p2sr::demos {
 		if( keep == 0 )
 			return prune;
 
-		std::vector< run_t > runs = find_runs( demos, count );
-		std::size_t          kept = 0;
+		std::vector< run_t > runs          = find_runs( demos, count );
+		std::size_t          attempts_kept = 0;
+		std::size_t          runs_kept     = 0;
 
 		for( std::size_t index = 0; index < count; ++index ) {
 			const demo_t& demo = demos[ index ];
@@ -335,8 +336,8 @@ namespace p2sr::demos {
 				if( demo.m_pb )
 					continue;
 
-				if( kept < keep )
-					++kept;
+				if( attempts_kept < keep )
+					++attempts_kept;
 				else
 					prune.emplace_back( demo.m_file );
 
@@ -349,8 +350,8 @@ namespace p2sr::demos {
 			if( run.m_pb )
 				continue;
 
-			if( !run.m_seen && kept < keep ) {
-				++kept;
+			if( !run.m_seen && runs_kept < keep ) {
+				++runs_kept;
 				run.m_kept = true;
 			}
 
@@ -372,7 +373,7 @@ namespace p2sr::demos {
 		info.m_owner       = "client";
 		info.m_section     = "Demos";
 		info.m_label       = "Demos to keep";
-		info.m_description = "The oldest past this many are deleted, PBs never. 0 keeps all. A full run counts as one.";
+		info.m_description = "The oldest past this many are deleted, PBs never. 0 keeps all. Full runs are counted apart, each as one.";
 
 		info.m_type    = setting_type_t::integer;
 		info.m_default = fallback;
