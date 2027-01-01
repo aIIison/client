@@ -60,7 +60,7 @@ inside the Portal 2 install. The same `install.ps1` installs a build from the re
 
 `scripts/build.ps1 -Player` leaves out the in-game test mode ([testing.md](testing.md)). Every package is made from such a
 build, a release candidate for somebody to try too: `package.ps1` refuses a core with the test mode in it.
-`-AllowTestMode` packs one anyway, for a game test of the package itself, such as `game_test.ps1 -Installed`.
+`-AllowTestMode` packs one anyway, for a game test of the extracted package (`game_test.ps1 -Build <its folder>`).
 
 So the hidden game tests can't run on the very file that players get. Three things make up for it:
 
@@ -71,7 +71,7 @@ So the hidden game tests can't run on the very file that players get. Three thin
   `-Build`. It doesn't have the release key, so its demos say "development build".
 - **The smoke run.** `pwsh scripts/smoke_player.ps1 -Build <the extracted package>` starts the package itself, hidden,
   with a data folder of its own. Over the game's net console it starts a chamber, restarts it and quits, and it fails when
-  `p2sr_status` lists an issue or not everything was saved. It takes about a minute.
+  `p2sr_status` lists a problem or not everything was saved. It takes about a minute.
 - **The maintainer's own look** at the draft, before it is published (below).
 
 ## How players get a release
