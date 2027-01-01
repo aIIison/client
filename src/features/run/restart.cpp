@@ -504,20 +504,37 @@ namespace p2sr::restart {
 	// progress only picks the map of a menu start, and this start names its own (docs/re/coop.md).
 	bool Restart::reset_coop( const char* map ) {
 		m_last_reset.begin( partner_now( ) );
+		m_reset_map     = map;
+		m_start_here    = false;
+		m_partner_loads = partner_loads( );
 
+		// the server resets only who is in the level.
+		if( m_partner_loads ) {
+			tell( "The run restarts once your partner has loaded" );
+			return true;
+		}
+
+		return send_reset( );
+	}
+
+	// a partner on another computer is on the way into this level.
+	bool Restart::partner_loads( ) const {
+		const game_state_t& state = *m_sources.m_state;
+		return !state.m_splitscreen && !state.m_partner.m_known && partner_now( ) != no_partner;
+	}
+
+	bool Restart::send_reset( ) {
 		const coop_lobby::reset_result_t result = coop_lobby::reset_progress( m_sources.m_reset.m_coop, m_last_reset );
 		if( result == coop_lobby::reset_result_t::refused ) {
 			say_once( "[p2sr] restart: the game refused the progress reset" );
+			m_reset_map = nullptr;
 			return false;
 		}
 
 		if( result == coop_lobby::reset_result_t::dialogue_kept )
 			say_once( "[p2sr] restart: GLaDOS's dialogue flags couldn't be cleared (p2sr_status says why)" );
 
-		m_reset_map  = map;
-		m_start_here = false;
 		m_reset_wait.begin( );
-
 		return true;
 	}
 
@@ -542,6 +559,13 @@ namespace p2sr::restart {
 	}
 
 	void Restart::wait_for_reset( float frame_time ) {
+		// one who leaves meanwhile isn't waited for.
+		if( m_partner_loads ) {
+			m_partner_loads = partner_loads( );
+			if( m_partner_loads || !send_reset( ) )
+				return;
+		}
+
 		const reset_actions_t& actions = m_sources.m_reset;
 
 		const coop_partner_t partner = actions.m_partner ? actions.m_partner( actions.m_context )

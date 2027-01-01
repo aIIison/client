@@ -217,6 +217,8 @@ namespace p2sr::restart {
 		// a coop run's progress reset on its way to both games: the
 		// course starts once it arrived.
 		bool reset_coop( const char* map );
+		bool partner_loads( ) const;
+		bool send_reset( );
 		void wait_for_reset( float frame_time );
 		bool run_can_start_here( ) const;
 
@@ -249,6 +251,7 @@ namespace p2sr::restart {
 		// a coop run's reset under way: the map that starts after it, else null. the run may start in this level instead.
 		const char*           m_reset_map{ };
 		bool                  m_start_here{ };
+		bool                  m_partner_loads{ };  // it isn't sent before the partner is in the level
 		coop_lobby::ResetWait m_reset_wait{ };
 		coop_lobby::LastReset m_last_reset;  // for the demos
 	};
