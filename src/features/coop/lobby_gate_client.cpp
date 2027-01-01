@@ -8,16 +8,34 @@
 #include "coop_lobby_screen.h"
 #include "match_lobby.h"
 #include "partner_session/partner_session.h"
+#include "test_session.h"
 #include "ui.h"
 
 // what the gate asks of the client, and its command for the tests.
 namespace p2sr::coop_lobby {
 	namespace {
 		// p2sr_test_lobby host|invite|session|off: asks for a lobby or accepts an invite that stops short of a real one,
-		// or has a match session there (tests/game/amc_session_lobby.cfg).
+		// or has a match session there (tests/game/amc_session_lobby.cfg). pair <folder>|join|finish: a session with the other
+		// copy of the game on this computer (tests/game/coop_run_start.ps1).
 		void test_lobby_command( const sdk::CCommand& command ) {
 			using test_lobby_t = LobbyGate::test_lobby_t;
 			LobbyGate& gate    = g_client.get< LobbyGate >( );
+
+			if( argument_is( command, 1, "pair" ) ) {
+				const bool paired = command.ArgC( ) > 2 && g_client.get< TestSession >( ).pair( command.Arg( 2 ) );
+				console_print( paired ? "[p2sr] test session: on\n" : "[p2sr] test session: it needs a folder\n" );
+				return;
+			}
+
+			if( argument_is( command, 1, "finish" ) ) {
+				g_client.get< TestSession >( ).finish_every_map( );
+				return;
+			}
+
+			if( argument_is( command, 1, "join" ) ) {
+				gate.join( 1 );
+				return;
+			}
 
 			const bool host   = argument_is( command, 1, "host" );
 			const bool invite = argument_is( command, 1, "invite" );
@@ -60,6 +78,9 @@ namespace p2sr::coop_lobby {
 	}
 
 	bool LobbyGate::open_lobby( const char* map, lobby_mode_t mode ) {
+		if( TestSession& test = get< TestSession >( ); test.on( ) )
+			return test.host( map, mode );
+
 		if( m_test_lobby == test_lobby_t::off )
 			return get< MatchLobby >( ).host( map, mode );
 
@@ -68,6 +89,9 @@ namespace p2sr::coop_lobby {
 	}
 
 	bool LobbyGate::accept_invite( std::uint64_t lobby ) {
+		if( TestSession& test = get< TestSession >( ); test.on( ) )
+			return test.join( );
+
 		if( m_test_lobby == test_lobby_t::off )
 			return get< MatchLobby >( ).join( lobby );
 
@@ -87,6 +111,6 @@ namespace p2sr::coop_lobby {
 		if( client( ).test_mode( ) )
 			game( ).add_word_command( "p2sr_test_lobby",
 			                          "Ask for a coop lobby that never opens, or fake a match session (test mode only)",
-			                          "host|invite|session|off", &test_lobby_command );
+			                          "host|invite|session|pair <folder>|join|finish|off", &test_lobby_command );
 	}
 }

@@ -42,6 +42,12 @@ namespace p2sr::coop_lobby {
 				return;
 			}
 
+			// Reset progress: the first time only asks.
+			if( argument_is( command, 1, "reset" ) ) {
+				console_print( lobby.reset_progress( ) ? "[p2sr] coop lobby: resets\n" : "[p2sr] coop lobby: asks\n" );
+				return;
+			}
+
 			// the main button.
 			if( argument_is( command, 1, "start" ) )
 				console_print( lobby.primary( ) ? "[p2sr] coop lobby: started\n"
@@ -72,7 +78,7 @@ namespace p2sr::coop_lobby {
 			console_print( "[p2sr]   %s\n", lobby.status( ).c_str( ) );
 		}
 
-		// p2sr_coop_lobby [open [map]|close|leave|start|saved]: the action, then the lobby's
+		// p2sr_coop_lobby [open [map]|close|leave|start|reset|saved]: the action, then the lobby's
 		// state (tests/game/coop_lobby.cfg, coop_partner_left.cfg).
 		void coop_lobby_command( const sdk::CCommand& command ) {
 			act_on_lobby( command );
@@ -82,6 +88,6 @@ namespace p2sr::coop_lobby {
 
 	void CoopLobbyScreen::first_frame( ) {
 		game( ).add_word_command( "p2sr_coop_lobby", "Show the coop lobby's state, or act on it",
-		                          "open [map]|close|leave|start|saved", &coop_lobby_command );
+		                          "open [map]|close|leave|start|reset|saved", &coop_lobby_command );
 	}
 }

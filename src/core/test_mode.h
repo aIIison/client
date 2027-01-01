@@ -58,7 +58,8 @@ namespace p2sr {
 		bool install_text( Events& events, const std::string& text, log_fn_t log, command_fn_t run_command );
 		void remove( );
 
-		// who answers p2sr_expect_state for what isn't in the game's state: match_session and finished_courses.
+		// who answers p2sr_expect_state for what isn't in the game's state: match_session, finished_courses and
+		// saved_maps.
 		void set_state_source( state_fn_t state ) noexcept;
 
 		bool finished( ) const noexcept {

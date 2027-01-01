@@ -280,6 +280,7 @@ namespace p2sr::coop_lobby {
 
 		// the host starts its map for both.
 		bool start_session( );
+		bool leave_session( );
 
 		// whether this session starts the full game category again. on another map a run goes on, as it does when its
 		// partner comes back.

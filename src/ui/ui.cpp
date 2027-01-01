@@ -16,6 +16,8 @@ namespace p2sr {
 		std::vector< std::string > m_hud;
 		std::vector< ui_model_t >  m_models;
 		bool                       m_hud_visible{ true };
+		print_fn_t                 m_told{ };
+		void*                      m_told_context{ };
 	};
 
 	namespace {
@@ -281,6 +283,14 @@ namespace p2sr {
 		toast.m_text       = text;
 		toast.m_value      = static_cast< std::int32_t >( kind );
 		send( std::move( toast ) );
+
+		if( m_impl->m_told )
+			m_impl->m_told( m_impl->m_told_context, text );
+	}
+
+	void Ui::tell_toasts( print_fn_t print, void* context ) noexcept {
+		m_impl->m_told         = print;
+		m_impl->m_told_context = context;
 	}
 
 	void Ui::progress( const char* text, float share ) {

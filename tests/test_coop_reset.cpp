@@ -1,6 +1,7 @@
 // resetting coop progress: the game's calls, the wait for it and the lobby's button.
 
 #include "coop/coop_lobby_screen.h"
+#include "coop/test_session.h"
 #include "coop_lobby_test_support.h"
 #include "events.h"
 #include "fake_object.h"
@@ -986,7 +987,26 @@ namespace p2sr::tests {
 			return false;
 		}
 
+		// two copies' pretended progress: the game's own reset clears it, but for the maps that no reset reaches.
+		bool test_pretended_progress( ) {
+			coop_lobby::TestSession session;
+			if( session.progress( ) != coop_lobby::coop_progress_t::unknown )
+				return false;
+
+			session.finish_maps( { "mp_coop_doors", "mp_coop_race_2", "mp_coop_credits" } );
+			session.take_line( "PlayerLocal((>_<))::UpdatePlayerTitleData: MP.complete.mp_coop_doors = 0 (0x00)" );
+			const bool half = session.progress( ) == coop_lobby::coop_progress_t::kept;
+
+			session.take_line( "PlayerLocal((>_<))::UpdatePlayerTitleData: MP.complete.mp_coop_race_2 = 0 (0x00)" );
+			const bool reset = session.progress( ) == coop_lobby::coop_progress_t::cleared;
+
+			// a level's end finishes it again.
+			session.take_line( "PlayerLocal((>_<))::UpdatePlayerTitleData: MP.complete.mp_coop_doors = 255 (0xFF)" );
+			return half && reset && session.progress( ) == coop_lobby::coop_progress_t::kept;
+		}
+
 		constexpr test_t tests[]{
+		    { "coop reset of a pretended progress", &test_pretended_progress },
 		    { "coop progress reset", &test_progress_reset },
 		    { "coop progress reset readback", &test_reset_readback },
 		    { "coop progress reset wait", &test_reset_wait },

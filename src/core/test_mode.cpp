@@ -22,7 +22,7 @@ namespace p2sr {
 		constexpr const char* state_fields[]{ "map", "challenge_mode", "loading", "demo_playback", "coop_role", "partner" };
 
 		// the same, for what isn't in the game's state (TestMode::set_state_source).
-		constexpr const char* source_fields[]{ "match_session", "finished_courses" };
+		constexpr const char* source_fields[]{ "match_session", "finished_courses", "saved_maps" };
 
 		bool from_source( const std::string& field ) {
 			return std::find( std::begin( source_fields ), std::end( source_fields ), field ) != std::end( source_fields );
@@ -130,7 +130,7 @@ namespace p2sr {
 				return { };
 
 			return "p2sr_expect_state checks map, challenge_mode, loading, demo_playback, coop_role, partner, match_session "
-			       "or finished_courses";
+			       "finished_courses or saved_maps";
 		}
 
 		// one line of a script as a step; what is wrong with it, or nothing.

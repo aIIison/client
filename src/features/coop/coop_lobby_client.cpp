@@ -13,6 +13,7 @@
 #include "menus/game_menu.h"
 #include "run/preflight_screen.h"
 #include "run/restart.h"
+#include "test_session.h"
 #include "workshop/item_query.h"
 #include "workshop/local_maps.h"
 #include "workshop/map_download.h"
@@ -49,7 +50,7 @@ namespace p2sr::coop_lobby {
 		actions.m_host     = component_callback< &LobbyGate::host >;
 		actions.m_start    = component_callback< &CoopLobbyScreen::start_session >;
 		actions.m_join     = component_callback< &LobbyGate::join >;
-		actions.m_leave    = component_callback< &MatchLobby::leave >;
+		actions.m_leave    = component_callback< &CoopLobbyScreen::leave_session >;
 		actions.m_set_mode = member_callback< &Client::set_mode >;
 
 		// the friends to invite.
@@ -127,19 +128,29 @@ namespace p2sr::coop_lobby {
 	// -- the match session --
 
 	const lobby_state_t* CoopLobbyScreen::game_session( ) const {
+		if( const TestSession& test = get< TestSession >( ); test.on( ) )
+			return &test.state( );
+
 		const MatchLobby& match = get< MatchLobby >( );
 
 		return match.connected( ) ? &match.state( ) : nullptr;
 	}
 
 	bool CoopLobbyScreen::start_session( ) {
-		MatchLobby& match = get< MatchLobby >( );
+		TestSession&         test    = get< TestSession >( );
+		const lobby_state_t* session = game_session( );
 
-		const bool new_run = begins_run( match.state( ) );
-		const bool started = match.start( );
+		const bool new_run = session && begins_run( *session );
+		const bool started = test.on( ) ? test.start( ) : get< MatchLobby >( ).start( );
 		get< fullgame::Timer >( ).end_run_after( started && new_run );
 
 		return started;
+	}
+
+	bool CoopLobbyScreen::leave_session( ) {
+		TestSession& test = get< TestSession >( );
+
+		return test.on( ) ? test.leave( ) : get< MatchLobby >( ).leave( );
 	}
 
 	bool CoopLobbyScreen::begins_run( const lobby_state_t& session ) const {
@@ -193,6 +204,9 @@ namespace p2sr::coop_lobby {
 	}
 
 	coop_progress_t CoopLobbyScreen::saved_progress( ) const {
+		if( const TestSession& test = get< TestSession >( ); test.on( ) )
+			return test.progress( );
+
 		const std::int32_t complete = get< MatchLobby >( ).maps_complete( );
 
 		// the game couldn't say.

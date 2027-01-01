@@ -139,6 +139,12 @@ namespace p2sr {
 		// the hosted one. false when map isn't one plain word.
 		static bool session_text( const char* map, lobby_mode_t mode, bool update, char* out, std::size_t size );
 
+		// the game's own word for the mode in a session's settings.
+		static const char* mode_text( lobby_mode_t mode ) noexcept;
+
+		// a coop map that isn't a course's: no reset clears what the game saved of it.
+		static bool outside_courses( const char* map ) noexcept;
+
 		// what offer_map( ) and send_progress( ) hand the game.
 		static bool offer_text( const workshop_ids_t& map, char* out, std::size_t size );
 		static bool progress_text( std::uint64_t player, std::int32_t percent, char* out, std::size_t size );
