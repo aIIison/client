@@ -159,14 +159,19 @@ namespace p2sr::loading {
 		return local_server ? find_next( local_steps, percent ) : find_next( remote_steps, percent );
 	}
 
-	bool load_over( bool finished, bool loading, float frame_time, float& idle_seconds ) noexcept {
+	bool load_over( bool finished, bool loading, bool at_menu, float frame_time, idle_t& idle ) noexcept {
 		if( loading ) {
-			idle_seconds = 0.0f;
+			idle = { };
 			return false;
 		}
 
-		idle_seconds += frame_time;
-		return idle_seconds >= ( finished ? spawn_seconds : abandon_seconds );
+		idle.m_seconds += frame_time;
+		idle.m_menu_frames = at_menu ? idle.m_menu_frames + 1 : 0;
+
+		if( !finished )
+			return idle.m_seconds >= abandon_seconds;
+
+		return idle.m_menu_frames >= menu_frames || idle.m_seconds >= spawn_seconds;
 	}
 
 	bool load_hangs( float frame_time, float& waiting_seconds ) noexcept {
@@ -365,7 +370,7 @@ namespace p2sr::loading {
 		// a new load.
 		m_local_server   = local_server;
 		m_finished       = false;
-		m_idle_seconds   = 0.0f;
+		m_idle           = { };
 		m_engine         = 0;
 		m_stage          = -1;
 		m_progress       = continued_percent( m_base, 0 );
@@ -549,7 +554,8 @@ namespace p2sr::loading {
 
 		// is the load over without a level having started? one that the player left is, once the game says so.
 		const bool loading = event.m_state && event.m_state->m_loading;
-		if( load_over( m_finished || m_left, loading, event.m_frame_time, m_idle_seconds ) ) {
+		const bool at_menu = event.m_state && !event.m_state->m_map[ 0 ];
+		if( load_over( m_finished || m_left, loading, at_menu, event.m_frame_time, m_idle ) ) {
 			close( );
 			return;
 		}
