@@ -1,6 +1,7 @@
 #pragma once
 
 #include "bridge_logic.h"
+#include "callback.h"
 #include "coop_logic.h"
 #include "demo_recorder_data.h"
 #include "entity_field.h"
@@ -23,6 +24,11 @@ namespace p2sr {
 	};
 
 	const char* bridge_state_text( bridge_state_t state ) noexcept;
+
+	// the client's own p2sr_status lines, a line of the host's coop sync, and p2sr_trace turned on or off.
+	using status_fn_t    = void ( * )( void* context, print_fn_t print, void* print_context );
+	using coop_sync_fn_t = void ( * )( void* context, std::int32_t count, const char* const* arguments );
+	using trace_fn_t     = void ( * )( void* context, bool enabled );
 
 	// split screen: a slot's view centre from the screen's, and the frame it was last on the screen in.
 	struct view_centre_t {

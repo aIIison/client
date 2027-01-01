@@ -260,6 +260,7 @@ namespace p2sr::sdk {
 			entity_field_t< std::uint32_t >  m_hViewEntity;
 			entity_field_t< std::int32_t >   iNumPortalsPlaced;
 			entity_field_t< tractor_beam_t > m_hTractorBeam;
+			entity_field_t< std::int32_t >   m_InAirState;
 		};
 
 		static const fields_t& fields( ) noexcept {
@@ -295,6 +296,11 @@ namespace p2sr::sdk {
 
 		const tractor_beam_t& m_hTractorBeam( ) const noexcept {
 			return m_fields.m_hTractorBeam.of( this );
+		}
+
+		// how the player left the ground (server/portal_player.h, air_jumped).
+		std::int32_t& m_InAirState( ) noexcept {
+			return m_fields.m_InAirState.of( this );
 		}
 
 		// the data map doesn't have the rest (docs/re/engine_events.md, docs/re/coop_spawn.md).

@@ -62,6 +62,10 @@ namespace p2sr::recorded_partner {
 		// random. optional: without it, or without m_field, the game can kill it.
 		bool ( *m_set_damage )( void* context, std::int32_t player, std::uint8_t mode );
 
+		// a player counts as one who jumped (EngineBridge::set_player_jumped). optional: without it the crouch key
+		// crouches it in a jump of its run that didn't count for ours.
+		bool ( *m_set_jumped )( void* context, std::int32_t player );
+
 		// a player fades out (shown false) or in again, over fade_ticks (way_back.h). optional: without it a partner
 		// that gets back to its run is only teleported.
 		bool ( *m_fade )( void* context, std::int32_t player, bool shown );

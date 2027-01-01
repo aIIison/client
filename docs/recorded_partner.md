@@ -115,6 +115,8 @@ there are only the object links.
   never finishes and P ends each tick one behind.
 - **A step longer than `jump_reach`** (64 units a tick: a portal, going back) is a teleport, drawn
   without the motion in between.
+- **In a jump of its run** P counts as one who jumped (`EngineBridge::set_player_jumped`), even where its own jump
+  didn't: only then does the game leave out a crouch key held in the air.
 - **Leaving the ground** P gets the rise its run has over the next step (`give_rise`): the game puts a
   player just over the floor who isn't rising fast back down.
 - **Fails closed:** without the engine's placement or command source there is no partner, and
