@@ -96,10 +96,15 @@
 			color: #FFA850;
 		}
 
-		/* the run a takeover plays, on its timeline. */
+		/* the run a takeover plays, on its timeline. with the partner's rows above it, the panel just holds it
+		   without scrolling. */
 		.takeover-run {
 			position: relative;
-			margin: 4dp 0dp 10dp 0dp;
+			margin-bottom: 6dp;
+		}
+
+		.takeover-run .stat-line {
+			height: 26dp;
 		}
 
 		.takeover-since {
@@ -115,15 +120,15 @@
 
 		timeline {
 			display: block;
-			height: 120dp;
-			margin-top: 12dp;
+			height: 100dp;
+			margin-top: 4dp;
 			drag: drag;
 			cursor: pointer;
 		}
 
 		.timeline-axis {
 			position: relative;
-			height: 28dp;
+			height: 24dp;
 			font-size: 17dp;
 			color: #AEB6BC;
 		}
@@ -131,7 +136,7 @@
 		.timeline-axis span {
 			display: block;
 			position: absolute;
-			top: 4dp;
+			top: 2dp;
 			width: 60dp;
 			margin-left: -30dp;
 			text-align: center;
@@ -140,7 +145,7 @@
 		/* what the curve's colours mean. one of its two lines shows. */
 		.timeline-keys {
 			position: relative;
-			height: 24dp;
+			height: 22dp;
 		}
 
 		.timeline-keys > .row {
@@ -173,7 +178,7 @@
 
 		.timeline-jumps {
 			height: 28dp;
-			margin-top: 12dp;
+			margin-top: 6dp;
 			gap: 12dp;
 		}
 
@@ -199,7 +204,7 @@
 			justify-content: center;
 			gap: 14dp;
 			position: absolute;
-			top: 60dp;
+			top: 64dp;
 			left: 0dp;
 			right: 0dp;
 			font-size: 20dp;
