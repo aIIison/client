@@ -200,3 +200,14 @@ At 61 seconds `cl_showents` still listed no entities, down from 115 before the s
 and `getpos` still gave the position from the first map. Server status alone cannot
 confirm that the player has entered the level. This check covers a rejected switch
 under a headless compositor. It says nothing about successful fullscreen switches.
+
+## Motion blur isn't saved, and coop has none (#2473)
+
+Read on Windows from the code around the variable's name, without a full analysis and without running it. No signature.
+
+- `mat_motion_blur_enabled` is registered twice, in `materialsystem.dll` (`0x10097680`) and `client.dll` (`0x106f87a0`),
+  both times with flags 0 and the default 1. So it is in no config file, and `video.txt` has no entry for it either.
+- `client.dll` reads it on every frame: before its blur pass (`0x101e7ba7`) and again in it (`0x101e31c0`). A change shows
+  at once.
+- The blur pass returns at its start when `gpGlobals->maxClients` (`0x1092937c`, `+0x14`) is 2. So the game draws no motion
+  blur in coop, whatever the variable says.

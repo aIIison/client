@@ -42,6 +42,8 @@ namespace p2sr::tests {
 
 		using game_options::remembered_fps_max;
 
+		using game_options::remembered_motion_blur;
+
 		using game_options::remembered_portal_pvs;
 
 		using game_options::remembered_save_screenshot;
@@ -155,6 +157,33 @@ namespace p2sr::tests {
 			}
 
 			return remembered_after_reload( folder.path( ) );
+		}
+
+		// motion blur: nothing is set until a value is known, and off is one. the next start has it.
+		bool test_motion_blur_stays( ) {
+			TempFolder folder{ "motion_blur" };
+			char       line[ 64 ]{ };
+			{
+				Config         config;
+				RememberedCvar blur;
+
+				if( !config.load( folder.path( ) ) || !blur.install( config, remembered_motion_blur ) ||
+				    blur.restore_command( line, sizeof( line ) ) )
+					return false;
+
+				if( !blur.remember( 0.0f ) || blur.remember( 0.0f ) || blur.remember( -1.0f ) )
+					return false;
+
+				config.save( );
+			}
+
+			Config         config;
+			RememberedCvar blur;
+
+			return config.load( folder.path( ) ) && blur.install( config, remembered_motion_blur ) &&
+			       blur.restore_command( line, sizeof( line ) ) &&
+			       std::strcmp( line, "mat_motion_blur_enabled 0" ) == 0 && blur.remember( 1.0f ) &&
+			       blur.restore_command( line, sizeof( line ) ) && std::strcmp( line, "mat_motion_blur_enabled 1" ) == 0;
 		}
 
 		// with nothing saved both are off and say so; only 0 and 1 are kept.
@@ -801,6 +830,7 @@ namespace p2sr::tests {
 		    { "cvar access reports", test_access_reports },
 		    { "game options funnel in challenge mode runs", test_funnel_in_challenge_mode_runs },
 		    { "game options remembered fov and fps cap", test_remembered_options },
+		    { "game options motion blur stays", test_motion_blur_stays },
 		    { "game options owned portal visibility and save screenshot", test_owned_options },
 		    { "game options slow walk, fullbright and funnel cvars", test_cvar_rows },
 		    { "game options slow walk is a held key on Keys & mouse", test_slow_walk_key },

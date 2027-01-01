@@ -11,7 +11,7 @@
 // lists, and sets them again on its first frame. game thread only.
 namespace p2sr::game_options {
 	// one remembered option: the cvar, its hidden setting (the '.' keeps it
-	// off the Settings screen) and the Video page row's range. 0 is "none".
+	// off the Settings screen) and the Video page row's range.
 	struct remembered_cvar_t {
 		const char* m_cvar;
 		const char* m_setting;
@@ -22,6 +22,9 @@ namespace p2sr::game_options {
 		// the client owns the value: 0 is a value, not "none", so it is set at every start and every level
 		// start and the live value isn't read back; only the row changes it.
 		bool m_owned{ };
+
+		// what the setting holds while nothing is kept: outside the range, unless the client owns the value.
+		float m_none{ };
 	};
 
 	// the field of view and the portal gun's.
@@ -53,6 +56,10 @@ namespace p2sr::game_options {
 	inline constexpr remembered_cvar_t remembered_save_screenshot{
 	    "save_screenshot", "game_options.save_screenshot", "Remembered screenshots with saves", 0.0f, 1.0f, true };
 
+	// off is a value here, so none is below it. until one is known the client sets none: an autoexec may turn it off.
+	inline constexpr remembered_cvar_t remembered_motion_blur{
+	    "mat_motion_blur_enabled", "game_options.motion_blur", "Remembered motion blur", 0.0f, 1.0f, false, -1.0f };
+
 	// the options the client keeps, each with the row that holds it through loads: without that hold
 	// the game's next load resets the cvar anyway, so nothing is kept. null: no hold needed, always kept.
 	struct kept_option_t {
@@ -68,6 +75,7 @@ namespace p2sr::game_options {
 	    { &remembered_intensity },
 	    { &remembered_portal_pvs },
 	    { &remembered_save_screenshot },
+	    { &remembered_motion_blur },
 	};
 	inline constexpr std::size_t kept_option_count{ std::size( kept_options ) };
 
@@ -96,7 +104,7 @@ namespace p2sr::game_options {
 		// holds the place's value, not the player's.
 		bool remember( float value );
 
-		// the kept value; 0 for none.
+		// the kept value; the option's m_none for none.
 		float remembered( ) const noexcept;
 
 		// the client owns the value: it is never read back from the game.
