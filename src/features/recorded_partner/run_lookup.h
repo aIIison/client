@@ -20,6 +20,9 @@ namespace p2sr::recorded_partner {
 	// no tick, entity, press or link: what a lookup by number answers when there is none.
 	inline constexpr std::int32_t none{ -1 };
 
+	// a crouch is over within this many ticks.
+	inline constexpr std::int32_t crouch_most{ 30 };
+
 	// -- a robot's way --
 
 	// the robot's moment at or before tick, null before the first or in a gap

@@ -166,7 +166,8 @@ that is. When what P holds is about to turn a laser on something the run struck,
 at most `phase_lead` (60) ticks before, until our laser's think falls where the run's did. Only once P
 has our object in its hands.
 
-**Standing** (`idle`): no commands but crouch and view. It looks where its run looked, or at R within
+**Standing** (`idle`): no commands but crouch and view. Between two jumps with the crouch key held it stays up: its run
+jumped again before that crouch was done (`jumps_out_of_crouch`). It looks where its run looked, or at R within
 512 units, turning at most 1.5 degrees a tick; once it goes on, its view eases back over 15 ticks. While it carries
 something it keeps looking where its run did: the object turns with its view, off the button it holds down with it
 (Wall Intro).
