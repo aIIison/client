@@ -1,7 +1,7 @@
 #!/usr/bin/env pwsh
 # Starts the build that players get, which has no test mode for scripts/game_test.ps1, and plays a little of it over the
-# game's net console: a challenge mode chamber starts, restarts and the game quits by itself. The client may have nothing
-# under "issues:" in p2sr_status, and has to save everything at the end. It runs hidden and muted, as game_test.ps1 does,
+# game's net console: a challenge mode chamber starts, restarts and the game quits by itself. The client may have no
+# problem under "issues:" in p2sr_status, and has to save everything at the end. It runs hidden and muted, as game_test.ps1 does,
 # with a data folder of its own. No chamber is finished, so nothing can go to the boards. Exit code 0 when every check
 # holds, 1 when one doesn't, 2 when it can't run. See docs/releasing.md.
 #
@@ -68,12 +68,12 @@ try {
         Remove-Item -LiteralPath $data -Recurse -Force
         exit 2
     }
-    # an object made while the game runs knows its exit code later.
+    # an object made while the game runs knows later whether it ended, and how.
     $process = Get-Process -Id $running.Root
     $null = $process.Handle
     Write-Host "started Portal 2 (pid $($running.Root)), on a desktop of its own and muted"
 
-    Connect-Netcon -Port $port -Password $password -Running { Test-BackgroundGameRunning $running }
+    Connect-Netcon -Port $port -Password $password -Running { -not $process.HasExited }
     $status = Wait-Status 'p2sr \S+: started' 120
     Test-Reading 'the client started' ($status -match 'p2sr (\S+): started') "$($Matches[1])"
 
@@ -87,8 +87,9 @@ try {
     $status = Wait-Status $restarted 120
     Test-Check 'it restarted' ($status -match $restarted) "$([regex]::Match($status, 'session attempts: .*'))"
 
-    $issues = [regex]::Match($status, '(?s)issues:.*')
-    Test-Check 'the client has no issues' (-not $issues.Success) "$issues"
+    # a fix that this OS doesn't need says so there too.
+    $issues = [regex]::Match($status, '(?s)issues:.*').Value -split '\r?\n' | Where-Object { $_ -match ' - ' -and $_ -notmatch ': not applicable here: ' }
+    Test-Check 'the client has no issues' (-not $issues) "$issues"
 
     # the end, by itself. Stop-BackgroundGame would only end it.
     Send-Game @('quit')
@@ -96,7 +97,8 @@ try {
     Test-Check 'the game quit by itself' $ended 'it had to be ended after 120 s'
     if ($ended) { Test-Check 'it ended well' (-not $process.ExitCode) "exit code $($process.ExitCode)" }
 } catch {
-    Test-Check 'the run went to its end' $false $_.Exception.Message
+    $code = if ($process -and $process.HasExited) { ", exit code $($process.ExitCode)" }
+    Test-Check 'the run went to its end' $false "$($_.Exception.Message)$code"
 } finally {
     Disconnect-Netcon
     if ($running) {
