@@ -43,11 +43,12 @@ namespace p2sr::fullgame {
 		attempt_t attempt{ };
 		copy_text( attempt.m_map, m_category->m_first_map );
 		store_category( *m_category, attempt.m_category, sizeof( attempt.m_category ), m_run_setup );
-		attempt.m_result     = result;
-		attempt.m_ticks      = ticks;
-		attempt.m_started_at = m_started_at;
-		attempt.m_coop       = m_run_coop;
-		attempt.m_practice   = m_practice;
+		attempt.m_result      = result;
+		attempt.m_ticks       = ticks;
+		attempt.m_started_at  = m_started_at;
+		attempt.m_coop        = m_run_coop;
+		attempt.m_practice    = m_practice;
+		attempt.m_reconnected = m_reconnected;
 
 		// and its splits.
 		std::array< split_t, max_store_splits > splits{ };
@@ -75,10 +76,17 @@ namespace p2sr::fullgame {
 
 	void Timer::forget_marks( ) {
 		m_practice          = false;
+		m_reconnected       = false;
 		m_not_legal         = 0;
 		m_skipped_map       = false;
 		m_furthest_map[ 0 ] = '\0';
 		m_visited.reset( );
+	}
+
+	// a run goes on. from a level to the next there is no menu, so one in between was a lost connection, or the player left.
+	void Timer::note_reconnect( ) noexcept {
+		if( m_from_menu && m_category->m_session == session_t::coop )
+			m_reconnected = true;
 	}
 
 	void Timer::reach_map( bool allow_skip ) {

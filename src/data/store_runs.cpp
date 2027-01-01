@@ -46,7 +46,7 @@ namespace p2sr {
 	// from another timer.
 	bool Store::impl_t::find_run( const run_t& listed, job_t& run, written_attempt_t& written ) {
 		Statement row{ m_database, "select id, session_id, result, ticks, started_at, map, category from attempts "
-		                           "where id = ? and ticks = ? and started_at = ? and result = 0 and practice = 0 "
+		                           "where id = ? and ticks = ? and started_at = ? and result = 0 and practice <> 1 "
 		                           "and source = ''" };
 		row.bind( 1, listed.m_id );
 		row.bind( 2, listed.m_ticks );

@@ -261,10 +261,15 @@ namespace p2sr {
 
 	bool Store::impl_t::insert_attempt( const job_t& job, written_attempt_t& written ) {
 		const attempt_t& attempt = job.m_attempt;
-		Statement        insert{
-            m_database,
-            "insert into attempts ( session_id, map, category, result, ticks, started_at, coop, practice, demo ) "
-		           "values ( ?, ?, ?, ?, ?, ?, ?, ?, ? )" };
+
+		// the practice column says why it doesn't count: 1 practice, 2 a reconnect. only a 0 counts.
+		const int reconnected = attempt.m_reconnected ? 2 : 0;
+		const int not_counted = attempt.m_practice ? 1 : reconnected;
+
+		Statement insert{
+		    m_database,
+		    "insert into attempts ( session_id, map, category, result, ticks, started_at, coop, practice, demo ) "
+		    "values ( ?, ?, ?, ?, ?, ?, ?, ?, ? )" };
 
 		// an attempt outside a session has none.
 		if( m_session_id )
@@ -278,7 +283,7 @@ namespace p2sr {
 		insert.bind( 5, attempt.m_ticks );
 		insert.bind( 6, attempt.m_started_at );
 		insert.bind( 7, attempt.m_coop );
-		insert.bind( 8, attempt.m_practice );
+		insert.bind( 8, not_counted );
 		insert.bind( 9, field( attempt.m_demo ) );
 
 		if( insert.run( ) != SQLITE_OK )
@@ -306,9 +311,9 @@ namespace p2sr {
 	// the PB and the golds of an attempt that is on disk, new or read back after another one was deleted.
 	bool Store::impl_t::write_bests( const job_t& job, written_attempt_t& written ) {
 		// practice mode allows anything (noclip, savestates), so its times never become a PB, a gold, a session best or
-		// a history bar.
+		// a history bar. nor does an online run with a reconnect, until somebody decides that it counts.
 		const attempt_t& attempt = job.m_attempt;
-		if( attempt.m_practice )
+		if( attempt.m_practice || attempt.m_reconnected )
 			return true;
 
 		// is it a PB?
@@ -413,7 +418,7 @@ namespace p2sr {
 	void Store::impl_t::cache_attempt( const job_t& job, written_attempt_t& written ) {
 		const attempt_t& attempt  = job.m_attempt;
 		const bool       finished = attempt.m_result == attempt_result_t::finished;
-		const bool       timed    = !attempt.m_practice;
+		const bool       counts   = !attempt.m_practice && !attempt.m_reconnected;
 
 		const std::lock_guard lock{ m_cache_mutex };
 		chamber_t&            entry = add_chamber( m_cache, written.m_map, written.m_category );
@@ -435,17 +440,19 @@ namespace p2sr {
 		}
 
 		// a time that counts goes into the history, and may be the session's best.
-		if( finished && timed ) {
+		if( finished && counts ) {
 			entry.m_history.push_back( attempt.m_ticks );
 
 			if( entry.m_history.size( ) > max_store_history )
 				entry.m_history.erase( entry.m_history.begin( ) );
 
-			cache_run( job, written, entry );
-
 			if( m_session_id && beats( attempt.m_ticks, stats.m_session_best_ticks ) )
 				stats.m_session_best_ticks = attempt.m_ticks;
 		}
+
+		// one with a reconnect is only listed.
+		if( finished && !attempt.m_practice )
+			cache_run( job, written, entry );
 
 		if( written.m_pb )
 			cache_pb( job, written, entry );
@@ -467,10 +474,11 @@ namespace p2sr {
 				run.m_pb = false;
 
 		run_t added{ };
-		added.m_id         = written.m_id;
-		added.m_ticks      = job.m_attempt.m_ticks;
-		added.m_started_at = job.m_attempt.m_started_at;
-		added.m_pb         = written.m_pb;
+		added.m_id          = written.m_id;
+		added.m_ticks       = job.m_attempt.m_ticks;
+		added.m_started_at  = job.m_attempt.m_started_at;
+		added.m_pb          = written.m_pb;
+		added.m_reconnected = job.m_attempt.m_reconnected;
 
 		const auto slower = std::find_if( runs.begin( ), runs.end( ),
 		                                  [ & ]( const run_t& run ) { return run.m_ticks > added.m_ticks; } );

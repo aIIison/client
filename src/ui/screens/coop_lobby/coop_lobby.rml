@@ -384,7 +384,7 @@
 					</div>
 				</div>
 				<span>Start loads {{ lobby_map == '' ? 'the level' : lobby_map }} for both of you, out of challenge mode.</span>
-				<span class="swap" data-class-hidden="!goes_on">The run goes on there with its time and splits, without a progress reset.</span>
+				<span class="swap" data-class-hidden="!goes_on">The run goes on there with its time and splits, without a progress reset. With a reconnect it is no personal best.</span>
 				<div class="column step swap" data-class-hidden="goes_on">
 					<span class="session-line">Coop progress</span>
 					<span>{{ reset_status }}</span>

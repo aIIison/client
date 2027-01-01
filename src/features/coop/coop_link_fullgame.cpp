@@ -28,6 +28,13 @@ namespace p2sr::coop {
 		if( !host.m_start_sent && !host_fullgame_send_start( *timer ) )
 			return false;
 
+		// then its mark.
+		if( timer->reconnected( ) && !host.m_reconnected_sent ) {
+			host.m_reconnected_sent = host_send( fullgame_line( sync_kind_t::fullgame_reconnected ) );
+			if( !host.m_reconnected_sent )
+				return false;
+		}
+
 		// then every split it hasn't had.
 		for( ; host.m_splits_sent < timer->split_count( ); ++host.m_splits_sent ) {
 			const timer::live_split_t& split = timer->splits( )[ host.m_splits_sent ];
@@ -202,6 +209,10 @@ namespace p2sr::coop {
 			copy_text( run.m_category, line.m_name );
 			break;
 
+		case sync_kind_t::fullgame_reconnected:
+			run.m_reconnected = true;
+			break;
+
 		case sync_kind_t::fullgame_split: {
 			guest_split_t& split = run.m_splits[ static_cast< std::size_t >( line.m_index ) ];
 			split.m_received     = true;
@@ -283,6 +294,9 @@ namespace p2sr::coop {
 
 		if( !run.m_start_applied )
 			return;
+
+		if( run.m_reconnected )
+			timer.follow_reconnect( );
 
 		// every split up to the first one missing.
 		for( ; run.m_applied < run.m_splits.size( ); ++run.m_applied ) {

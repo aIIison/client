@@ -73,9 +73,10 @@ namespace p2sr::fullgame {
 		std::int64_t m_id;     // the store's
 		std::int32_t m_index;  // its row
 		char         m_time[ 16 ];
-		char         m_date[ 24 ];  // when it started, as the Demos screen shows dates
-		bool         m_pb;          // the time that stands as the personal best above the list
-		bool         m_gone;        // deleted: the row folds away
+		char         m_date[ 24 ];   // when it started, as the Demos screen shows dates
+		bool         m_pb;           // the time that stands as the personal best above the list
+		bool         m_reconnected;  // an online run whose connection was lost: no personal best
+		bool         m_gone;         // deleted: the row folds away
 	};
 
 	// the finished runs played here of the selected category, fastest first. a deleted one keeps its row, folded, until
