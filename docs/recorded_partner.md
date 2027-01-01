@@ -190,12 +190,14 @@ world can't, and the error of a track filled in between packets would hold P at 
 Loose objects don't block it. What P starts in never holds it, or it could not get out, and doesn't
 hide the others.
 
-**Doors.** P goes past a door on the step its path passes the door's middle, within `gate_reach`. The
-door's state there is its last change before that step (its animation, its rate, whether it moves), not
-its open and close times: those take turns with the changes, and an open idle counts as a close. A door
-of ours that has been in that state as long as the run's had, give or take `max_step` (4) ticks, isn't
-in the way. A door whose model moves collides through the `phys_bone_follower` entities it owns, which
-have no name, so those are swept too.
+**Doors.** P goes past a door on the step its path passes the door's middle, within `gate_reach`. Flings,
+Laser Crusher and Multifling have two end doors of one name, one behind the other: each is gone past at its
+own middle (`middles_of`), as the run may end between them. The door's state there is its last change before
+that step (its animation, its rate, whether it moves), not its open and close times: those take turns with the
+changes, and an open idle counts as a close. A door of ours that has been in that state as long as the run's
+had, give or take `door_late` (2) ticks, isn't in the way; in the air, where P can't wait for it, `max_step`
+(4). A door whose model moves collides through the `phys_bone_follower` entities it owns, which have no name,
+so those are swept too.
 A moving part that P fell straight down past is the floor that opened under it (`m_dropped`): P stands on it until ours
 has been open as long. The lifts at the end of the old Aperture levels open only once both players stand in theirs.
 
@@ -203,6 +205,9 @@ has been open as long. The lifts at the end of the old Aperture levels open only
 - **The sweep** is 13 to each side (`body_half`: the player's 16 less 3 for the track's error), from 19
   up (`body_lift`: one over the step height, so stairs and floors are never hit) to 71, or 35 crouched.
   Blocked means it hits something it didn't start in.
+- **At a door** that it is about to walk into (the sweep above hits it on one of the next steps, before the door's middle)
+  P stops at the player's full 16 (`walks_into`). With 13 it stood 3 units inside the shut leaf, where the game calls it
+  stuck. A leaf that only the full width grazes doesn't hold it.
 - **Against R** it starts at the feet, or P coming down on R would be in their head first; at
   `body_lift` when P stood on R in the run. What is left of P's width is pushed off R sideways
   (`beside`), never up or down. R is in the way when P's step hits them where they are and still does with
@@ -325,7 +330,7 @@ fault of the jump check.
 Its `m_takedamage` is 0 while its run plays (Exact too) and as the game had it once the partner is off
 (`EngineBridge::set_player_damage`). A turret's spread is random, and a run in which the partner dies is
 a run lost. No hit reaches it at all (`UnhurtRobots`), or the game plays its death before it asks whether it can be
-hurt: at an end door that opens a few ticks later than the run's it exploded again and again (docs/re/coop.md).
+hurt: pressed against an end door as it opens, it exploded again and again (docs/re/coop.md).
 
 A run whose partner dies itself is played like any other: P is placed on through it and at the respawn,
 and its portals close as the game closes a dead robot's (`demos::robot_track_t::m_deaths`,

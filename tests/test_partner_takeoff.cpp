@@ -42,15 +42,15 @@ namespace p2sr::tests {
 			game.m_inside                                             = door_entity;
 		}
 
-		// a plate its moving part has yet to bring: on its way as long as the
-		// run's was, it will be there; else the runner has to be in place.
+		// a plate its moving part has yet to bring: on its way as long as the run's was (6 ticks) but for 4, it will be
+		// there; else the runner has to be in place.
 		bool takeoff_waits_for_plate( ) {
 			body_game_t none;
 			empty_game( none );
 
 			body_game_t moving = none;
 			moving.m_gate      = true;
-			moving.m_gate_age  = 6;
+			moving.m_gate_age  = 2;
 
 			const body_run_t before = jump_onto_plate( 15 ), after = jump_onto_plate( 25 );
 			if( takeoff( before, none ) != body_reason_t::floor || takeoff( before, moving ) != body_reason_t::none ||
@@ -60,7 +60,7 @@ namespace p2sr::tests {
 				return false;
 
 			// one tick less on its way is not enough.
-			moving.m_gate_age = 5;
+			moving.m_gate_age = 1;
 
 			return takeoff( before, moving ) == body_reason_t::floor;
 		}
@@ -606,22 +606,22 @@ namespace p2sr::tests {
 				return false;
 
 			// a door that only began to open: the run's had been at it for 6 ticks as it
-			// took its first step off the ground.
+			// took its first step off the ground. ours may be 4 behind.
 			body_run_t opening;
 			opening.jump( );
 			opening.door( { 118.0f, 0.0f, 40.0f }, 1, 15, 60 );
 			opening.build( );
 
-			for( const std::int32_t age : { 5, 6 } ) {
+			for( const std::int32_t age : { 1, 2 } ) {
 				body_game_t game;
 				game.m_gate_age = age;
 				game.m_inside   = door_entity;
 
-				if( takeoff( opening, game ) != ( age < 6 ? body_reason_t::door : body_reason_t::none ) )
+				if( takeoff( opening, game ) != ( age < 2 ? body_reason_t::door : body_reason_t::none ) )
 					return false;
 
 				// every step after it asks for one tick more, as the door gets one older.
-				for( std::int32_t tick = opening.m_demo.m_flights[ 0 ].m_takeoff + 1; age == 6 && tick < 30;
+				for( std::int32_t tick = opening.m_demo.m_flights[ 0 ].m_takeoff + 1; age == 2 && tick < 30;
 				     ++tick, ++game.m_gate_age ) {
 					if( step( opening, tick, game ) != body_reason_t::none )
 						return false;

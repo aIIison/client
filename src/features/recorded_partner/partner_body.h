@@ -29,6 +29,9 @@ namespace p2sr::recorded_partner {
 	inline constexpr float body_lift{ 19.0f };
 	// and to ask whether its feet are in the world: the track's error, as a packet has it.
 	inline constexpr float feet_lift{ 2.0f };
+	// a door of ours that opened this much later than the run's is no more in its way: a packet's tick, and the press that
+	// began it in our game, are off by a tick or two.
+	inline constexpr std::int32_t door_late{ 2 };
 	// its highest, standing and crouched: one under the player's.
 	inline constexpr float body_top{ 71.0f };
 	inline constexpr float body_top_ducked{ 35.0f };
@@ -190,7 +193,7 @@ namespace p2sr::recorded_partner {
 		// the portals the recorded stretch came out of at a tick of the track are served, its projector is on.
 		bool ( *m_carrier_serves )( void* context, const demos::carrier_use_t& use, std::int32_t tick );
 		// our door or moving part is as the recorded change left it, as the
-		// run's partner went past it, and has been for age ticks.
+		// run's partner went past it, and has been for at least age ticks.
 		bool ( *m_gate_open )( void* context, const demos::gate_change_t& state, std::int32_t age );
 		// a linked portal's middle is within reach of place.
 		bool ( *m_portal_near )( void* context, const vector_t& place, float reach );

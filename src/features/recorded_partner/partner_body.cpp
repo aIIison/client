@@ -68,12 +68,13 @@ namespace p2sr::recorded_partner {
 
 	namespace {
 		// the body on a step to a tick of the track: from one place to another, its
-		// lowest point that far over its feet.
+		// lowest point that far over its feet, that wide to each side.
 		struct body_move_t {
 			std::int32_t m_tick;
 			vector_t     m_from;
 			vector_t     m_to;
 			float        m_lift;
+			float        m_half{ body_half };
 		};
 
 		// what a sweep of it says about some entities. solid: it starts in one of them.
@@ -82,19 +83,19 @@ namespace p2sr::recorded_partner {
 			bool m_solid;
 		};
 
-		// lifted over steps and floors, narrower than the player for the track's own error.
+		// lifted over steps and floors, and mostly narrower than the player for the track's own error.
 		struct body_box_t {
 			vector_t m_mins;
 			vector_t m_maxs;
 		};
 
-		body_box_t body_box( const replay_demo_t& demo, std::int32_t tick, float lift ) noexcept {
+		body_box_t body_box( const replay_demo_t& demo, std::int32_t tick, float lift, float half = body_half ) noexcept {
 			const demos::runner_state_t* state = demos::runner_at( demo.m_runner_states, tick );
 			const float                  top   = state && state->m_ducked ? body_top_ducked : body_top;
 
 			body_box_t box{ };
-			box.m_mins = { -body_half, -body_half, lift };
-			box.m_maxs = { body_half, body_half, top };
+			box.m_mins = { -half, -half, lift };
+			box.m_maxs = { half, half, top };
 
 			return box;
 		}
@@ -116,7 +117,7 @@ namespace p2sr::recorded_partner {
 		// what the body starts in never holds it, nor hides the others.
 		way_t sweep_body( const replay_demo_t& demo, const body_move_t& move, const body_entities_t& entities,
 		                  const body_world_t& world ) noexcept {
-			const body_box_t box = body_box( demo, move.m_tick, move.m_lift );
+			const body_box_t box = body_box( demo, move.m_tick, move.m_lift, move.m_half );
 			way_t            way = sweep_box( move, box, entities, world );
 
 			if( !way.m_solid || entities.m_count <= 1 )
@@ -204,11 +205,12 @@ namespace p2sr::recorded_partner {
 	// -- what an item needs --
 
 	namespace {
-		// ours is as the run's was, for as long, so it is as far along. a door's
+		// ours is as the run's was, for as long but for a few ticks, so it is as far along. a door's
 		// rate of 0 is said of a shut one too.
-		bool as_in_run( const demos::gate_change_t& state, std::int32_t age, const body_world_t& world ) noexcept {
+		bool as_in_run( const demos::gate_change_t& state, std::int32_t age, std::int32_t late,
+		                const body_world_t& world ) noexcept {
 			return ( state.m_prop != demos::gate_prop_t::playback_rate || state.m_value != 0 ) &&
-			       world.m_gate_open( world.m_context, state, age );
+			       world.m_gate_open( world.m_context, state, age - late );
 		}
 
 		// the last step of the flight past a door on which it is as the run's partner left it.
@@ -227,7 +229,7 @@ namespace p2sr::recorded_partner {
 			const demos::gate_change_t& state = state_of( demo, item );
 
 			// ours is as in the run.
-			if( as_in_run( state, item.m_state_age, world ) )
+			if( as_in_run( state, item.m_state_age, max_step, world ) )
 				return true;
 
 			// one it lands on must have come, and one that held it up must have opened.
@@ -419,11 +421,41 @@ namespace p2sr::recorded_partner {
 			return hits_runner( demo, step, after, world );
 		}
 
+		// a door holds a player at their full width, where the narrower body would go on into its leaf. only one it is about
+		// to walk into: the track's error alone may bring it that near an open one.
+		bool walks_into( const replay_demo_t& demo, const body_item_t& item, body_move_t move,
+		                 const body_world_t& world ) noexcept {
+			const body_entities_t& door = world.m_gate_entities[ item.m_gates[ 0 ] ];
+			const vector_t         at   = move.m_to;
+
+			move.m_half = hull_half;
+
+			// pressed against it, the track's error may have it start in the leaf.
+			const way_t wide = sweep_body( demo, move, door, world );
+
+			if( !wide.m_blocked && !wide.m_solid )
+				return false;
+
+			// does the narrower one meet it on its next steps, before it is past the door's middle?
+			for( std::int32_t tick = move.m_tick + 1; tick <= item.m_tick; ++tick ) {
+				const body_move_t next{ tick, place_at( demo, tick - 1 ), place_at( demo, tick ), body_lift };
+
+				if( apart( next.m_from, at ) > hull_half || !can_sweep( demo, tick, world ) )
+					return false;
+
+				if( sweep_body( demo, next, door, world ).m_blocked )
+					return true;
+			}
+
+			return false;
+		}
+
 		// a light bridge is in the way of the body from one place to another, or
 		// a door or moving part.
 		body_reason_t in_way( const replay_demo_t& demo, std::int32_t tick, const vector_t& from, const vector_t& to,
 		                      const body_world_t& world ) noexcept {
 			const body_move_t move{ tick, from, to, body_lift };
+			const bool        walks = on_ground_at( demo, tick - 1 );
 
 			if( sweep_body( demo, move, world.m_bridges, world ).m_blocked )
 				return body_reason_t::bridge;
@@ -438,11 +470,17 @@ namespace p2sr::recorded_partner {
 				if( state.m_tick > tick || ( item.m_state_end >= 0 && item.m_state_end <= tick ) )
 					continue;
 
-				// a door as far along as the run's is no more in its way than that one was.
-				if( state.m_kind == demos::gate_kind_t::door && as_in_run( state, tick - state.m_tick, world ) )
+				// a door as far along as the run's is no more in its way than that one was. in the air it can't wait for it.
+				const bool         door = state.m_kind == demos::gate_kind_t::door;
+				const std::int32_t late = walks ? door_late : max_step;
+
+				if( door && as_in_run( state, tick - state.m_tick, late, world ) )
 					continue;
 
 				if( sweep_body( demo, move, world.m_gate_entities[ item.m_gates[ 0 ] ], world ).m_blocked )
+					return body_reason_t::door;
+
+				if( door && walks_into( demo, item, move, world ) )
 					return body_reason_t::door;
 			}
 
@@ -591,7 +629,7 @@ namespace p2sr::recorded_partner {
 			// compare its places if a run falls there.
 			const bool moving_part = item.m_kind == body_item_kind_t::floor && item.m_state >= 0;
 
-			if( moving_part && as_in_run( state_of( demo, item ), item.m_state_age, world ) )
+			if( moving_part && as_in_run( state_of( demo, item ), item.m_state_age, max_step, world ) )
 				return body_reason_t::none;
 
 			if( item.m_verdict == body_verdict_t::required )

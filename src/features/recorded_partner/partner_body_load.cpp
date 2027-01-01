@@ -387,23 +387,23 @@ namespace p2sr::recorded_partner {
 		}
 
 		// the partner's middle was within a gate's on one of the axes its step passes it on.
-		bool inside( const replay_demo_t& demo, std::int32_t tick, const demos::gate_t& gate,
+		bool inside( const replay_demo_t& demo, std::int32_t tick, const vector_t& middle,
 		             const passed_t& passed ) noexcept {
 			path_t path{ };
 
 			if( !path_at( demo.m_moments, tick, path ) )
 				return false;
 
-			if( passed.m_x && std::fabs( path.m_position.m_x - gate.m_position.m_x ) <= hull_half )
+			if( passed.m_x && std::fabs( path.m_position.m_x - middle.m_x ) <= hull_half )
 				return true;
 
-			return passed.m_y && std::fabs( path.m_position.m_y - gate.m_position.m_y ) <= hull_half;
+			return passed.m_y && std::fabs( path.m_position.m_y - middle.m_y ) <= hull_half;
 		}
 
 		// the state a door or moving part was in at the item's tick: the change
 		// that began it and the tick of the next other one.
-		void find_state( const replay_demo_t& demo, const demos::gate_t& gate, const passed_t& passed,
-		                 body_item_t& item ) {
+		void find_state( const replay_demo_t& demo, const demos::gate_t& gate, const vector_t& middle,
+		                 const passed_t& passed, body_item_t& item ) {
 			const std::vector< demos::gate_change_t >& changes = demo.m_gate_changes;
 			std::vector< std::int32_t >                states;
 			bool                                       animated{ };
@@ -442,7 +442,7 @@ namespace p2sr::recorded_partner {
 			while( states.size( ) > 1 ) {
 				const demos::gate_change_t& newest = changes[ static_cast< std::size_t >( states.back( ) ) ];
 
-				if( !inside( demo, newest.m_tick, gate, passed ) )
+				if( !inside( demo, newest.m_tick, middle, passed ) )
 					break;
 
 				states.pop_back( );
@@ -459,9 +459,78 @@ namespace p2sr::recorded_partner {
 			} );
 		}
 
-		// the doors and moving parts the partner went past: on a step near one (meets) it passes its middle, or falls through
-		// a floor that opened. which of its states let it through only this says: m_open and m_close take turns with the
-		// changes, so an airlock door first seen as it is shut counts as open until it opens.
+		// where a gate is gone past: its middle. some maps have two end doors of one name, one behind the other (Flings,
+		// Laser Crusher, Multifling), and nothing is halfway between them: then each one's.
+		std::vector< vector_t > middles_of( const replay_demo_t& demo, const demos::gate_t& gate ) {
+			if( gate.m_kind != demos::gate_kind_t::door )
+				return { gate.m_position };
+
+			std::vector< vector_t >     middles;
+			std::vector< std::int32_t > seen;
+
+			for( const demos::gate_change_t& change : demo.m_gate_changes ) {
+				// a door in parts has a name for each of them, and its middle is between those.
+				if( change.m_kind != gate.m_kind || std::strcmp( change.m_name, gate.m_name ) != 0 )
+					continue;
+
+				// it is zero when the packets didn't say.
+				const bool known = change.m_position.m_x != 0.0f || change.m_position.m_y != 0.0f ||
+				                   change.m_position.m_z != 0.0f;
+
+				if( !known || std::find( seen.begin( ), seen.end( ), change.m_entity ) != seen.end( ) )
+					continue;
+
+				seen.push_back( change.m_entity );
+				middles.push_back( change.m_position );
+			}
+
+			if( middles.empty( ) )
+				middles.push_back( gate.m_position );
+
+			return middles;
+		}
+
+		// the times the partner went past a door or moving part: on a step near its middle (meets) it passes that, or falls
+		// through a floor that opened. which of its states let it through only this says: m_open and m_close take turns with
+		// the changes, so an airlock door first seen as it is shut counts as open until it opens.
+		void add_passes( const replay_demo_t& demo, const demos::gate_t& gate, const vector_t& middle, std::int32_t last,
+		                 std::vector< body_item_t >& out ) {
+			volume_t around{ };
+			around.m_center = middle;
+
+			path_t from{ };
+			path_t to{ };
+			path_at( demo.m_moments, 0, to );
+
+			for( std::int32_t tick = 1; tick <= last; ++tick ) {
+				from = to;
+				path_at( demo.m_moments, tick, to );
+
+				// does this step pass its middle?
+				passed_t passed{ };
+				passed.m_x = ( from.m_position.m_x < middle.m_x ) != ( to.m_position.m_x < middle.m_x );
+				passed.m_y = ( from.m_position.m_y < middle.m_y ) != ( to.m_position.m_y < middle.m_y );
+
+				const bool dropped = gate.m_kind == demos::gate_kind_t::mover && from.m_position.m_z >= middle.m_z &&
+				                     to.m_position.m_z < middle.m_z && falls_straight( demo, tick );
+
+				if( !passed.m_x && !passed.m_y && !dropped )
+					continue;
+
+				if( from.m_portal || !meets( around, to.m_position ) )
+					continue;
+
+				body_item_t item  = make_item( body_item_kind_t::gate, tick, tick );
+				item.m_gates[ 0 ] = index_of( demo, gate );
+				item.m_dropped    = dropped;
+				find_state( demo, gate, middle, passed, item );
+
+				if( item.m_state >= 0 )
+					out.push_back( item );
+			}
+		}
+
+		// the doors and moving parts the partner went past.
 		void gate_items( const replay_demo_t& demo, std::int32_t last, std::vector< body_item_t >& out ) {
 			for( const demos::gate_t& gate : demo.m_gates ) {
 				if( gate.m_kind != demos::gate_kind_t::door && gate.m_kind != demos::gate_kind_t::mover )
@@ -471,40 +540,8 @@ namespace p2sr::recorded_partner {
 				if( named_before( demo, gate ) )
 					continue;
 
-				const vector_t& middle = gate.m_position;
-				volume_t        around{ };
-				around.m_center = middle;
-
-				path_t from{ };
-				path_t to{ };
-				path_at( demo.m_moments, 0, to );
-
-				for( std::int32_t tick = 1; tick <= last; ++tick ) {
-					from = to;
-					path_at( demo.m_moments, tick, to );
-
-					// does this step pass its middle?
-					passed_t passed{ };
-					passed.m_x = ( from.m_position.m_x < middle.m_x ) != ( to.m_position.m_x < middle.m_x );
-					passed.m_y = ( from.m_position.m_y < middle.m_y ) != ( to.m_position.m_y < middle.m_y );
-
-					const bool dropped = gate.m_kind == demos::gate_kind_t::mover && from.m_position.m_z >= middle.m_z &&
-					                     to.m_position.m_z < middle.m_z && falls_straight( demo, tick );
-
-					if( !passed.m_x && !passed.m_y && !dropped )
-						continue;
-
-					if( from.m_portal || !meets( around, to.m_position ) )
-						continue;
-
-					body_item_t item  = make_item( body_item_kind_t::gate, tick, tick );
-					item.m_gates[ 0 ] = index_of( demo, gate );
-					item.m_dropped    = dropped;
-					find_state( demo, gate, passed, item );
-
-					if( item.m_state >= 0 )
-						out.push_back( item );
-				}
+				for( const vector_t& middle : middles_of( demo, gate ) )
+					add_passes( demo, gate, middle, last, out );
 			}
 		}
 
