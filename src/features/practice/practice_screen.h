@@ -17,11 +17,11 @@
 #include <cstdint>
 
 // the Practice screen the main menu opens, and the pause menu of a session in practice: every official map
-// by chapter (data/game_maps.h), started in practice mode, in challenge mode or not as its switch says. It remembers
-// what was last started. While it is closed no frame reaches it. Everything on the game thread.
+// by chapter (data/game_maps.h) or by a search, started in practice mode, in challenge mode or not as its switch says.
+// It remembers what was last started. While it is closed no frame reaches it. Everything on the game thread.
 namespace p2sr::practice {
-	// the longest chapter (single player chapter 8) has 11 maps.
-	inline constexpr std::size_t max_rows{ 16 };
+	// a search can match every map.
+	inline constexpr std::size_t max_rows{ game_map_count };
 
 	// one map row, as RML binds it.
 	struct map_row_t {
@@ -31,8 +31,10 @@ namespace p2sr::practice {
 		char         m_file[ 48 ];
 	};
 
-	// the chapter's maps in play order; returns the row count.
-	std::size_t build_rows( std::size_t chapter, map_row_t* rows, std::size_t capacity ) noexcept;
+	// the maps of the chapters from first up to end whose name holds the search ("" for all), in play order; returns the
+	// row count.
+	std::size_t build_rows( std::size_t first, std::size_t end, const char* search, map_row_t* rows,
+	                        std::size_t capacity ) noexcept;
 
 	// the map's chapter (into cm_chapters) and its index in game_maps( );
 	// false for a map that isn't official.
@@ -135,9 +137,13 @@ namespace p2sr::practice {
 
 		// keyboard: the arrows pick the chamber and chapter, C is the Challenge mode switch, Enter starts, Escape goes
 		// back. for a recorded partner Tab picks the start, P the robot you play, E its timing, and D downloads its
-		// demos. the takeover has its own (TakeoverCard::key).
+		// demos. the takeover has its own (TakeoverCard::key). in the search only Up, Down, Enter and Escape act.
 		void key( std::int32_t key );
 
+		// lists the offered chapters' maps with the text in their name; "" lists the chapter again.
+		void search( const char* text );
+
+		// a chapter shows its own maps, so a search ends.
 		void select_chapter( std::size_t chapter );
 		void select_map( std::int32_t index );
 
@@ -221,6 +227,7 @@ namespace p2sr::practice {
 
 		// builds the rows and the card from the selection, and shows them.
 		void build( );
+		void build_list( );
 		void build_choices( );
 		void build_partner( );
 		void remember_map( );
@@ -233,7 +240,11 @@ namespace p2sr::practice {
 
 		void toast( const char* text );
 
+		void move_selection( std::int32_t step );
+		void search_key( std::int32_t key );
+
 		// the document's buttons that need more than a public function.
+		void focus_search( bool focused );  // while it has the focus, letters are its own
 		void pick_chapter( std::int32_t chapter );
 		void pick_start( std::int32_t partner );
 		void pick_robot( std::int32_t orange );
@@ -273,7 +284,8 @@ namespace p2sr::practice {
 		void offer_chapters( bool single_player, bool coop );
 
 		sources_t m_sources{ };
-		bool      m_over_map{ };  // bound: it is over the pause menu, not at the main menu
+		bool      m_over_map{ };   // bound: it is over the pause menu, not at the main menu
+		bool      m_searching{ };  // the search field has the focus
 
 		// what it remembers.
 		setting_id_t m_last_map{ invalid_setting };
@@ -284,7 +296,7 @@ namespace p2sr::practice {
 		// the start choice the player made, kept while the partner can't be chosen.
 		bool m_prefer_partner{ };
 
-		// bound values: the chapter tabs and the chapter's maps.
+		// bound values: the chapter tabs, and the maps of the chapter or the search.
 		std::array< map_row_t, max_rows >                  m_rows{ };
 		std::size_t                                        m_row_count{ };
 		std::array< cm::chapter_tab_t, cm::chapter_count > m_tabs{ };
@@ -295,6 +307,7 @@ namespace p2sr::practice {
 		std::size_t                                        m_chapter{ };
 		std::int32_t                                       m_chapter_value{ };
 		std::int32_t                                       m_selected{ -1 };  // into game_maps( )
+		char                                               m_search[ 48 ]{ };
 		char                                               m_subtitle[ 96 ]{ };
 
 		// the selected map's card.

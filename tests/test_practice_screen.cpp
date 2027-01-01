@@ -28,22 +28,16 @@ namespace p2sr::tests {
 		// rows per chapter, numbered; a map's chapter and index.
 		bool test_practice_rows( ) {
 			practice::map_row_t rows[ practice::max_rows ]{ };
-			std::size_t         total{ };
-			std::size_t         longest{ };
 
-			// every chapter's rows add up to all maps.
-			for( std::size_t chapter = 0; chapter < cm::chapter_count; ++chapter ) {
-				const std::size_t count = practice::build_rows( chapter, rows, practice::max_rows );
-				total += count;
-				longest = count > longest ? count : longest;
-			}
+			// the chapters hold every map.
+			const std::size_t total = practice::build_rows( 0, cm::chapter_count, "", rows, practice::max_rows );
 
 			// chapter 5 ends with Tube Ride and the core; chapter 1 is numbered.
-			const std::size_t five = practice::build_rows( 4, rows, practice::max_rows );
+			const std::size_t five = practice::build_rows( 4, 5, "", rows, practice::max_rows );
 			const bool        tube = five > 1 && text_is( rows[ five - 2 ].m_file, "sp_a2_bts6" ) &&
 			                  text_is( rows[ five - 2 ].m_name, "Tube Ride" ) &&
 			                  text_is( rows[ five - 1 ].m_file, "sp_a2_core" );
-			const std::size_t first    = practice::build_rows( 0, rows, practice::max_rows );
+			const std::size_t first    = practice::build_rows( 0, 1, "", rows, practice::max_rows );
 			const bool        numbered = first > 1 && text_is( rows[ 0 ].m_number, "01" ) &&
 			                      text_is( rows[ 1 ].m_number, "02" ) && text_is( rows[ 0 ].m_file, "sp_a1_intro1" );
 
@@ -55,7 +49,7 @@ namespace p2sr::tests {
 			                   !practice::find_map( "nope", chapter, index ) &&
 			                   !practice::find_map( nullptr, chapter, index );
 
-			return total == game_map_count && longest <= practice::max_rows && tube && numbered && found;
+			return total == game_map_count && tube && numbered && found;
 		}
 
 		// what the practice action was asked: the map, " cm" in challenge mode.
@@ -180,6 +174,64 @@ namespace p2sr::tests {
 
 			screen.remove( );
 			return at && unknown && log.empty( );
+		}
+
+		// a search lists every chapter's maps, over a paused map only its own kind's, and ends with a chapter or as the
+		// screen opens again.
+		bool test_practice_search( ) {
+			// the screen with a log of its starts.
+			Ui          ui;
+			Config      config;
+			Events      events;
+			std::string log;
+
+			practice::PracticeScreen            screen;
+			practice::PracticeScreen::sources_t sources{ };
+			sources.m_config  = &config;
+			sources.m_actions = { &practice_start, &log };
+			screen.use( { &events, &config, nullptr, &ui } );
+
+			if( !screen.install( sources ) || !screen.open_at( "sp_a1_intro3" ) )
+				return false;
+
+			// one of chapter 5, picked at once, with its place in that chapter.
+			screen.search( "tube RIDE" );
+			const bool one = screen.row_count( ) == 1 && screen.selected( ) == map_index( "sp_a2_bts6" ) &&
+			                 text_is( screen.rows( )[ 0 ].m_number, "04" );
+
+			// ten single player chambers and three of coop's. Down goes through them, Enter starts one.
+			screen.search( "laser" );
+			const bool both = screen.row_count( ) == 13 && screen.selected( ) == map_index( "sp_a2_laser_intro" ) &&
+			                  text_is( screen.rows( )[ 12 ].m_file, "mp_coop_tbeam_laser_1" );
+			screen.key( ui_key::down );
+			screen.key( ui_key::enter );
+			const bool started = log == "sp_a2_laser_stairs cm;";
+
+			// nothing found: no chamber, and no start.
+			screen.search( "no such chamber" );
+			screen.key( ui_key::enter );
+			const bool none = screen.row_count( ) == 0 && screen.selected( ) == -1 && log == "sp_a2_laser_stairs cm;";
+
+			// the chapter it was at ends it.
+			screen.select_chapter( 0 );
+			const bool chapter = screen.row_count( ) > 1 && screen.selected( ) == map_index( "sp_a1_intro1" );
+
+			// so does opening again.
+			screen.search( "laser" );
+			screen.close( );
+			const bool again = screen.open_at( "sp_a1_intro3" ) && screen.selected( ) == map_index( "sp_a1_intro3" );
+			screen.close( );
+
+			// over a coop map, coop's three.
+			screen.open_over_map( "mp_coop_doors", true, false );
+			screen.search( "laser" );
+			const bool coop = screen.row_count( ) == 3 && screen.selected( ) == map_index( "mp_coop_laser_2" );
+
+			screen.remove( );
+			std::printf( "    practice search: one %d both %d started %d none %d chapter %d again %d coop %d\n", one, both,
+			             started, none, chapter, again, coop );
+
+			return one && both && started && none && chapter && again && coop;
 		}
 
 		// what the partner card asked: the maps, the robot set, a revision.
@@ -792,6 +844,7 @@ namespace p2sr::tests {
 		    { "practice rows", test_practice_rows },
 		    { "practice screen", test_practice_screen },
 		    { "practice screen return to its chamber", test_practice_return },
+		    { "practice screen search", test_practice_search },
 		    { "practice screen partner card", test_practice_partner_card },
 		    { "practice screen takeover", test_practice_takeover },
 		    { "practice partner of the full run", test_practice_full_run_partner },

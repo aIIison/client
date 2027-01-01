@@ -12,8 +12,9 @@
 	<!--
 		The Practice screen, bound to the 'practice' data model from
 		features/practice. chapter is the selected tab (single player
-		chapters, then coop courses); selected is the map's index in the game's
-		map list, which rows and the panel share. The selected map's picture
+		chapters, then coop courses), and a search lists the chambers of them
+		all; selected is the map's index in the game's map list, which rows and
+		the panel share. The selected map's picture
 		sits behind it all (backdrop). On a coop map with a recorded
 		partner offered (partner), the panel shows the start choice
 		(with_partner: 0 alone, 1 with the partner, which partner_usable
@@ -104,6 +105,11 @@
 			<span class="screen-title">Practice</span>
 		</div>
 		<div class="screen-actions">
+			<div class="search-box">
+				<input type="text" find-field="" class="text-field search-field" placeholder="Search" data-attr-value="search" data-event-change="search(ev.value)" data-event-focus="searching(1)" data-event-blur="searching(0)"/>
+				<img class="search-icon" src="../../theme/icons/search.tga"/>
+				<span class="kbd">Ctrl+F</span>
+			</div>
 			<div class="button small swap" data-class-hidden="restart_offer != 2" data-event-click="game_restart()"><img src="../../theme/icons/restart.tga"/>Restart with instant savestates</div>
 			<div class="profile-box" data-model="player" data-event-click="profile()"><template src="p2sr-profile-box"/></div>
 		</div>
@@ -113,9 +119,9 @@
 		<div class="column list tilt-list">
 			<div class="chapters browser-tools">
 				<span class="eyebrow" data-if="sp_chapters.size > 0">Chapter</span>
-				<div class="chapter" data-for="tab : sp_chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
+				<div class="chapter" data-for="tab : sp_chapters" data-class-selected="tab.index == chapter &amp;&amp; search == ''" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
 				<span class="eyebrow" data-if="coop_chapters.size > 0" data-class-group-label="sp_chapters.size > 0">Coop</span>
-				<div class="chapter" data-for="tab : coop_chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
+				<div class="chapter" data-for="tab : coop_chapters" data-class-selected="tab.index == chapter &amp;&amp; search == ''" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
 			</div>
 			<div class="table-head">
 				<span class="col-name">{{ subtitle }}</span><span class="col-file">File</span>
@@ -123,9 +129,10 @@
 			<fit-table class="table grow" data-attr-page="chapter" data-attr-rows="rows.size">
 				<div class="table-row" data-for="row : rows" data-class-selected="row.index == selected" data-event-click="pick(row.index)" data-event-dblclick="start()">
 					<span class="col-num">{{ row.number }}</span>
-					<span class="col-name">{{ row.name }}</span>
+					<span class="col-name"><keep-in-view data-attrif-on="row.index == selected"/>{{ row.name }}</span>
 					<span class="col-file">{{ row.file }}</span>
 				</div>
+				<div class="empty-state swap" data-class-hidden="rows.size != 0">No chamber matches the search.</div>
 			</fit-table>
 		</div>
 

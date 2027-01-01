@@ -25,19 +25,30 @@ namespace p2sr::practice {
 		};
 	}
 
-	std::size_t build_rows( std::size_t chapter, map_row_t* rows, std::size_t capacity ) noexcept {
+	std::size_t build_rows( std::size_t first, std::size_t end, const char* search, map_row_t* rows,
+	                        std::size_t capacity ) noexcept {
 		const cm_map_t* maps = game_maps( );
 		std::size_t     count{ };
-		for( std::size_t index = 0; index < game_map_count && count < capacity; ++index ) {
-			if( !cm::in_chapter( maps[ index ], chapter ) )
-				continue;
 
-			// each map of the chapter, numbered from 1.
-			map_row_t& row = rows[ count++ ];
-			row.m_index    = static_cast< std::int32_t >( index );
-			display::format_chamber_number( count, row.m_number, sizeof( row.m_number ) );
-			copy_text( row.m_name, maps[ index ].m_name );
-			copy_text( row.m_file, maps[ index ].m_file );
+		for( std::size_t chapter = first; chapter < end; ++chapter ) {
+			std::size_t number{ };
+
+			for( std::size_t index = 0; index < game_map_count && count < capacity; ++index ) {
+				if( !cm::in_chapter( maps[ index ], chapter ) )
+					continue;
+
+				// its place in the chapter, whatever the search leaves out.
+				++number;
+
+				if( !contains_without_case( maps[ index ].m_name, search ) )
+					continue;
+
+				map_row_t& row = rows[ count++ ];
+				row.m_index    = static_cast< std::int32_t >( index );
+				display::format_chamber_number( number, row.m_number, sizeof( row.m_number ) );
+				copy_text( row.m_name, maps[ index ].m_name );
+				copy_text( row.m_file, maps[ index ].m_file );
+			}
 		}
 
 		return count;
@@ -162,8 +173,11 @@ namespace p2sr::practice {
 		bind.also( m_backdrop.bind( ui( ), model( ) ) );
 		bind.also( m_takeover.bind( model( ) ) );
 
-		// the card of the selected map, and the switch.
+		// the list's head and its search.
 		bind.value( "subtitle", m_subtitle );
+		bind.value( "search", m_search );
+
+		// the card of the selected map, and the switch.
 		bind.value( "name", m_name );
 		bind.value( "chapter", m_chapter_value );
 		bind.value( "selected", m_selected );
@@ -192,7 +206,7 @@ namespace p2sr::practice {
 		// its restarts.
 		bind_card_row( bind, "restart_leads", m_restart_lead.row( ) );
 
-		// the chapter tabs and their maps.
+		// the chapter tabs, and the maps of one or of a search.
 		bind.list( "rows", row_fields, m_rows.data( ), m_row_count );
 		bind.list( "sp_chapters", tab_fields, m_tabs.data( ), m_single_player_count );
 		bind.list( "coop_chapters", tab_fields, m_tabs.data( ) + single_player_chapters, m_coop_count );
@@ -203,6 +217,8 @@ namespace p2sr::practice {
 	void PracticeScreen::bind_events( model_binder_t& bind ) {
 		bind.event< &PracticeScreen::pick_chapter >( "chapter" );
 		bind.event< &PracticeScreen::select_map >( "pick" );
+		bind.event< &PracticeScreen::search >( "search" );
+		bind.event< &PracticeScreen::focus_search >( "searching" );
 		bind.event< &PracticeScreen::start >( "start" );
 		bind.event< &PracticeScreen::edit_triggers >( "edit_triggers" );
 		bind.event< &PracticeScreen::pick_start >( "start_with" );
@@ -220,6 +236,10 @@ namespace p2sr::practice {
 	}
 
 	// -- what the document's buttons do --
+
+	void PracticeScreen::focus_search( bool focused ) {
+		m_searching = focused;
+	}
 
 	void PracticeScreen::pick_chapter( std::int32_t chapter ) {
 		select_chapter( static_cast< std::size_t >( chapter ) );
@@ -342,6 +362,8 @@ namespace p2sr::practice {
 		if( m_chapter < m_first_chapter || m_chapter >= m_end_chapter )
 			m_chapter = m_first_chapter;
 
+		// a search from before could hide that map.
+		m_search[ 0 ] = '\0';
 		build( );
 
 		return Screen::open( );
@@ -366,7 +388,8 @@ namespace p2sr::practice {
 		if( !m_over_map )
 			remember_map( );
 
-		m_over_map = false;
+		m_over_map  = false;
+		m_searching = false;
 		m_takeover.look_away( );
 	}
 
@@ -388,22 +411,35 @@ namespace p2sr::practice {
 		return row;
 	}
 
-	// the chapter's rows, and the selection's card; the selection stays when
-	// it is in the chapter, else the first map.
-	void PracticeScreen::build( ) {
+	// the rows of the chapter, or of every chapter offered while there is a search.
+	void PracticeScreen::build_list( ) {
 		m_chapter_value = static_cast< std::int32_t >( m_chapter );
-		m_row_count     = build_rows( m_chapter, m_rows.data( ), m_rows.size( ) );
-		copy_text( m_subtitle, cm_chapters[ m_chapter ].m_name );
+
+		if( m_search[ 0 ] ) {
+			m_row_count = build_rows( m_first_chapter, m_end_chapter, m_search, m_rows.data( ), m_rows.size( ) );
+			cm::format_subtitle( m_chapter, m_search, m_row_count, m_subtitle, sizeof( m_subtitle ) );
+		}
+		else {
+			m_row_count = build_rows( m_chapter, m_chapter + 1, "", m_rows.data( ), m_rows.size( ) );
+			copy_text( m_subtitle, cm_chapters[ m_chapter ].m_name );
+		}
+	}
+
+	// the rows, and the selection's card; the selection stays when it is listed, else the first map.
+	void PracticeScreen::build( ) {
+		build_list( );
 
 		if( selected_row( ) == m_row_count )
 			m_selected = m_row_count > 0 ? m_rows[ 0 ].m_index : -1;
 
 		m_restart_lead.read( );
 
-		// the panel: the map's name and its picture.
+		// the panel: the map's name and its picture. it fades out under its name when the search finds nothing.
 		const cm_map_t* map = selected_map( );
 		m_coop              = map && map->m_mode == cm_mode_t::coop;
-		copy_text( m_name, map ? map->m_name : "" );
+
+		if( map )
+			copy_text( m_name, map->m_name );
 
 		m_backdrop.select( map ? map->m_file : nullptr );
 
@@ -489,10 +525,22 @@ namespace p2sr::practice {
 	}
 
 	void PracticeScreen::select_chapter( std::size_t chapter ) {
-		if( chapter < m_first_chapter || chapter >= m_end_chapter || chapter == m_chapter )
+		if( chapter < m_first_chapter || chapter >= m_end_chapter )
 			return;
 
-		m_chapter = chapter;
+		if( chapter == m_chapter && !m_search[ 0 ] )
+			return;
+
+		m_chapter     = chapter;
+		m_search[ 0 ] = '\0';
+		build( );
+	}
+
+	void PracticeScreen::search( const char* text ) {
+		if( std::strcmp( m_search, text ) == 0 )
+			return;
+
+		copy_text( m_search, text );
 		build( );
 	}
 
@@ -629,8 +677,9 @@ namespace p2sr::practice {
 			return false;
 
 		read_choices( );
-		m_chapter  = chapter;
-		m_selected = index;
+		m_chapter     = chapter;
+		m_search[ 0 ] = '\0';
+		m_selected    = index;
 		build( );
 
 		return partner ? start_partner( ) : start_alone( );
@@ -666,22 +715,52 @@ namespace p2sr::practice {
 		publish( );
 	}
 
+	void PracticeScreen::move_selection( std::int32_t step ) {
+		const std::size_t row = selected_row( );
+		if( row == m_row_count )
+			return;
+
+		const std::int32_t next = static_cast< std::int32_t >( row ) + step;
+		if( next >= 0 && static_cast< std::size_t >( next ) < m_row_count )
+			select_map( m_rows[ static_cast< std::size_t >( next ) ].m_index );
+	}
+
+	// typing in the search: only the list's keys and Escape.
+	void PracticeScreen::search_key( std::int32_t key ) {
+		switch( key ) {
+		case ui_key::up:
+			move_selection( -1 );
+			break;
+		case ui_key::down:
+			move_selection( 1 );
+			break;
+		case ui_key::enter:
+		case ui_key::numpad_enter:
+			start( );
+			break;
+		case ui_key::escape:
+			close( );
+			break;
+		default:
+			break;
+		}
+	}
+
 	void PracticeScreen::key( std::int32_t key ) {
+		if( m_searching ) {
+			search_key( key );
+			return;
+		}
+
 		if( m_takeover.key( key ) )
 			return;
 
-		const std::size_t row = selected_row( );
-
 		switch( key ) {
 		case ui_key::up:
-			if( row > 0 && row < m_row_count )
-				select_map( m_rows[ row - 1 ].m_index );
-
+			move_selection( -1 );
 			break;
 		case ui_key::down:
-			if( row + 1 < m_row_count )
-				select_map( m_rows[ row + 1 ].m_index );
-
+			move_selection( 1 );
 			break;
 		case ui_key::left:
 			if( m_chapter > m_first_chapter )
