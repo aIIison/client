@@ -290,8 +290,8 @@ namespace p2sr::console {
 	};
 
 	// fills rows, the newest first and unmarked, with the capacity lines that end m_scroll shown lines up from the newest.
-	// only those are formatted, and without a filter the walk stops there. what one print wrote is a message: folded,
-	// only its first line shows, but a filter finds every line.
+	// only those are formatted, and without a filter the walk stops there. a folded message shows only its first line,
+	// but a filter finds every line.
 	view_result_t build_view( const ConsoleLog& log, const view_request_t& request, row_t* rows, std::size_t capacity );
 
 	// the console's height stays between two limits, which follow the Interface scale (dp): the header,

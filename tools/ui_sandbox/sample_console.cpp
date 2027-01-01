@@ -134,6 +134,11 @@ namespace p2sr::sandbox {
 			            "Server settings:\n  sv_cheats 0\n  sv_gravity 600\n  sv_maxvelocity 3500\n  sv_friction 4\n"
 			            "  sv_stopspeed 100\n  sv_accelerate 10\n" );
 
+			// the game's own long ones come line by line.
+			for( const char* text : { "CMatchSessionOfflineCustom::InitializeGameSettings adjusted settings:\n",
+			                          "  settings {\n", "    system {\n", "      network offline\n", "    }\n", "  }\n" } )
+				log.append( console_kind_t::developer, 0, text );
+
 			// one that comes over and over is counted.
 			for( int times = 0; times < 97; ++times )
 				log.append( console_kind_t::normal, 0, "Stats and achievements are disabled: cheats turned on in this app session\n" );

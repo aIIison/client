@@ -57,6 +57,17 @@ namespace p2sr {
 		return line;
 	}
 
+	// the place in its message of a line that a print begins with first.
+	std::uint32_t ConsoleLog::part_of_new_line( char first ) const noexcept {
+		const bool inside = first == ' ' || first == '\t' || first == '{' || first == '}';
+		if( !inside || m_next == m_oldest )
+			return 0;
+
+		// a blank line ends what was before it.
+		const console_line_t& before = slot( m_next - 1 );
+		return before.m_length > 0 ? before.m_part + 1 : 0;
+	}
+
 	// a full line goes on in a slot of its own, in the same colour.
 	console_line_t& ConsoleLog::continue_line( console_line_t& full, char next ) noexcept {
 		console_line_t& line = start_line( full.m_kind, full.m_color, full.m_part + 1 );
@@ -129,7 +140,7 @@ namespace p2sr {
 
 			// a line with room for the character and the terminator.
 			if( !line )
-				line = &start_line( kind, color, part );
+				line = &start_line( kind, color, part > 0 ? part : part_of_new_line( character ) );
 			else if( line->m_length + 1u >= console_line_t::text_capacity )
 				line = &continue_line( *line, character );
 

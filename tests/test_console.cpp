@@ -234,6 +234,21 @@ namespace p2sr::tests {
 			return view.m_rows == 5 && rows[ 0 ].m_fold.m_folded && rows[ 0 ].m_times == times_sign + "2";
 		}
 
+		// printed line by line, the indented lines and the braces after a title belong to it; none after a blank line.
+		bool test_indented_messages( ) {
+			ConsoleLog log;
+
+			for( const char* text : { "title\n", "  settings {\n", "\tmap sp_a1\n", "  }\n", "{\n", "}\n", "next\n", "\n",
+			                          "  alone\n" } )
+				log.append( console_kind_t::developer, 0, text );
+
+			console::row_t               rows[ 8 ]{ };
+			const console::view_result_t view = console::build_view( log, { "", 0, 0, false, 5 }, rows, 8 );
+
+			return view.m_rows == 4 && text_is( rows[ 3 ].m_text, "title" ) && rows[ 3 ].m_fold.m_more == 5 &&
+			       rows[ 3 ].m_fold.m_folded && rows[ 2 ].m_fold.m_more == 0 && rows[ 0 ].m_fold.m_more == 0;
+		}
+
 		// a line longer than a slot goes on in the next one, a UTF-8
 		// character never cut in two.
 		bool test_log_long_lines( ) {
@@ -1421,6 +1436,7 @@ namespace p2sr::tests {
 		    { "console log long lines", &test_log_long_lines },
 		    { "console log repeats", &test_log_repeats },
 		    { "console folded messages", &test_folded_messages },
+		    { "console indented messages", &test_indented_messages },
 		    { "console capture", &test_capture },
 		    { "console line editor", &test_line_editor },
 		    { "console line editor selection", &test_line_editor_selection },
