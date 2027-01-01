@@ -65,6 +65,11 @@ param(
 # - FAIL: anything else (no finish on the record's route, no stand, a crash). This and
 #   fell count against the partner;
 # - look: no finish, and it isn't settled whose fault that is ($unsure below).
+# In every mode a run also fails when the partner does what a player would notice at once (TestDrive::watch_partner):
+# it is crouched in the air for more than 3 ticks where its run stood, it takes what the player holds where its run
+# didn't, or a hit that would kill reaches it (on Windows, until #2437). The result says which, on which map and at which
+# tick of the run, for the first three; the log has them all. Its full width in a door for more than 3 ticks
+# fails nothing: the Notes column has those.
 # A driven player that died and went on from its respawn fails a run of the record ("player died"), but not where its
 # run died too: the Player column counts those apart.
 # The run's time is counted from our timer's start. The Start column says when that wasn't the run's own tick: the
@@ -612,6 +617,11 @@ p2sr_pass
         $drivePlaced = Get-All $lines 'test_drive: placed (\d+) units away by a teleport at run tick'
         $driveOff = Get-All $lines 'test_drive: off its run after each server tick: ([\d.]+) units on average over \d+ ticks, ([\d.]+) at most'
 
+        # what a player would have noticed at once.
+        $faults = Get-All $lines 'test_drive: FAULT on (.+)$'
+        $noticed = @($faults | Select-Object -First 3 | ForEach-Object { $_.Groups[1].Value }) -join '; '
+        $notes = Get-All $lines 'test_drive: NOTE on \S+ at run tick (.+)$'
+
         $wr = if ($plays.Count) { [int]$plays[-1].Groups[1].Value } else { -1 }
         $time = if ($finish.Count) { ConvertTo-Ticks $finish[-1].Groups[1].Value } else { -1 }
         $counts = if ($outcomes.Count) { $outcomes[-1] } else { $null }
@@ -628,6 +638,7 @@ p2sr_pass
         } elseif ($time -lt 0) {
             $fails += 'no finish'
         }
+        if ($noticed) { $fails += $noticed }
         if ($driveDied.Count) { $fails += 'player died' }
         if ($Late -gt 0) {
             if ($forGood.Count) { $fails += 'stood for good' }
@@ -643,7 +654,9 @@ p2sr_pass
         $row = [ordered]@{
             Map       = $run.Name
             Partner   = $side
-            Result    = if ($one.Id) {
+            Result    = if ($one.Id -and $noticed) {
+                "FAIL: $noticed"
+            } elseif ($one.Id) {
                 Get-Verdict $lines (
                     $time -ge 0
                 ) $passed $(
@@ -704,6 +717,7 @@ p2sr_pass
                 if ($driveDiedWithRun.Count) { ", with its run $($driveDiedWithRun.Count)" }
             )
             Misses    = ($missed | ForEach-Object { "$($_.Groups[1].Value)@$($_.Groups[2].Value)" }) -join ', '
+            Notes     = ($notes | ForEach-Object { $_.Groups[1].Value }) -join '; '
         }
         if ($one.Id) { $row.Insert(2, 'PlayerRun', "$($one.Id) ($($one.Ticks))") }
         $rows += [pscustomobject]$row

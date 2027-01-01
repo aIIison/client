@@ -30,6 +30,8 @@ namespace p2sr::recorded_partner {
 	inline constexpr float height_step{ 16.0f };
 	// how many crouches the run didn't have are printed.
 	inline constexpr std::uint32_t crouch_prints{ 8 };
+	// the recorded partner may stand in a door for this many ticks in a row.
+	inline constexpr std::int32_t door_ticks{ 3 };
 	// the frames of a drive kept for its frame log: a minute at 1000 fps.
 	inline constexpr std::size_t max_frames{ 60000 };
 
@@ -157,6 +159,11 @@ namespace p2sr::recorded_partner {
 
 		// the partner's run tick at which it waits for the player to get out of its way, -1 when it doesn't. optional.
 		std::int32_t ( *m_partner_blocked )( void* context );
+
+		// what the partner plays, and the deadly hits kept from a player (UnhurtRobots::deadly_hits), to watch it by.
+		// optional.
+		const Replay& ( *m_partner )( void* context );
+		std::uint32_t ( *m_deadly_hits )( std::int32_t player );
 	};
 
 	// each player (0, 1) has a drive of its own, placed on its run as the recorded partner is. the run starts where
@@ -287,6 +294,16 @@ namespace p2sr::recorded_partner {
 			std::vector< frame_sample_t > m_frames;
 		};
 
+		// the recorded partner at the server tick last looked at.
+		struct partner_watch_t {
+			std::int32_t  m_tick{ -1 };
+			std::int32_t  m_crouched{ };          // ticks in a row crouched in the air where its run stood
+			std::int32_t  m_in_door{ };           // ticks in a row in a door
+			std::int64_t  m_held[ 2 ]{ -1, -1 };  // what each player holds, by our index; -1 nothing
+			std::uint32_t m_hits{ };              // the deadly hits kept from it so far
+			bool          m_hit{ };               // one of them came since the look before
+		};
+
 		// the events.
 		void on_map_loaded( const map_loaded_event_t& event );
 		void on_level_start( const level_start_event_t& event );
@@ -314,10 +331,12 @@ namespace p2sr::recorded_partner {
 		void sample( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
 		void print_comparison( drive_t& drive );
 		void write_frames( drive_t& drive );
+		void watch_partner( const game_state_t& state );
 
 		test_drive_sources_t m_sources{ };
 		bool                 m_installed{ };
 		bool                 m_adapt{ };
 		drive_t              m_drives[ 2 ];
+		partner_watch_t      m_watch;
 	};
 }

@@ -29,8 +29,28 @@ namespace p2sr {
 		return sdk::CBaseEntity::fields( ).m_takedamage.known( ) && robot->m_takedamage( ) == sdk::DAMAGE_NO;
 	}
 
-	int UnhurtRobots::OnTakeDamage( sdk::CBasePlayer* robot, const void* damage ) {
-		return has( robot ) ? 0 : m_OnTakeDamage.original( robot, damage );
+	void UnhurtRobots::keep_off( const sdk::CBasePlayer* robot, const sdk::CTakeDamageInfo& damage ) noexcept {
+		// one it would live through. while its health isn't known, every hit counts as deadly.
+		if( sdk::CBaseEntity::fields( ).m_iHealth.known( ) &&
+		    damage.m_flDamage < static_cast< float >( robot->m_iHealth( ) ) )
+			return;
+
+		for( std::size_t player = 0; player < m_robots.size( ); ++player )
+			m_deadly_hits[ player ] += m_robots[ player ] == robot ? 1u : 0u;
+	}
+
+	std::uint32_t UnhurtRobots::deadly_hits( std::int32_t player ) noexcept {
+		const bool valid = player >= 0 && player < static_cast< std::int32_t >( m_deadly_hits.size( ) );
+
+		return valid ? m_deadly_hits[ static_cast< std::size_t >( player ) ] : 0u;
+	}
+
+	int UnhurtRobots::OnTakeDamage( sdk::CBasePlayer* robot, const sdk::CTakeDamageInfo* damage ) {
+		if( !has( robot ) )
+			return m_OnTakeDamage.original( robot, damage );
+
+		keep_off( robot, *damage );
+		return 0;
 	}
 
 }

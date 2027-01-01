@@ -89,6 +89,7 @@ namespace p2sr::sdk {
 			entity_field_t< std::uint32_t > m_fFlags;
 			entity_field_t< std::uint8_t >  m_lifeState;
 			entity_field_t< std::uint8_t >  m_takedamage;
+			entity_field_t< std::int32_t >  m_iHealth;
 			entity_field_t< float >         m_flGravity;
 			entity_field_t< std::int32_t >  m_nNextThinkTick;
 
@@ -166,6 +167,10 @@ namespace p2sr::sdk {
 
 		std::uint8_t& m_takedamage( ) noexcept {
 			return m_fields.m_takedamage.of( this );
+		}
+
+		std::int32_t m_iHealth( ) const noexcept {
+			return m_fields.m_iHealth.of( this );
 		}
 
 		float& m_flGravity( ) noexcept {

@@ -63,10 +63,6 @@ namespace p2sr::recorded_partner {
 	std::int32_t run_start_tick( const std::vector< demos::server_tick_t >& ticks, std::int32_t final_ticks,
 	                             bool guest ) noexcept;
 
-	// the run's server tick for ours: as far into the run as the server is
-	// past start_tick, the tick of ours that stands for the run's start.
-	std::int32_t run_tick_for( std::int32_t server_tick, std::int32_t start_tick, std::int32_t run_start ) noexcept;
-
 	// puts a demo's commands and moments on the run's server clock, each sorted by it: a command on the tick the server
 	// ran it on (its tick_count and demos::command_lag), a moment on that of the command before it. commands of another
 	// slot or without a tick_count, and moments before any command, are left out.

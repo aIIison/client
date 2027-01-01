@@ -233,8 +233,7 @@ namespace p2sr::recorded_partner {
 		// at most max_step behind the server's, else the server's (server_tick on the run's clock).
 		std::int32_t player_tick( std::int32_t server_tick ) const noexcept;
 
-		// our server's tick that stands for the run's start: the level's,
-		// then our timer's; -1 before the level starts.
+		// our server's tick that stands for the run's start: the level's, then our timer's; -1 before the level starts.
 		std::int32_t start_tick( ) const noexcept {
 			return m_start_tick;
 		}
@@ -251,10 +250,12 @@ namespace p2sr::recorded_partner {
 			return m_waited;
 		}
 
-		// one state for each of the demo's links (m_links), for the HUD.
+		// one state for each of the demo's links (m_links), for the HUD, and our entities of each of the gates (m_gates)
+		// its body goes past, for the game tests.
 		const std::vector< link_state_t >& link_states( ) const noexcept {
 			return m_states;
 		}
+		const std::vector< body_entities_t >& gate_entities( ) const noexcept;
 
 		// the link the partner stands at now (an index into m_links); -1 while it plays, or stands for a test's hold.
 		std::int32_t blocked_link( ) const noexcept {
@@ -645,8 +646,7 @@ namespace p2sr::recorded_partner {
 		// our cubes and balls in the map, looked for now and then.
 		void look_for_falling( std::int32_t server_tick );
 
-		// one of them, found in our game, falls and isn't on a way of the run's
-		// yet: down is how far it fell in a tick.
+		// one of them, found in our game, falls and isn't on a way of the run's yet: down is how far it fell in a tick.
 		bool starts_falling( seen_object_t& seen, std::int32_t server_tick, std::int32_t ran, server_entity_t& found,
 		                     float& down );
 

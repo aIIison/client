@@ -51,10 +51,6 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
-	std::int32_t run_tick_for( std::int32_t server_tick, std::int32_t start_tick, std::int32_t run_start ) noexcept {
-		return run_start + ( server_tick - start_tick );
-	}
-
 	// -- where the run was --
 
 	bool drawn_step( const demos::demo_moment_t& from, const demos::demo_moment_t& to ) noexcept {
