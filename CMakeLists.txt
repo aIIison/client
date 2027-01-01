@@ -95,7 +95,16 @@ p2sr_find_sources(P2SR_SPLASH_SOURCES src/splash/*.cpp)
 list(REMOVE_ITEM P2SR_BOOT_SOURCES ${P2SR_SHARED_PROGRAM_SOURCES})
 list(REMOVE_ITEM P2SR_SPLASH_SOURCES ${P2SR_SHARED_PROGRAM_SOURCES})
 p2sr_find_sources(P2SR_UI_SANDBOX_SOURCES tools/ui_sandbox/*.cpp)
-p2sr_find_sources(P2SR_TEST_SOURCES tests/test_*.cpp)
+p2sr_find_sources(P2SR_TEST_SOURCES tests/test_*.cpp tests/fake_game/*.cpp)
+p2sr_find_sources(P2SR_BRIDGE_TEST_SOURCES tests/bridge/*.cpp)
+list(REMOVE_ITEM P2SR_TEST_SOURCES ${P2SR_BRIDGE_TEST_SOURCES})
+
+# what talks to the running game: the files of the class EngineBridge. tests/fake_game/fake_game.cpp has every one of its
+# functions too, and takes their place in the unit tests and ui_sandbox.
+set(P2SR_GAME_SOURCES ${P2SR_LIBRARY_SOURCES})
+list(FILTER P2SR_GAME_SOURCES INCLUDE REGEX "^src/engine/bridge/(bridge_[a-z_]+|[a-z_]+_bridge)[.]cpp$")
+list(REMOVE_ITEM P2SR_GAME_SOURCES src/engine/bridge/bridge_logic.cpp)
+list(REMOVE_ITEM P2SR_LIBRARY_SOURCES ${P2SR_GAME_SOURCES})
 
 # *_windows and *_linux files are picked by the OS being built for.
 if(WIN32)
@@ -150,7 +159,8 @@ endfunction()
 add_subdirectory(third_party)
 
 # the static library holds every area so the tests can link it without the
-# game; the shared library adds only the per-OS entry point.
+# game; the shared library adds the bridge to the game and the per-OS entry
+# point.
 add_library(p2sr_core_lib STATIC ${P2SR_LIBRARY_SOURCES})
 p2sr_configure_target(p2sr_core_lib)
 p2sr_precompile_headers(p2sr_core_lib)
@@ -184,10 +194,20 @@ set_source_files_properties(src/mods/mod_api_check.c PROPERTIES COMPILE_OPTIONS
   "$<$<C_COMPILER_ID:MSVC>:/std:c11>;$<$<NOT:$<C_COMPILER_ID:MSVC>>:-std=c99;-pedantic-errors>"
 )
 
+# the bridge to the running game. it and the core library call each other, which two archives can't do with every linker:
+# so this is no archive, and its object files go straight into each program that names it.
+add_library(p2sr_game_lib OBJECT ${P2SR_GAME_SOURCES})
+p2sr_configure_target(p2sr_game_lib)
+p2sr_precompile_headers(p2sr_game_lib)
+target_link_libraries(p2sr_game_lib PUBLIC rmlui dxvk_native_headers)
+if(MSVC)
+  target_compile_options(p2sr_game_lib PRIVATE /guard:cf)
+endif()
+
 add_library(p2sr_core SHARED ${P2SR_CORE_ENTRY_SOURCES})
 p2sr_configure_target(p2sr_core)
 # the whole library: what adds itself (src/core/component.h) is named by nothing that a linker would follow.
-target_link_libraries(p2sr_core PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,p2sr_core_lib>")
+target_link_libraries(p2sr_core PRIVATE p2sr_game_lib "$<LINK_LIBRARY:WHOLE_ARCHIVE,p2sr_core_lib>")
 set_target_properties(p2sr_core PROPERTIES OUTPUT_NAME p2sr_core PREFIX "")
 if(MSVC)
   target_compile_options(p2sr_core PRIVATE /guard:cf)
@@ -247,7 +267,7 @@ else()
   target_link_libraries(p2sr_splash PRIVATE p2sr_core_lib freetype ${CMAKE_DL_LIBS} pthread)
 endif()
 
-add_executable(ui_sandbox ${P2SR_UI_SANDBOX_SOURCES})
+add_executable(ui_sandbox ${P2SR_UI_SANDBOX_SOURCES} tests/fake_game/fake_game.cpp)
 p2sr_configure_target(ui_sandbox)
 target_link_libraries(ui_sandbox PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,p2sr_core_lib>")
 # its Sandbox, every sample screen by value, takes more of main's stack than
@@ -276,22 +296,22 @@ add_custom_command(TARGET p2sr_core POST_BUILD
 # converts a portal2-mtriggers checkout into those sets (scripts/triggers_base.ps1).
 add_executable(triggers_import tools/triggers_import/main.cpp)
 p2sr_configure_target(triggers_import)
-target_link_libraries(triggers_import PRIVATE p2sr_core_lib)
+target_link_libraries(triggers_import PRIVATE p2sr_game_lib p2sr_core_lib)
 
 # converts srconfigs' viewsnap.cfg into the base viewsnap routes (src/features/viewsnaps/base).
 add_executable(viewsnaps_import tools/viewsnaps_import/main.cpp)
 p2sr_configure_target(viewsnaps_import)
-target_link_libraries(viewsnaps_import PRIVATE p2sr_core_lib)
+target_link_libraries(viewsnaps_import PRIVATE p2sr_game_lib p2sr_core_lib)
 
 # checks demos against the moderators' Plugin Demo Data format (docs/verification.md).
 add_executable(demo_validator tools/demo_validator/main.cpp)
 p2sr_configure_target(demo_validator)
-target_link_libraries(demo_validator PRIVATE p2sr_core_lib)
+target_link_libraries(demo_validator PRIVATE p2sr_game_lib p2sr_core_lib)
 
 # compares a session demo's recorded partner with its run.
 add_executable(partner_check tools/partner_check/main.cpp tools/partner_check/compare.cpp)
 p2sr_configure_target(partner_check)
-target_link_libraries(partner_check PRIVATE p2sr_core_lib)
+target_link_libraries(partner_check PRIVATE p2sr_game_lib p2sr_core_lib)
 
 # chooses the recorded partner's All Main Courses segments from speedrun.com.
 set(P2SR_PARTNER_SEGMENT_SOURCES
@@ -301,7 +321,7 @@ set(P2SR_PARTNER_SEGMENT_SOURCES
 )
 add_executable(partner_segments tools/partner_segments/main.cpp ${P2SR_PARTNER_SEGMENT_SOURCES})
 p2sr_configure_target(partner_segments)
-target_link_libraries(partner_segments PRIVATE p2sr_core_lib)
+target_link_libraries(partner_segments PRIVATE p2sr_game_lib p2sr_core_lib)
 
 enable_testing()
 
@@ -317,6 +337,16 @@ if(MSVC)
   target_link_options(p2sr_tests PRIVATE /STACK:8388608)
 endif()
 add_test(NAME p2sr_tests COMMAND p2sr_tests)
+
+# the few tests of the real bridge, in a process without the game.
+add_executable(p2sr_bridge_tests ${P2SR_BRIDGE_TEST_SOURCES} tests/test_main.cpp)
+target_include_directories(p2sr_bridge_tests PRIVATE tests)
+p2sr_configure_target(p2sr_bridge_tests)
+target_link_libraries(p2sr_bridge_tests PRIVATE p2sr_game_lib "$<LINK_LIBRARY:WHOLE_ARCHIVE,p2sr_core_lib>" sqlite3)
+if(MSVC)
+  target_link_options(p2sr_bridge_tests PRIVATE /STACK:8388608)
+endif()
+add_test(NAME p2sr_bridge_tests COMMAND p2sr_bridge_tests)
 
 # updating with scripts/install.ps1 keeps a player's own mods and triggers (#509).
 find_program(P2SR_POWERSHELL NAMES pwsh powershell)

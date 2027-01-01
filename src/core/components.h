@@ -25,6 +25,9 @@ namespace p2sr {
 		// for tests: other than 0 it mixes what no component says an order for.
 		static inline std::uint32_t shuffled{ };
 
+		// what each of them works with.
+		services_t services( ) const noexcept;
+
 		// those of a stage go in, or of every stage from the first to the last; and out, in the reverse order.
 		void install( stage_t first, stage_t last );
 		void remove( stage_t first, stage_t last );
@@ -36,6 +39,9 @@ namespace p2sr {
 		void remove( stage_t stage ) {
 			remove( stage, stage );
 		}
+
+		// one of them goes in, when what it needs works. it goes out with its stage.
+		void install( Component& component );
 
 		// the game runs: each that went in hears it once.
 		void first_frame( );
@@ -64,7 +70,6 @@ namespace p2sr {
 		}
 
 	private:
-		void install( Component& component );
 		void remove( Component& component );
 		void put_in_order( );
 		bool placed( const std::vector< const component_entry_t* >& others ) const;

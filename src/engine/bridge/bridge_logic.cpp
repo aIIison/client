@@ -1,5 +1,6 @@
 #include "bridge_logic.h"
 
+#include "bridge_types.h"
 #include "coop_logic.h"
 #include "server/edict.h"
 #include "steam/steam_api.h"
@@ -12,6 +13,23 @@
 #include <cstring>
 
 namespace p2sr {
+
+	const char* bridge_state_text( bridge_state_t state ) noexcept {
+		switch( state ) {
+		case bridge_state_t::off:
+			return "off";
+		case bridge_state_t::waiting:
+			return "waiting for the game to load";
+		case bridge_state_t::hooked:
+			return "waiting for the first frame";
+		case bridge_state_t::running:
+			return "running";
+		case bridge_state_t::failed:
+			return "off: the client module couldn't be hooked";
+		default:
+			return "unknown";
+		}
+	}
 
 	std::int32_t ticks_from_seconds( float seconds, float interval ) noexcept {
 		if( !( interval > 0.0f ) || !( seconds > 0.0f ) )

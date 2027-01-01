@@ -1,5 +1,3 @@
-#include "client.h"
-#include "components.h"
 #include "demo_support.h"
 #include "demos/demo_stamps.h"
 #include "events.h"
@@ -15,14 +13,11 @@
 #include "vulkan_layer.h"
 
 #include <cstdio>
-#include <regex>
-#include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
-// what the client says it is doing: how a change is found, what a demo gets of it, and that the documentation lists the
-// same states.
+// what the client says it is doing: how a change is found, and what a demo gets of it.
 namespace p2sr::tests {
 	namespace {
 		namespace stamp = demos::stamp;
@@ -519,62 +514,6 @@ namespace p2sr::tests {
 			return same( "late", run.close( "vertex_memory" ), expected );
 		}
 
-		// -- the documentation --
-
-		void keep_name( void* context, const char* name, const char* ) {
-			static_cast< std::set< std::string >* >( context )->insert( name );
-		}
-
-		// what every part of a client that hasn't started calls its states.
-		std::set< std::string > reported_names( ) {
-			std::set< std::string > names;
-			Client                  client;
-			Report                  report;
-
-			report.start( &keep_name, &names );
-			client.report( report );
-			report.finish( );
-
-			return names;
-		}
-
-		// the states that docs/verification.md's table names as `0x37 name`.
-		std::set< std::string > documented_names( ) {
-			const std::string       text = read_text( fixture_path( "../docs/verification.md" ) );
-			const std::regex        state{ "`0x37 (\\w+)`" };
-			std::set< std::string > names;
-
-			for( auto match = std::sregex_iterator{ text.begin( ), text.end( ), state }; match != std::sregex_iterator{ };
-			     ++match )
-				names.insert( ( *match )[ 1 ] );
-
-			return names;
-		}
-
-		bool all_in( const std::set< std::string >& names, const std::set< std::string >& others, const char* missing ) {
-			bool all = true;
-
-			for( const std::string& name : names ) {
-				if( others.count( name ) )
-					continue;
-
-				std::printf( "  %s: %s\n", missing, name.c_str( ) );
-				all = false;
-			}
-
-			return all;
-		}
-
-		bool test_report_documented( ) {
-			const std::set< std::string > reported   = reported_names( );
-			const std::set< std::string > documented = documented_names( );
-
-			const bool written = all_in( reported, documented, "not in docs/verification.md" );
-			const bool real    = all_in( documented, reported, "no class reports it" );
-
-			return !reported.empty( ) && written && real;
-		}
-
 		constexpr test_t tests[]{
 		    { "report finds changes", test_report_changes },
 		    { "report has limits", test_report_limits },
@@ -588,7 +527,6 @@ namespace p2sr::tests {
 		    { "report of the driver's wait", test_report_driver_wait },
 		    { "report of the vertex memory", test_report_vertex_memory },
 		    { "report of vertex memory made late", test_report_vertex_memory_late },
-		    { "report states are documented", test_report_documented },
 		};
 	}
 

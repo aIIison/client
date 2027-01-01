@@ -61,6 +61,8 @@ namespace p2sr {
 		Ui*           m_ui{ };
 		EngineBridge* m_game{ };
 		Client*       m_client{ };
+
+		const std::unique_ptr< Component >* m_components{ };  // every one, each at its entry's place
 	};
 
 	// a client's own.
@@ -209,7 +211,9 @@ namespace p2sr {
 			return true;
 		}
 
-		Component& other( const component_entry_t& entry ) const;
+		Component& other( const component_entry_t& entry ) const noexcept {
+			return *m_services.m_components[ entry.m_place ];
+		}
 
 		const char* m_name;
 		stage_t     m_stage;
