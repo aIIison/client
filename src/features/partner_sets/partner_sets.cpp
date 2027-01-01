@@ -323,6 +323,10 @@ namespace p2sr::partner_sets {
 			run_demos::run_ordered( m_missing.size( ), runs_at_once, member_callback< &Loader::fetch >,
 			                        member_callback< &Loader::finish >, this );
 
+		// a cancelled run leaves its progress, which the next download would show until its first bytes come.
+		m_received = 0;
+		m_total    = 0;
+
 		count_missing( );
 		m_phase = m_cancel ? phase_t::cancelled : phase_t::idle;
 	}

@@ -285,6 +285,10 @@ namespace p2sr::tests {
 			    !files_below( std::filesystem::u8path( folder.path( ) ) ).empty( ) )
 				return false;
 
+			// the next download starts from nothing.
+			if( sets.state( ).m_received != 0 || sets.state( ).m_total != 0 )
+				return false;
+
 			web.m_stall = false;
 			return sets.download( ) && idle( sets ) && sets.state( ).m_downloaded == 2;
 		}
