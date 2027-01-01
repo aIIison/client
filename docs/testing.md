@@ -232,6 +232,19 @@ on. `tests/game/cm_timer.cfg` does this and checks the timer events; with `-Keep
 `sv_bonus_challenge 1` yourself also works once the level started (the bridge makes the cvar
 settable), but every level load resets it.
 
+## A session with a recorded partner, without the game
+
+`partner_check <session.dem> <the partner's run.dem>` (built with everything else) reads both
+demos and prints where the recorded partner was off its run's place, where it crouched in the air
+and its run didn't, and what it pressed and held otherwise. It exits 1 when it printed any, 2 when
+the two demos can't be compared. It only reads. The run is the board or All Main Courses demo the
+session played (the client's `cache/demos` and `partner_sets`); `name2` in the session's stamps
+names its runner.
+
+It can't see an explosion of a robot that can't be hurt, or a door without the door's box. Session
+demos carry the player's name: never commit one, and copy those to keep, as the oldest go at the
+limit of *Demos to keep*.
+
 ## Rules for test runs
 
 The person running an agent is usually using the same computer (AGENTS.md, "Testing in the

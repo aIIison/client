@@ -288,6 +288,11 @@ add_executable(demo_validator tools/demo_validator/main.cpp)
 p2sr_configure_target(demo_validator)
 target_link_libraries(demo_validator PRIVATE p2sr_core_lib)
 
+# compares a session demo's recorded partner with its run.
+add_executable(partner_check tools/partner_check/main.cpp tools/partner_check/compare.cpp)
+p2sr_configure_target(partner_check)
+target_link_libraries(partner_check PRIVATE p2sr_core_lib)
+
 # chooses the recorded partner's All Main Courses segments from speedrun.com.
 set(P2SR_PARTNER_SEGMENT_SOURCES
   tools/partner_segments/picker.cpp
@@ -300,7 +305,8 @@ target_link_libraries(partner_segments PRIVATE p2sr_core_lib)
 
 enable_testing()
 
-add_executable(p2sr_tests ${P2SR_TEST_SOURCES} ${P2SR_PARTNER_SEGMENT_SOURCES})
+add_executable(p2sr_tests ${P2SR_TEST_SOURCES} ${P2SR_PARTNER_SEGMENT_SOURCES}
+  tools/partner_check/compare.cpp)
 target_include_directories(p2sr_tests PRIVATE tests tools)
 p2sr_configure_target(p2sr_tests)
 p2sr_precompile_headers(p2sr_tests)
