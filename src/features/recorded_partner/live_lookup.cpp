@@ -264,11 +264,13 @@ namespace p2sr::recorded_partner {
 			if( keep_rest && gate_open( change, 0 ) )
 				ours.m_moved = ( std::numeric_limits< std::int32_t >::min )( ) / 2;
 
-			if( item.m_kind != body_item_kind_t::gate )
+			const std::int32_t part = part_of( m_demo, item );
+
+			if( part < 0 )
 				continue;
 
 			// each door once.
-			const auto           index = static_cast< std::size_t >( item.m_gates[ 0 ] );
+			const auto           index = static_cast< std::size_t >( part );
 			const demos::gate_t& gate  = m_demo.m_gates[ index ];
 
 			if( m_game.m_gate_entities[ index ].m_count > 0 )
