@@ -111,7 +111,7 @@ namespace p2sr::sandbox {
 
 			for( const char* state :
 			     { "demo", "nobar", "clean", "leave", "leave-clean", "maps", "present", "coop-splits", "coop-done",
-			       "coop-long", "viewsnap", "viewsnap-no-key", "takeover", "takeover-cover", "subtitles",
+			       "coop-long", "viewsnap", "viewsnap-available", "viewsnap-no-key", "takeover", "takeover-cover", "subtitles",
 			       "subtitles-long", "subtitles-two" } )
 				named = named || variant == state;
 
@@ -363,7 +363,8 @@ namespace p2sr::sandbox {
 
 		void read_coop_lobby( options_t& options, arguments_t& arguments ) {
 			options.m_coop_lobby = true;
-			arguments.take_one_of( { "host", "campaign", "guest", "stars", "workshop", "workshop-guest" }, options.m_coop_lobby_screen );
+			arguments.take_one_of( { "host", "campaign", "dropped", "guest", "stars", "workshop", "workshop-guest" },
+			                       options.m_coop_lobby_screen );
 		}
 
 		void read_mid( options_t& options, arguments_t& arguments ) {

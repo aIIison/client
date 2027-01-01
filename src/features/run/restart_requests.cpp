@@ -23,7 +23,8 @@ namespace p2sr::restart {
 		game( ).add_word_command( "p2sr_restart",
 		                          "Restart the level in challenge mode, workshop maps and Practice, and the whole run in a full "
 		                          "game run. In Practice it goes back to the start without a load where it can; full always "
-		                          "loads the level, and leaves a full game run alone",
+		                          "loads the level, and never starts a full game run again: in a coop one the level "
+		                          "restarts and the run goes on",
 		                          "full", &restart_command );
 	}
 
@@ -38,7 +39,7 @@ namespace p2sr::restart {
 		if( kind == reset_kind_t::unavailable )
 			return request( );
 
-		// Reload level leaves a full game run alone and says so.
+		// Reload level starts no run, so nothing has to be checked first.
 		if( how == restart_t::reload && resets_run( kind ) )
 			return request_reload( );
 

@@ -77,6 +77,17 @@ namespace p2sr::os {
 
 			return function;
 		}
+
+		// what is there has to be of that type.
+		bool open_path( const char* path, std::filesystem::file_type type ) {
+			if( !path || !path[ 0 ] )
+				return false;
+
+			std::error_code error;
+			const bool      there = std::filesystem::status( std::filesystem::u8path( path ), error ).type( ) == type;
+
+			return there && xdg_open( path );
+		}
 	}
 
 	bool open_url( const char* url ) {
@@ -84,15 +95,11 @@ namespace p2sr::os {
 	}
 
 	bool open_folder( const char* path ) {
-		if( !path || !path[ 0 ] )
-			return false;
+		return open_path( path, std::filesystem::file_type::directory );
+	}
 
-		std::error_code error;
-
-		if( !std::filesystem::is_directory( std::filesystem::u8path( path ), error ) )
-			return false;
-
-		return xdg_open( path );
+	bool open_text_file( const char* path ) {
+		return open_path( path, std::filesystem::file_type::regular );
 	}
 
 	// the game's own SDL2 holds the clipboard.

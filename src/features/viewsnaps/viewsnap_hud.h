@@ -34,6 +34,7 @@ namespace p2sr::viewsnaps {
 		char m_count[ 16 ]{ };  // "2 of 3"
 		char m_label[ 16 ]{ };
 		char m_move[ 200 ]{ };
+		char m_key[ 32 ]{ };
 		char m_aim[ 96 ]{ };
 		char m_lock[ 32 ]{ };
 		char m_note[ 96 ]{ };
@@ -41,6 +42,7 @@ namespace p2sr::viewsnaps {
 		// each row shows while it has a text; the texts stay while their row fades out.
 		bool m_has_count{ };
 		bool m_has_move{ };
+		bool m_has_key{ };
 		bool m_has_aim{ };
 		bool m_has_lock{ };
 		bool m_has_note{ };

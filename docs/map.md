@@ -456,7 +456,7 @@ the line that failed.
 
 | File | What is in it |
 |---|---|
-| `p2sr.log` | the start: boot program, core, everything before the console exists |
+| `p2sr.log` | the start: boot program, core, everything before the console exists; then why the engine left a map, in its own words |
 | `p2sr.previous.log` | the same from the run before, for a crash |
 | `ui.log` | whether the hook on the picture found the graphics device |
 | `portal2_d3d9.log`, on Linux `portal2_linux_d3d9.log` | DXVK's own log: its version, the GPU and what it refused |

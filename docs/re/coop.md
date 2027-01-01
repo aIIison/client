@@ -141,7 +141,8 @@ What the client must never do, so a stock partner keeps working:
    keep it out ([coop workshop maps](#coop-workshop-maps-1909)).
 7. **Stay under the userinfo budget.** A server stores at most 1000 userinfo pairs per
    connection and drops the rest silently ([userinfo](#userinfo-settings-what-a-server-does-with-a-key-it-doesnt-know)),
-   so the userinfo setting is for detection, not for a stream of updates.
+   so the userinfo setting is for detection, not for a stream of updates. A P2SR host starts the count over at each
+   level ([the guest's settings](#the-guests-settings-after-many-loads-2449)); a stock host doesn't.
 
 ### The detection channel
 
@@ -256,6 +257,11 @@ spaces and `{}()':`. Every line fits `max_coop_line`.
 - The host sends nothing for an attempt until its guest is known; a guest known only mid-attempt
   gets the start with the next line while the attempt still runs, and an attempt whose start
   never went out stays the guest's own.
+- **After a level load** the host doesn't know its guest for a moment: its own client is off the server while it
+  loads, and its next check finds the guest again. What a full game run has to tell waits until then, its end too,
+  and goes out together in the usual order (#2450). The guest's last restart request is kept over the load, so one
+  made in that moment is new. A guest that leaves during a level, a way through the menu or another Steam ID ends
+  all of that.
 - **The partner's PB:** the host's PB rides in its lines (`start` and each `split`). The
   guest's goes in a second userinfo setting, `p2sr_coop_pb` = `<map>,<pb>,<split 0>,...` (ticks,
   `-1` for none, as many splits as fit 200 characters), set with `setinfo` only once the partner
@@ -1212,8 +1218,8 @@ the line, which runs as a command the server sent, the engine refuses `setinfo`,
 real partner's answer ever left. A stock partner can't answer, so it shows as reset
 by the host's game but unconfirmed; a client without the line's kind refuses it and never answers
 the same way. A full game run with a partner in run mode doesn't take that path since #2409: once the map
-runs for both (`coop_level_resume`), the lobby hands over to Restart's own reset, which starts the run
-again in the same session ("Is a fresh session needed for Restart" below). In every other case the
+runs for both (`coop_level_resume`), the lobby hands over to Restart's own reset, and the run begins in
+that same level ("An online run starts with one load" below). In every other case the
 client leaves to the menu, the lobby hosts the run again and invites the
 partner again (found by name among the friends). The player's own progress isn't restored
 afterwards: the reset is what the rules ask for, and the game keeps no copy to restore from.
@@ -1266,11 +1272,29 @@ classes' RTTI names in each file and read from the vtables; the same on both sys
   and a partner on another computer.
 
 **As built.** `coop_lobby::ResetWait` is the one wait both paths take after `reset_progress`. It is
-over when `maps_complete` is 0 and a partner on the client confirmed over the coop link, and never
-before 0.1 s, as with nothing to clear the count can't show that the messages went out. Where
+over when `maps_complete` is 0 and a partner on the client confirmed over the coop link. Without that
+answer it takes at least 0.1 s, as with nothing to clear the count can't show that the messages went out.
+The partner is asked a frame after the commands were queued, so its messages are on the way first, and it looks at
+its own count for up to 2 s before it stays silent (#2450). Where
 nothing can answer it is the lobby's old times: 1 s for a stock partner or values that can't be
 read or don't change (a session that refuses stats), 12 s for a partner on the client. Restart
 then starts the course; a level end before that drops the start.
+
+### An online run starts with one load
+
+Until now a start loaded the first map twice: once for both to be in it, and again after the reset. The second load
+is only needed when something in the level already used the old progress, or when the run began.
+- **What `mp_coop_start` reads:** nothing of it. Its entities call `EarnTaunt(1)`, `MapPostLoaded()`,
+  `TransitionFromMap()` and `OrangeConnected()` in the shipped scripts, and none of the four reads a complete map or a
+  `glados_spoken_flags` state. Those are read in the hub, at a level's end and by GLaDOS's lines on other maps.
+- **When the run begins:** the map's `teleport_start` gets `Enable` about 2.2 s after P-body's spawn (two relays of 1 s
+  each, then the intro movie, which the client ends at once). `coop_level_resume` comes about 2 ticks after the spawn.
+- **Confidence:** observed (static) in the scripts and the map's entities. **Not run in a game** with two players.
+
+**As built.** `Restart::reset_before_start` runs the normal reset at the resume. The run begins in that level when its
+start rule is an input there, `maps_complete` is 0 and the partner confirmed, all before that input. Otherwise, with a
+later answer, none, or a start as the level resumes (one course), the map loads again as before. The Restart key always
+loads: by then the players have moved.
 
 ### What a reset leaves (#2409)
 
@@ -2497,6 +2521,36 @@ sends the game's own command `go_to_hub`: no signature, address or hook.
   goes to the server. **Status:** not seen in a game yet. **Linux:** inferred, `ClientCmd` is slot 7 there as well, as
   `GetPlayerInfo` is slot 8 on both.
 
+### The guest's settings after many loads (#2449)
+
+Read with REA in `engine.dll` (sha256 `a9c3aa41...`). The issue's finding was read again from the start, and holds.
+
+- **The count:** `CBaseClient` counts the settings a player has sent in this connection at `+0xa4`, right before the
+  settings themselves at `+0xa8`. What handles a player's `NET_SetConVar` (`0x10066020`, which calls `0x10065fc0`) stores
+  nothing once the count is above 1000. Each pair adds 1, also one that only repeats a value.
+- **Our `CGameClient` starts 4 bytes later**, at the client's second vtable, so there the count is at **`+0xa0`**. `+0xa4`
+  is the pointer to the settings: writing a 0 there would lose them all.
+- **Where it goes back to 0:** in the constructor (`0x10066aa0`), when a player connects (`0x1006648e`) and when a client
+  is cleared (`0x10065bff`). Nothing else between `0x10064000` and `0x10068000` (`CBaseClient`) or `0x10128000` and
+  `0x10150000` (`CGameClient` and the servers) writes to it.
+- **A level change does none of these.** It puts each connected client back to signon state 2 (`0x101460f0`). Before that
+  the server makes its clients inactive (`0x10143a70`), where only a fake client is cleared.
+- **The guest sends everything again:** in state 2 its game puts all its userinfo cvars into one `NET_SetConVar`
+  (`CClientState::SetSignonState`, `0x100adf90`, case 2). The issue counted about 27 of the game's and 6 of the client's,
+  so the limit comes after about 30 levels. That number wasn't counted again here.
+- **Means:** from then on a P2SR host never sees a new value of the guest's settings: its Restart, its PB, its answer to a
+  progress reset. Nobody is told.
+- **Used by:** `src/fixes/coop/guest_settings.cpp`, which sets the count to 0 at each level start of an online host.
+- **Declared in:** `src/source_sdk/engine/game_client.h`, `CGameClient::received_settings`.
+- **Signatures (Windows), both found once in this build and in the one before (`49ac3268...`):** the connection's start of
+  the count with the settings' pointer after it, `C7 86 A0 00 00 00 00 00 00 00 E8 ...`, and the limit,
+  `81 BE A4 00 00 00 E8 03 00 00 7F`. Without both the fix stays off.
+- **Evidence:** `ev_7c8a09da6e89` (the limit), `ev_8fe8ce2a0b27` (its caller), `ev_39f89c526906` (the connection),
+  `ev_763d729557de` (the clear), `ev_66872981718f` (the level change), `ev_2ec523589f33` (the clients made inactive),
+  `ev_48193d2a97ad` (the guest's state), `ev_f931f5e96687` and `ev_21837668062e` (the searches for writes).
+- **Confidence:** observed (static). **Status:** not seen in a game yet. **Linux:** not read, as there was no `engine.so`
+  on this computer; the fix stays off there, [#2462](https://github.com/aIIison/client/issues/2462).
+
 ### The death of a robot that lives on (#2436)
 
 Read with REA in `server.dll` (sha256 `012cfbc8...`).
@@ -2510,10 +2564,14 @@ Read with REA in `server.dll` (sha256 `012cfbc8...`).
 - **What hits it at the door:** the player's touch (`0x1036a7f0`, slot 103). Where the robot's box is in the plane of a
   `CPropTestChamberDoor` that isn't open (its slot 237, `0x103eaf30`), each touch of a leaf deals 1000 crush damage. A
   player is held off by the leaf; the partner is placed where its run had it, and our door can open a few ticks later.
-- **Declared in:** `src/source_sdk/server/portal_player.h`, `CPortal_Player::OnTakeDamage`. The class's table is in
-  [coop_spawn.md](coop_spawn.md).
+- **The hit** is a `CTakeDamageInfo`, with the public SDK's first members: three vectors, then the handles of the
+  inflictor (`0x24`), the attacker (`0x28`) and the weapon, then the damage at `0x30`. The function compares that with
+  the health at `0x210` of the player, the data map's `m_iHealth` ([entity_fields.md](entity_fields.md)).
+- **Declared in:** `src/source_sdk/server/portal_player.h`, `CPortal_Player::OnTakeDamage` and `CTakeDamageInfo`. The
+  class's table is in [coop_spawn.md](coop_spawn.md).
 - **Used by:** `src/engine/bridge/unhurt_robots.cpp`: no hit reaches a robot that the client made unhurtable. That covers
-  turrets too. For every other robot, and in single player, nothing changes.
+  turrets too. For every other robot, and in single player, nothing changes. It counts the hits that would have killed
+  such a robot, for the game tests ([recorded_partner.md](../recorded_partner.md#testing)).
 - **How found:** the uses of `CoopBot.Explode_Gib`, then the callers of `TakeDamage` that pass 1000.
 - **Evidence:** `ev_8fca0f41afc1` (OnTakeDamage), `ev_30ee6f5db5c0` (the touch), `ev_71873f2a5985` (the slot).
 - **Confidence:** the code is observed; that it is the door's touch that was heard is inferred. **Status:** not seen in a
@@ -2528,7 +2586,7 @@ Read with REA in `server.dll` (sha256 `012cfbc8...`).
 | Everything that needs two players: the guest sees the partner's position, its own statistics, `ScoreboardTempUpdate`, the end node's `m_nSkin` | no real online coop session on the analysis machine | online coop, P2SR on the guest only: log the values per tick next to the host's server values |
 | The end node is transmitted to clients (not server-only or culled) | its send table was found, its transmit rules weren't | as above: does the guest's client entity exist and change skin |
 | Snapshot delay and interpolation numbers | from cvar defaults and standard Source behaviour, not traced | log server tick in the snapshot vs arrival time on the guest |
-| The 1000-pair userinfo budget resets on a map change or reconnect | the counter's reset wasn't traced | change `p2sr_coop` more than 1000 times in one session, with `developer 1` |
+| A host stops hearing its guest after about 1000 settings, and the count over levels | read in the code only (#2449) | `tests/game/coop_many_loads_host.cfg`, once with `keep_guest_settings` off |
 | `client.dll` facts | script disassembly only, REA timed out | reopen in REA when the provider can load `client.dll` |
 | The guest's own CM statistics restart on the guest's spawn | inferred from the server update code | in coop, compare both players' `fNumSecondsTaken` at the end |
 | Silent detection end to end (no console line on either side) | needs two machines | the steps under "The detection channel" |

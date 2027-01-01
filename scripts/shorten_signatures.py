@@ -24,8 +24,8 @@ MIN_BYTES = 5
 
 # their bytes show that offsets the client uses are right, or are all replaced: none can go. CMaterialSystem's two show
 # in_end_frame( ) and thread_mode( ) on Linux, frametime_clamp where its patch jumps to.
-WHOLE = ('online_guest_checks', 'held_button_bits_t::code', 'host_state_worldbrush', 'shadowmgr', 'C_Paint_Input::ApplyMouse',
-         'first_clear_copy', 'second_clear_copy', 'ClearAllFlashlightMaterialBuckets', 'CMaterialSystem::EndFrame',
+WHOLE = ('online_guest_checks', 'received_settings_checks', 'held_button_bits_t::code', 'host_state_worldbrush', 'shadowmgr',
+         'C_Paint_Input::ApplyMouse', 'first_clear_copy', 'second_clear_copy', 'ClearAllFlashlightMaterialBuckets', 'CMaterialSystem::EndFrame',
          'CMaterialSystem::ForceSingleThreaded', 'frametime_clamp', 'cmd_alias',
          'CBasePlayer::ProcessUsercmds', 'CHudChat::MsgFunc_SayText2', 'CEngine::frame_ready_call')
 

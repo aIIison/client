@@ -40,6 +40,7 @@ namespace p2sr::coop_lobby {
 		    { "place", ui_value_t::integer, offsetof( friend_row_t, m_place ), 0 },
 		    { "in_game", ui_value_t::toggle, offsetof( friend_row_t, m_in_game ), 0 },
 		    { "starred", ui_value_t::toggle, offsetof( friend_row_t, m_starred ), 0 },
+		    { "gone", ui_value_t::toggle, offsetof( friend_row_t, m_gone ), 0 },
 		};
 
 		const ui_field_t invite_fields[]{
@@ -146,11 +147,12 @@ namespace p2sr::coop_lobby {
 		bind.value( "can_pick", m_view.m_can_pick );
 		bind.value( "can_start", m_view.m_can_start );
 		bind.value( "can_invite", m_view.m_can_invite );
-		bind.value( "steam", m_steam );
 
 		// the run and its progress reset.
 		bind.value( "campaign", m_view.m_campaign );
 		bind.value( "campaign_label", m_campaign_label );
+		bind.value( "run_level", m_run_level );
+		bind.value( "goes_on", m_view.m_goes_on );
 		bind.value( "reset_status", m_reset_status );
 		bind.value( "can_reset", m_can_reset );
 		bind.value( "confirm_reset", m_confirm_reset );
@@ -172,6 +174,8 @@ namespace p2sr::coop_lobby {
 		bind.list( "courses", course_fields, m_courses.data( ), m_course_count );
 		bind.list( "chambers", chamber_fields, m_chambers.data( ), m_chamber_count );
 		bind.value( "friend_focus", m_friend_focus );
+		bind.value( "listed", m_listed );
+		bind.value( "depth", m_depth );
 		bind.list( "friends", friend_fields, m_friends.data( ), m_friend_count );
 		bind.list( "invites", invite_fields, m_invites.data( ), m_invite_count );
 		bind_events( bind );
@@ -187,11 +191,11 @@ namespace p2sr::coop_lobby {
 		bind.event< &CoopLobbyScreen::reset_progress >( "reset" );
 		bind.event< &CoopLobbyScreen::cancel_reset >( "cancel_reset" );
 		bind.event< &CoopLobbyScreen::start_anyway >( "start_anyway" );
+		bind.event< &CoopLobbyScreen::pick_start >( "go_on" );
 		bind.event< &CoopLobbyScreen::overlay_button >( "invite_overlay" );
 		bind.event< &CoopLobbyScreen::invite >( "invite" );
 		bind.event< &CoopLobbyScreen::toggle_star >( "star" );
 		bind.event< &CoopLobbyScreen::accept >( "accept" );
-		bind.event< &CoopLobbyScreen::refresh_button >( "refresh" );
 		bind.event< &CoopLobbyScreen::pick_mode >( "mode" );
 		bind.event< &CoopLobbyScreen::key >( "key" );
 	}
@@ -219,6 +223,7 @@ namespace p2sr::coop_lobby {
 
 		// nothing is kept.
 		m_friend_count = 0;
+		m_listed       = 0;
 		m_friend_focus = -1;
 		m_stars.clear( );
 		m_star_setting = invalid_setting;
@@ -253,6 +258,13 @@ namespace p2sr::coop_lobby {
 		else
 			follow_session( *lobby );
 
+		// a new visit lists the friends from the start.
+		if( !m_open ) {
+			m_friend_count = 0;
+			m_listed       = 0;
+			m_depth        = 0;
+		}
+
 		refresh_friends( );
 		refresh( );
 		if( m_open )
@@ -276,16 +288,20 @@ namespace p2sr::coop_lobby {
 		return coop_map_known( map ) && ( lobby.m_role == lobby_role_t::guest || host_on( map, campaign ) );
 	}
 
-	// hosts map: a campaign run when campaign names one, or the map has no challenge mode.
+	// hosts map: a campaign run when campaign names one, or the map has no challenge mode. on the way back a run that is
+	// under way is hosted in its level instead.
 	bool CoopLobbyScreen::host_on( const char* map, const char* campaign ) {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
 		const bool                  run     = campaign || coop_map_index( map ) < 0;
 		const lobby_mode_t          mode    = run ? lobby_mode_t::campaign : lobby_mode_t::challenge;
 
-		if( !actions.m_host || !actions.m_host( actions.m_context, map, mode ) )
+		const char* const level = returning( ) ? m_return.m_level : "";
+		if( !actions.m_host || !actions.m_host( actions.m_context, level[ 0 ] ? level : map, mode ) )
 			return false;
 
 		// remember what is played.
+		copy_text( m_run_level, level );
+		m_goes_on = level[ 0 ] != '\0';
 		m_workshop.drop( );
 		m_campaign = run;
 		copy_text( m_campaign_map, run ? map : "" );
@@ -317,6 +333,8 @@ namespace p2sr::coop_lobby {
 			m_campaign = !m_campaign;
 			copy_text( m_campaign_map, "" );
 			copy_text( m_campaign_name, "" );
+			copy_text( m_run_level, "" );
+			m_goes_on = false;
 		}
 
 		if( !m_campaign && coop_map_index( lobby.m_map ) >= 0 )
@@ -412,8 +430,6 @@ namespace p2sr::coop_lobby {
 		const lobby_state_t* lobby = state( );
 		const lobby_state_t  empty{ };
 		refresh_workshop( lobby ? *lobby : empty );
-
-		m_steam = m_sources.m_actions.m_friends != nullptr;
 
 		const bool guest = lobby && lobby->m_role == lobby_role_t::guest;
 		build_campaign_label( guest );
@@ -566,7 +582,7 @@ namespace p2sr::coop_lobby {
 		return true;
 	}
 
-	// the session on the chamber picked, or on the run's first map.
+	// the session on the chamber picked, or on the run's first map or the level where it goes on.
 	bool CoopLobbyScreen::create_lobby( ) {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
 		const bool                  own_map = !m_campaign && m_workshop.map( )[ 0 ];
@@ -575,7 +591,7 @@ namespace p2sr::coop_lobby {
 			return false;
 		}
 
-		const char*  map  = m_campaign_map;
+		const char*  map  = m_goes_on ? m_run_level : m_campaign_map;
 		lobby_mode_t mode = lobby_mode_t::campaign;
 
 		if( own_map ) {
@@ -625,7 +641,7 @@ namespace p2sr::coop_lobby {
 	bool CoopLobbyScreen::invite( std::size_t row ) {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
 
-		if( row >= m_friend_count )
+		if( row >= m_friend_count || m_friends[ row ].m_gone )
 			return false;
 
 		const bool invited = m_view.m_can_invite && actions.m_invite &&
@@ -650,7 +666,7 @@ namespace p2sr::coop_lobby {
 
 		switch( key ) {
 		case ui_key::f:
-			if( m_view.m_can_invite && m_friend_count > 0 ) {
+			if( m_view.m_can_invite && m_listed > 0 ) {
 				m_friend_focus = 0;
 				publish( );
 			}
@@ -688,10 +704,6 @@ namespace p2sr::coop_lobby {
 			invite_overlay( );
 			break;
 
-		case ui_key::r:
-			refresh_friends( );
-			break;
-
 		case ui_key::tab:
 			switch_mode( );
 			break;
@@ -713,10 +725,6 @@ namespace p2sr::coop_lobby {
 		key( ui_key::i );
 	}
 
-	void CoopLobbyScreen::refresh_button( ) {
-		key( ui_key::r );
-	}
-
 	void CoopLobbyScreen::invite_overlay( ) {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
 		if( m_view.m_can_invite && actions.m_invite_overlay && actions.m_invite_overlay( actions.m_context ) )
@@ -729,15 +737,13 @@ namespace p2sr::coop_lobby {
 	// the friends list has the keys only while inviting. false for a key it has no use for.
 	bool CoopLobbyScreen::friend_key( std::int32_t key ) {
 		// is it in use?
-		if( m_friend_focus >= 0 && ( !m_view.m_can_invite || m_friend_count == 0 ) )
+		if( m_friend_focus >= 0 && ( !m_view.m_can_invite || m_listed == 0 ) )
 			m_friend_focus = -1;
 		if( m_friend_focus < 0 )
 			return false;
 
 		// which friend is it on?
-		std::size_t row = 0;
-		while( row < m_friend_count && m_friends[ row ].m_place != m_friend_focus )
-			++row;
+		const std::size_t row = focused_row( );
 
 		switch( key ) {
 		case ui_key::up:
@@ -822,6 +828,11 @@ namespace p2sr::coop_lobby {
 			close( );
 			return;
 		}
+
+		// friends come and go while it is up.
+		m_friend_age += event.m_frame_time;
+		if( m_friend_age >= friend_seconds )
+			refresh_friends( );
 
 		// a workshop map: the partner's download, and what Steam says.
 		const lobby_state_t* const lobby = state( );

@@ -193,13 +193,13 @@ namespace p2sr {
 		// call it only where this game runs the server with sv_cheats off. true when it reads 0 afterwards.
 		bool clear_cheats_flagged( );
 
-		// the engine's console (VEngineCvar007), for wrapping one of the
-		// game's own commands (CommandWrap); null before the bridge reached it.
+		// the engine's console (VEngineCvar007), for a CommandWrap; null before the bridge reached it.
 		sdk::ICvar* cvar( ) const noexcept;
 
-		// the console's output from the first frame on: every line the game's console gets. null when the capture
-		// couldn't install (p2sr_status says why). any thread may read it.
+		// the game console's output from the first frame on, without what the filter hides. null when the capture couldn't
+		// install (p2sr_status says why). any thread may read it. the filter may be set before the first frame.
 		ConsoleLog* console_log( ) noexcept;
+		void        set_console_filter( std::vector< console_rule_t > rules );
 
 		// every console command and variable, for the console's completion; false before the console is reached or when
 		// the command list isn't known on this OS. when the console opens, never per frame.

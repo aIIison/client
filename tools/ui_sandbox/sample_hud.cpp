@@ -384,14 +384,20 @@ namespace p2sr::sandbox {
 	}
 
 	// --hud viewsnap: Crazy Box's hard route, its first snap armed, its yaw locked and mouse smoothing on.
-	// viewsnap-no-key: the load armed none, as Arm next snap has no key.
+	// viewsnap-available: nothing armed yet. viewsnap-no-key: the same, and Arm next snap has no key.
 	void SampleHud::show_viewsnap( const std::string& state ) {
 		viewsnaps::hint_view_t view;
 		view.m_shown = true;
 
-		if( state == "viewsnap-no-key" ) {
-			view.m_title = "Viewsnap not armed";
-			view.m_note  = "Arm next snap has no key. Bind one in Settings > Keys & mouse.";
+		if( state == "viewsnap-available" || state == "viewsnap-no-key" ) {
+			view.m_title = "Viewsnap available";
+			view.m_label = "Route";
+			view.m_move  = "Hard";
+
+			if( state == "viewsnap-no-key" )
+				view.m_note = "Arm next snap has no key. Bind one in Settings > Keys & mouse.";
+			else
+				view.m_key = "Mouse 4";
 		}
 		else {
 			view.m_title = "Snap";

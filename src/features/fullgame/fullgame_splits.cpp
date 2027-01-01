@@ -73,10 +73,36 @@ namespace p2sr::fullgame {
 		return rules;
 	}
 
-	void Timer::start_history( const run_id_t& before ) {
-		// a guest that comes back to the host's run takes its splits anew, but was in its levels only once.
-		const bool goes_on = m_host_id && m_run_id == before;
+	void Timer::forget_marks( ) {
+		m_practice          = false;
+		m_not_legal         = 0;
+		m_skipped_map       = false;
+		m_furthest_map[ 0 ] = '\0';
+		m_visited.reset( );
+	}
 
+	void Timer::reach_map( bool allow_skip ) {
+		if( !allow_skip && skips_to( m_furthest_map, m_map ) )
+			m_skipped_map = true;
+
+		if( furthest_map( *m_category, m_furthest_map, m_map ) == m_map )
+			copy_text( m_furthest_map, m_map );
+	}
+
+	void Timer::visit_level( ) {
+		// one that was there as its map loaded is noted already (on_map_loaded).
+		reach_map( false );
+
+		if( !m_category->m_required_courses )
+			return;
+
+		// a hub visit can start any course. keep the chambers already played across those visits.
+		if( const cm_map_t* chamber = find_cm_map( m_map ) )
+			m_visited[ chamber - cm_maps ] = true;
+	}
+
+	void Timer::start_history( bool goes_on ) {
+		// a guest that comes back takes the run's splits anew, but was in its levels only once.
 		if( !goes_on )
 			m_history = { };
 

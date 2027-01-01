@@ -64,6 +64,9 @@ namespace p2sr::restart {
 	reset_plan_t plan_reset( const game_state_t& state, const fullgame::category_t* category,
 	                         const fullgame::start_choice_t* choice, bool practice = false ) noexcept;
 
+	// the level alone restarts, for both players in coop: by this game's server, or a guest's by the host's.
+	reset_plan_t plan_level( const game_state_t& state ) noexcept;
+
 	// whether it starts the fullgame run again; anything else leaves the run alone.
 	bool resets_run( reset_kind_t kind ) noexcept;
 
@@ -164,9 +167,13 @@ namespace p2sr::restart {
 		// (plan_reset). false, with one line saying why, when it can't.
 		bool request( );
 
-		// p2sr_restart full, the Reload level key: as request( ), but a fullgame run goes on, and a toast says where the
-		// key works.
+		// p2sr_restart full, the Reload level key: as request( ), but a fullgame run goes on: a coop one in the level, which
+		// restarts for both, any other where it is, and a toast says where the key works.
 		bool request_reload( );
+
+		// the coop lobby's progress reset, in the run's first map that just loaded for both: as request( ), but without the
+		// second load where the run starts later in the level, and both games confirm their reset before that.
+		bool reset_before_start( );
 
 		// what request( ) would do now; the pause menu names its entry by it.
 		reset_plan_t plan( ) const noexcept;
@@ -201,6 +208,7 @@ namespace p2sr::restart {
 
 		void say_once( const char* why );
 		void arm( );
+		bool carry_out( const reset_plan_t& plan );
 		bool restart_quickly( );
 		bool restart_chamber( const char* command );
 		bool reset_run( const reset_plan_t& plan );
@@ -210,6 +218,7 @@ namespace p2sr::restart {
 		// course starts once it arrived.
 		bool reset_coop( const char* map );
 		void wait_for_reset( float frame_time );
+		bool run_can_start_here( ) const;
 
 		// who the partner is now (lobby_state_t::m_partner_id).
 		std::uint64_t partner_now( ) const;
@@ -237,8 +246,9 @@ namespace p2sr::restart {
 		reset_kind_t m_wait_kind{ reset_kind_t::host_level };
 		float        m_waited{ };
 
-		// a coop run's reset under way: the map that starts after it, else null.
+		// a coop run's reset under way: the map that starts after it, else null. the run may start in this level instead.
 		const char*           m_reset_map{ };
+		bool                  m_start_here{ };
 		coop_lobby::ResetWait m_reset_wait{ };
 		coop_lobby::LastReset m_last_reset;  // for the demos
 	};

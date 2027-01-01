@@ -56,7 +56,8 @@ namespace p2sr::tests {
 			std::uint32_t                        m_divider_x{ 1 };
 			std::uint32_t                        m_divider_y{ 1 };
 			bool                                 m_key_set{ true };  // Arm next snap has a key
-			int                                  m_asked{ };         // how often that was asked
+			bool                                 m_demo_plays{ };
+			int                                  m_asked{ };  // how often that was asked
 			std::uint64_t                        m_frame{ };
 			std::string                          m_user;  // the folder of the player's own routes; empty for none
 
@@ -121,11 +122,15 @@ namespace p2sr::tests {
 				self.m_divider_y = y;
 			}
 
-			static bool arm_key_set( void* context ) {
+			static bool demo( void* context ) {
+				return static_cast< const engine_rig_t* >( context )->m_demo_plays;
+			}
+
+			static std::int32_t arm_key( void* context ) {
 				auto& self = *static_cast< engine_rig_t* >( context );
 				++self.m_asked;
 
-				return self.m_key_set;
+				return self.m_key_set ? sdk::KEY_F : sdk::KEY_NONE;
 			}
 
 			static void toast( void* context, const char* text, bool ) {
@@ -172,8 +177,9 @@ namespace p2sr::tests {
 				sources.m_where       = where;
 				sources.m_set_divider = set_divider;
 
-				sources.m_arm_key_set = arm_key_set;
-				sources.m_toast       = toast;
+				sources.m_arm_key = arm_key;
+				sources.m_demo    = demo;
+				sources.m_toast   = toast;
 
 				return m_held.install( m_config, { this, read_held, send_held } ) && m_snaps.install( sources );
 			}
@@ -390,14 +396,16 @@ namespace p2sr::tests {
 		// -- without a key for Arm next snap --
 
 		constexpr const char* unarmed_title{ "Viewsnap not armed" };
+		constexpr const char* offer_title{ "Viewsnap available" };
 		constexpr const char* no_key_text{ "Arm next snap has no key. Bind one in Settings > Keys & mouse." };
 
-		// the card says why a load armed nothing, and nothing else.
-		bool says_unarmed( const engine_rig_t& rig ) {
+		// the card offers a snap: with the key that arms it, or saying that there is none.
+		bool offers( const engine_rig_t& rig, const char* key = "F" ) {
 			const hint_view_t& hint = rig.m_snaps.hint( );
+			const bool         none = !*key;
 
-			return hint.m_shown && text_is( hint.m_title.c_str( ), unarmed_title ) &&
-			       text_is( hint.m_note.c_str( ), no_key_text ) && hint.m_move.empty( ) && hint.m_steps == 0;
+			return hint.m_shown && text_is( hint.m_title.c_str( ), offer_title ) && hint.m_key == key &&
+			       hint.m_note == ( none ? no_key_text : "" ) && hint.m_steps == 0;
 		}
 
 		bool shows_snap( const engine_rig_t& rig ) {
@@ -418,13 +426,14 @@ namespace p2sr::tests {
 			rig.load( );
 			const bool alone = rig.m_commands.empty( ) && rig.own( "0.76" ) && rig.m_divider_x == 1 &&
 			                   rig.m_divider_y == 1;
-			if( !( alone && !rig.m_snaps.armed( ) && says_unarmed( rig ) ) )
+			if( !( alone && !rig.m_snaps.armed( ) && offers( rig, "" ) ) )
 				return false;
 
 			// the key arms, and past the last snap it gives the mouse back.
 			if( !( rig.m_snaps.action( "next" ) && armed( rig, "0.76" ) && shows_snap( rig ) ) )
 				return false;
 
+			// played through: the card doesn't come back in this level.
 			rig.m_snaps.action( "next" );
 			rig.run_console( );
 			if( rig.m_snaps.armed( ) || !rig.own( "0.76" ) || rig.m_snaps.hint( ).m_shown )
@@ -440,114 +449,77 @@ namespace p2sr::tests {
 			return armed( rig, "0.76" ) && shows_snap( rig );
 		}
 
-		// the seconds until the card has gone, in frames of a fiftieth: at most 20.
-		float seconds_shown( engine_rig_t& rig ) {
-			float seconds{ };
-
-			for( int frame = 0; frame < 1000 && says_unarmed( rig ); ++frame ) {
-				rig.frame( 0.02f );
-				seconds += 0.02f;
-			}
-
-			return seconds;
-		}
-
-		// the card shows for about ten seconds, once per chamber and not again at a restart.
-		bool test_no_key_card( ) {
+		// in the full game and with the loads' row off nothing arms by itself: the card says a snap is there until the
+		// player arms it, and again at the next load. a demo, a map without routes, the hint or Viewsnaps off: none.
+		bool test_offer( ) {
 			engine_rig_t rig;
-			rig.m_key_set = false;
+			rig.m_challenge = false;
 			if( !rig.start( "3" ) )
 				return false;
 
 			const std::size_t listeners = rig.m_events.listener_count( event_t::frame );
 			rig.load( );
 
-			// a frame that took half a minute to load the level isn't half a minute of reading.
+			// a route of more than one snap.
+			const snap_route_t* const hard = find_route( rig.m_snaps.routes( ), "sp_a3_crazy_box", "hard" );
+			if( !hard || hard->m_steps.size( ) < 2 || !rig.m_snaps.pick( *hard ) )
+				return false;
+
 			rig.frame( 30.0f );
-			const float seconds = seconds_shown( rig );
-			if( !( seconds > 9.0f && seconds < 11.0f && !rig.m_snaps.hint( ).m_shown ) )
+			if( !offers( rig ) || rig.m_events.listener_count( event_t::frame ) != listeners )
 				return false;
 
-			// no frame is followed after it, and only a load looks through the keys.
-			const int asked = rig.m_asked;
-			rig.frame( );
-			if( rig.m_events.listener_count( event_t::frame ) != listeners || rig.m_asked != asked )
+			// armed: the snap. Reset mouse part way: offered again.
+			if( !( rig.m_snaps.action( "next" ) && shows_snap( rig ) && rig.m_snaps.action( "reset" ) && offers( rig ) ) )
 				return false;
 
-			// a restart, from the disk and as challenge mode tells it.
+			// played through: not again until the next load.
+			for( int press = 0; press < 20 && ( press == 0 || rig.m_snaps.armed( ) ); ++press )
+				rig.m_snaps.action( "next" );
+
+			const bool done = !rig.m_snaps.armed( ) && !rig.m_snaps.hint( ).m_shown;
 			rig.load( );
-			rig.m_events.dispatch( restart_event_t{ rig.m_map, 2 } );
-			rig.m_events.dispatch( level_start_event_t{ rig.m_map, 2 } );
-			if( rig.m_snaps.hint( ).m_shown )
+			if( !done || !offers( rig ) )
 				return false;
 
-			// another chamber says so too, one without routes takes the card away, and back in the chamber it shows again.
-			for( const char* map : { "sp_a2_bts3", "sp_a1_intro1", "sp_a2_bts3" } ) {
-				rig.m_map = map;
-				rig.load( );
-
-				const bool expected = rig.m_snaps.route( ) != nullptr;
-				if( says_unarmed( rig ) != expected || rig.m_snaps.hint( ).m_shown != expected )
-					return false;
-			}
-
-			return rig.m_snaps.route( ) != nullptr;
-		}
-
-		// no card where no load would have armed: a map without routes, the full game, and the loads' row, the hint or
-		// Viewsnaps off. switching one off takes it away.
-		bool test_no_key_rows( ) {
-			// where nothing arms.
-			engine_rig_t rig;
-			rig.m_key_set = false;
-			rig.m_map     = "sp_a1_intro1";
-			if( !rig.start( "3" ) )
-				return false;
-
-			rig.load( );
-			const bool no_route = !rig.m_snaps.route( ) && !rig.m_snaps.hint( ).m_shown;
-
-			rig.m_map       = "sp_a3_crazy_box";
-			rig.m_challenge = false;
-			rig.load( );
-			if( !no_route || rig.m_snaps.hint( ).m_shown )
-				return false;
-
-			// the hint off at the load: no card, also once it's on. the next attempt says so.
+			// the loads' row off in challenge mode.
 			rig.m_challenge = true;
-			rig.m_config.set_toggle( rig.row( hint_setting ), false );
+			rig.m_config.set_toggle( rig.row( auto_arm_setting ), false );
 			rig.load( );
-			const bool off = !rig.m_snaps.hint( ).m_shown;
-
-			rig.m_config.set_toggle( rig.row( hint_setting ), true );
-			if( !off || rig.m_snaps.hint( ).m_shown )
+			if( !offers( rig ) || rig.m_snaps.armed( ) )
 				return false;
 
-			rig.load( );
-			if( !says_unarmed( rig ) )
-				return false;
-
-			// the hint off and on while it shows, then the loads' row off and on.
+			// the hint, and Viewsnaps, off and on.
 			rig.m_config.set_toggle( rig.row( hint_setting ), false );
 			const bool hidden = !rig.m_snaps.hint( ).m_shown;
 
 			rig.m_config.set_toggle( rig.row( hint_setting ), true );
-			if( !hidden || !says_unarmed( rig ) )
-				return false;
-
-			rig.m_config.set_toggle( rig.row( auto_arm_setting ), false );
-			rig.m_config.set_toggle( rig.row( auto_arm_setting ), true );
-			if( rig.m_snaps.hint( ).m_shown )
-				return false;
-
-			// Viewsnaps off and on.
-			rig.m_map = "sp_a2_bts3";
-			rig.load( );
-			const bool shown = says_unarmed( rig );
 			rig.m_snaps.set_enabled( false );
-			rig.m_snaps.set_enabled( true );
+			const bool off = !rig.m_snaps.hint( ).m_shown;
 
-			return shown && !rig.m_snaps.hint( ).m_shown;
+			rig.m_snaps.set_enabled( true );
+			if( !hidden || !off || !offers( rig ) )
+				return false;
+
+			// a route with an intro keeps its own card, with the key.
+			rig.m_challenge = false;
+			rig.m_map       = "sp_a3_portal_intro";
+			rig.load( );
+			const hint_view_t& intro = rig.m_snaps.hint( );
+			if( !( intro.m_shown && intro.m_label == "Setup" && intro.m_key == "F" ) )
+				return false;
+
+			// a demo, then a map without routes.
+			rig.m_map        = "sp_a3_crazy_box";
+			rig.m_demo_plays = true;
+			rig.load( );
+			const bool demo = !rig.m_snaps.hint( ).m_shown;
+
+			rig.m_demo_plays = false;
+			rig.m_map        = "sp_a1_intro1";
+			rig.load( );
+
+			return demo && !rig.m_snaps.route( ) && !rig.m_snaps.hint( ).m_shown;
 		}
 
 		// Try snap says the same, and leaves the mouse and the map's route as they are.
@@ -590,7 +562,7 @@ namespace p2sr::tests {
 
 			hint_view_t unarmed;
 			unarmed.m_shown = true;
-			unarmed.m_title = unarmed_title;
+			unarmed.m_title = offer_title;
 			unarmed.m_note  = no_key_text;
 			card.show( unarmed );
 
@@ -620,7 +592,8 @@ namespace p2sr::tests {
 
 		// whether Arm next snap has a key in single player challenge mode.
 		bool key_set( binds_t binds, const std::vector< custom_actions::action_t >& actions = { } ) {
-			return arm_key_set( bind_of, &binds, actions, { single_player | challenge_mode, "sp_a3_crazy_box" } );
+			return arm_key( bind_of, &binds, actions, { single_player | challenge_mode, "sp_a3_crazy_box" } ) !=
+			       sdk::KEY_NONE;
 		}
 
 		// Arm next snap has a key: a bind of its own, a part of one, or a custom action's that works here. Reset mouse
@@ -1252,7 +1225,7 @@ namespace p2sr::tests {
 			// no key is bound here: a load that would arm says so.
 			const Viewsnaps& snaps = client.get< Viewsnaps >( );
 			rig.load( "sp_a3_crazy_box", false, true );
-			const bool would_arm = snaps.hint( ).m_shown && snaps.hint( ).m_title == unarmed_title;
+			const bool would_arm = snaps.hint( ).m_shown && snaps.hint( ).m_title == offer_title;
 
 			rig.m_demo = true;
 			rig.load( "sp_a2_bts3", false, true );
@@ -1351,8 +1324,7 @@ namespace p2sr::tests {
 		    { "viewsnaps raw input and arming by hand", test_arm_flow },
 		    { "viewsnaps the load row off puts the mouse back", test_auto_arm_off },
 		    { "viewsnaps no key, no snap", test_no_key },
-		    { "viewsnaps the card for a missing key", test_no_key_card },
-		    { "viewsnaps the rows of that card", test_no_key_rows },
+		    { "viewsnaps a snap is offered while none is armed", test_offer },
 		    { "viewsnaps Try snap without a key", test_try_without_key },
 		    { "viewsnaps the card's label fades with its row", test_card_label },
 		    { "viewsnaps a key for Arm next snap", test_arm_key_set },

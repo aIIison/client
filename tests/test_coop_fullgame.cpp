@@ -564,6 +564,14 @@ namespace p2sr::tests {
 			return old_held && old_host;
 		}
 
+		// a level counts from its resume to its transition, as in the game.
+		void time_by_resume( pair_t& pair ) {
+			for( player_t* player : { &pair.m_host, &pair.m_guest } ) {
+				player->m_events.set_available( event_t::coop_level_resume, true );
+				player->m_events.set_available( event_t::coop_level_transition, true );
+			}
+		}
+
 		// a coop run timed by the rules: the host counts a level only from its resume a few ticks after it
 		// starts, so the guest holds its time until the host's resume line, or its own from a host without one.
 		bool test_coop_fullgame_resume( ) {
@@ -573,13 +581,11 @@ namespace p2sr::tests {
 			if( !pair.install( ) )
 				return false;
 
-			player_t& host  = pair.m_host;
-			player_t& guest = pair.m_guest;
-			for( player_t* player : { &host, &guest } ) {
-				player->m_state.m_challenge_mode = false;
-				player->m_events.set_available( event_t::coop_level_resume, true );
-				player->m_events.set_available( event_t::coop_level_transition, true );
-			}
+			player_t& host                 = pair.m_host;
+			player_t& guest                = pair.m_guest;
+			host.m_state.m_challenge_mode  = false;
+			guest.m_state.m_challenge_mode = false;
+			time_by_resume( pair );
 
 			// the host's category.
 			if( !host.m_fullgame.set_category( "coop_amc", false ) )
@@ -649,6 +655,54 @@ namespace p2sr::tests {
 			return silent && held && on;
 		}
 
+		// the level restarts in the middle of a run: both keep the run, its splits and its id, and the time goes on from
+		// what it was.
+		bool test_coop_fullgame_level_restart( ) {
+			pair_t    pair;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+
+			if( !pair.install( ) || !follow_state( host ) || !follow_state( guest ) ||
+			    !host.m_fullgame.set_category( "coop_amc", false ) )
+				return false;
+
+			time_by_resume( pair );
+
+			// a run, 300 ticks in.
+			both_load( pair, "mp_coop_start", false );
+			host.resume( 20 );
+			guest.resume( 20 );
+			host.m_fullgame.start( 100 );
+			pair.deliver_all( );
+			host.frame( 400 );
+			guest.frame( 400 );
+			const run_id_t id = host.m_fullgame.run_id( );
+
+			// the second map, and the same one again 50 ticks after its resume.
+			for( std::int32_t visit = 0; visit < 2; ++visit ) {
+				both_load( pair, "mp_coop_doors", false );
+				host.resume( 30 );
+				guest.resume( 30 );
+				pair.deliver_all( );
+				host.frame( 80 );
+				guest.frame( 80 );
+			}
+
+			bool kept = true;
+
+			for( const player_t* player : { &host, &guest } ) {
+				const fullgame::Timer& timer = player->m_fullgame;
+
+				kept = kept && timer.state( ) == timer::timer_state_t::running && timer.run_id( ) == id &&
+				       timer.split_count( ) == 1 && timer.ticks( ) == 300 + 50 + 50;
+			}
+
+			if( !kept )
+				std::printf( "  guest=%d host=%d\n", guest.m_fullgame.ticks( ), host.m_fullgame.ticks( ) );
+
+			return kept;
+		}
+
 		// an older host counts that chamber as its run's: the guest still goes by the host's count.
 		bool test_coop_fullgame_old_host( ) {
 			pair_t    pair;
@@ -684,10 +738,7 @@ namespace p2sr::tests {
 			    !host.m_fullgame.set_category( "coop_amc", false ) )
 				return false;
 
-			for( player_t* player : { &host, &guest } ) {
-				player->m_events.set_available( event_t::coop_level_resume, true );
-				player->m_events.set_available( event_t::coop_level_transition, true );
-			}
+			time_by_resume( pair );
 
 			// a run, 300 ticks in at its level's end.
 			both_load( pair, "mp_coop_start", false );
@@ -778,8 +829,7 @@ namespace p2sr::tests {
 			host.m_role = coop_role_t::host;
 		}
 
-		// a run goes on being sent after the host's map change, and one that
-		// ended meanwhile doesn't.
+		// a run goes on being sent after the host's map change, and so is the end of one that is over by then.
 		bool test_coop_fullgame_map_change( ) {
 			pair_t pair;
 
@@ -809,20 +859,146 @@ namespace p2sr::tests {
 			                     guest.m_fullgame.split_count( ) == 1 &&
 			                     guest.m_fullgame.run_id( ) == host.m_fullgame.run_id( );
 
-			// the run ends while the host is away: nothing more of it is sent.
+			// the run ends while the host is away: the guest gets its end afterwards.
 			host.m_role = coop_role_t::none;
 			host.frame( 0 );
 			host.m_fullgame.end_rule( 0, 300 );
-			host.m_role             = coop_role_t::host;
-			const std::size_t sends = host.m_sent.size( );
-			host.load( "mp_coop_race_2" );
-			const bool over = host.m_sent.size( ) == sends;
+			host.m_role = coop_role_t::host;
+			host.frame( 0 );
+			pair.deliver_all( );
+			const bool over = guest.m_fullgame.state( ) == timer::timer_state_t::finished &&
+			                  guest.m_fullgame.ticks( ) == host.m_fullgame.ticks( );
 
 			if( !( following && goes_on && over ) )
 				std::printf( "  following=%d goes_on=%d over=%d host=%zu guest=%zu\n", following, goes_on, over,
 				             host.m_fullgame.split_count( ), guest.m_fullgame.split_count( ) );
 
 			return following && goes_on && over;
+		}
+
+		// a coop run by the rules, which the guest follows on its first map.
+		bool follow_by_the_rules( pair_t& pair ) {
+			if( !pair.install( ) )
+				return false;
+
+			time_by_resume( pair );
+
+			for( player_t* player : { &pair.m_host, &pair.m_guest } ) {
+				player->m_state.m_challenge_mode = false;
+				player->load( "mp_coop_start" );
+				player->resume( 20 );
+			}
+
+			if( !pair.m_host.m_fullgame.set_category( "coop_amc", false ) )
+				return false;
+
+			pair.m_host.frame( 100 );
+			pair.m_host.m_fullgame.start( 100 );
+			pair.deliver_all( );
+			pair.m_guest.frame( 130 );
+
+			return pair.m_guest.m_fullgame.following( );
+		}
+
+		// the host finds its guest again only after the next level resumed: the guest gets all of that at once, without
+		// another event, and has the host's time.
+		bool test_coop_fullgame_late_guest( ) {
+			pair_t    pair;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+
+			if( !follow_by_the_rules( pair ) )
+				return false;
+
+			// the next map, 300 ticks in.
+			host.transition( 400 );
+			guest.transition( 400 );
+			const std::size_t sent = host.m_sent.size( );
+			host.change_map( "mp_coop_doors", 5 );
+			guest.level_end( );
+			guest.m_state.m_tick = 8;
+			guest.load( "mp_coop_doors" );
+			host.resume( 40 );
+			guest.resume( 43 );
+			const bool silent = host.m_sent.size( ) == sent;
+
+			// the host's check.
+			host.find_guest( 60 );
+			pair.deliver_all( );
+			guest.frame( 60 );
+			const bool caught_up = guest.m_fullgame.split_count( ) == 1 && host.m_fullgame.ticks( ) == 320 &&
+			                       guest.m_fullgame.ticks( ) == 320;
+
+			// nothing waits any more, so nothing is tried.
+			const std::size_t sends = host.m_sends;
+			host.frame( 61 );
+
+			return silent && caught_up && host.m_sends == sends;
+		}
+
+		// a run that ends before the host finds its guest again ends on the guest's side, too.
+		bool late_end_arrives( ) {
+			pair_t pair;
+			if( !follow_by_the_rules( pair ) )
+				return false;
+
+			pair.m_host.change_map( "mp_coop_start", 5 );
+			pair.m_host.m_fullgame.reset_run( );
+			pair.deliver_all( );
+			const bool runs_on = pair.m_guest.m_fullgame.state( ) == timer::timer_state_t::running;
+
+			pair.m_host.find_guest( 30 );
+			pair.deliver_all( );
+
+			return runs_on && pair.m_guest.m_fullgame.state( ) == timer::timer_state_t::idle;
+		}
+
+		// a run the guest never heard of has no end for it.
+		bool unheard_end_stays( ) {
+			pair_t pair;
+			if( !follow_by_the_rules( pair ) )
+				return false;
+
+			player_t& host = pair.m_host;
+			host.m_fullgame.reset_run( );
+			pair.deliver_all( );
+			const std::size_t sent = host.m_sent.size( );
+
+			host.change_map( "mp_coop_start", 5 );
+			host.resume( 10 );
+			host.m_fullgame.start( 20 );
+			host.m_fullgame.reset_run( );
+			host.find_guest( 30 );
+
+			return host.m_sent.size( ) == sent;
+		}
+
+		// the guest left, in the middle of a level or while the next one loads: whoever comes then gets no end.
+		bool next_guest_gets_no_end( bool level_changes ) {
+			pair_t pair;
+			if( !follow_by_the_rules( pair ) )
+				return false;
+
+			player_t&         host = pair.m_host;
+			const std::size_t sent = host.m_sent.size( );
+
+			if( level_changes ) {
+				host.change_map( "mp_coop_start", 5 );
+				host.m_partner_id = 8;
+			}
+			else {
+				host.m_partner = coop_partner_t::unknown;
+				host.frame( 140 );
+			}
+
+			host.m_fullgame.reset_run( );
+			host.find_guest( 200 );
+
+			return host.m_sent.size( ) == sent;
+		}
+
+		bool test_coop_fullgame_late_end( ) {
+			return late_end_arrives( ) && unheard_end_stays( ) && next_guest_gets_no_end( false ) && next_guest_gets_no_end( true );
 		}
 
 		// with a stock partner nothing of a fullgame run is sent, and a guest
@@ -863,10 +1039,13 @@ namespace p2sr::tests {
 		    { "coop fullgame reorder", test_coop_fullgame_reorder },
 		    { "coop fullgame resume", test_coop_fullgame_resume },
 		    { "coop fullgame foreign map", test_coop_fullgame_foreign },
+		    { "coop fullgame level restart", test_coop_fullgame_level_restart },
 		    { "coop fullgame old host", test_coop_fullgame_old_host },
 		    { "coop fullgame foreign resume", test_coop_fullgame_foreign_resume },
 		    { "coop fullgame disconnect", test_coop_fullgame_disconnect },
 		    { "coop fullgame map change", test_coop_fullgame_map_change },
+		    { "coop fullgame late guest", test_coop_fullgame_late_guest },
+		    { "coop fullgame late end", test_coop_fullgame_late_end },
 		    { "coop fullgame stock", test_coop_fullgame_stock },
 		};
 	}

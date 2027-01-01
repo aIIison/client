@@ -22,8 +22,10 @@ namespace p2sr::game_options {
 		info.m_owner       = "client";
 		info.m_section     = "Display";
 		info.m_label       = option.m_label;
-		info.m_description = "The value the client sets again when the game starts; 0 for none, or off.";
+		info.m_description = "The value the client sets again when the game starts.";
 		info.m_type        = setting_type_t::decimal;
+		info.m_default     = option.m_none;
+		info.m_minimum     = option.m_none;
 		info.m_maximum     = option.m_maximum;
 
 		const setting_id_t setting = find_or_add( config, info );
@@ -49,13 +51,16 @@ namespace p2sr::game_options {
 			return 0.0f;
 
 		const float value = m_config->decimal( m_setting );
-		return in_range( *m_option, value ) ? value : 0.0f;
+		return in_range( *m_option, value ) ? value : m_option->m_none;
 	}
 
 	bool RememberedCvar::restore_command( char* line, std::size_t size ) const {
+		if( !m_option || !line || size == 0 )
+			return false;
+
+		// is there one to set?
 		const float value = remembered( );
-		const bool  none  = value == 0.0f && !owned( );
-		if( none || !line || size == 0 )
+		if( !in_range( *m_option, value ) )
 			return false;
 
 		const int written = std::snprintf( line, size, "%s %g", m_option->m_cvar, value );

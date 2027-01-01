@@ -60,6 +60,7 @@ namespace p2sr::tests {
 		coop_role_t     m_role{ coop_role_t::none };
 		coop_partner_t  m_partner{ coop_partner_t::p2sr };
 		player_t*       m_other{ };
+		std::uint64_t   m_partner_id{ 7 };
 
 		// what the link sends and hears.
 		std::vector< std::string > m_sent;                       // lines the host's link sent
@@ -70,7 +71,7 @@ namespace p2sr::tests {
 		std::string                m_restart;                    // its p2sr_coop_restart
 		std::vector< std::string > m_asks;                       // request lines the guest's link sent its host
 		std::int32_t               m_protocol{ coop_protocol };  // what this side tells its partner
-		std::size_t                m_resets{ };                  // the link's reset listener calls
+		std::size_t                m_resets{ };                  // the resets this player was told of
 		bool                       m_cleared{ true };            // this player's progress reads as cleared then
 		std::size_t                m_settings{ };
 		bool                       m_in_line{ };     // a host's line runs
@@ -152,10 +153,10 @@ namespace p2sr::tests {
 			return player.m_partner == coop_partner_t::p2sr && player.m_other ? player.m_other->m_protocol : 0;
 		}
 
-		// the lobby's answer to the host's reset.
-		static bool take_reset( void* context ) {
+		// the lobby's answer to the host's reset: it tells the player once the progress is cleared, or at the last look.
+		static bool take_reset( void* context, bool last ) {
 			auto& player = *static_cast< player_t* >( context );
-			++player.m_resets;
+			player.m_resets += player.m_cleared || last ? 1 : 0;
 
 			return player.m_cleared;
 		}
@@ -187,6 +188,8 @@ namespace p2sr::tests {
 
 			sources.m_protocol = partner_protocol;
 
+			sources.m_partner_id = []( void* context ) { return static_cast< player_t* >( context )->m_partner_id; };
+
 			if( m_share_mode )
 				sources.m_mode = []( void* context ) { return static_cast< player_t* >( context )->m_mode; };
 
@@ -207,6 +210,26 @@ namespace p2sr::tests {
 		// leave the map.
 		void level_end( ) {
 			m_events.dispatch( level_end_event_t{ m_state.m_map, m_state.m_tick } );
+		}
+
+		// a level change as a host's game sees it: its own client is off the server for a moment, and its guest is unknown
+		// until find_guest.
+		void change_map( const char* map, std::int32_t tick ) {
+			level_end( );
+
+			m_role    = coop_role_t::none;
+			m_partner = coop_partner_t::unknown;
+			frame( 0 );
+
+			m_role         = coop_role_t::host;
+			m_state.m_tick = tick;
+			load( map );
+		}
+
+		// the host's check, once a second, finds the guest's client again.
+		void find_guest( std::int32_t tick ) {
+			m_partner = coop_partner_t::p2sr;
+			frame( tick );
 		}
 
 		// the coop level timing events, as the engine bridge fires them.

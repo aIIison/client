@@ -1,5 +1,7 @@
 #include "viewsnaps.h"
 
+#include "settings/settings_keys.h"
+
 #include "find_or_add.h"
 #include "settings/held_values.h"
 #include "viewsnaps_base.h"
@@ -23,10 +25,6 @@ namespace p2sr::viewsnaps {
 		constexpr const char* unarmed_title{ "Viewsnap not armed" };
 		constexpr const char* no_key_text{ "Arm next snap has no key. Bind one in Settings > Keys & mouse." };
 
-		// how long the card says so, and the longest a frame counts: one that loads the level takes seconds.
-		constexpr float unarmed_seconds{ 10.0f };
-		constexpr float longest_frame{ 0.1f };
-
 		// the same snap: a mouse set for one is set for the other. their hints may differ.
 		bool same_snap( const snap_step_t& left, const snap_step_t& right ) noexcept {
 			const bool same_from = left.m_from_pitch == right.m_from_pitch && left.m_from_yaw == right.m_from_yaw;
@@ -43,7 +41,7 @@ namespace p2sr::viewsnaps {
 			                       left.m_steps == right.m_steps;
 			const bool same_top  = left.m_title == right.m_title && left.m_label == right.m_label;
 			const bool same_rows = left.m_move == right.m_move && left.m_aim == right.m_aim &&
-			                       left.m_lock == right.m_lock && left.m_note == right.m_note;
+			                       left.m_lock == right.m_lock && left.m_key == right.m_key && left.m_note == right.m_note;
 
 			return same_step && same_top && same_rows;
 		}
@@ -162,8 +160,7 @@ namespace p2sr::viewsnaps {
 		m_from_on  = false;
 
 		m_map.clear( );
-		m_unarmed_map.clear( );
-		m_unarmed_left = 0.0f;
+		m_played = false;
 	}
 
 	// -- the game's console and our settings --
@@ -225,10 +222,8 @@ namespace p2sr::viewsnaps {
 
 		m_enabled = enabled;
 
-		if( m_ready && !enabled ) {
-			hide_unarmed( );
+		if( m_ready && !enabled )
 			restore( );
-		}
 
 		show( );
 	}
@@ -295,7 +290,7 @@ namespace p2sr::viewsnaps {
 			return false;
 		}
 
-		if( !arm_key_set( ) ) {
+		if( !arm_key_bound( ) ) {
 			toast( ( std::string{ unarmed_title } + ": " + no_key_text ).c_str( ), false );
 			return false;
 		}
@@ -328,7 +323,10 @@ namespace p2sr::viewsnaps {
 		if( !quiet )
 			m_armed_by = armed_by_t::player;
 
-		hide_unarmed( );
+		// the route is played through once its last snap was armed.
+		if( index + 1 == m_route->m_steps.size( ) )
+			m_played = true;
+
 		show( );
 
 		return true;
@@ -385,34 +383,11 @@ namespace p2sr::viewsnaps {
 
 	// a snap holds the player's mouse until Arm next snap is past the last one, or Reset mouse. a load and Try snap arm
 	// none for a player who has no key to go on with.
-	bool Viewsnaps::arm_key_set( ) const {
-		return !m_sources.m_arm_key_set || m_sources.m_arm_key_set( m_sources.m_context );
+	bool Viewsnaps::arm_key_bound( ) const {
+		return !m_sources.m_arm_key || m_sources.m_arm_key( m_sources.m_context ) != sdk::KEY_NONE;
 	}
 
 	// -- the hint --
-
-	void Viewsnaps::show_unarmed( const char* map ) {
-		if( m_unarmed_map == map || !m_sources.m_config->toggle( m_show_hint ) )
-			return;
-
-		m_unarmed_map  = map;
-		m_unarmed_left = unarmed_seconds;
-		m_sources.m_events->add_listener< frame_event_t >( member_callback< &Viewsnaps::count_down >, this );
-	}
-
-	void Viewsnaps::hide_unarmed( ) {
-		m_unarmed_left = 0.0f;
-		m_sources.m_events->remove_listener< frame_event_t >( member_callback< &Viewsnaps::count_down >, this );
-	}
-
-	void Viewsnaps::count_down( const frame_event_t& event ) {
-		m_unarmed_left -= std::min( event.m_frame_time, longest_frame );
-		if( m_unarmed_left > 0.0f )
-			return;
-
-		hide_unarmed( );
-		show( );
-	}
 
 	const char* Viewsnaps::note( ) const {
 		if( m_sources.m_zoomed && m_sources.m_zoomed( m_sources.m_context ) )
@@ -425,32 +400,46 @@ namespace p2sr::viewsnaps {
 	}
 
 	hint_view_t Viewsnaps::make_hint( ) const {
-		const bool intro = m_route && !m_route->m_intro.empty( );
-		const bool on    = m_enabled && m_installed && m_sources.m_config->toggle( m_show_hint );
+		const bool on = m_enabled && m_installed && m_sources.m_config->toggle( m_show_hint );
 
 		hint_view_t view;
 
-		// a load would have armed the first snap: why it didn't.
-		if( m_unarmed_left > 0.0f ) {
-			view.m_shown = on;
-			view.m_title = unarmed_title;
-			view.m_note  = no_key_text;
-
-			return view;
-		}
-
-		view.m_shown = on && ( m_armed >= 0 || intro );
-
-		// before the first snap: what the route says to do.
+		// before the first snap: that there is one, how to arm it, and what the route says to do first.
 		if( m_armed < 0 ) {
+			const bool intro = m_route && !m_route->m_intro.empty( );
+			const bool demo  = m_sources.m_demo && m_sources.m_demo( m_sources.m_context );
+			const bool offer = m_route && !m_route->m_steps.empty( ) && !m_played && !demo;
+
+			view.m_shown = on && ( intro || offer );
+			if( !view.m_shown )
+				return view;
+
 			if( intro ) {
 				view.m_title = m_route->m_name.empty( ) ? "Viewsnap" : m_route->m_name;
 				view.m_label = "Setup";
 				view.m_move  = player_hint( m_route->m_intro );
 			}
+			else {
+				view.m_title = "Viewsnap available";
+				view.m_label = "Route";
+				view.m_move  = m_route->m_name;
+			}
+
+			// the key, or that there is none.
+			if( m_sources.m_arm_key ) {
+				const std::int32_t code = m_sources.m_arm_key( m_sources.m_context );
+				const char* const  name = code != sdk::KEY_NONE ? settings::key_display_name( code ) : nullptr;
+
+				if( code == sdk::KEY_NONE )
+					view.m_note = no_key_text;
+				else if( name )
+					view.m_key = name;
+			}
 
 			return view;
 		}
+
+		view.m_shown = on;
 
 		// armed, but its route is gone.
 		if( !armed_in_route( ) ) {
@@ -511,9 +500,6 @@ namespace p2sr::viewsnaps {
 			const bool off     = !m_sources.m_config->toggle( m_auto_arm );
 			const bool by_load = m_armed >= 0 && m_armed_by != armed_by_t::player;
 
-			if( off )
-				hide_unarmed( );
-
 			if( off && by_load )
 				restore( );
 
@@ -560,7 +546,7 @@ namespace p2sr::viewsnaps {
 		if( !m_route || !m_route->m_auto_arm )
 			return load_answer_t::no_route;
 
-		return arm_key_set( ) ? load_answer_t::armed : load_answer_t::no_key;
+		return arm_key_bound( ) ? load_answer_t::armed : load_answer_t::no_key;
 	}
 
 	bool Viewsnaps::arm_at_load( armed_by_t by ) {
@@ -579,19 +565,14 @@ namespace p2sr::viewsnaps {
 	// a challenge mode load arms its first snap here, while the game still loads, so the player's very
 	// first counts are divided, and any the mouse made during the load. the level start may come after
 	// the game first reads the mouse.
-	void Viewsnaps::map_loaded( const map_loaded_event_t& event ) {
-		// the next chamber may say again why it armed nothing.
-		if( m_unarmed_map != event.m_map ) {
-			m_unarmed_map.clear( );
-			hide_unarmed( );
-		}
-
+	void Viewsnaps::map_loaded( const map_loaded_event_t& ) {
 		level_loads( );
 	}
 
 	void Viewsnaps::level_loads( ) {
 		m_load_armed  = false;
 		m_load_answer = load_answer_t::none;
+		m_played      = false;
 		update_route( );
 
 		if( !m_enabled || !m_ready )
@@ -609,7 +590,7 @@ namespace p2sr::viewsnaps {
 		m_load_armed = arm_at_load( armed_by_t::map_load );
 	}
 
-	void Viewsnaps::level_started( const level_start_event_t& event ) {
+	void Viewsnaps::level_started( const level_start_event_t& ) {
 		// a start kept on the map before is no start here.
 		m_from_on = false;
 		update_route( );
@@ -629,13 +610,8 @@ namespace p2sr::viewsnaps {
 		if( m_armed >= 0 )
 			restore( );
 
-		// the map load couldn't arm: for want of a key, which the player reads, or because viewsnaps came on with this
-		// level's rows. then the start arms.
-		if( m_load_answer == load_answer_t::no_key )
-			show_unarmed( event.m_map );
-		else
-			arm_at_load( armed_by_t::level_start );
-
+		// the map load couldn't arm: viewsnaps came on with this level's rows, or there is no key, as the card says.
+		arm_at_load( armed_by_t::level_start );
 		show( );
 	}
 

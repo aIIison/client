@@ -170,16 +170,17 @@ namespace p2sr::fullgame {
 		m_sources   = { };
 
 		// no run is going, followed or watched.
-		m_state        = timer::timer_state_t::idle;
-		m_ticks        = 0;
-		m_end_pending  = false;
-		m_resumed      = false;
-		m_transitioned = false;
-		m_following    = false;
-		m_follow_set   = false;
-		m_counting     = false;
-		m_watching     = false;
-		m_watch_poll   = nullptr;
+		m_state         = timer::timer_state_t::idle;
+		m_ticks         = 0;
+		m_end_pending   = false;
+		m_resumed       = false;
+		m_transitioned  = false;
+		m_following     = false;
+		m_host_category = false;
+		m_follow_set    = false;
+		m_counting      = false;
+		m_watching      = false;
+		m_watch_poll    = nullptr;
 	}
 
 	void Timer::report( Report& report ) const {
@@ -344,6 +345,9 @@ namespace p2sr::fullgame {
 	void Timer::on_map_loaded( const char* map ) {
 		m_level_demo.clear( );
 
+		// a followed finish was on the screen until here.
+		back_to_own_category( );
+
 		copy_text( m_map, map );
 		judge_map( );
 		apply_rules( );
@@ -370,13 +374,8 @@ namespace p2sr::fullgame {
 		m_from_transition     = false;
 
 		// a followed run is checked by the maps the guest sees.
-		if( running( ) && m_own_map ) {
-			if( !allow_skip && skips_to( m_furthest_map, m_map ) )
-				m_skipped_map = true;
-
-			if( furthest_map( *m_category, m_furthest_map, m_map ) == m_map )
-				copy_text( m_furthest_map, m_map );
-		}
+		if( running( ) && m_own_map )
+			reach_map( allow_skip );
 
 		if( !own_run( ) || !m_own_map )
 			return;
@@ -410,11 +409,8 @@ namespace p2sr::fullgame {
 	}
 
 	void Timer::on_level_start( std::int32_t tick ) {
-		// a hub visit can start any course. keep the chambers already played across those visits.
-		if( running( ) && m_own_map && m_category->m_required_courses ) {
-			if( const cm_map_t* chamber = find_cm_map( m_map ) )
-				m_visited[ chamber - cm_maps ] = true;
-		}
+		if( running( ) && m_own_map )
+			visit_level( );
 
 		// a followed run counts from the host's count for this level when it came during the load, else on one of
 		// the run's maps from here on the guest's own until it does.
@@ -516,8 +512,13 @@ namespace p2sr::fullgame {
 		if( chamber && playing && m_own_map )
 			leave_to_chamber( state.m_tick );
 
-		if( !running( ) )
+		if( !running( ) ) {
+			// in the menu the player picks its next run.
+			if( at_menu( state ) )
+				back_to_own_category( );
+
 			return;
+		}
 
 		// the badge while a map is played; loads are left out, as run mode leaves them out of what a run had
 		// (Solo Co-op's sv_cheats can't be told apart between maps).
@@ -735,16 +736,18 @@ namespace p2sr::fullgame {
 		m_load_tail             = false;
 		m_split_count           = 0;
 		m_ends_fired            = 0;
-		m_not_legal             = 0;
-		m_skipped_map           = false;
 		m_from_transition       = false;
-		m_visited.reset( );
 
 		// which run it is.
 		const run_id_t before = m_run_id;
 		m_host_id             = m_host_run_id != run_id_t{ };
 		m_run_id              = m_host_id ? m_host_run_id : new_run_id( );
 		m_earlier_id          = { };
+
+		// a guest that comes back to the host's run keeps the maps it saw and the marks against it.
+		const bool goes_on = m_host_id && m_run_id == before;
+		if( !goes_on )
+			forget_marks( );
 
 		if( m_sources.m_state )
 			check_setup( *m_sources.m_state );
@@ -767,17 +770,20 @@ namespace p2sr::fullgame {
 		m_run_start  = m_start_choice;
 		m_run_began  = m_sources.m_level_began ? m_sources.m_level_began( m_sources.m_level_context ) : "unknown";
 		m_run_coop   = m_coop;
-		m_practice   = m_practice_mode;
+		m_practice   = m_practice || m_practice_mode;
 		m_started_at = m_sources.m_unix_time ? m_sources.m_unix_time( ) : 0;
 
 		// the first split begins here.
 		copy_text( m_run_map, m_map );
-		copy_text( m_furthest_map, m_map );
 		copy_text( m_segment_map, m_map );
 		m_segment_chapter = map_chapter( m_map );
 
+		// a guest may still be loading (follow_start).
+		if( !m_following )
+			visit_level( );
+
 		load_comparison( m_run_setup );
-		start_history( before );
+		start_history( goes_on );
 
 		if( !m_sources.m_events )
 			return;

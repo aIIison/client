@@ -3,6 +3,7 @@
 #include "console_commands.h"
 
 #include <new>
+#include <utility>
 
 namespace p2sr {
 
@@ -31,6 +32,13 @@ namespace p2sr {
 		remove( );
 	}
 
+	bool ConsoleCapture::make_log( ) {
+		if( !m_log )
+			m_log.reset( new( std::nothrow ) ConsoleLog{ } );
+
+		return m_log != nullptr;
+	}
+
 	bool ConsoleCapture::install( sdk::ICvar* cvar ) {
 		if( m_cvar )
 			return true;
@@ -38,17 +46,19 @@ namespace p2sr {
 		if( !cvar || !cvar->valid( ) )
 			return false;
 
-		if( !m_log ) {
-			m_log.reset( new( std::nothrow ) ConsoleLog{ } );
-			if( !m_log )
-				return false;
-		}
+		if( !make_log( ) )
+			return false;
 
 		// from here on every printed line comes to the capture.
 		m_cvar = cvar;
 		m_cvar->InstallConsoleDisplayFunc( &m_display );
 
 		return true;
+	}
+
+	void ConsoleCapture::set_filter( std::vector< console_rule_t > rules ) {
+		if( make_log( ) )
+			m_log->set_filter( std::move( rules ) );
 	}
 
 	void ConsoleCapture::remove( ) {

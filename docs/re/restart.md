@@ -97,12 +97,13 @@ The question: does the stock game let orange (the online guest) restart a coop c
 - **So:** yes. The stock game has its own guest restart: either player's `mp_restart_level`
   reaches the host's server, which restarts the level for both. A stock host takes it from a
   P2SR guest as it takes it from its stock pause menu.
-- **Used by:** `restart::plan_reset` gives a guest in a chamber (or in practice, any map)
-  `reset_kind_t::host_level` with `mp_restart_level`, run through `EngineBridge::run_command`
-  like the host's. The guest then waits about a second for the level to end
-  (`restart::host_answer_seconds`) and shows a toast if it doesn't. The host's client sees the
-  same restart its own key makes (`cm_timer_stop`, `restart`, the next start), so its attempt
-  ends as a reset, and the guest's follows the host's over the coop link.
+- **Used by:** `restart::plan_level` gives a guest in a chamber (in practice any map, and with
+  Reload level any coop level, a full game run's too) `reset_kind_t::host_level` with
+  `mp_restart_level`, run through `EngineBridge::run_command` like the host's. The guest then
+  waits about a second for the level to end (`restart::host_answer_seconds`) and shows a toast
+  if it doesn't. In challenge mode the host's client sees the same restart its own key makes
+  (`cm_timer_stop`, `restart`, the next start), so its attempt ends as a reset, and the guest's
+  follows the host's over the coop link.
 - **What the server can't do:** reset a coop fullgame run. That is the host's client's work
   (progress reset, first map, the fullgame timer; #399, #400), so a guest's run reset
   (`reset_kind_t::host_run`) asks a P2SR host's client over the coop link: the guest's

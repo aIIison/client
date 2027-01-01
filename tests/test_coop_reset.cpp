@@ -180,6 +180,19 @@ namespace p2sr::tests {
 			// a stock partner can't answer, so its game gets the fixed time.
 			const bool stock = frames_until_over( wait, calls, coop_partner_t::stock, 0, -1 ) == 64;
 
+			// the frame that queued the game's commands asks nothing: their messages go first.
+			wait.begin( );
+			game.m_asked = 0;
+			wait.frame( calls, coop_partner_t::p2sr, 1.0f / 64.0f );
+			const bool commands_first = game.m_asked == 0;
+			wait.frame( calls, coop_partner_t::p2sr, 1.0f / 64.0f );
+			const bool then_asks = game.m_asked == wait.request( );
+
+			// an answer shows that the messages are out.
+			game.m_progress   = coop_lobby::coop_progress_t::cleared;
+			game.m_answered   = game.m_asked;
+			const bool prompt = wait.frame( calls, coop_partner_t::p2sr, 1.0f / 64.0f );
+
 			// a late answer to the wait before this one doesn't count.
 			const std::uint32_t old = wait.request( );
 			wait.begin( );
@@ -187,7 +200,7 @@ namespace p2sr::tests {
 			const bool fresh = wait.request( ) != old && !wait.frame( calls, coop_partner_t::p2sr, 2.0f ) &&
 			                   !wait.confirmed( );
 
-			return split && client && stock && fresh;
+			return split && client && stock && commands_first && then_asks && prompt && fresh;
 		}
 
 		// the game's own MP.complete values: counted over the title's
@@ -733,7 +746,7 @@ namespace p2sr::tests {
 			log.m_log        = "";
 			const bool guest = screen.showing( ) && !screen.can_reset( ) && !screen.reset_progress( ) &&
 			                   !screen.confirming( ) && log.m_log.empty( );
-			const bool cleared = screen.reset_by_host( );
+			const bool cleared = screen.reset_by_host( true );
 			const bool by_host = cleared && text_is( screen.reset_status( ), "Reset by the host, for both of you" );
 
 			screen.remove( );
@@ -755,6 +768,44 @@ namespace p2sr::tests {
 			return reset_step_offered( rig ) && reset_asks_first( rig ) && reset_runs_for_both( rig ) &&
 			       reset_alone( rig ) && reset_before_the_partner( rig ) && reset_with_stock_partner( rig ) &&
 			       reset_by_the_host( rig );
+		}
+
+		// what a guest's game shows after its host's reset, and whether the host's run goes on.
+		coop_lobby::coop_progress_t guest_progress{ };
+		bool                        guest_in_run{ };
+
+		// a guest hears of its host's reset once its game shows it, or at the last look. the run that began in that level
+		// takes nothing of it along into the next one.
+		bool test_guest_reset( ) {
+			screen_rig_t rig;
+			auto         actions = rig.m_log.actions( );
+			actions.m_progress   = []( void* ) { return guest_progress; };
+			actions.m_in_run     = []( void* ) { return guest_in_run; };
+			rig.m_screen.switch_to( true );
+
+			if( !rig.m_screen.install( { &rig.m_ui, &rig.m_events, &rig.m_game, actions, nullptr } ) )
+				return false;
+
+			coop_lobby::CoopLobbyScreen& screen = rig.m_screen;
+			rig.m_game.m_coop_role              = coop_role_t::guest;
+
+			// the new values aren't there yet.
+			guest_progress     = coop_lobby::coop_progress_t::kept;
+			const bool waits   = !screen.reset_by_host( false ) && screen.progress( ).you( ) == coop_lobby::reset_mark_t::none;
+			const bool too_old = !screen.reset_by_host( true ) && screen.progress( ).you( ) == coop_lobby::reset_mark_t::kept;
+
+			// they are.
+			guest_progress     = coop_lobby::coop_progress_t::cleared;
+			const bool cleared = screen.reset_by_host( false ) &&
+			                     states_of( screen )[ "coop_progress_reset" ] == "idle own=reset partner=unknown failed=off";
+
+			// the next level of the run that began there.
+			guest_in_run = true;
+			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_lobby_3" } );
+			const bool later = states_of( screen )[ "coop_progress_reset" ] == "idle own=unknown partner=unknown failed=off";
+
+			screen.remove( );
+			return waits && too_old && cleared && later;
 		}
 
 		// a lobby for a campaign run, with a setter that refuses one flag, no setter or one that takes all.
@@ -831,7 +882,7 @@ namespace p2sr::tests {
 			reset_in_lobby( rig );
 			const std::string every = dialogue_at_load( rig, coop_role_t::host );
 			const bool        all   = every.rfind( "reset glados_spoken_flags0=cleared ", 0 ) == 0;
-			const bool        guest = rig.m_screen.reset_by_host( ) && dialogue_at_load( rig, coop_role_t::guest ) == "unknown";
+			const bool        guest = rig.m_screen.reset_by_host( true ) && dialogue_at_load( rig, coop_role_t::guest ) == "unknown";
 
 			const bool passed = failed && later == untried && unavailable && all && guest;
 
@@ -904,7 +955,7 @@ namespace p2sr::tests {
 
 			// a guest that heard of no reset, and one whose host did it.
 			const std::string unheard = states_at_load( rig, coop_role_t::guest )[ "coop_progress_reset" ];
-			rig.m_screen.reset_by_host( );
+			rig.m_screen.reset_by_host( true );
 			const std::string guest = states_at_load( rig, coop_role_t::guest )[ "coop_progress_reset" ];
 
 			rig.m_screen.remove( );
@@ -943,6 +994,7 @@ namespace p2sr::tests {
 		    { "coop progress reset calls", &test_reset_progress_calls },
 		    { "coop lobby resets progress", &test_screen_reset },
 		    { "coop lobby reset goes on in the session", &test_reset_in_session },
+		    { "coop lobby hears of its host's reset", &test_guest_reset },
 		    { "coop dialogue reset in demos", &test_dialogue_in_demos },
 		    { "coop progress reset in demos", &test_progress_in_demos },
 		};

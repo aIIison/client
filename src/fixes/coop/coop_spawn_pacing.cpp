@@ -184,7 +184,7 @@ namespace p2sr {
 
 	// -- the hold, without the game --
 
-	spawn_hold_step_t spawn_hold_step( bool waiting, float latency, bool paused, bool holding, std::int32_t noticed,
+	spawn_hold_step_t spawn_hold_step( bool waiting, float latency, bool paused, bool holding, float noticed,
 	                                   float seconds ) noexcept {
 		// holding: until orange has its update, or for too long. a player may unpause too.
 		if( holding ) {
@@ -194,12 +194,12 @@ namespace p2sr {
 			return !waiting || seconds >= spawn_hold_seconds ? spawn_hold_step_t::resume : spawn_hold_step_t::none;
 		}
 
-		// announced: hold a few frames later, unless it isn't needed any more.
-		if( noticed >= 0 ) {
+		// announced: hold a moment later, unless it isn't needed any more.
+		if( noticed >= 0.0f ) {
 			if( !waiting || paused )
 				return spawn_hold_step_t::release;
 
-			return noticed >= spawn_hold_notice_frames ? spawn_hold_step_t::hold : spawn_hold_step_t::none;
+			return noticed >= spawn_hold_notice_seconds ? spawn_hold_step_t::hold : spawn_hold_step_t::none;
 		}
 
 		// neither: is one needed?

@@ -184,6 +184,11 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
     server's text, so the event reads e.g. `Server shutting down.` (a host that quit).
   - the `disconnect` console command (`0x1019a800`): only with an argument, the argument
     itself; a plain `disconnect` (the pause menu's exit, `CloseSession`'s own) posts nothing.
+  - the command limit of a player: `#GameUI_Disconnect_TooManyCommands`
+    ([coop.md](coop.md), "The taunt that ends the game").
+- **In the log:** `known_reasons` in `src/frontend/match_lobby.cpp` has these texts, and others that
+  read as a reason among the strings of `engine.dll` (`ev_5361ae4b7feb`, `ev_b1a22957c99a`). Whether
+  each of those others reaches the event isn't traced.
 - **And the server:** `CPortalMPGameRules` (`server.dll`, string `disconnect "Partner
   disconnected"` at `0x1066c8e4`, referenced from `0x10350e55` and `0x1035b029`, the function at
   `0x10350a70` noted in [coop.md](coop.md) for #800) sends the remaining player that command when

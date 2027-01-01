@@ -19,6 +19,8 @@ namespace p2sr::fullgame {
 			m_following = false;
 		}
 
+		back_to_own_category( );
+
 		m_state         = timer::timer_state_t::idle;
 		m_ticks         = 0;
 		m_watching      = true;

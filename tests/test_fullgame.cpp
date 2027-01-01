@@ -1015,8 +1015,12 @@ namespace p2sr::tests {
 			const bool stopped = rig.m_timer.follow_stop( 600, true, "" ) &&
 			                     rig.m_timer.state( ) == timer::timer_state_t::finished &&
 			                     rig.m_timer.ticks( ) == 600 &&
-			                     std::strcmp( rig.m_timer.category( ).m_id, "coop_all" ) == 0 &&
+			                     std::strcmp( rig.m_timer.category( ).m_id, "coop_any" ) == 0 &&
 			                     !rig.m_timer.follow_stop( 700, true, "" );
+
+			// the category set meanwhile comes with the next map.
+			rig.load( "mp_coop_lobby_3", 0 );
+			const bool own = std::strcmp( rig.m_timer.category( ).m_id, "coop_all" ) == 0;
 
 			// it is stored as the guest's own run.
 			chamber_stats_t stats{ };
@@ -1024,11 +1028,11 @@ namespace p2sr::tests {
 			const bool stored = rig.flush( folder.path( ) ) &&
 			                    rig.m_store.chamber( "mp_coop_start", "fullgame:coop_any", stats ) &&
 			                    stats.m_attempts == 1 && stats.m_finished == 1 && stats.m_pb_ticks == 600;
-			if( !( refused && started && counting && kept && stopped && stored ) )
-				std::printf( "  refused=%d started=%d counting=%d kept=%d stopped=%d stored=%d ticks=%d\n", refused,
-				             started, counting, kept, stopped, stored, rig.m_timer.ticks( ) );
+			if( !( refused && started && counting && kept && stopped && own && stored ) )
+				std::printf( "  refused=%d started=%d counting=%d kept=%d stopped=%d own=%d stored=%d ticks=%d\n", refused,
+				             started, counting, kept, stopped, own, stored, rig.m_timer.ticks( ) );
 
-			return refused && started && counting && kept && levels && stopped && stored;
+			return refused && started && counting && kept && levels && stopped && own && stored;
 		}
 
 		constexpr test_t tests[]{

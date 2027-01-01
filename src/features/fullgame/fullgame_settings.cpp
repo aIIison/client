@@ -145,8 +145,8 @@ namespace p2sr::fullgame {
 		if( !category )
 			return false;
 
-		// a followed run keeps the host's category; follow_stop reads the setting again.
-		if( m_following && running( ) )
+		// a followed run keeps the host's category; back_to_own_category reads the setting again.
+		if( m_host_category )
 			return true;
 
 		// a run can't go on in another category.

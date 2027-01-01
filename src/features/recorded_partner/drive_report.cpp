@@ -2,14 +2,21 @@
 
 #include "console.h"
 #include "files.h"
+#include "live_read.h"
+#include "outcomes.h"
+#include "player_size.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
+#include <vector>
 
 // how a driven player is measured against its run: its place, height, crouch and view as it plays, and the
-// report and frame log at its end.
+// report and frame log at its end. and what the recorded partner beside it does that a player would notice.
 namespace p2sr::recorded_partner {
 	// -- as it plays --
 
@@ -58,7 +65,7 @@ namespace p2sr::recorded_partner {
 	void TestDrive::compare( drive_t& drive, std::int32_t server_tick, const player_state_t& player ) {
 		const Replay&        replay   = drive.m_replay;
 		const replay_demo_t& demo     = replay.demo( );
-		const std::int32_t   tick     = run_tick_for( server_tick, replay.start_tick( ), demo.m_run_start );
+		const std::int32_t   tick     = replay.player_tick( server_tick );
 		comparison_t&        compared = drive.m_compared;
 		path_t               path{ };
 
@@ -66,7 +73,7 @@ namespace p2sr::recorded_partner {
 			return;
 
 		// its height.
-		if( path_at( demo.m_moments, replay.player_tick( server_tick ), path ) && !path.m_portal ) {
+		if( path_at( demo.m_moments, tick, path ) && !path.m_portal ) {
 			const float height = player.m_position.m_z - path.m_position.m_z;
 			const float moved  = std::fabs( height - compared.m_height_before );
 
@@ -339,6 +346,146 @@ namespace p2sr::recorded_partner {
 		find_holds( frames, count, motion );
 
 		return motion;
+	}
+
+	// -- the partner beside it --
+
+	namespace {
+		// it plays its run: it isn't falling, on its way back or past its end.
+		bool on_run( const Replay& partner, std::int32_t tick ) noexcept {
+			return partner.fell( ) == body_reason_t::none && partner.way_back( ).m_phase == way_phase_t::none &&
+			       tick >= partner.demo( ).m_run_start && tick <= partner.last_command( );
+		}
+
+		// for how many ticks in a row something has been so, ticks after it was so for before.
+		std::int32_t in_a_row( bool now, std::int32_t before, std::int32_t ticks ) noexcept {
+			if( !now )
+				return 0;
+
+			return before > 0 ? before + ticks : 1;
+		}
+
+		// what a player holds, by our index; -1 for nothing.
+		std::int64_t held_by( const replay_sources_t& sources, std::int32_t slot ) {
+			std::int64_t held{ -1 };
+			const bool   read = read_field( sources, slot + 1, touch_field( thing_kind_t::object ), held );
+
+			return read ? held : -1;
+		}
+
+		// one of our entities, as the log names it: "prop_weighted_cube 33".
+		std::string entity_name( const replay_sources_t& sources, std::int64_t index ) {
+			server_entity_t found{ };
+			const bool      known = read_entity( sources, static_cast< std::int32_t >( index ), found ) && found.m_class;
+
+			return std::string( known ? found.m_class : "object" ) + " " + std::to_string( index );
+		}
+
+		// its run's player took an object out of the other's hands near a tick.
+		bool handed_over_near( const replay_demo_t& demo, std::int32_t tick ) noexcept {
+			for( const partner_held_t& held : demo.m_held ) {
+				if( std::abs( held.m_from - tick ) <= use_lead && handed_over( demo, held.m_entity, held.m_from ) )
+					return true;
+			}
+
+			return false;
+		}
+
+		// the door of its run that a player at its full width stands in; null for none.
+		const demos::gate_t* door_around( const replay_sources_t& sources, const Replay& partner,
+		                                  const player_state_t& player ) {
+			if( !sources.m_sweep )
+				return nullptr;
+
+			// as high as the partner's own body, off the floor.
+			const float    top = player.m_ducked ? body_top_ducked : body_top;
+			const vector_t mins{ -hull_half, -hull_half, body_lift };
+			const vector_t maxs{ hull_half, hull_half, top };
+
+			const std::vector< body_entities_t >& ours = partner.gate_entities( );
+
+			for( std::size_t index = 0; index < ours.size( ); ++index ) {
+				const demos::gate_t&   gate = partner.demo( ).m_gates[ index ];
+				const body_entities_t& door = ours[ index ];
+				sweep_t                hit{ };
+
+				if( gate.m_kind != demos::gate_kind_t::door || door.m_count == 0 )
+					continue;
+
+				if( sources.m_sweep( sources.m_context, player.m_position, player.m_position, mins, maxs,
+				                     door.m_indices, door.m_count, -1, hit ) &&
+				    ( hit.m_hit || hit.m_start_solid ) )
+					return &gate;
+			}
+
+			return nullptr;
+		}
+
+		// a FAULT fails the full-run tests, which put a NOTE in their table.
+		void tell( const char* kind, const game_state_t& state, std::int32_t tick, const std::string& what ) {
+			console_print( "[p2sr] test_drive: %s on %s at run tick %d: %s\n", kind, state.m_map, tick, what.c_str( ) );
+		}
+	}
+
+	// each server tick, whether the recorded partner does what a player would notice at once.
+	void TestDrive::watch_partner( const game_state_t& state ) {
+		if( !m_sources.m_partner || state.m_tick == m_watch.m_tick )
+			return;
+
+		const replay_sources_t& sources = m_sources.m_replay;
+		const Replay&           partner = m_sources.m_partner( sources.m_context );
+
+		if( !partner.started( ) || !partner.ready( ) || state.m_tick < m_watch.m_tick ) {
+			m_watch = { };
+			return;
+		}
+
+		// where it is, and what it holds.
+		const partner_watch_t before = m_watch;
+		const std::int32_t    slot   = partner.slot( );
+		const std::int32_t    tick   = partner.player_tick( state.m_tick );
+		const std::int32_t    ticks  = state.m_tick - before.m_tick;
+		const replay_demo_t&  demo   = partner.demo( );
+		const player_state_t  player = m_sources.m_player( sources.m_context, slot );
+		const bool            plays  = player.m_known && on_run( partner, tick );
+
+		m_watch.m_tick      = state.m_tick;
+		m_watch.m_held[ 0 ] = held_by( sources, 0 );
+		m_watch.m_held[ 1 ] = held_by( sources, 1 );
+
+		// it crouches in the air.
+		const bool crouches = plays && player.m_ducked && !player.m_grounded && !demo.m_runner_states.empty( ) &&
+		                      !crouched_near( demo.m_runner_states, tick );
+		m_watch.m_crouched = in_a_row( crouches, before.m_crouched, ticks );
+
+		if( m_watch.m_crouched > crouch_ticks && before.m_crouched <= crouch_ticks )
+			tell( "FAULT", state, tick,
+			      "the partner has been crouched in the air for " + std::to_string( m_watch.m_crouched ) +
+			          " ticks where its run stood" );
+
+		// it takes what the player holds.
+		const std::int64_t taken = m_watch.m_held[ slot ];
+
+		if( taken >= 0 && taken != before.m_held[ slot ] && taken == before.m_held[ 1 - slot ] &&
+		    !handed_over_near( demo, tick ) )
+			tell( "FAULT", state, tick,
+			      "the partner took the player's " + entity_name( sources, taken ) + ", and its run didn't" );
+
+		// it is hit so that it would die.
+		m_watch.m_hits = m_sources.m_deadly_hits ? m_sources.m_deadly_hits( slot ) : 0u;
+		m_watch.m_hit  = before.m_tick >= 0 && m_watch.m_hits != before.m_hits;
+
+		if( m_watch.m_hit && !before.m_hit && partner.fell( ) == body_reason_t::none && run_respawn( demo, tick ) < 0 )
+			tell( "FAULT", state, tick, "a hit that would kill reached the partner" );
+
+		// it stands in a door.
+		const demos::gate_t* door = plays ? door_around( sources, partner, player ) : nullptr;
+		m_watch.m_in_door         = in_a_row( door != nullptr, before.m_in_door, ticks );
+
+		if( door && m_watch.m_in_door > door_ticks && before.m_in_door <= door_ticks )
+			tell( "NOTE", state, tick,
+			      "the partner's full width has been in " + std::string( door->m_name ) + " for " +
+			          std::to_string( m_watch.m_in_door ) + " ticks" );
 	}
 
 	// -- its end --

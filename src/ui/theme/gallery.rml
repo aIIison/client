@@ -266,8 +266,8 @@
 						<div class="button small stepper">+</div>
 					</div>
 				</div>
-				<div class="setting advanced-row"><img src="icons/chevron-right.tga"/><span class="setting-label">Advanced</span><span class="setting-description">Client details, filter</span></div>
-				<div class="setting advanced-row open"><img src="icons/chevron-right.tga"/><span class="setting-label">Advanced</span><span class="setting-description">Client details, filter</span></div>
+				<div class="setting advanced-row"><img src="icons/chevron-right.tga"/><span class="setting-label">Advanced</span><span class="setting-description">Client details</span></div>
+				<div class="setting advanced-row open"><img src="icons/chevron-right.tga"/><span class="setting-label">Advanced</span><span class="setting-description">Client details</span></div>
 			</div>
 		</div>
 	</div>

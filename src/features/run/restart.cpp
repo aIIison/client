@@ -19,6 +19,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <string>
 #include <system_error>
@@ -141,13 +142,7 @@ namespace p2sr::restart {
 				return { reset_kind_t::unavailable, nullptr,
 				         "[p2sr] restart: only in challenge mode, a workshop map, or any map in practice" };
 
-			// the host's restart restarts both players, as the stock one does.
-			// the host's server takes the same command from its guest, as from
-			// the stock pause menu's Restart (docs/re/restart.md).
-			if( guest )
-				return { reset_kind_t::host_level, "mp_restart_level", nullptr };
-
-			return { reset_kind_t::chamber, level_command( state ), nullptr };
+			return plan_level( state );
 		}
 
 		// a run is reset by the host's client for both.
@@ -158,7 +153,7 @@ namespace p2sr::restart {
 		// does: any other run would end the session.
 		const bool online_host = state.m_coop_role == coop_role_t::host && !state.m_splitscreen;
 		if( online_host && category->m_session != fullgame::session_t::coop )
-			return { reset_kind_t::chamber, level_command( state ), nullptr };
+			return plan_level( state );
 
 		// the category starts again from its run save or its first map.
 		const fullgame::start_plan_t plan = fullgame::start_plan( *category, *choice );
@@ -174,6 +169,15 @@ namespace p2sr::restart {
 		}
 
 		return { reset_kind_t::start_map, plan.m_map, nullptr };
+	}
+
+	reset_plan_t plan_level( const game_state_t& state ) noexcept {
+		// the host's restart restarts both players, as the stock one does. its server takes the same command from
+		// the guest, as from the stock pause menu's Restart (docs/re/restart.md).
+		if( state.m_coop_role == coop_role_t::guest )
+			return { reset_kind_t::host_level, "mp_restart_level", nullptr };
+
+		return { reset_kind_t::chamber, level_command( state ), nullptr };
 	}
 
 	bool resets_run( reset_kind_t kind ) noexcept {
@@ -339,7 +343,10 @@ namespace p2sr::restart {
 	}
 
 	bool Restart::request( ) {
-		const reset_plan_t plan = this->plan( );
+		return carry_out( plan( ) );
+	}
+
+	bool Restart::carry_out( const reset_plan_t& plan ) {
 		switch( plan.m_kind ) {
 		case reset_kind_t::chamber:
 			return restart_chamber( plan.m_target );
@@ -358,7 +365,17 @@ namespace p2sr::restart {
 		if( !resets_run( plan( ).m_kind ) )
 			return request( );
 
-		tell( "Reload level works in challenge mode, workshop maps and Practice. Restart starts your run again." );
+		// the run is starting again already.
+		if( resetting( ) )
+			return true;
+
+		// a coop run goes on in the level that restarts: the timer takes it as one more visit. no timer has to run, as a
+		// guest of a host without the client has none.
+		const game_state_t& state = *m_sources.m_state;
+		if( state.m_coop_role != coop_role_t::none )
+			return carry_out( plan_level( state ) );
+
+		tell( "Reload level works in challenge mode, workshop maps, Practice and coop. Restart starts your run again." );
 		return false;
 	}
 
@@ -497,10 +514,31 @@ namespace p2sr::restart {
 		if( result == coop_lobby::reset_result_t::dialogue_kept )
 			say_once( "[p2sr] restart: GLaDOS's dialogue flags couldn't be cleared (p2sr_status says why)" );
 
-		m_reset_map = map;
+		m_reset_map  = map;
+		m_start_here = false;
 		m_reset_wait.begin( );
 
 		return true;
+	}
+
+	bool Restart::reset_before_start( ) {
+		const bool start_here = plan( ).m_kind == reset_kind_t::coop_map && run_can_start_here( );
+		if( !request( ) )
+			return false;
+
+		m_start_here = start_here;
+		return true;
+	}
+
+	// the full game run hasn't begun, and an input of this level will start it.
+	bool Restart::run_can_start_here( ) const {
+		const fullgame::Timer&  timer = *m_sources.m_fullgame;
+		const fullgame::rule_t& start = fullgame::start_rule( timer.category( ), timer.start_choice( ) );
+
+		const bool starts_later = start.m_kind == fullgame::rule_kind_t::entity &&
+		                          std::strcmp( start.m_map, m_sources.m_state->m_map ) == 0;
+
+		return starts_later && timer.state( ) != timer::timer_state_t::running;
 	}
 
 	void Restart::wait_for_reset( float frame_time ) {
@@ -512,10 +550,17 @@ namespace p2sr::restart {
 			return;
 
 		m_last_reset.waited( m_reset_wait, partner );
-
-		// end a run that began on a level still loading when the key was pressed.
 		const char* map = m_reset_map;
 		m_reset_map     = nullptr;
+
+		// both are reset before the run began: it starts in this level, which is the one the reset was for.
+		const bool both_reset = m_reset_wait.confirmed( ) && m_reset_wait.progress( ) == coop_lobby::coop_progress_t::cleared;
+		if( m_start_here && both_reset && run_can_start_here( ) ) {
+			m_last_reset.level_loaded( partner_now( ) );
+			return;
+		}
+
+		// end a run that began on a level still loading when the key was pressed.
 		m_sources.m_fullgame->reset_run( );
 
 		if( m_reset_wait.progress( ) == coop_lobby::coop_progress_t::kept ) {

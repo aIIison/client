@@ -22,6 +22,7 @@ namespace p2sr::sdk {
 		m_fields.m_fFlags         = field_offset( map, "m_fFlags", FIELD_INTEGER );
 		m_fields.m_lifeState      = field_offset( map, "m_lifeState", FIELD_CHARACTER );
 		m_fields.m_takedamage     = field_offset( map, "m_takedamage", FIELD_CHARACTER );
+		m_fields.m_iHealth        = field_offset( map, "m_iHealth", FIELD_INTEGER );
 		m_fields.m_flGravity      = field_offset( map, "m_flGravity", FIELD_FLOAT );
 		m_fields.m_nNextThinkTick = field_offset( map, "m_nNextThinkTick", FIELD_TICK );
 	}

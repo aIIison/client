@@ -46,8 +46,8 @@ namespace p2sr::viewsnaps {
 		return own.m_sensitivity + " " + own.m_yaw + " " + own.m_customaccel + " " + own.m_rawinput;
 	}
 
-	bool arm_key_set( const char* ( *binding )( void* context, std::int32_t code ), void* context,
-	                  const std::vector< custom_actions::action_t >& actions, const settings::here_t& here ) {
+	std::int32_t arm_key( const char* ( *binding )( void* context, std::int32_t code ), void* context,
+	                      const std::vector< custom_actions::action_t >& actions, const settings::here_t& here ) {
 		std::vector< std::string > commands{ arm_command, old_arm_command };
 
 		// the custom actions that do it here.
@@ -58,7 +58,7 @@ namespace p2sr::viewsnaps {
 
 			// a key of its own isn't among the game's binds.
 			if( !action.m_keys.empty( ) )
-				return true;
+				return action.m_keys.front( );
 
 			commands.push_back( custom_actions::action_bind( action.m_id ) );
 		}
@@ -69,11 +69,11 @@ namespace p2sr::viewsnaps {
 
 			for( const std::string& command : commands ) {
 				if( settings::bind_has( bind, command.c_str( ) ) )
-					return true;
+					return code;
 			}
 		}
 
-		return false;
+		return sdk::KEY_NONE;
 	}
 
 	settings::condition_t route_conditions( const settings::play_t& play ) noexcept {

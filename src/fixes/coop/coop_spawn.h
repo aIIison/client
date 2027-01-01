@@ -2,6 +2,7 @@
 
 #include "client/prediction.h"
 #include "console_commands.h"
+#include "engine/engine_client.h"
 #include "engine/engine_server.h"
 #include "events.h"
 #include "feature.h"
@@ -38,8 +39,8 @@ namespace p2sr {
 	inline constexpr float spawn_hold_latency{ 0.2f };
 	inline constexpr float spawn_hold_seconds{ 10.0f };
 
-	// the host's frames between telling orange that a hold comes, and holding.
-	inline constexpr std::int32_t spawn_hold_notice_frames{ 4 };
+	// the seconds between telling orange that a hold comes, and holding: orange hides its pause image in that time.
+	inline constexpr float spawn_hold_notice_seconds{ 0.1f };
 
 	// the host's frames between two looks at whether orange follows.
 	inline constexpr std::int32_t spawn_read_frames{ 60 };
@@ -174,10 +175,37 @@ namespace p2sr {
 	};
 
 	// one frame of the host's. waiting: orange doesn't have its full update yet. latency: orange's average,
-	// in seconds. holding: the server's pause is this fix's. noticed: the frames since the notice, or -1.
+	// in seconds. holding: the server's pause is this fix's. noticed: the seconds since the notice, or -1.
 	// seconds: how long the hold has lasted.
-	spawn_hold_step_t spawn_hold_step( bool waiting, float latency, bool paused, bool holding, std::int32_t noticed,
+	spawn_hold_step_t spawn_hold_step( bool waiting, float latency, bool paused, bool holding, float noticed,
 	                                   float seconds ) noexcept;
+
+	// the game's pause image (cl_showpausedimage), which both players hide for a hold. orange hears of it in a line of
+	// the host's, in which the engine refuses to change the setting, so that changes on the next frame.
+	class PausedImage {
+	public:
+		void use( sdk::IVEngineClient* engine, sdk::ConVar* variable ) noexcept;
+
+		// what the next frame( ) does.
+		void hide( bool hide ) noexcept {
+			m_hide = hide;
+		}
+
+		// hides the image, or puts the player's own value back.
+		void frame( );
+
+		bool hidden( ) const noexcept {
+			return m_hidden;
+		}
+
+	private:
+		sdk::IVEngineClient* m_engine{ };
+		sdk::ConVar*         m_variable{ };
+
+		bool m_hide{ };
+		bool m_hidden{ };
+		char m_own_value[ 16 ]{ };
+	};
 
 	// -- orange's client, without the game --
 
@@ -297,9 +325,6 @@ namespace p2sr {
 		// one line to orange's client. false when it can't go out.
 		bool send( const char* message ) noexcept;
 
-		// the game's pause image (cl_showpausedimage), off or back to what the player had.
-		void set_paused_image( bool hidden );
-
 		// the host's hold: one frame of it, and its end.
 		void hold_frame( float frame_time );
 		void end_hold( bool unpause );
@@ -315,8 +340,6 @@ namespace p2sr {
 		// the game.
 		sdk::CGlobalVars*    m_globals{ };
 		sdk::IVEngineServer* m_engine_server{ };
-		sdk::IVEngineClient* m_engine_client{ };
-		sdk::ConVar*         m_paused_image{ };  // cl_showpausedimage
 
 		coop_spawn_link_t m_link{ };
 
@@ -328,14 +351,13 @@ namespace p2sr {
 		SpawnPacer   m_pacer;
 
 		// the host: the hold. only one per level, and none once the partner was alive.
-		bool         m_holding{ };
-		bool         m_hold_done{ };
-		std::int32_t m_noticed{ -1 };
-		float        m_hold_seconds{ };
+		bool  m_holding{ };
+		bool  m_hold_done{ };
+		float m_noticed{ -1.0f };  // the seconds since orange was told, or -1
+		float m_hold_seconds{ };
 
-		// both: the pause image, and the player's own value of it.
-		bool m_image_hidden{ };
-		char m_image_value[ 16 ]{ };
+		// both.
+		PausedImage m_paused_image;
 
 		// orange's client: the schedule it follows.
 		bool             m_following{ };

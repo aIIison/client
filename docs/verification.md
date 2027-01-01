@@ -854,6 +854,7 @@ numbers above include it: game time = wall time within the noise and identical j
 | `hold_viewmodel_fov` | R-cmd (`sar_force_viewmodel_fov`) | none; the gun model only | `tests/game/viewmodel_fov.cfg` | as SAR | allowed |
 | `hide_coop_score` | R-cmd (`sar_disable_coop_score_hud`) | none | `tests/game/coop_hud.cfg` | as SAR | allowed |
 | `hide_sar_chat` | none | none; chat display only | `tests/game/coop_hud.cfg` | messages still arrive | allowed |
+| `keep_guest_settings` | R-coop | none; the host hears its partner's settings after many levels, as in the first ones | `test_coop_fixes.cpp`, `tests/game/coop_many_loads_host.cfg` | writes one counter of the host's server at a level's start; no message more or less | allowed |
 | `pace_taunt_accepts` | R-coop | none | `test_coop_fixes.cpp` | the accept of a partner's taunt goes out every two ticks instead of in every frame; the first one as early as before | allowed |
 | `chat_takeover` | none | none; chat display only | `test_chat.cpp`, `tests/game/chat.cfg` | the client's chat feed and box in place of the game's; a message goes out as the game's own `say` | allowed |
 | `ugc_download_guard` | R-cmd (`sar_workshop_*` banned) | none; pauses background downloads, plays no workshop map | `tests/game/ugc_download.cfg` | no gameplay effect | allowed |
@@ -1123,7 +1124,8 @@ Some states tell a request from what came of it:
   player does later: `armed`, `no_key` (*Arm next snap* has none), `not_challenge_mode`, `switched_off`, `no_route`,
   `failed`, or `none` before any load. `viewsnap_armed` is the step that is armed now, and by whom.
 - `coop_progress_reset` (the lobby's *Reset progress*) and `coop_run_reset` (*Restart* of a coop run): how each player's
-  progress looked after the last reset. The first level after it has that, a later one has `none`. The partner is
+  progress looked after the last reset. The level the run begins in has that (the first one after the reset, or the one
+  the lobby's reset ran in), a later one has `none`. The partner is
   told from the next one by Steam ID. No demo has that ID or a name.
   - `own` is what this player's game showed: `reset` (no completed map), `kept` (completed maps are still there),
     `unconfirmed` (the commands went out, and the game couldn't be read) or `none` (no reset).

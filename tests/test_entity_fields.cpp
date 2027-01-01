@@ -9,6 +9,7 @@
 #include "server/datamap.h"
 #include "server/edict.h"
 #include "server/entities.h"
+#include "server/portal_player.h"
 #include "server/variant.h"
 #include "tests.h"
 #include "world/map_entities.h"
@@ -533,13 +534,26 @@ namespace p2sr::tests {
 			return read && entities.m_entities.size( ) == 1;
 		}
 
-		// hits spare only the robot the client made unhurtable, for as long as the game doesn't make it hurtable again.
-		bool test_unhurt_robots( ) {
-			const sdk::typedescription_t damage_field[]{ data_field( "m_takedamage", sdk::FIELD_CHARACTER, 0x4 ) };
-			const sdk::datamap_t         map{ damage_field, 1, "CBaseEntity", nullptr };
+		// a hit of this much is kept from orange; whether it counts as one that would have killed them.
+		bool counts_as_deadly( const sdk::CBasePlayer* orange, float damage ) {
+			sdk::CTakeDamageInfo hit{ };
+			hit.m_flDamage = damage;
 
-			alignas( 4 ) std::uint8_t blue_bytes[ 0x8 ]{ };
-			alignas( 4 ) std::uint8_t orange_bytes[ 0x8 ]{ };
+			const std::uint32_t before = UnhurtRobots::deadly_hits( 1 );
+			UnhurtRobots::keep_off( orange, hit );
+
+			return UnhurtRobots::deadly_hits( 1 ) == before + 1;
+		}
+
+		// hits spare only the robot the client made unhurtable, for as long as the game doesn't make it hurtable again.
+		// those that would have killed it are counted.
+		bool test_unhurt_robots( ) {
+			const sdk::typedescription_t fields[]{ data_field( "m_takedamage", sdk::FIELD_CHARACTER, 0x4 ),
+			                                       data_field( "m_iHealth", sdk::FIELD_INTEGER, 0x8 ) };
+			const sdk::datamap_t         map{ fields, 2, "CBaseEntity", nullptr };
+
+			alignas( 4 ) std::uint8_t blue_bytes[ 0xc ]{ };
+			alignas( 4 ) std::uint8_t orange_bytes[ 0xc ]{ };
 			auto* const               blue   = reinterpret_cast< sdk::CBasePlayer* >( blue_bytes );
 			auto* const               orange = reinterpret_cast< sdk::CBasePlayer* >( orange_bytes );
 
@@ -547,6 +561,11 @@ namespace p2sr::tests {
 			sdk::CBaseEntity::find_fields( &map );
 			UnhurtRobots::set( 1, orange );
 			const bool spared = UnhurtRobots::has( orange ) && !UnhurtRobots::has( blue );
+
+			// of 100, it would live through 99.
+			put( orange_bytes, 0x8, std::int32_t{ 100 } );
+			const bool counted = !counts_as_deadly( orange, 99.0f ) && counts_as_deadly( orange, 100.0f ) &&
+			                     UnhurtRobots::deadly_hits( 0 ) == 0;
 
 			// a spawn makes it hurtable.
 			orange->m_takedamage( ) = sdk::DAMAGE_YES;
@@ -558,7 +577,7 @@ namespace p2sr::tests {
 			const bool ended = !UnhurtRobots::has( orange );
 
 			sdk::CBaseEntity::find_fields( nullptr );
-			return spared && spawned && ended;
+			return spared && counted && spawned && ended;
 		}
 
 		constexpr test_t tests[]{

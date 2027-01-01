@@ -29,6 +29,7 @@ disassembly; nothing reads them.
 | `CBaseEntity` | `m_vecAbsVelocity` | vector (3) | `0x16c` | `0x174` |
 | `CBaseEntity` | `m_vecAbsOrigin` | position (15) | `0x1cc` | `0x1d4` |
 | `CBaseEntity` | `m_angAbsRotation` | vector (3) | `0x1d8` | `0x1e0` |
+| `CBaseEntity` | `m_iHealth` ([coop.md](coop.md#the-death-of-a-robot-that-lives-on-2436)) | integer (5) | `0x210` | read by name |
 | `CBaseEntity` | `m_lifeState` | character (8) | `0x229` | `0x23d` |
 | `CBaseEntity` | `m_takedamage` | character (8) | `0x22a` | `0x23e` |
 | `CBaseEntity` | `m_vecViewOffset` | vector (3) | `0x2d8` | `0x2ec` |

@@ -656,10 +656,13 @@ namespace p2sr::tests {
 			if( rig.m_commands != reset_commands || rig.m_globals != cleared )
 				return false;
 
-			// the key again meanwhile resets nothing twice.
+			// the key again meanwhile resets nothing twice, and Reload level doesn't stop it.
 			rig.frames( 20 );
 
-			if( !rig.m_restart.request( ) || rig.m_commands != reset_commands || rig.m_started.size( ) != started )
+			if( !rig.m_restart.request( ) || !rig.m_restart.request_reload( ) )
+				return false;
+
+			if( rig.m_commands != reset_commands || rig.m_started.size( ) != started )
 				return false;
 
 			// a run that began meanwhile goes on until the progress is cleared: then the course starts again.
@@ -804,34 +807,80 @@ namespace p2sr::tests {
 			       rig.m_fullgame.state( ) == timer::timer_state_t::running;
 		}
 
-		// Reload level leaves a full game run as it is and says on the screen where it works.
-		bool reload_keeps_run( reset_rig_t& rig ) {
-			if( !play_solo_run( rig ) || rig.m_restart.request_reload( ) )
+		// Reload level leaves a single player run as it is and says on the screen where it works.
+		bool reload_refuses( reset_rig_t& rig ) {
+			if( !rig.m_fullgame.set_category( "sp", false ) )
 				return false;
 
-			if( rig.m_fullgame.state( ) != timer::timer_state_t::running || rig.m_fullgame.ticks( ) != 300 ||
-			    rig.m_resets != 0 )
+			rig.m_fullgame.set_enabled( true );
+			rig.m_fullgame.start( 100 );
+			copy_text( rig.m_state.m_map, "sp_a1_intro3" );
+
+			if( rig.m_restart.request_reload( ) || rig.m_fullgame.state( ) != timer::timer_state_t::running )
 				return false;
 
-			if( !rig.m_started.empty( ) || !rig.m_loaded.empty( ) || !rig.m_commands.empty( ) )
-				return false;
-
-			return rig.m_toasts.size( ) == 1 && rig.m_toasts[ 0 ] == "Reload level works in challenge mode, workshop maps "
-			                                                         "and Practice. Restart starts your run again.";
+			return rig.m_commands.empty( ) && rig.m_started.empty( ) && rig.m_loaded.empty( ) && rig.m_toasts.size( ) == 1 &&
+			       rig.m_toasts[ 0 ] == "Reload level works in challenge mode, workshop maps, Practice and coop. Restart "
+			                            "starts your run again.";
 		}
 
-		// a guest's too, whose run the host would reset for both.
-		bool reload_keeps_host_run( reset_rig_t& rig ) {
+		// the same level again, 50 ticks after the key and with its resume at tick 20.
+		void level_restarts( reset_rig_t& rig ) {
+			rig.m_events.dispatch( level_end_event_t{ "mp_coop_doors", 450 } );
+
+			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
+			rig.m_events.dispatch( level_start_event_t{ "mp_coop_doors", 10 } );
+			rig.m_events.dispatch( coop_level_resume_event_t{ "mp_coop_doors", 20 } );
+
+			rig.m_state.m_tick = 120;
+			rig.frames( 1 );
+		}
+
+		// in a coop run it restarts only the level: the run, its splits and its id stay, and its time goes on.
+		bool reload_keeps_coop_run( reset_rig_t& rig ) {
+			// its levels count from their resume, as in the game.
+			rig.m_events.set_available( event_t::coop_level_resume, true );
+			rig.m_events.set_available( event_t::coop_level_transition, true );
+
+			if( !play_solo_run( rig ) )
+				return false;
+
+			// the single player run before it ended.
+			rig.m_resets = 0;
+
+			const fullgame::Timer& timer  = rig.m_fullgame;
+			const run_id_t         id     = timer.run_id( );
+			const std::size_t      splits = timer.split_count( );
+
+			if( !rig.m_restart.request_reload( ) || rig.m_commands != std::vector< std::string >{ "mp_restart_level" } )
+				return false;
+
+			level_restarts( rig );
+
+			return timer.state( ) == timer::timer_state_t::running && timer.run_id( ) == id && timer.split_count( ) == splits &&
+			       timer.ticks( ) == 350 + 100 && rig.m_resets == 0 && rig.m_started.empty( ) && rig.m_globals.empty( ) &&
+			       !rig.m_restart.resetting( );
+		}
+
+		// the guest's key sends the same command, and never asks the host's client to start the run again. it needs no
+		// run here, as a guest of a host without the client has none.
+		bool reload_as_guest( reset_rig_t& rig ) {
 			rig.m_state.m_splitscreen = false;
 			rig.m_state.m_coop_role   = coop_role_t::guest;
 			rig.m_p2sr_host           = true;
+			rig.m_fullgame.reset_run( );
+			rig.m_commands.clear( );
 
-			const bool asked = rig.m_restart.request_reload( );
+			const bool sent = rig.m_restart.request_reload( ) && rig.m_restart.waiting( );
+
+			// the level ends: it showed.
+			rig.m_events.dispatch( level_end_event_t{ "mp_coop_doors", 150 } );
 
 			rig.m_state.m_coop_role   = coop_role_t::host;
 			rig.m_state.m_splitscreen = true;
 
-			return !asked && rig.m_asked == 0 && !rig.m_restart.waiting( ) && rig.m_toasts.size( ) == 2;
+			return sent && !rig.m_restart.waiting( ) && rig.m_asked == 0 &&
+			       rig.m_commands == std::vector< std::string >{ "mp_restart_level" };
 		}
 
 		// in a workshop map both restart the level, and a run that waits meanwhile stays.
@@ -853,13 +902,16 @@ namespace p2sr::tests {
 			return rig.install( folder.path( ) ) && play_solo_run( rig ) && workshop_map_restarts( rig );
 		}
 
-		// in challenge mode and in Practice Reload level restarts the level, and says nothing.
+		// in a coop run, in challenge mode and in Practice Reload level restarts the level, and says nothing.
 		bool test_reload_level( ) {
 			const TempFolder folder{ "restart_reload" };
 			reset_rig_t      rig;
 
-			if( !rig.install( folder.path( ) ) || !reload_keeps_run( rig ) || !reload_keeps_host_run( rig ) )
+			if( !rig.install( folder.path( ) ) || !reload_refuses( rig ) || !reload_keeps_coop_run( rig ) ||
+			    !reload_as_guest( rig ) )
 				return false;
+
+			rig.m_commands.clear( );
 
 			// in Practice.
 			rig.m_mode = run_mode_t::practice;
@@ -873,7 +925,7 @@ namespace p2sr::tests {
 
 			return rig.m_restart.request_reload( ) &&
 			       rig.m_commands == std::vector< std::string >{ "mp_restart_level", "mp_restart_level" } &&
-			       rig.m_toasts.size( ) == 2 && rig.m_started.empty( );
+			       rig.m_toasts.size( ) == 1 && rig.m_started.empty( );
 		}
 
 		// a timeout with completed maps must not start the course. an unreadable game gets a warning.
@@ -915,6 +967,114 @@ namespace p2sr::tests {
 			// each step goes on from the one before.
 			return reset_ends_chapter_run( rig ) && reset_loads_vault_save( rig ) && reset_as_coop_host( rig ) &&
 			       reset_as_coop_guest( rig );
+		}
+
+		// the level a coop host's Restart starts, or any other.
+		std::string progress_at_load( reset_rig_t& rig ) {
+			rig.m_events.dispatch( level_end_event_t{ "mp_coop_doors", 10 } );
+			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
+
+			return states_of( rig.m_restart )[ "coop_run_reset" ];
+		}
+
+		// a coop host in a first map that just loaded for both, with a partner on the client.
+		bool load_first_map( reset_rig_t& rig, const char* folder, const char* category, const char* map ) {
+			if( !rig.install( folder ) || !rig.m_fullgame.set_category( category, false ) )
+				return false;
+
+			rig.m_fullgame.set_enabled( true );
+			copy_text( rig.m_state.m_map, map );
+			rig.m_state.m_coop_role = coop_role_t::host;
+			rig.m_partner           = coop_partner_t::p2sr;
+			rig.m_partner_id        = atlas;
+			rig.m_progress          = coop_lobby::coop_progress_t::cleared;
+
+			return true;
+		}
+
+		// both games confirm their reset before the run begins: it begins in the level that is loaded, whose demo has the
+		// reset, and the next level's has none.
+		bool run_starts_in_loaded_level( ) {
+			const TempFolder folder{ "restart_one_load" };
+			reset_rig_t      rig;
+
+			if( !load_first_map( rig, folder.path( ), "coop_amc", "mp_coop_start" ) || !rig.m_restart.reset_before_start( ) )
+				return false;
+
+			// the game's commands go out at once, and nothing counts before the partner's answer.
+			rig.frames( 30 );
+			const bool waits = rig.m_commands == expected_reset_commands( ) && rig.m_globals == expected_cleared_globals( ) &&
+			                   rig.m_restart.resetting( );
+
+			rig.m_answers = true;
+			rig.frames( 1 );
+			const bool confirmed = !rig.m_restart.resetting( ) && rig.m_started.empty( ) && rig.m_toasts.empty( ) &&
+			                       states_of( rig.m_restart )[ "coop_run_reset" ] == "off own=reset partner=answered";
+
+			// the level's start input.
+			rig.m_fullgame.start( 130 );
+			rig.frames( 800 );
+			const bool runs = rig.m_fullgame.state( ) == timer::timer_state_t::running && rig.m_started.empty( );
+
+			return waits && confirmed && runs && progress_at_load( rig ) == "off own=none partner=none";
+		}
+
+		// the run began before the partner's answer, or the answer never comes: the map loads again.
+		bool late_answer_loads_again( bool answers ) {
+			const TempFolder folder{ "restart_late_answer" };
+			reset_rig_t      rig;
+
+			if( !load_first_map( rig, folder.path( ), "coop_amc", "mp_coop_start" ) || !rig.m_restart.reset_before_start( ) )
+				return false;
+
+			rig.frames( 60 );
+			rig.m_fullgame.start( 130 );
+			rig.m_answers = answers;
+			rig.frames( 800 );
+
+			return rig.m_fullgame.state( ) == timer::timer_state_t::idle && rig.m_resets == 1 &&
+			       rig.m_started == std::vector< std::string >{ "mp_coop_start" } && rig.m_toasts.empty( ) == answers;
+		}
+
+		// a stock partner can't confirm anything, and a silent one doesn't.
+		bool unconfirmed_loads_again( coop_partner_t partner ) {
+			const TempFolder folder{ "restart_unconfirmed" };
+			reset_rig_t      rig;
+
+			if( !load_first_map( rig, folder.path( ), "coop_amc", "mp_coop_start" ) )
+				return false;
+
+			rig.m_partner = partner;
+			rig.m_restart.reset_before_start( );
+			rig.frames( 800 );
+
+			return rig.m_started.size( ) == 1 && rig.m_toasts.size( ) == 1;
+		}
+
+		// a course's run begins as its level resumes, and one under way is past its start: both need the map again, however
+		// quick the answer is.
+		bool begun_run_loads_again( const char* category, const char* map, bool under_way ) {
+			const TempFolder folder{ "restart_begun" };
+			reset_rig_t      rig;
+
+			if( !load_first_map( rig, folder.path( ), category, map ) )
+				return false;
+
+			if( under_way )
+				rig.m_fullgame.start( 130 );
+
+			rig.m_answers = true;
+			rig.m_restart.reset_before_start( );
+			rig.frames( 20 );
+
+			return rig.m_started == std::vector< std::string >{ map };
+		}
+
+		bool test_reset_before_start( ) {
+			return run_starts_in_loaded_level( ) && late_answer_loads_again( true ) && late_answer_loads_again( false ) &&
+			       unconfirmed_loads_again( coop_partner_t::stock ) && unconfirmed_loads_again( coop_partner_t::p2sr ) &&
+			       begun_run_loads_again( "coop_c1", "mp_coop_doors", false ) &&
+			       begun_run_loads_again( "coop_amc", "mp_coop_start", true );
 		}
 
 		// what a demo that opens on the course the reset started has of the dialogue.
@@ -963,14 +1123,6 @@ namespace p2sr::tests {
 				std::printf( "\n  %s\n", partial.c_str( ) );
 
 			return failed && all && guest && later;
-		}
-
-		// the level a coop host's Restart starts, or any other.
-		std::string progress_at_load( reset_rig_t& rig ) {
-			rig.m_events.dispatch( level_end_event_t{ "mp_coop_doors", 10 } );
-			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
-
-			return states_of( rig.m_restart )[ "coop_run_reset" ];
 		}
 
 		// Restart with this partner, long enough for a silent one.
@@ -1293,6 +1445,7 @@ namespace p2sr::tests {
 		    { "restart dialogue reset in demos", test_dialogue_after_restart },
 		    { "restart progress reset in demos", test_progress_after_restart },
 		    { "restart progress timeout", test_restart_progress_timeout },
+		    { "restart before the run began", test_reset_before_start },
 		    { "restart Solo Co-op run", test_solo_reset },
 		    { "restart level as an online host", test_online_host_restart },
 		    { "restart Reload level", test_reload_level },

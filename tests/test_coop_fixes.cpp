@@ -2,10 +2,12 @@
 #include "client.h"
 #include "components.h"
 #include "coop/coop_spawn.h"
+#include "coop/guest_settings.h"
 #include "coop/hide_coop_score.h"
 #include "coop/hide_sar_chat.h"
 #include "coop/taunt_accepts.h"
 #include "engine/client_state.h"
+#include "engine/game_client.h"
 #include "events.h"
 #include "feature_table.h"
 #include "fixes_test_support.h"
@@ -18,6 +20,7 @@
 #include <cstring>
 #include <iterator>
 #include <utility>
+#include <vector>
 
 namespace p2sr::tests {
 	namespace {
@@ -211,6 +214,94 @@ namespace p2sr::tests {
 			}
 
 			return true;
+		}
+
+		// ---- keep_guest_settings ----------------------------------------------
+
+		// a server with one guest: its client, the connection that leads to it, and who asks for that.
+		struct fake_guest_t {
+			static inline sdk::CGameClient      m_client;
+			static inline sdk::INetChannelInfo* m_connection{ };  // null while no guest is connected
+
+			static void* __fastcall connection_of( void*, __edx, int client ) {
+				return client == 2 ? m_connection : nullptr;
+			}
+
+			static void* __fastcall handler( void*, __edx ) {
+				return &m_client.message_handler_vmt;
+			}
+		};
+
+		// engine.dll a9c3aa41: where a new connection starts the count, and where the limit is asked for.
+		bool counts_settings_on_windows( ) {
+			// clang-format off
+			static constexpr std::uint8_t starts[]{
+			    0xc7, 0x86, 0xa0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xe8, 0x63, 0x64, 0x21, 0x00, 0x83,
+			    0xc4, 0x04, 0x85, 0xc0, 0x74, 0x0e, 0x68, 0x10, 0x20, 0x35, 0x10, 0x8b, 0xc8, 0xe8, 0x40, 0x67,
+			    0x21, 0x00, 0xeb, 0x02, 0x33, 0xc0, 0x89, 0x86, 0xa4, 0x00, 0x00, 0x00,
+			};
+			static constexpr std::uint8_t limit[]{
+			    0x81, 0xbe, 0xa4, 0x00, 0x00, 0x00, 0xe8, 0x03, 0x00, 0x00, 0x7f, 0x43,
+			};
+			// clang-format on
+
+			return fits_recorded( sdk::received_settings_checks[ 0 ], starts ) &&
+			       fits_recorded( sdk::received_settings_checks[ 1 ], limit );
+		}
+
+		// an online host's server counts its guest's settings from 0 again at a level; in every other game, and for
+		// what isn't the guest's client, nothing is written.
+		bool test_guest_settings( ) {
+			using guest_t = fake_guest_t;
+
+			// the game: a server, and a connection whose messages the guest's client takes.
+			std::vector< void* > server_table( 256 );
+			void**               server_object = server_table.data( );
+			auto&                server        = reinterpret_cast< sdk::IVEngineServer& >( server_object );
+			std::vector< void* > channel_table( 64 );
+			void**               channel_object = channel_table.data( );
+			auto* const          channel        = reinterpret_cast< sdk::INetChannelInfo* >( &channel_object );
+
+			*( &server.GetPlayerNetInfo ).m_slot = reinterpret_cast< void* >( &guest_t::connection_of );
+			*( &channel->GetMsgHandler ).m_slot  = reinterpret_cast< void* >( &guest_t::handler );
+
+			// a guest who has sent as many as the server takes.
+			sdk::CGameClient& client = guest_t::m_client;
+			client.m_NetChannel      = &channel->channel( );
+			client.received_settings = 1001;
+			guest_t::m_connection    = channel;
+
+			game_state_t state{ };
+			state.m_coop_role = coop_role_t::host;
+
+			// not in split screen, as a guest or alone.
+			game_state_t others[ 3 ]{ state, state, state };
+			others[ 0 ].m_splitscreen = true;
+			others[ 1 ].m_coop_role   = coop_role_t::guest;
+			others[ 2 ].m_coop_role   = coop_role_t::none;
+
+			for( const game_state_t& other : others ) {
+				if( set_back_guest_settings( other, server ) != 0 || client.received_settings != 1001 )
+					return false;
+			}
+
+			// not before the guest is there, and not in an object that isn't its client.
+			guest_t::m_connection = nullptr;
+			if( set_back_guest_settings( state, server ) != 0 )
+				return false;
+
+			guest_t::m_connection = channel;
+			client.m_NetChannel   = nullptr;
+			if( set_back_guest_settings( state, server ) != 0 || client.received_settings != 1001 )
+				return false;
+
+			// the online host's guest.
+			client.m_NetChannel = &channel->channel( );
+			if( set_back_guest_settings( state, server ) != 1001 || client.received_settings != 0 )
+				return false;
+
+			// without its place in the engine the fix stays off; Linux has none yet.
+			return os::linux_build ? !sdk::received_settings_checks[ 0 ].ported( ) : counts_settings_on_windows( );
 		}
 
 		// ---- coop_spawn_fix ---------------------------------------------------
@@ -459,20 +550,20 @@ namespace p2sr::tests {
 		// the full update hold: notice, hold, and its ways out.
 		bool test_coop_spawn_hold( ) {
 			using step_t     = spawn_hold_step_t;
-			const bool start = spawn_hold_step( true, 0.25f, false, false, -1, 0.0f ) == step_t::notice &&
-			                   spawn_hold_step( true, 0.1f, false, false, -1, 0.0f ) == step_t::none &&
-			                   spawn_hold_step( false, 0.5f, false, false, -1, 0.0f ) == step_t::none &&
-			                   spawn_hold_step( true, 0.5f, true, false, -1, 0.0f ) == step_t::none;
+			const bool start = spawn_hold_step( true, 0.25f, false, false, -1.0f, 0.0f ) == step_t::notice &&
+			                   spawn_hold_step( true, 0.1f, false, false, -1.0f, 0.0f ) == step_t::none &&
+			                   spawn_hold_step( false, 0.5f, false, false, -1.0f, 0.0f ) == step_t::none &&
+			                   spawn_hold_step( true, 0.5f, true, false, -1.0f, 0.0f ) == step_t::none;
 			const bool notice =
-			    spawn_hold_step( true, 0.25f, false, false, 0, 0.0f ) == step_t::none &&
-			    spawn_hold_step( true, 0.25f, false, false, spawn_hold_notice_frames - 1, 0.0f ) == step_t::none &&
-			    spawn_hold_step( true, 0.25f, false, false, spawn_hold_notice_frames, 0.0f ) == step_t::hold &&
-			    spawn_hold_step( false, 0.25f, false, false, 2, 0.0f ) == step_t::release &&
-			    spawn_hold_step( true, 0.25f, true, false, 2, 0.0f ) == step_t::release;
-			const bool hold = spawn_hold_step( true, 0.25f, true, true, 4, 1.0f ) == step_t::none &&
-			                  spawn_hold_step( false, 0.25f, true, true, 4, 1.0f ) == step_t::resume &&
-			                  spawn_hold_step( true, 0.25f, true, true, 4, spawn_hold_seconds ) == step_t::resume &&
-			                  spawn_hold_step( true, 0.25f, false, true, 4, 1.0f ) == step_t::release;
+			    spawn_hold_step( true, 0.25f, false, false, 0.0f, 0.0f ) == step_t::none &&
+			    spawn_hold_step( true, 0.25f, false, false, spawn_hold_notice_seconds - 0.01f, 0.0f ) == step_t::none &&
+			    spawn_hold_step( true, 0.25f, false, false, spawn_hold_notice_seconds, 0.0f ) == step_t::hold &&
+			    spawn_hold_step( false, 0.25f, false, false, 0.05f, 0.0f ) == step_t::release &&
+			    spawn_hold_step( true, 0.25f, true, false, 0.05f, 0.0f ) == step_t::release;
+			const bool hold = spawn_hold_step( true, 0.25f, true, true, 0.1f, 1.0f ) == step_t::none &&
+			                  spawn_hold_step( false, 0.25f, true, true, 0.1f, 1.0f ) == step_t::resume &&
+			                  spawn_hold_step( true, 0.25f, true, true, 0.1f, spawn_hold_seconds ) == step_t::resume &&
+			                  spawn_hold_step( true, 0.25f, false, true, 0.1f, 1.0f ) == step_t::release;
 
 			return start && notice && hold;
 		}
@@ -612,6 +703,7 @@ namespace p2sr::tests {
 		    { "fixes_say_text2_text", test_say_text2_text },
 		    { "fixes_coop_hud", test_coop_hud },
 		    { "fixes_coop_taunt_accepts", test_taunt_accepts },
+		    { "fixes_coop_guest_settings", test_guest_settings },
 		    { "fixes_coop_spawn_respawn", test_coop_spawn_respawn },
 		    { "fixes_coop_spawn_simulate", test_coop_spawn_simulate },
 		    { "fixes_coop_spawn_drop", test_coop_spawn_drop },

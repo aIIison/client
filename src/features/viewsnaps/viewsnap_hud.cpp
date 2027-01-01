@@ -37,12 +37,14 @@ namespace p2sr::viewsnaps {
 		value( "count", m_count );
 		value( "label", m_label );
 		value( "move", m_move );
+		value( "key", m_key );
 		value( "aim", m_aim );
 		value( "lock", m_lock );
 		value( "note", m_note );
 
 		value( "has_count", m_has_count );
 		value( "has_move", m_has_move );
+		value( "has_key", m_has_key );
 		value( "has_aim", m_has_aim );
 		value( "has_lock", m_has_lock );
 		value( "has_note", m_has_note );
@@ -73,6 +75,7 @@ namespace p2sr::viewsnaps {
 		if( m_has_move )
 			copy_text( m_label, view.m_label );
 
+		show_row( view.m_key, m_key, m_has_key );
 		show_row( view.m_aim, m_aim, m_has_aim );
 
 		// "Yaw locked": the row is called Lock already.

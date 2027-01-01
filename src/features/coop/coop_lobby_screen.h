@@ -26,6 +26,14 @@
 // coop_lobby_actions_t. game thread only.
 namespace p2sr::coop_lobby {
 
+	// an online full game run that is under way: the level it is in, the category's first map and its name. without a
+	// level there is none.
+	struct lobby_run_t {
+		const char* m_level{ "" };
+		const char* m_first_map{ "" };
+		const char* m_category{ "" };
+	};
+
 	// what the screen asks of the client. any may be null.
 	struct coop_lobby_actions_t {
 		// the lobby as the game's session has it; null while it isn't connected to the game (the screen
@@ -57,6 +65,12 @@ namespace p2sr::coop_lobby {
 
 		// a full game run starts again for both, with their progress reset; false when it isn't one. null: it never does.
 		bool ( *m_restart_run )( void* context );
+
+		// a full game run is under way. null: none ever is.
+		bool ( *m_in_run )( void* context ){ };
+
+		// this player's own online full game run. null: none ever goes.
+		lobby_run_t ( *m_own_run )( void* context ){ };
 
 		// the server's dialogue flags; null keeps them.
 		bool ( *m_set_global )( void* context, const char* name, std::int32_t counter );
@@ -90,15 +104,17 @@ namespace p2sr::coop_lobby {
 
 		// what this player may do.
 		bool m_campaign;    // a campaign run, not a chamber: the chamber list makes way
+		bool m_goes_on;     // Start goes on with the run that lost its partner
 		bool m_workshop;    // a workshop map, not a chamber: the same
 		bool m_can_pick;    // the chamber list acts: hosting, or no session yet
 		bool m_can_start;   // the host, in the lobby, with a ready partner
 		bool m_can_invite;  // the host, with a Steam lobby to invite to
 	};
 
-	// campaign: the run this game hosts or is about to host is a campaign run; workshop: it is a workshop map. a guest
-	// follows the session's own mode.
-	void build_view( const lobby_state_t& state, bool campaign, lobby_view_t& view, bool workshop = false );
+	// campaign: the run this game hosts or is about to host is a campaign run, and goes_on: one that is under way;
+	// workshop: it is a workshop map. a guest follows the session's own mode.
+	void build_view( const lobby_state_t& state, bool campaign, lobby_view_t& view, bool workshop = false,
+	                 bool goes_on = false );
 
 	// the coop courses' pills and a course's chambers.
 	struct course_row_t {
@@ -120,6 +136,7 @@ namespace p2sr::coop_lobby {
 		std::int32_t m_place;         // where the list shows it (order_friends)
 		bool         m_in_game;
 		bool         m_starred;
+		bool         m_gone;  // its friend went offline: the row fades out, free for another
 	};
 
 	// a coop chamber's place in cm_maps; -1 for any other map.
@@ -145,6 +162,12 @@ namespace p2sr::coop_lobby {
 		static constexpr std::size_t course_capacity{ 8 };
 		static constexpr std::size_t chamber_capacity{ 16 };
 		static constexpr std::size_t friend_capacity{ 24 };
+
+		// a row is its friend's while the lobby is open, so there are more rows than friends listed.
+		static constexpr std::size_t row_capacity{ 2 * friend_capacity };
+
+		// how often the open lobby asks Steam who is there.
+		static constexpr float friend_seconds{ 2.5f };
 
 		// the config setting that keeps the starred friends' Steam IDs, comma separated. the '.' keeps it
 		// off the Settings screen; the IDs are never shown or logged.
@@ -217,8 +240,8 @@ namespace p2sr::coop_lobby {
 		}
 
 		// the coop link: a P2SR host reset this guest's progress. true when the game shows it as cleared, which is what
-		// the host may be told.
-		bool reset_by_host( );
+		// the host may be told. last: it won't be asked again, so the player hears of it either way.
+		bool reset_by_host( bool last );
 
 		// back to the lobby when the partner is gone (partner_return.h): how long it waits for the menu
 		// before it gives up.
@@ -239,6 +262,10 @@ namespace p2sr::coop_lobby {
 			return m_return.m_pending;
 		}
 
+		// Go on and Start over, when a run was under way as the partner was lost: in its level, or from its first map. the
+		// session moves there.
+		bool pick_start( bool goes_on );
+
 		// -- the match session behind it (coop_lobby_client.cpp) --
 
 		// it changed, or the engine left its map. while a host swap goes on, that stays quiet.
@@ -258,8 +285,12 @@ namespace p2sr::coop_lobby {
 		// partner comes back.
 		bool begins_run( const lobby_state_t& session ) const;
 
-		// the run this session plays starts again for both, as the Restart key does it: with a reset of both players.
+		// the run this session plays starts again for both, as the Restart key does it: with a reset of both players. right
+		// after its first map loaded it can begin there.
 		bool restart_run( );
+		bool in_run( ) const;
+
+		lobby_run_t own_run( ) const;
 
 		// this player's coop progress in the game's own keeping, for the reset's wait.
 		coop_progress_t saved_progress( ) const;
@@ -310,8 +341,9 @@ namespace p2sr::coop_lobby {
 			return m_campaign_label;
 		}
 
+		// the friends listed. a row of friends( ) is gone once its friend went offline.
 		std::size_t friend_count( ) const noexcept {
-			return m_friend_count;
+			return static_cast< std::size_t >( m_listed );
 		}
 
 		const friend_row_t* friends( ) const noexcept {
@@ -325,7 +357,7 @@ namespace p2sr::coop_lobby {
 
 		// what a friend row's picture shows; empty: the placeholder.
 		const char* friend_avatar( std::size_t row ) const noexcept {
-			return row < m_friend_count ? m_friends[ row ].m_avatar : "";
+			return row < m_friend_count && !m_friends[ row ].m_gone ? m_friends[ row ].m_avatar : "";
 		}
 
 		// the invite card the main menu and the pause menu show.
@@ -364,7 +396,6 @@ namespace p2sr::coop_lobby {
 		bool start( );
 		void pick_mode( std::int32_t mode );
 		void overlay_button( );
-		void refresh_button( );
 		void invite_overlay( );
 		bool friend_key( std::int32_t key );
 		void move_chamber( std::int32_t step );
@@ -375,16 +406,20 @@ namespace p2sr::coop_lobby {
 		void refresh_workshop( const lobby_state_t& lobby );
 
 		// the friends, the courses and the chambers: coop_lobby_lists.cpp.
-		void refresh_friends( );
-		void order( );
-		void load_stars( );
-		void save_stars( );
-		bool starred( std::uint64_t id ) const noexcept;
-		void move_friend_focus( std::int32_t step );
-		void show_avatars( );
-		void build_courses( );
-		void build_chambers( );
-		void select_map( const char* map );
+		void        refresh_friends( );
+		bool        same_friends( const lobby_friend_t* now, std::size_t count ) const noexcept;
+		void        place_friends( const lobby_friend_t* now, std::size_t count );
+		std::size_t row_of( std::uint64_t id ) const noexcept;
+		std::size_t focused_row( ) const noexcept;
+		void        order( );
+		void        load_stars( );
+		void        save_stars( );
+		bool        starred( std::uint64_t id ) const noexcept;
+		void        move_friend_focus( std::int32_t step );
+		void        show_avatars( );
+		void        build_courses( );
+		void        build_chambers( );
+		void        select_map( const char* map );
 
 		void on_mode_changed( const mode_changed_event_t& event );
 		void on_frame( const frame_event_t& event );
@@ -428,6 +463,10 @@ namespace p2sr::coop_lobby {
 		char m_campaign_map[ 64 ]{ };
 		char m_campaign_name[ 64 ]{ };
 
+		// the level where a run that lost its partner can go on, empty without one, and whether Start does that.
+		char m_run_level[ 64 ]{ };
+		bool m_goes_on{ };
+
 		LobbyWorkshop m_workshop;
 
 		// the way back to the lobby: the session it had in the map.
@@ -438,6 +477,8 @@ namespace p2sr::coop_lobby {
 			lobby_role_t        m_role;
 			bool                m_campaign;  // the session played the campaign
 			char                m_map[ 128 ];
+			char                m_category[ 64 ];  // its run's name, as the lobby's m_campaign_name
+			char                m_level[ 64 ];     // where its run goes on; empty: it starts on m_map
 			char                m_partner[ 64 ];
 			std::uint32_t       m_menu_frames;  // frames at the menu so far
 			float               m_elapsed;      // seconds at the menu
@@ -452,6 +493,7 @@ namespace p2sr::coop_lobby {
 		char          m_reset_partner[ 64 ]{ };
 		bool          m_reset_local{ };    // a splitscreen game of its own: no partner in it
 		bool          m_reset_both_in{ };  // both players are done loading its map
+		bool          m_reset_at_load{ };  // its map loads for the reset, so nobody has played in it yet
 
 		// bound values: the session, the course and the chamber picked, the mode.
 		lobby_view_t m_view{ };
@@ -459,7 +501,6 @@ namespace p2sr::coop_lobby {
 		char         m_course_name[ 48 ]{ };
 		std::int32_t m_selected{ -1 };
 		std::int32_t m_mode{ };
-		bool         m_steam{ };
 
 		// a campaign run: "Campaign run: <category>", and its progress reset.
 		char         m_campaign_label[ 112 ]{ };
@@ -477,11 +518,16 @@ namespace p2sr::coop_lobby {
 		std::array< chamber_row_t, chamber_capacity > m_chambers{ };
 		std::size_t                                   m_chamber_count{ };
 
-		// the friends as Steam has them, and as the list shows them.
-		std::array< lobby_friend_t, friend_capacity > m_friend_ids{ };
-		std::array< friend_row_t, friend_capacity >   m_friends{ };
-		std::size_t                                   m_friend_count{ };
-		std::int32_t                                  m_friend_focus{ -1 };
+		// the friends in their rows, and the rows as the list shows them. m_listed_rows: the row of each
+		// friend listed, in Steam's order.
+		std::array< lobby_friend_t, row_capacity > m_friend_ids{ };
+		std::array< friend_row_t, row_capacity >   m_friends{ };
+		std::size_t                                m_friend_count{ };  // the rows in use
+		std::array< std::size_t, friend_capacity > m_listed_rows{ };
+		std::int32_t                               m_listed{ };
+		std::int32_t                               m_depth{ };  // the most listed this visit, so the list never shrinks
+		std::int32_t                               m_friend_focus{ -1 };
+		float                                      m_friend_age{ };  // seconds since Steam was asked
 
 		// the starred friends' IDs, read once at install.
 		std::vector< std::uint64_t > m_stars;

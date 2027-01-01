@@ -1,6 +1,7 @@
 #include "console_log.h"
 
 #include <cstring>
+#include <utility>
 
 namespace p2sr {
 
@@ -53,6 +54,7 @@ namespace p2sr {
 		line.m_times         = 1;
 		line.m_text[ 0 ]     = '\0';
 		m_open               = true;
+		m_apart              = false;
 
 		return line;
 	}
@@ -60,7 +62,7 @@ namespace p2sr {
 	// the place in its message of a line that a print begins with first.
 	std::uint32_t ConsoleLog::part_of_new_line( char first ) const noexcept {
 		const bool inside = first == ' ' || first == '\t' || first == '{' || first == '}';
-		if( !inside || m_next == m_oldest )
+		if( !inside || m_apart || m_next == m_oldest )
 			return 0;
 
 		// a blank line ends what was before it.
@@ -85,7 +87,17 @@ namespace p2sr {
 		return line;
 	}
 
-	// the newest line is whole: one that repeats the line before it is counted there, and its slots are free again.
+	// whether the filter leaves out the newest line, which starts in the slot first.
+	bool ConsoleLog::hidden( std::uint64_t first ) noexcept {
+		m_whole.clear( );
+		for( std::uint64_t at = first; at < m_next; ++at )
+			m_whole.append( slot( at ).m_text, slot( at ).m_length );
+
+		return m_filter.hides( m_whole );
+	}
+
+	// the newest line is whole: one that the filter hides goes, and one that repeats the line before it is counted there.
+	// the slots of either are free again.
 	bool ConsoleLog::end_line( ) noexcept {
 		m_open = false;
 
@@ -93,6 +105,13 @@ namespace p2sr {
 		std::uint64_t first = m_next - 1;
 		while( first > m_oldest && slot( first ).m_continued )
 			--first;
+
+		if( hidden( first ) ) {
+			m_next  = first;
+			m_apart = true;
+
+			return false;
+		}
 
 		const std::uint64_t slots = m_next - first;
 		const bool          blank = slot( m_next - 1 ).m_length == 0;
@@ -156,6 +175,11 @@ namespace p2sr {
 		m_oldest = m_next;
 		m_open   = false;
 		m_revision.fetch_add( 1, std::memory_order_acq_rel );
+	}
+
+	void ConsoleLog::set_filter( std::vector< console_rule_t > rules ) noexcept {
+		const std::lock_guard lock{ m_mutex };
+		m_filter.set_rules( std::move( rules ) );
 	}
 
 	std::size_t ConsoleLog::count( ) const noexcept {
