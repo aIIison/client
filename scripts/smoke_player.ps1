@@ -65,6 +65,7 @@ try {
         $running = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $arguments -Job $job -Environment @{ DXVK_LOG_PATH = Split-Path -Parent $log }
     } catch {
         Write-Host $_.Exception.Message
+        Remove-Item -LiteralPath $data -Recurse -Force
         exit 2
     }
     # an object made while the game runs knows its exit code later.
