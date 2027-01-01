@@ -27,7 +27,8 @@ namespace p2sr::tests {
 			std::map< std::string, std::string > m_files;
 			std::atomic_int                      m_requests{ };
 			std::atomic_bool                     m_on_caller{ };
-			bool                                 m_stall{ };
+			std::atomic_bool                     m_stall{ };
+			std::string                          m_stalled;  // the only file that does; empty: all of them
 
 			os::http_response_t get( const os::http_request_t& request ) {
 				if( std::this_thread::get_id( ) == m_caller )
@@ -47,8 +48,9 @@ namespace p2sr::tests {
 
 				const auto& bytes = found->second;
 				request.m_progress( request.m_progress_context, 1, bytes.size( ) );
-				const auto end = std::chrono::steady_clock::now( ) + 5s;
-				while( m_stall && !request.m_cancel->load( ) && std::chrono::steady_clock::now( ) < end ) {
+				const auto end    = std::chrono::steady_clock::now( ) + 5s;
+				const bool stalls = m_stalled.empty( ) || found->first == m_stalled;
+				while( stalls && m_stall && !request.m_cancel->load( ) && std::chrono::steady_clock::now( ) < end ) {
 					request.m_progress( request.m_progress_context, 1, bytes.size( ) );
 					std::this_thread::sleep_for( 1ms );
 				}
@@ -92,6 +94,26 @@ namespace p2sr::tests {
 
 			sources.m_downloads.push_back( download );
 			return sources;
+		}
+
+		// a second run in the set, for the level after the hub.
+		segment_t add_doors( sources_t& sources, web_t& web ) {
+			download_t download{ };
+			download.m_bytes         = 500;
+			download.m_run.m_id      = "run2";
+			download.m_run.m_comment = "https://www.dropbox.com/s/demo/b.dem https://www.dropbox.com/s/demo/o.dem";
+			sources.m_downloads.push_back( download );
+
+			segment_t doors{ };
+			doors.m_map    = "mp_coop_doors";
+			doors.m_run_id = download.m_run.m_id;
+			doors.m_blue   = "b.dem";
+			doors.m_orange = "o.dem";
+			sources.m_segments.push_back( doors );
+			web.m_files[ doors.m_blue ]   = robot_demo( 0, 700, doors.m_map.c_str( ) );
+			web.m_files[ doors.m_orange ] = robot_demo( 1, 700, doors.m_map.c_str( ) );
+
+			return doors;
 		}
 
 		template < typename condition_t >
@@ -190,19 +212,9 @@ namespace p2sr::tests {
 		bool test_offline( ) {
 			TempFolder folder{ "partner_offline" };
 			web_t      web;
-			auto       sources = hub_set( folder, web );
-			download_t download{ };
-			download.m_bytes         = 500;
-			download.m_run.m_id      = "run2";
-			download.m_run.m_comment = "https://www.dropbox.com/s/demo/b.dem https://www.dropbox.com/s/demo/o.dem";
-			sources.m_downloads.push_back( download );
-
-			segment_t doors{ };
-			doors.m_map    = "mp_coop_doors";
-			doors.m_run_id = download.m_run.m_id;
-			doors.m_blue   = "b.dem";
-			doors.m_orange = "o.dem";
-			sources.m_segments.push_back( doors );
+			auto       sources            = hub_set( folder, web );
+			const auto doors              = add_doors( sources, web );
+			const auto online             = web.m_files;
 			web.m_files[ doors.m_blue ]   = { };
 			web.m_files[ doors.m_orange ] = { };
 
@@ -216,10 +228,33 @@ namespace p2sr::tests {
 			    sets.state( ).m_bytes != 500 || sets.state( ).m_downloaded != 2 || web.m_requests != 7 )
 				return false;
 
-			web.m_files[ doors.m_blue ]   = robot_demo( 0, 700, map );
-			web.m_files[ doors.m_orange ] = robot_demo( 1, 700, map );
+			web.m_files = online;
 			return sets.download( ) && idle( sets ) && web.m_requests == 9 && sets.read_ahead( hub, 6 ) &&
 			       until( [ &sets, map ] { return sets.level( map ).m_ready; } );
+		}
+
+		// the second run comes while the first one stalls, and only counts after it.
+		bool test_side_by_side( ) {
+			TempFolder folder{ "partner_side_by_side" };
+			web_t      web;
+			auto       sources = hub_set( folder, web );
+			const auto doors   = add_doors( sources, web );
+			web.m_stalled      = "blue5.dem";
+			web.m_stall        = true;
+
+			PartnerSets sets;
+			if( !sets.install( sources ) || !idle( sets ) || !sets.download( ) ||
+			    !until( [ &sets ] { return sets.state( ).m_downloaded == 1; } ) )
+				return false;
+
+			const auto during = sets.state( );
+			if( during.m_phase != phase_t::downloading || during.m_finished != 0 ||
+			    !sets.level( doors.m_map.c_str( ) ).m_downloaded || sets.level( hub, 5 ).m_downloaded )
+				return false;
+
+			web.m_stall = false;
+
+			return idle( sets ) && sets.state( ).m_finished == 2 && sets.state( ).m_downloaded == 3 && web.m_requests == 7;
 		}
 
 		bool test_existing_file( ) {
@@ -248,6 +283,10 @@ namespace p2sr::tests {
 			sets.cancel( );
 			if( !until( [ &sets ] { return sets.state( ).m_phase == phase_t::cancelled; } ) ||
 			    !files_below( std::filesystem::u8path( folder.path( ) ) ).empty( ) )
+				return false;
+
+			// the next download starts from nothing.
+			if( sets.state( ).m_received != 0 || sets.state( ).m_total != 0 )
 				return false;
 
 			web.m_stall = false;
@@ -315,6 +354,7 @@ namespace p2sr::tests {
 		    { "partner sets download and read ahead", test_set },
 		    { "partner sets missing link", test_missing },
 		    { "partner sets offline", test_offline },
+		    { "partner sets side by side", test_side_by_side },
 		    { "partner sets existing file", test_existing_file },
 		    { "partner sets cancel", test_cancel },
 		    { "partner sets invalid list", test_invalid_set },

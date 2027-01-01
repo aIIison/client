@@ -657,6 +657,43 @@ namespace p2sr::tests {
 			       store.runs( nullptr, category, runs.data( ), 2 ) == 0 && store.runs( first_map, category, nullptr, 2 ) == 0;
 		}
 
+		// one with a reconnect is listed with its mark, and neither a PB, a gold nor a time of the chamber. it can go too.
+		bool test_reconnected( ) {
+			played_t marked                = played( 500, 2000, { { "a", 100 }, { "b", 500 } } );
+			marked.m_attempt.m_reconnected = true;
+
+			runs_store_t test{ { played( 700, 1000, { { "a", 300 }, { "b", 700 } } ), marked } };
+
+			// as the file has it, not only the store that wrote it.
+			for( const bool again : { false, true } ) {
+				if( again ) {
+					test.m_store.close( );
+					if( !test.m_store.open( test.m_folder.path( ) ) )
+						return false;
+				}
+
+				std::array< run_t, 4 >        runs{ };
+				std::array< std::int32_t, 4 > times{ };
+				std::array< split_t, 4 >      golds{ };
+				const Store&                  store = test.m_store;
+
+				const bool listed = store.runs( first_map, category, runs.data( ), runs.size( ) ) == 2 && runs[ 0 ].m_ticks == 500 &&
+				                    runs[ 0 ].m_reconnected && !runs[ 0 ].m_pb && !runs[ 1 ].m_reconnected && runs[ 1 ].m_pb;
+				const bool counts = store.history( first_map, category, times.data( ), times.size( ) ) == 1 &&
+				                    times[ 0 ] == 700 && test.stats( ).m_pb_ticks == 700 && test.stats( ).m_finished == 2;
+				const bool gold = store.gold_splits( first_map, category, golds.data( ), golds.size( ) ) > 0 &&
+				                  golds[ 0 ].m_ticks == 300;
+
+				if( !listed || !counts || !gold ) {
+					std::printf( "  again=%d listed=%d counts=%d gold=%d\n", again, listed, counts, gold );
+					return false;
+				}
+			}
+
+			test.forget( 2000 );
+			return run_id( test.m_store, 2000 ) == 0 && test.stats( ).m_pb_ticks == 700;
+		}
+
 		// screens learn of it, and a store that isn't open does nothing.
 		bool test_revision( ) {
 			runs_store_t        test{ { played( 900, 1000 ) } };
@@ -685,6 +722,7 @@ namespace p2sr::tests {
 		    { "store_runs_queued_mod_value", test_queued_mod_value },
 		    { "store_runs_chamber_finish", test_chamber_finish },
 		    { "store_runs_many", test_many_runs },
+		    { "store_runs_reconnected", test_reconnected },
 		    { "store_runs_revision", test_revision },
 		};
 	}

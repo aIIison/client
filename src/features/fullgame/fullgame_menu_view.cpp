@@ -220,9 +220,10 @@ namespace p2sr::fullgame {
 		// a run's row, for a category with this PB.
 		run_row_t run_row( const run_t& run, std::size_t index, std::int32_t pb_ticks ) {
 			run_row_t row{ };
-			row.m_id    = run.m_id;
-			row.m_index = static_cast< std::int32_t >( index );
-			row.m_pb    = run.m_pb && run.m_ticks == pb_ticks;
+			row.m_id          = run.m_id;
+			row.m_index       = static_cast< std::int32_t >( index );
+			row.m_pb          = run.m_pb && run.m_ticks == pb_ticks;
+			row.m_reconnected = run.m_reconnected;
 			display::format_time( run.m_ticks, row.m_time, sizeof( row.m_time ) );
 			display::format_date( run.m_started_at, row.m_date, sizeof( row.m_date ) );
 

@@ -1029,14 +1029,14 @@ namespace p2sr::tests {
 		}
 
 		// the partner is lost in a chamber, and both go on in it from the lobby: the run keeps its time and splits, and the
-		// menu adds nothing.
+		// menu adds nothing. but it doesn't count.
 		bool test_fullgame_partner_lost( ) {
 			fullgame_rig_t rig;
 			if( !leaves_first_chamber( rig ) )
 				return false;
 
 			to_menu( rig );
-			const bool kept = run_is( rig, 150, 1 );
+			const bool kept = run_is( rig, 150, 1 ) && rig.m_timer.counts( );
 
 			// what the lobby hears of it.
 			const coop_lobby::lobby_run_t run  = rig.m_client.get< coop_lobby::CoopLobbyScreen >( ).own_run( );
@@ -1048,7 +1048,12 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( coop_level_resume_event_t{ "mp_coop_doors", 100 } );
 			rig.frame( 130 );
 
-			return kept && told && run_is( rig, 180, 1 );
+			// it has a mark now, for good.
+			const bool marked = rig.m_timer.reconnected( ) && !rig.m_timer.counts( );
+			rig.level_end( 130 );
+			rig.load( "mp_coop_race_2", 0 );
+
+			return kept && told && marked && run_is( rig, 180, 2 ) && rig.m_timer.reconnected( );
 		}
 
 		// the pause menu's Go to hub ends the level without its video: the run counts on, with its time and splits.

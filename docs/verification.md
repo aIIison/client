@@ -865,6 +865,7 @@ numbers above include it: game time = wall time within the noise and identical j
 | `no_viewmodel_shadow` | R-gfx | none; the gun model only | `tests/game/viewmodel.cfg` | the gun receives no shadows | allowed (maintainer, 2026-12-05) |
 | `fix_viewmodel` | R-misc | a gun the level didn't give | `tests/game/viewmodel.cfg` | restores the gun the spawn gives, only when it is missing at level start | allowed |
 | `send_heavy_entities` | R-coop | network advantage | `tests/game/server_fixes.cfg` | sends the same entities sooner; no loss or lag added | allowed |
+| `keep_funnel_beams` | none | none; stops a crash of the stock game after a loaded save | `test_server_fixes.cpp`, `tests/game/funnel_beams.cfg` | sends a funnel's beam all the time, as a fresh map does; nothing moves or counts differently | allowed |
 | `keep_steam_logon` | R-coop | none | `tests/game/server_fixes.cfg` | keeps the partner connected; one whom Steam reports as not logged on is still dropped, as the moderators asked | allowed (2026-12-11) |
 | `prevent_ehm` | R-misc (`sar_prevent_ehm` recommended) | none | `test_server_fixes.cpp` | as SAR | allowed (maintainer, 2026-12-03) |
 | `no_focus_sleep` | R-cmd (`sar_disable_no_focus_sleep`) | none | `tests/game/no_focus_sleep.cfg` | as SAR | allowed (off by default since #1180) |

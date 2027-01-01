@@ -73,10 +73,10 @@ installs, and *Check for updates* turns all of it off.
 
 That happens twice, with the same code behind it:
 
-- **Under the startup film** (#2134, `boot/boot_film.h`): `p2sr` asks right after it started the film, waits a second at
-  most for the answer, and does steps 1 to 4 below before the core is loaded. A line of text on the film says so. The
-  new `p2sr` goes on under the same film, so the player gets the new version without another start. After 30 seconds, or
-  when anything fails, this version starts instead.
+- **Under the startup film** (#2134, `boot/boot_film.h`): `p2sr` asks before it looks for the game and starts the film
+  (on Linux once the film plays), waits for the answer until a second after that, and does steps 1 to 4 below before the
+  core is loaded. A line of text on the film says so. The new `p2sr` goes on under the same film, so the player gets the
+  new version without another start. After 30 seconds, or when anything fails, this version starts instead.
 - **While the game runs**, on the leaderboard's network worker: whatever the first one didn't get done. The update then
   goes in at the next start.
 

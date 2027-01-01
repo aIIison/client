@@ -345,8 +345,11 @@ namespace p2sr::boot {
 			// after a game with instant savestates, ask whether this one has them too.
 			const bool test_mode  = !options.m_test_script.empty( );
 			const bool film_asked = choose_instant_savestates( folders, test_mode );
-			if( ( film_asked || start_film( folders, test_mode ) ) &&
-			    install_behind_film( folders, update_check::linux_package, test_mode, version ) )
+			const bool film       = film_asked || start_film( folders, test_mode );
+
+			// the request reads the environment, which the steps before and after it change, so nothing goes on beside it.
+			FilmUpdate update{ folders, update_check::linux_package, test_mode, film };
+			if( update.install( film, version ) )
 				return start_updated( client_folder, version, argv );
 
 			keep_writable( client_folder, data_folder );

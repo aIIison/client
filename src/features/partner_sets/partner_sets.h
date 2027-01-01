@@ -58,9 +58,9 @@ namespace p2sr::partner_sets {
 		std::size_t   m_downloaded{ };  // complete pairs, including those already on disk
 		std::uint64_t m_bytes{ };       // size of the runs still needed, fixed during a download
 		std::size_t   m_runs{ };
-		std::size_t   m_finished{ };  // runs tried in this download
+		std::size_t   m_finished{ };  // runs tried in this download, in the list's order
 
-		// the current link, in bytes or in files for a folder. zero total when unknown.
+		// the link of the run after those, in bytes or in files for a folder. zero total when unknown.
 		std::uint64_t m_received{ };
 		std::uint64_t m_total{ };
 	};

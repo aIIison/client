@@ -208,6 +208,11 @@ namespace p2sr::coop {
 	}
 
 	void Link::on_frame( const frame_event_t& event ) {
+		// at the menu the connection is over, also when the same two players meet again: a guest that started its game
+		// again has nothing of the run.
+		if( event.m_state && at_menu( *event.m_state ) )
+			follow_role( );
+
 		// how many requests the guest sent this second.
 		asks_follow_role( );
 		count_asks( event.m_frame_time );
@@ -329,8 +334,8 @@ namespace p2sr::coop {
 		if( m_sources.m_role( m_sources.m_context ) != coop_role_t::host )
 			m_between_levels = true;
 
-		const bool at_menu = state && !state->m_map[ 0 ] && !state->m_loading;
-		if( !m_between_levels || at_menu )
+		const bool in_menu = state && at_menu( *state );
+		if( !m_between_levels || in_menu )
 			forget_guest( );
 	}
 

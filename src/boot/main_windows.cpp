@@ -440,8 +440,13 @@ namespace p2sr::boot {
 		// the game, in this process: the core first, so it is in place before any game
 		// module, then the launcher.
 		int run_game( HINSTANCE instance, int show, start_t& start ) {
-			const launch_t     launch = parse_launch( start.m_command_line );
-			const std::string& root   = start.m_folders.m_game;
+			const launch_t     launch    = parse_launch( start.m_command_line );
+			const std::string& root      = start.m_folders.m_game;
+			const bool         test_mode = !start.m_options.m_test_script.empty( );
+
+			// the answer is on its way while the game is looked for, the player picks and the film starts.
+			FilmUpdate update{ start.m_folders, update_check::windows_package, test_mode,
+			                   film_starts( start.m_folders, test_mode ) };
 
 			std::string problem = find_game( launch, start.m_folders.m_game );
 			if( !problem.empty( ) )
@@ -455,16 +460,18 @@ namespace p2sr::boot {
 
 			// after a game with instant savestates the player picks this
 			// start's, before anything of the game is loaded.
-			const bool test_mode  = !start.m_options.m_test_script.empty( );
 			const bool film_asked = choose_instant_savestates( start.m_folders, test_mode );
 
 			// beside the game: Windows can take seconds to read the pins, and nothing here waits for them.
 			const std::future< void > pins = std::async( std::launch::async, &claim_old_pins,
 			                                             client_folder + "\\p2sr.exe", test_mode );
 
+			const bool film = film_asked || start_film( start.m_folders, test_mode );
+
+			// the new p2sr.exe gets this process's command line, folder and environment, so they become the game's only
+			// after this.
 			std::string version;
-			if( ( film_asked || start_film( start.m_folders, test_mode ) ) &&
-			    install_behind_film( start.m_folders, update_check::windows_package, test_mode, version ) )
+			if( update.install( film, version ) )
 				return start_updated( start );
 
 			// a pin of the game's window starts the client.

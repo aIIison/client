@@ -229,10 +229,16 @@ namespace p2sr::fullgame {
 			return m_skipped_map;
 		}
 
-		// the running (or last) run counts: run mode from start to end, a legal setup and every map. one without a
-		// legal setup or with a map left out is never stored; a practice one is stored as practice. none is a PB or gold.
+		// the running (or last) run is an online one that was left for the menu and went on.
+		bool reconnected( ) const noexcept {
+			return m_reconnected;
+		}
+
+		// the running (or last) run counts: run mode from start to end, a legal setup, every map and no reconnect. one
+		// without a legal setup or with a map left out is never stored; the others are, with their mark. none is a PB or
+		// gold.
 		bool counts( ) const noexcept {
-			return !m_practice && m_not_legal == 0 && !m_skipped_map && !m_watching;
+			return !m_practice && !m_reconnected && m_not_legal == 0 && !m_skipped_map && !m_watching;
 		}
 
 		const timer::live_split_t* splits( ) const noexcept {
@@ -290,6 +296,9 @@ namespace p2sr::fullgame {
 
 		// the host's id for the run came after its start: the run going has that one from now on.
 		bool follow_id( const run_id_t& id );
+
+		// the host's run went on after a lost connection.
+		void follow_reconnect( ) noexcept;
 
 		// the host's end of the run with its final time; not finished is a reset. a finish stays in the host's category
 		// until the next map or the menu, then the category setting applies again. why: what ended it.
@@ -387,6 +396,7 @@ namespace p2sr::fullgame {
 		void demo_start_event( const demo_start_event_t& event );
 		void check_setup( const game_state_t& state );
 		bool missing_chambers( ) const noexcept;
+		void note_reconnect( ) noexcept;
 		void coop_resume_event( const coop_level_resume_event_t& event );
 		void coop_transition_event( const coop_level_transition_event_t& event );
 		void mode_changed_event( const mode_changed_event_t& event );
@@ -587,6 +597,7 @@ namespace p2sr::fullgame {
 
 		// what the run is stored as.
 		bool          m_practice{ };
+		bool          m_reconnected{ };
 		std::uint32_t m_not_legal{ };
 		bool          m_run_coop{ };
 
@@ -598,6 +609,9 @@ namespace p2sr::fullgame {
 
 		// the last of its own maps it was on: another one after it ends the split.
 		char m_run_map[ max_store_map ]{ };
+
+		// the menu came after the last level. a run that goes on from there had a reconnect.
+		bool m_from_menu{ };
 
 		// how far it got (furthest_map), and whether it left out a map on the way. empty: not known yet.
 		char                        m_furthest_map[ max_store_map ]{ };

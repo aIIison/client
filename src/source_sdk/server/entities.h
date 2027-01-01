@@ -16,6 +16,7 @@
 namespace p2sr::sdk {
 
 	struct datamap_t;
+	struct CServerNetworkProperty;
 
 	// m_fFlags bits (const.h).
 	inline constexpr std::uint32_t FL_ONGROUND{ 1u << 0 };
@@ -49,7 +50,12 @@ namespace p2sr::sdk {
 		using VirtualDtor::Virtual;
 
 		union {
+			Virtual< CServerNetworkProperty*( ), 4 > GetNetworkable;
+
 			Virtual< const datamap_t*( ), 11 > GetDataDescMap;
+
+			// works out when the entity is sent to a client, and returns its edict's flags.
+			Virtual< int( ), 21 > UpdateTransmitState;
 
 			Virtual< void( ), 51 > Think;
 
