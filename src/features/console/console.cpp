@@ -76,10 +76,8 @@ namespace p2sr::console {
 		    { "after", ui_value_t::text, offsetof( row_t, m_after ), sizeof( row_t::m_after ) },
 		    { "times", ui_value_t::text, offsetof( row_t, m_times ), sizeof( row_t::m_times ) },
 		    { "fold", ui_value_t::text, offsetof( row_t, m_button ), sizeof( row_t::m_button ) },
-		    { "folded", ui_value_t::toggle, offsetof( row_t, m_fold.m_folded ), 0 },
 		    { "color", ui_value_t::text, offsetof( row_t, m_color ), sizeof( row_t::m_color ) },
 		    { "kind", ui_value_t::integer, offsetof( row_t, m_kind ), 0 },
-
 		};
 
 		const ui_field_t suggestion_fields[]{

@@ -134,6 +134,12 @@ namespace p2sr::sandbox {
 			            "Server settings:\n  sv_cheats 0\n  sv_gravity 600\n  sv_maxvelocity 3500\n  sv_friction 4\n"
 			            "  sv_stopspeed 100\n  sv_accelerate 10\n" );
 
+			// one whose first line fills its row: the button stays on that line.
+			log.append( console_kind_t::normal, 0,
+			            "A message whose first line is so long that it wraps on the screen, and which goes on in the lines "
+			            "below it, as the game prints what it found in a folder together with the path it looked in:\n"
+			            "  maps/sp_a1_intro1.bsp\n  maps/sp_a1_intro2.bsp\n" );
+
 			// the game's own long ones come line by line.
 			for( const char* text : { "CMatchSessionOfflineCustom::InitializeGameSettings adjusted settings:\n",
 			                          "  settings {\n", "    system {\n", "      network offline\n", "    }\n", "  }\n" } )
