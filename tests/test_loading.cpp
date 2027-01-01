@@ -126,26 +126,46 @@ namespace p2sr::tests {
 			return head && pixels && loading::vtf_from_rgba( rgba, 0, 1 ).empty( );
 		}
 
-		// the first frame that isn't loading ends a finished load; an
-		// unfinished one ends after a while of frames that aren't loading.
+		// a finished load without a level start ends after a while of frames that aren't loading, an unfinished one after a
+		// longer while.
 		bool test_load_over( ) {
 			// still loading.
-			float      idle    = 0.0f;
-			const bool loading = !loading::load_over( true, true, 0.016f, idle ) && idle == 0.0f;
+			loading::idle_t idle{ };
+			const bool      loading = !loading::load_over( true, true, false, 0.016f, idle ) && idle.m_seconds == 0.0f;
 
-			// after the finish without a level start, spawn_seconds of
-			// frames that don't load.
-			const bool spawns = !loading::load_over( true, false, 0.3f, idle ) &&
-			                    loading::load_over( true, false, 0.3f, idle );
+			// finished: spawn_seconds.
+			const bool spawns = !loading::load_over( true, false, false, 0.3f, idle ) &&
+			                    loading::load_over( true, false, false, 0.3f, idle );
 
 			// never finished: the wait starts over while it loads.
-			idle             = 0.0f;
-			const bool waits = !loading::load_over( false, false, 1.0f, idle ) &&
-			                   !loading::load_over( false, true, 0.5f, idle ) && idle == 0.0f;
-			const bool gives_up = !loading::load_over( false, false, 1.5f, idle ) &&
-			                      loading::load_over( false, false, 0.6f, idle );
+			idle             = { };
+			const bool waits = !loading::load_over( false, false, false, 1.0f, idle ) &&
+			                   !loading::load_over( false, true, false, 0.5f, idle ) && idle.m_seconds == 0.0f;
+			const bool gives_up = !loading::load_over( false, false, false, 1.5f, idle ) &&
+			                      loading::load_over( false, false, false, 0.6f, idle );
 
 			return loading && spawns && waits && gives_up;
+		}
+
+		// at the menu a finished load ends after a few frames in a row, however short they are. an unfinished one doesn't.
+		bool test_load_over_at_menu( ) {
+			loading::idle_t idle{ };
+
+			for( std::int32_t frame = 1; frame < loading::menu_frames; ++frame ) {
+				if( loading::load_over( true, false, true, 0.001f, idle ) )
+					return false;
+			}
+
+			// a frame that loads starts the count over.
+			if( loading::load_over( true, true, true, 0.001f, idle ) || idle.m_menu_frames != 0 )
+				return false;
+
+			for( std::int32_t frame = 1; frame < loading::menu_frames; ++frame )
+				loading::load_over( true, false, true, 0.001f, idle );
+
+			const bool ends = loading::load_over( true, false, true, 0.001f, idle );
+
+			return ends && !loading::load_over( false, false, true, 0.001f, idle );
 		}
 
 		// a load chained to another goes on along the rest of the same bar.
@@ -495,6 +515,38 @@ namespace p2sr::tests {
 			return all.m_passed;
 		}
 
+		// a load that ends at the menu: the screen stays for a level that follows within a few frames, and is gone soon when
+		// none does.
+		bool test_load_ends_at_menu( ) {
+			checks_t     all;
+			Ui           ui;
+			Events       events;
+			int          closed = 0;
+			game_state_t menu{ };
+
+			loading::LoadingScreen screen;
+			all( screen.install( { &ui, &events, &count_close, &closed, nullptr, nullptr, nullptr, nullptr } ) );
+
+			// the next level begins to load a few frames after the menu came.
+			all( screen.begin( "sp_a1_intro4", true ) );
+			screen.finish( );
+			for( std::uint64_t frame = 1; frame < 6; ++frame )
+				events.dispatch( frame_event_t{ frame, 0.016f, &menu } );
+
+			all( screen.showing( ) && screen.begin( "sp_a1_intro5", true ) && closed == 0 );
+
+			// nothing follows that one.
+			screen.finish( );
+			for( std::int32_t frame = 0; frame < loading::menu_frames; ++frame ) {
+				all( screen.showing( ) );
+				events.dispatch( frame_event_t{ 10, 0.016f, &menu } );
+			}
+
+			all( !screen.showing( ) && closed == 1 );
+
+			return all.m_passed;
+		}
+
 		// seconds of frames at 60 a second while the game loads.
 		void dispatch_loading( Events& events, float seconds ) {
 			game_state_t state{ };
@@ -767,6 +819,7 @@ namespace p2sr::tests {
 		    { "boot_stage_percent", &test_boot_stage_percent },
 		    { "startup_vtf", &test_startup_vtf },
 		    { "load_over", &test_load_over },
+		    { "load_over_at_menu", &test_load_over_at_menu },
 		    { "continued_percent", &test_continued_percent },
 		    { "next_stage_percent", &test_next_stage_percent },
 		    { "progress_bar", &test_progress_bar },
@@ -775,6 +828,7 @@ namespace p2sr::tests {
 		    { "leave_hung_load", &test_leave_hung_load },
 		    { "loading_no_way_out", &test_no_way_out },
 		    { "loading_held", &test_held_screen },
+		    { "loading_ends_at_menu", &test_load_ends_at_menu },
 		    { "restart_screens", &test_restart_screens },
 		    { "load_hooks_listeners", &test_load_hooks_listeners },
 		    { "present_trace", &test_present_trace },
