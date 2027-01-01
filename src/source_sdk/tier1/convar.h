@@ -27,6 +27,9 @@ namespace p2sr::sdk {
 	// a variable that demos leave out, and so does the record of them.
 	inline constexpr int FCVAR_DONTRECORD{ 1 << 17 };
 
+	// the config of a game console has it. it does nothing on a PC, but the detail levels leave such a variable alone.
+	inline constexpr int FCVAR_ARCHIVE_GAMECONSOLE{ 1 << 24 };
+
 	// a command a remote server may run on this client; without it the engine refuses the server's command with a
 	// warning (docs/re/coop.md).
 	inline constexpr int FCVAR_SERVER_CAN_EXECUTE{ 1 << 28 };

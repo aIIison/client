@@ -151,8 +151,7 @@ namespace p2sr {
 			return m_interfaces.engine_sound( ) != nullptr;
 		}
 
-		// the menus' sounds play while the game is paused; without
-		// it one asked for while paused plays when the game resumes.
+		// the menus' sounds play while the game is paused; without it, one asked for then plays once it resumes.
 		bool ui_sound_plays_paused( ) const noexcept {
 			return m_marks_ui_sounds;
 		}
@@ -176,9 +175,12 @@ namespace p2sr {
 		// a command's name from before it was renamed: it still runs, and the consoles don't list it.
 		bool add_old_command( const char* name, const char* help, ConsoleCommandRegistry::callback_fn_t callback );
 
-		// an engine console variable to read; null when the console or the
-		// variable isn't there. game thread, from the first frame event on.
+		// an engine console variable to read; null when there is none. game thread, from the first frame event on.
 		const sdk::ConVar* find_variable( const char* name ) const;
+
+		// the game's detail levels (Shader detail and the others), which it applies again after every level start, leave
+		// the variable alone from now on (docs/re/display_adjustments.md). false when there is none of that name.
+		bool keep_from_detail_levels( const char* name );
 
 		// one listener for every console variable set on the game thread from now on (the run badge's rules), through
 		// the console's global change callback; null stops. game thread, from the first frame event on.
@@ -211,8 +213,7 @@ namespace p2sr {
 		// a console variable's value as text; null for a command, an unknown name, or before the console is reached.
 		const char* console_variable( const char* name ) const;
 
-		// whether a module other than the core is a Source server plugin
-		// (SAR, say). it walks the module list: for map loads, never per frame.
+		// whether a module other than the core is a Source server plugin (SAR, say). for map loads, never per frame.
 		bool server_plugins_loaded( ) const;
 
 		// whether the module at base is a Source server plugin: one that isn't the core and answers CreateInterface for
@@ -260,8 +261,7 @@ namespace p2sr {
 		// (player_fade.h). false for another player, outside a level, or when it isn't known how (p2sr_status says why).
 		bool set_player_fade( std::int32_t player, bool shown ) noexcept;
 
-		// null before the engine is there, after the hooks are out, or when it
-		// isn't known on this OS (p2sr_status says why).
+		// null before the engine is there, after the hooks are out, or when this OS has none (p2sr_status says why).
 		DemoPlayer* demo_player( ) noexcept;
 
 		// why the client rushes the game now, and the mute of the engine's mixer.

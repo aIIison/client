@@ -201,9 +201,9 @@ and `getpos` still gave the position from the first map. Server status alone can
 confirm that the player has entered the level. This check covers a rejected switch
 under a headless compositor. It says nothing about successful fullscreen switches.
 
-## Motion blur isn't saved, and coop has none (#2473)
+## Motion blur goes back with every level, and coop has none (#2473)
 
-Read on Windows from the code around the variable's name, without a full analysis and without running it. No signature.
+Read on Windows from the code around the variable's name, and seen in the game. No signature.
 
 - `mat_motion_blur_enabled` is registered twice, in `materialsystem.dll` (`0x10097680`) and `client.dll` (`0x106f87a0`),
   both times with flags 0 and the default 1. So it is in no config file, and `video.txt` has no entry for it either.
@@ -211,3 +211,14 @@ Read on Windows from the code around the variable's name, without a full analysi
   at once.
 - The blur pass returns at its start when `gpGlobals->maxClients` (`0x1092937c`, `+0x14`) is 2. So the game draws no motion
   blur in coop, whatever the variable says.
+- **Shader detail sets it.** A few ticks after every level start, and when `gpu_level` changes, `client.dll` applies the
+  detail levels again (`0x106b0170`, called from `0x100d3bc0`): it reads `cfg/gpu_level_<n>_pc.ekv` and the files of the
+  other levels and sets each variable they name. Seen in the game, without the client's fixes too: low and medium turn
+  motion blur off, high and very high turn it on, whatever it was.
+- **It leaves some variables alone:** one that the command line sets, and one with a flag of `0x1004080`:
+  `FCVAR_ARCHIVE`, `FCVAR_CHEAT` or `1 << 24`, the public SDK's `FCVAR_ARCHIVE_GAMECONSOLE`, which has no other use on a PC.
+  For each it prints one warning, `UpdateSystemLevel: ConVar ... must not be marked as FCVAR_ARCHIVE or FCVAR_CHEAT!`.
+- **So** `EngineBridge::keep_from_detail_levels` gives that flag to a variable whose value the client owns. Motion blur is
+  one of these once the player used its row; before that it is the game's.
+- **Linux:** `unverified: needs the Linux binaries`. Without the skip the value would go back a few ticks after each level
+  start, as before.
