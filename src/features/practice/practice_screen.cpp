@@ -23,6 +23,11 @@ namespace p2sr::practice {
 		    { "index", ui_value_t::integer, offsetof( cm::chapter_tab_t, m_index ), 0 },
 		    { "label", ui_value_t::text, offsetof( cm::chapter_tab_t, m_label ), sizeof( cm::chapter_tab_t::m_label ) },
 		};
+
+		// is a map listed in a chapter? the coop hubs never are: there is nothing to practise in them.
+		bool listed( const cm_map_t& map, std::size_t chapter ) noexcept {
+			return cm::in_chapter( map, chapter ) && !coop_hub( map.m_file );
+		}
 	}
 
 	std::size_t build_rows( std::size_t first, std::size_t end, const char* search, map_row_t* rows,
@@ -34,7 +39,7 @@ namespace p2sr::practice {
 			std::size_t number{ };
 
 			for( std::size_t index = 0; index < game_map_count && count < capacity; ++index ) {
-				if( !cm::in_chapter( maps[ index ], chapter ) )
+				if( !listed( maps[ index ], chapter ) )
 					continue;
 
 				// its place in the chapter, whatever the search leaves out.
@@ -66,7 +71,7 @@ namespace p2sr::practice {
 
 			// found it: which chapter is it in?
 			for( std::size_t candidate = 0; candidate < cm::chapter_count; ++candidate ) {
-				if( cm::in_chapter( maps[ entry ], candidate ) ) {
+				if( listed( maps[ entry ], candidate ) ) {
 					chapter = candidate;
 					index   = static_cast< std::int32_t >( entry );
 

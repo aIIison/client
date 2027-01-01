@@ -37,7 +37,7 @@ namespace p2sr::practice {
 	                        std::size_t capacity ) noexcept;
 
 	// the map's chapter (into cm_chapters) and its index in game_maps( );
-	// false for a map that isn't official.
+	// false for a map the screen doesn't list.
 	bool find_map( const char* map, std::size_t& chapter, std::int32_t& index ) noexcept;
 
 	// the run a recorded partner would play on a map, as the card

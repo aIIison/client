@@ -6,9 +6,9 @@
 #include <cstdint>
 #include <iterator>
 
-// every official Portal 2 map: the challenge mode chambers (cm_maps.h) and
-// the maps a playthrough passes that have no challenge mode. Fullgame runs
-// name and split them; the Practice screen lists them all in play order.
+// every official Portal 2 map: the challenge mode chambers (cm_maps.h) and the maps a playthrough passes that have no
+// challenge mode. Fullgame runs name and split them; the Practice screen lists them in play order, without the coop
+// hubs.
 namespace p2sr {
 	// a map without challenge mode.
 	struct transition_map_t {
@@ -34,6 +34,9 @@ namespace p2sr {
 
 	// the transition map for a file name; null for any other map.
 	const transition_map_t* find_transition_map( const char* file ) noexcept;
+
+	// the coop hub between the courses, or the one from before Art Therapy.
+	bool coop_hub( const char* file ) noexcept;
 
 	// every official map once, in play order: single player, then coop; game_map_count entries, built on the
 	// first call. a map without a chapter gets the chapter of the map before it (else the first one), so a

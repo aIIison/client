@@ -64,6 +64,10 @@ namespace p2sr {
 		return nullptr;
 	}
 
+	bool coop_hub( const char* file ) noexcept {
+		return file && ( std::strcmp( file, "mp_coop_lobby_3" ) == 0 || std::strcmp( file, "mp_coop_lobby_2" ) == 0 );
+	}
+
 	const cm_map_t* game_maps( ) noexcept {
 		static const game_map_list_t list;
 		return list.m_maps.data( );
