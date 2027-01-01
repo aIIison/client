@@ -435,12 +435,22 @@ namespace p2sr {
 		return true;
 	}
 
-	bool EngineBridge::set_player_jumped( std::int32_t player ) {
+	bool EngineBridge::set_player_jumped( std::int32_t player, bool stands ) {
 		sdk::CBasePlayer* entity = server_here( ) ? player_entity( player ) : nullptr;
 		if( !entity || !sdk::CBasePlayer::fields( ).m_InAirState.known( ) )
 			return false;
 
 		entity->m_InAirState( ) = sdk::air_jumped;
+
+		const bool known = sdk::CBasePlayer::fields( ).crouch_known( ) && sdk::CBaseEntity::fields( ).m_fFlags.known( );
+		if( !stands || !known || !entity->m_bDucked( ) )
+			return true;
+
+		// over at once: the game itself keeps the crouch until there is room below for the legs.
+		entity->m_bDucked( )        = false;
+		entity->m_bDucking( )       = false;
+		entity->m_nDuckTimeMsecs( ) = 0;
+		entity->m_fFlags( ) &= ~sdk::FL_DUCKING;
 		return true;
 	}
 

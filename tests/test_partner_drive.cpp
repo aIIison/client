@@ -96,6 +96,7 @@ namespace p2sr::tests {
 			std::vector< vector_t >     m_views;
 			std::vector< std::string >  m_problems;
 			std::int32_t                m_jumped{ };  // how often a player was told to count as one who jumped
+			std::int32_t                m_stood{ };   // and to stand in that jump
 			bool                        m_refuse{ };
 
 			static bool set_source( void* context, std::int32_t player, command_source_fn_t source,
@@ -130,8 +131,10 @@ namespace p2sr::tests {
 				return !rig.m_refuse;
 			}
 
-			static bool set_jumped( void* context, std::int32_t ) {
-				++static_cast< replay_rig_t* >( context )->m_jumped;
+			static bool set_jumped( void* context, std::int32_t, bool stands ) {
+				auto& rig = *static_cast< replay_rig_t* >( context );
+				++rig.m_jumped;
+				rig.m_stood += stands ? 1 : 0;
 
 				return true;
 			}
@@ -214,14 +217,16 @@ namespace p2sr::tests {
 			       rig.m_speeds[ 1 ].m_x == 60.0f && rig.m_speeds[ 1 ].m_y == 0.0f;
 		}
 
-		// in the air from a jump of its run it counts as one who jumped, on the ground it doesn't.
+		// in the air from a jump of its run it counts as one who jumped, on the ground it doesn't. it stands where
+		// its run stood.
 		bool test_replay_jump_counts( ) {
 			replay_demo_t demo = straight_run( );
 
-			for( const std::int32_t tick : { 605, 608, 612 } ) {
+			for( const std::int32_t tick : { 605, 608, 610, 612 } ) {
 				demos::runner_state_t packet{ };
 				packet.m_tick     = tick;
-				packet.m_jumped   = tick == 608;
+				packet.m_jumped   = tick == 608 || tick == 610;
+				packet.m_ducked   = tick == 608;
 				packet.m_grounded = !packet.m_jumped;
 				demo.m_runner_states.push_back( packet );
 			}
@@ -240,7 +245,40 @@ namespace p2sr::tests {
 				replay.follow( tick, player );
 			}
 
-			return rig.m_placed.size( ) == 11 && rig.m_jumped == 4;
+			return rig.m_placed.size( ) == 11 && rig.m_jumped == 4 && rig.m_stood == 2;
+		}
+
+		// does the partner hold the crouch key on our tick?
+		bool crouches( replay_rig_t& rig, std::int32_t tick ) {
+			player_command_t command{ };
+			rig.m_source[ 0 ]( rig.m_context[ 0 ], tick, command );
+			return ( command.m_buttons & sdk::IN_DUCK ) != 0;
+		}
+
+		// a run that lagged pressed its crouch key long before it crouched: it counts from a packet before the crouch,
+		// and always in a jump.
+		bool test_replay_late_crouch( ) {
+			replay_demo_t demo = straight_run( );
+
+			for( demos::demo_usercmd_t& command : demo.m_commands )
+				command.m_command.m_buttons = sdk::IN_DUCK;
+
+			for( std::int32_t tick = 600; tick < 640; tick += demos::packet_ticks ) {
+				demos::runner_state_t packet{ };
+				packet.m_tick    = tick;
+				packet.m_jumped  = tick < 609;
+				packet.m_ducking = tick >= 621;
+				demo.m_runner_states.push_back( packet );
+			}
+
+			replay_rig_t rig;
+			Replay       replay;
+			replay.set_sources( rig.sources( ), "test" );
+			replay.use( demo, 0 );
+			replay.start( 1000 );
+
+			return crouches( rig, 1005 ) && !crouches( rig, 1012 ) && !crouches( rig, 1017 ) && crouches( rig, 1018 ) &&
+			       crouches( rig, 1030 );
 		}
 
 		// our 1005 is the first run's 545, our 2005 the second's 575.
@@ -1022,6 +1060,7 @@ namespace p2sr::tests {
 		    { "practice replay two slots", test_replay_two_slots },
 		    { "practice replay own velocity", test_replay_own_velocity },
 		    { "practice replay jump counts", test_replay_jump_counts },
+		    { "practice replay late crouch", test_replay_late_crouch },
 		    { "practice test drive", test_test_drive },
 		    { "practice test drive miss", test_drive_miss },
 		    { "practice test drive miss further", test_drive_miss_further },

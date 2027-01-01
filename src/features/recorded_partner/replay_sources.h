@@ -64,7 +64,7 @@ namespace p2sr::recorded_partner {
 
 		// a player counts as one who jumped (EngineBridge::set_player_jumped). optional: without it the crouch key
 		// crouches it in a jump of its run that didn't count for ours.
-		bool ( *m_set_jumped )( void* context, std::int32_t player );
+		bool ( *m_set_jumped )( void* context, std::int32_t player, bool stands );
 
 		// a player fades out (shown false) or in again, over fade_ticks (way_back.h). optional: without it a partner
 		// that gets back to its run is only teleported.

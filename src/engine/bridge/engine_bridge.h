@@ -453,9 +453,9 @@ namespace p2sr {
 		// setups"). a spawn sets it afresh. false when the server doesn't run here or the field isn't found.
 		bool set_player_damage( std::int32_t player, std::uint8_t mode );
 
-		// a player in the air counts as one who jumped (sdk::air_jumped) until they land: the game leaves out their crouch
-		// key (docs/re/demo_playback.md). false when the server doesn't run here or the field isn't found.
-		bool set_player_jumped( std::int32_t player );
+		// a player in the air counts as one who jumped until they land, and with stands a crouch of theirs is over
+		// (docs/re/demo_playback.md). false when the server doesn't run here or the field isn't found.
+		bool set_player_jumped( std::int32_t player, bool stands );
 
 		// a chapter run's setups on the server's local player, as srconfigs gives them through SAR (docs/re/map_triggers.md,
 		// "Chapter setups"): betsrighter takes no damage, the crouch fly next to no gravity. false, with why, if it can't.

@@ -14,6 +14,18 @@
 // was, with its commands, view and signals.
 namespace p2sr::recorded_partner {
 	namespace {
+		// did the run's crouch key count at a tick? where the run lagged, it was pressed long before the crouch.
+		bool crouch_counts( const std::vector< demos::runner_state_t >& states, std::int32_t at ) noexcept {
+			const demos::runner_state_t* now  = demos::runner_at( states, at );
+			const demos::runner_state_t* soon = demos::runner_at( states, at + demos::packet_ticks );
+
+			// in a jump the game has to see a held one (docs/re/demo_playback.md).
+			if( !now || !soon || now->m_jumped )
+				return true;
+
+			return now->m_ducked || now->m_ducking || soon->m_ducked || soon->m_ducking;
+		}
+
 		// its portal buttons exchanged.
 		std::uint32_t swapped_shots( std::uint32_t buttons ) noexcept {
 			const std::uint32_t shots = buttons & ( sdk::IN_ATTACK | sdk::IN_ATTACK2 );
@@ -518,7 +530,7 @@ namespace p2sr::recorded_partner {
 
 		// a jump counts only when it leaves the floor on the tick of its press, which ours can miss.
 		if( runner && runner->m_jumped && m_sources.m_set_jumped )
-			m_sources.m_set_jumped( m_sources.m_context, m_slot );
+			m_sources.m_set_jumped( m_sources.m_context, m_slot, !ducked );
 
 		// near enough to be drawn smoothly? the game's own movement stays on: it runs the run's command from
 		// there, to the run's next place, crouches it and touches the triggers on its way.
@@ -778,6 +790,9 @@ namespace p2sr::recorded_partner {
 		wait_shot( made, before, track_tick, command );
 		spare_portals( track_tick, command );
 
+		if( !crouch_counts( m_demo.m_runner_states, track_tick ) )
+			command.m_buttons &= ~sdk::IN_DUCK;
+
 		// a shot or use aims as in the run and ends the easing back (a portal
 		// fired right after a wait landed elsewhere).
 		if( ( command.m_buttons & fire_buttons ) != 0 )
@@ -809,8 +824,10 @@ namespace p2sr::recorded_partner {
 
 		command                 = { };
 		command.m_angles        = idle_view( there->m_command.m_angles );
-		command.m_buttons       = there->m_command.m_buttons & sdk::IN_DUCK;
 		m_played.m_command_tick = std::max( m_played.m_command_tick, track_tick );
+
+		if( crouch_counts( m_demo.m_runner_states, track_tick ) )
+			command.m_buttons = there->m_command.m_buttons & sdk::IN_DUCK;
 
 		return true;
 	}

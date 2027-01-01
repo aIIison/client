@@ -145,11 +145,16 @@ namespace p2sr::tests {
 			const sdk::typedescription_t local_fields[]{ data_field( "m_hTractorBeam", sdk::FIELD_EHANDLE, 0x8 ),
 			                                             data_field( "m_InAirState", sdk::FIELD_INTEGER, 0x4 ) };
 			const sdk::datamap_t         local{ local_fields, 2, "CPortalPlayerLocalData", nullptr };
+			const sdk::typedescription_t crouch_fields[]{ data_field( "m_bDucked", sdk::FIELD_BOOLEAN, 0x0 ),
+			                                              data_field( "m_bDucking", sdk::FIELD_BOOLEAN, 0x1 ),
+			                                              data_field( "m_nDuckTimeMsecs", sdk::FIELD_INTEGER, 0x4 ) };
+			const sdk::datamap_t         crouch{ crouch_fields, 3, "CPlayerLocalData", nullptr };
 			const sdk::typedescription_t player_fields[]{
 			    data_field( "m_hActiveWeapon", sdk::FIELD_EHANDLE, 0x10 ),
 			    data_field( "m_StatsThisLevel", sdk::FIELD_EMBEDDED, 0x20, &stats ),
-			    data_field( "m_PortalLocal", sdk::FIELD_EMBEDDED, 0x30, &local ) };
-			const sdk::datamap_t player_map{ player_fields, 3, "CPortal_Player", nullptr };
+			    data_field( "m_PortalLocal", sdk::FIELD_EMBEDDED, 0x30, &local ),
+			    data_field( "m_Local", sdk::FIELD_EMBEDDED, 0x28, &crouch ) };
+			const sdk::datamap_t player_map{ player_fields, 4, "CPortal_Player", nullptr };
 
 			// a portal without its placed position, as an update might leave it.
 			const sdk::typedescription_t portal_fields[]{ data_field( "m_iLinkageGroupID", sdk::FIELD_CHARACTER, 0x4 ),
@@ -162,6 +167,8 @@ namespace p2sr::tests {
 			put( bytes, 0x5, std::uint8_t{ 1 } );
 			put( bytes, 0x10, std::uint32_t{ 0x0003012a } );
 			put( bytes, 0x24, std::int32_t{ 12 } );
+			put( bytes, 0x29, std::uint8_t{ 1 } );
+			put( bytes, 0x2c, std::int32_t{ 984 } );
 			put( bytes, 0x34, std::int32_t{ 3 } );
 			put( bytes, 0x38, std::uint32_t{ 77 } );
 			put( bytes, 0x3c, std::int32_t{ 2 } );
@@ -171,7 +178,9 @@ namespace p2sr::tests {
 			auto*      player = reinterpret_cast< sdk::CBasePlayer* >( bytes );
 			const bool read   = player->m_hActiveWeapon( ) == 0x0003012a && player->iNumPortalsPlaced( ) == 12 &&
 			                  player->m_hTractorBeam( ).m_handle == 77 && player->m_hTractorBeam( ).m_count == 2 &&
-			                  player->m_InAirState( ) == 3 && !sdk::CBasePlayer::fields( ).m_hViewModel.known( );
+			                  player->m_InAirState( ) == 3 && !sdk::CBasePlayer::fields( ).m_hViewModel.known( ) &&
+			                  sdk::CBasePlayer::fields( ).crouch_known( ) && player->m_bDucking( ) &&
+			                  !player->m_bDucked( ) && player->m_nDuckTimeMsecs( ) == 984;
 
 			sdk::CProp_Portal::find_fields( &portal_map );
 			const auto* portal = reinterpret_cast< const sdk::CProp_Portal* >( bytes );

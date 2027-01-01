@@ -32,6 +32,7 @@ namespace p2sr::demos {
 			// the recording player's state, as the packets left it.
 			std::int64_t m_flags{ };
 			bool         m_ducked{ };
+			bool         m_ducking{ };
 			bool         m_jumped{ };
 			vector_t     m_velocity{ };
 
@@ -56,6 +57,8 @@ namespace p2sr::demos {
 				reading.m_flags = value.m_integer;
 			else if( std::strcmp( name, "m_bDucked" ) == 0 )
 				reading.m_ducked = value.m_integer != 0;
+			else if( std::strcmp( name, "m_bDucking" ) == 0 )
+				reading.m_ducking = value.m_integer != 0;
 			else if( std::strcmp( name, "m_InAirState" ) == 0 )
 				reading.m_jumped = value.m_integer == sdk::air_jumped;
 			else if( std::strcmp( name, "m_vecVelocity[0]" ) == 0 )
@@ -88,6 +91,7 @@ namespace p2sr::demos {
 			state.m_tick     = reading.m_tick;
 			state.m_seconds  = reading.m_seconds;
 			state.m_ducked   = reading.m_ducked || ( reading.m_flags & sdk::FL_DUCKING ) != 0;
+			state.m_ducking  = reading.m_ducking;
 			state.m_grounded = ( reading.m_flags & sdk::FL_ONGROUND ) != 0;
 			state.m_jumped   = reading.m_jumped;
 			state.m_velocity = reading.m_velocity;
