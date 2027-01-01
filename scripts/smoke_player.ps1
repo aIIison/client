@@ -95,7 +95,7 @@ try {
     Send-Game @('quit')
     $ended = $process.WaitForExit(120000)
     Test-Check 'the game quit by itself' $ended 'it had to be ended after 120 s'
-    if ($ended) { Test-Check 'it ended well' (-not $process.ExitCode) "exit code $($process.ExitCode)" }
+    if ($ended) { Test-Check 'it ended well' ($process.ExitCode -eq 0) "exit code $($process.ExitCode)" }
 } catch {
     $code = if ($process -and $process.HasExited) { ", exit code $($process.ExitCode)" }
     Test-Check 'the run went to its end' $false "$($_.Exception.Message)$code"
