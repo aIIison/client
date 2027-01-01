@@ -120,6 +120,7 @@ namespace p2sr::coop_lobby {
 		std::int32_t m_place;         // where the list shows it (order_friends)
 		bool         m_in_game;
 		bool         m_starred;
+		bool         m_gone;  // its friend went offline: the row fades out, free for another
 	};
 
 	// a coop chamber's place in cm_maps; -1 for any other map.
@@ -145,6 +146,12 @@ namespace p2sr::coop_lobby {
 		static constexpr std::size_t course_capacity{ 8 };
 		static constexpr std::size_t chamber_capacity{ 16 };
 		static constexpr std::size_t friend_capacity{ 24 };
+
+		// a row is its friend's while the lobby is open, so there are more rows than friends listed.
+		static constexpr std::size_t row_capacity{ 2 * friend_capacity };
+
+		// how often the open lobby asks Steam who is there.
+		static constexpr float friend_seconds{ 2.5f };
 
 		// the config setting that keeps the starred friends' Steam IDs, comma separated. the '.' keeps it
 		// off the Settings screen; the IDs are never shown or logged.
@@ -310,8 +317,9 @@ namespace p2sr::coop_lobby {
 			return m_campaign_label;
 		}
 
+		// the friends listed. a row of friends( ) is gone once its friend went offline.
 		std::size_t friend_count( ) const noexcept {
-			return m_friend_count;
+			return static_cast< std::size_t >( m_listed );
 		}
 
 		const friend_row_t* friends( ) const noexcept {
@@ -325,7 +333,7 @@ namespace p2sr::coop_lobby {
 
 		// what a friend row's picture shows; empty: the placeholder.
 		const char* friend_avatar( std::size_t row ) const noexcept {
-			return row < m_friend_count ? m_friends[ row ].m_avatar : "";
+			return row < m_friend_count && !m_friends[ row ].m_gone ? m_friends[ row ].m_avatar : "";
 		}
 
 		// the invite card the main menu and the pause menu show.
@@ -364,7 +372,6 @@ namespace p2sr::coop_lobby {
 		bool start( );
 		void pick_mode( std::int32_t mode );
 		void overlay_button( );
-		void refresh_button( );
 		void invite_overlay( );
 		bool friend_key( std::int32_t key );
 		void move_chamber( std::int32_t step );
@@ -375,16 +382,20 @@ namespace p2sr::coop_lobby {
 		void refresh_workshop( const lobby_state_t& lobby );
 
 		// the friends, the courses and the chambers: coop_lobby_lists.cpp.
-		void refresh_friends( );
-		void order( );
-		void load_stars( );
-		void save_stars( );
-		bool starred( std::uint64_t id ) const noexcept;
-		void move_friend_focus( std::int32_t step );
-		void show_avatars( );
-		void build_courses( );
-		void build_chambers( );
-		void select_map( const char* map );
+		void        refresh_friends( );
+		bool        same_friends( const lobby_friend_t* now, std::size_t count ) const noexcept;
+		void        place_friends( const lobby_friend_t* now, std::size_t count );
+		std::size_t row_of( std::uint64_t id ) const noexcept;
+		std::size_t focused_row( ) const noexcept;
+		void        order( );
+		void        load_stars( );
+		void        save_stars( );
+		bool        starred( std::uint64_t id ) const noexcept;
+		void        move_friend_focus( std::int32_t step );
+		void        show_avatars( );
+		void        build_courses( );
+		void        build_chambers( );
+		void        select_map( const char* map );
 
 		void on_mode_changed( const mode_changed_event_t& event );
 		void on_frame( const frame_event_t& event );
@@ -459,7 +470,6 @@ namespace p2sr::coop_lobby {
 		char         m_course_name[ 48 ]{ };
 		std::int32_t m_selected{ -1 };
 		std::int32_t m_mode{ };
-		bool         m_steam{ };
 
 		// a campaign run: "Campaign run: <category>", and its progress reset.
 		char         m_campaign_label[ 112 ]{ };
@@ -477,11 +487,16 @@ namespace p2sr::coop_lobby {
 		std::array< chamber_row_t, chamber_capacity > m_chambers{ };
 		std::size_t                                   m_chamber_count{ };
 
-		// the friends as Steam has them, and as the list shows them.
-		std::array< lobby_friend_t, friend_capacity > m_friend_ids{ };
-		std::array< friend_row_t, friend_capacity >   m_friends{ };
-		std::size_t                                   m_friend_count{ };
-		std::int32_t                                  m_friend_focus{ -1 };
+		// the friends in their rows, and the rows as the list shows them. m_listed_rows: the row of each
+		// friend listed, in Steam's order.
+		std::array< lobby_friend_t, row_capacity > m_friend_ids{ };
+		std::array< friend_row_t, row_capacity >   m_friends{ };
+		std::size_t                                m_friend_count{ };  // the rows in use
+		std::array< std::size_t, friend_capacity > m_listed_rows{ };
+		std::int32_t                               m_listed{ };
+		std::int32_t                               m_depth{ };  // the most listed this visit, so the list never shrinks
+		std::int32_t                               m_friend_focus{ -1 };
+		float                                      m_friend_age{ };  // seconds since Steam was asked
 
 		// the starred friends' IDs, read once at install.
 		std::vector< std::uint64_t > m_stars;

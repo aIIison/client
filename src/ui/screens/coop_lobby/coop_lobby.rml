@@ -172,8 +172,10 @@
 			overflow-y: auto;
 		}
 
-		/* each friend sits at its place (36dp apart), so a star's new order
-		   glides instead of jumping. */
+		/* each friend sits at its place (36dp apart), so a new order glides
+		   instead of jumping. the places are rules, one for each of
+		   friend_capacity: only a changed rule starts a transition, an inline
+		   style doesn't. */
 		.friend-list {
 			position: relative;
 		}
@@ -182,8 +184,33 @@
 			position: absolute;
 			left: 0dp;
 			right: 0dp;
-			transition: top background-color border-color 0.2s quadratic-out;
+			transition: opacity display top background-color border-color 0.2s quadratic-out;
 		}
+
+		.friend-list .friend-row[place="0"] { top: 0dp; }
+		.friend-list .friend-row[place="1"] { top: 36dp; }
+		.friend-list .friend-row[place="2"] { top: 72dp; }
+		.friend-list .friend-row[place="3"] { top: 108dp; }
+		.friend-list .friend-row[place="4"] { top: 144dp; }
+		.friend-list .friend-row[place="5"] { top: 180dp; }
+		.friend-list .friend-row[place="6"] { top: 216dp; }
+		.friend-list .friend-row[place="7"] { top: 252dp; }
+		.friend-list .friend-row[place="8"] { top: 288dp; }
+		.friend-list .friend-row[place="9"] { top: 324dp; }
+		.friend-list .friend-row[place="10"] { top: 360dp; }
+		.friend-list .friend-row[place="11"] { top: 396dp; }
+		.friend-list .friend-row[place="12"] { top: 432dp; }
+		.friend-list .friend-row[place="13"] { top: 468dp; }
+		.friend-list .friend-row[place="14"] { top: 504dp; }
+		.friend-list .friend-row[place="15"] { top: 540dp; }
+		.friend-list .friend-row[place="16"] { top: 576dp; }
+		.friend-list .friend-row[place="17"] { top: 612dp; }
+		.friend-list .friend-row[place="18"] { top: 648dp; }
+		.friend-list .friend-row[place="19"] { top: 684dp; }
+		.friend-list .friend-row[place="20"] { top: 720dp; }
+		.friend-list .friend-row[place="21"] { top: 756dp; }
+		.friend-list .friend-row[place="22"] { top: 792dp; }
+		.friend-list .friend-row[place="23"] { top: 828dp; }
 
 		/* one compact line per friend: picture, name, what they're
 		   doing, and the star and Invite at the right. */
@@ -415,16 +442,15 @@
 
 			<div class="column section invite swap" data-class-hidden="!can_invite">
 				<div class="row spread">
-					<span class="session-line">Invite a friend<span class="kbd swap" data-class-hidden="friends.size == 0">F</span></span>
+					<span class="session-line">Invite a friend<span class="kbd swap" data-class-hidden="listed == 0">F</span></span>
 					<div class="row" style="gap: 8dp;">
 						<div class="button small" data-event-click="invite_overlay()">Steam overlay<span class="kbd">I</span></div>
-						<div class="button small swap" data-class-hidden="!steam" data-event-click="refresh()">Refresh<span class="kbd">R</span></div>
 					</div>
 				</div>
-				<div class="friends swap" data-class-hidden="friends.size == 0">
-					<div class="friend-list" data-style-height="(friends.size * 36) + 'dp'">
-						<div class="friend-row" data-for="entry : friends" data-style-top="(entry.place * 36) + 'dp'" data-class-focused="friend_focus == entry.place">
-							<keep-in-view data-attrif-on="friend_focus == entry.place"/>
+				<div class="friends swap" data-class-hidden="listed == 0">
+					<div class="friend-list" data-style-height="(depth * 36) + 'dp'">
+						<div class="friend-row appear reveal" data-for="entry : friends" data-attr-place="entry.place" data-class-hidden="entry.gone" data-class-focused="!entry.gone &amp;&amp; friend_focus == entry.place">
+							<keep-in-view data-attrif-on="!entry.gone &amp;&amp; friend_focus == entry.place"/>
 							<div class="friend-avatar"><img class="reveal" data-class-hidden="entry.avatar == ''" data-attr-src="entry.avatar"/></div>
 							<div class="friend-text">
 								<span class="friend-name">{{ entry.name }}</span>
@@ -437,7 +463,7 @@
 						</div>
 					</div>
 				</div>
-				<span class="note swap" data-class-hidden="friends.size != 0">No friends online. Invite one through the Steam overlay.</span>
+				<span class="note swap" data-class-hidden="listed != 0">No friends online. Invite one through the Steam overlay.</span>
 			</div>
 
 			<div class="button primary main-action swap" data-class-hidden="role != 0 &amp;&amp; phase != 4" data-event-click="primary()"><img src="../../theme/icons/play.tga"/>Create lobby</div>

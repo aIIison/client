@@ -58,7 +58,7 @@ namespace p2sr::coop_lobby {
 			// how many friends the invite list has, and how many show their picture.
 			unsigned pictures{ };
 
-			for( std::size_t row = 0; row < lobby.friend_count( ); ++row ) {
+			for( std::size_t row = 0; row < coop_lobby::CoopLobbyScreen::row_capacity; ++row ) {
 				if( lobby.friend_avatar( row )[ 0 ] )
 					++pictures;
 			}
