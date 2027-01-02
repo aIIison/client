@@ -105,18 +105,13 @@ namespace p2sr::hud {
 		static constexpr float nudge_step{ 1.0f };
 		static constexpr float nudge_step_large{ 10.0f };
 
-		// called once the editor closed; saved is false after Cancel.
-		using closed_fn_t = void ( * )( void* context, bool saved );
-
 		HudEditor( );
 
 		void install( ) override;
 		void remove( ) override;
 
-		// opens over the HUD. closed( context, saved ) runs when it closes, to
-		// bring back the screen that opened it. false when the UI refused
-		// the screen.
-		bool open( closed_fn_t closed = nullptr, void* context = nullptr );
+		// opens over the HUD. false when it never went in, or the UI refused the screen.
+		bool open( );
 
 		// from Settings, the pause menu or p2sr_hud_edit: the screens that would cover the HUD close while it is open, and
 		// come back when it closes.
@@ -269,7 +264,7 @@ namespace p2sr::hud {
 	private:
 		void press_edit( std::int32_t );  // its row's button
 		void close_covering_screens( );
-		void open_covered_screens( bool );
+		void open_covered_screens( );
 
 		// which screens it closed.
 		bool m_reopen_menu{ };
@@ -370,7 +365,7 @@ namespace p2sr::hud {
 		// after an element was shown or hidden: its frame, its switch in the picker and the selection follow.
 		void shown_changed( std::size_t index, bool shown );
 
-		void close( bool saved );
+		void close( );
 		void publish( );
 		void describe( );
 		void show_element( std::size_t index );
@@ -402,7 +397,7 @@ namespace p2sr::hud {
 		void refresh( );
 
 		// the frame at a slot as the UI measures its element now; item is what it becomes.
-		void measure_item( std::size_t slot, editor_item_t& item, double now );
+		void measure_item( const HudRegistry& elements, std::size_t slot, editor_item_t& item, double now );
 
 		// an element's frame, by its index in the registry; -1 for none.
 		std::int32_t slot( std::size_t index ) const noexcept;
@@ -423,10 +418,8 @@ namespace p2sr::hud {
 		bool share_keep( const std::string& name, std::string& error );
 		void share_drop( );
 
-		ui_model_t  m_model{ invalid_model };
-		bool        m_open{ };
-		closed_fn_t m_closed{ };
-		void*       m_closed_context{ };
+		ui_model_t m_model{ invalid_model };
+		bool       m_open{ };
 
 		// the layouts when the editor opened, and as the last change left them.
 		layouts_t m_saved;

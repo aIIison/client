@@ -3,6 +3,7 @@
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
 #include "hud/hud_layout.h"
+#include "menus/menu_screen.h"
 #include "screen_input.h"
 #include "ui.h"
 #include "hud_test_support.h"
@@ -49,8 +50,8 @@ namespace p2sr::tests {
 			rig.m_held_scale = 2.0f;
 			rig.settle( );
 
-			const bool quiet = near_to( rig.box( chip ).m_width, width * 1.5f ) && !rig.preview( ) && rig.m_closed == 1 &&
-			                   rig.m_saved && !rig.m_ui.showing( hud::HudEditor::screen_id );
+			const bool quiet = near_to( rig.box( chip ).m_width, width * 1.5f ) && !rig.preview( ) &&
+			                   !rig.m_editor.showing( ) && !rig.m_ui.showing( hud::HudEditor::screen_id );
 
 			if( !( closed && opened && sample && measuring && quiet ) )
 				std::printf( "  closed=%d opened=%d sample=%d measuring=%d quiet=%d\n", closed, opened, sample, measuring,
@@ -166,7 +167,7 @@ namespace p2sr::tests {
 			                   !rig.item( timer )->m_shown;
 			rig.m_editor.cancel( );
 			const hud::layout_t after     = registry.layout( timer );
-			const bool          cancelled = !rig.m_editor.showing( ) && rig.m_closed == 1 && !rig.m_saved &&
+			const bool          cancelled = !rig.m_editor.showing( ) &&
 			                       after.m_anchor == before.m_anchor && near_to( after.m_x, before.m_x, 0.0001f ) &&
 			                       near_to( after.m_y, before.m_y, 0.0001f ) && registry.visible( timer ) &&
 			                       !registry.visible( rig.find( "attempt" ) );
@@ -178,7 +179,7 @@ namespace p2sr::tests {
 			rig.m_editor.key( ui_key::enter, false );
 			const bool all = again && registry.layout( timer ).m_anchor == hud::anchor_t::top_left &&
 			                 near_to( registry.layout( timer ).m_x, 0.025f ) &&
-			                 !registry.visible( rig.find( "attempt" ) ) && rig.m_closed == 2 && rig.m_saved;
+			                 !registry.visible( rig.find( "attempt" ) ) && !rig.m_editor.showing( );
 
 			return listed && unselected && aligned && reset && moved && cancelled && all;
 		}
@@ -664,6 +665,41 @@ namespace p2sr::tests {
 			return grabbed && direct && dropped;
 		}
 
+		// the main menu makes room for the editor, and comes back after Done and after Cancel.
+		bool test_editor_covered_screens( ) {
+			editor_rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			rig.m_ui.open( menu::MenuScreen::screen_id );
+
+			const bool opened = rig.m_editor.edit_layout( ) && !rig.m_ui.showing( menu::MenuScreen::screen_id );
+			rig.m_editor.done( );
+			const bool after_done = !rig.m_editor.showing( ) && rig.m_ui.showing( menu::MenuScreen::screen_id );
+
+			const bool again = rig.m_editor.edit_layout( ) && !rig.m_ui.showing( menu::MenuScreen::screen_id );
+			rig.m_editor.cancel( );
+			const bool after_cancel = !rig.m_editor.showing( ) && rig.m_ui.showing( menu::MenuScreen::screen_id );
+
+			return opened && after_done && again && after_cancel;
+		}
+
+		// where the HUD couldn't start there is nothing to edit: the editor says so, and the main menu stays.
+		bool test_editor_without_hud( ) {
+			TestClient client;  // it has no display
+			Ui&        ui = client.ui( );
+
+			client.start< hud::Hud, hud::HudEditor >( );
+			ui.open( menu::MenuScreen::screen_id );
+
+			hud::HudEditor& editor = client.get< hud::HudEditor >( );
+			const bool      opened = editor.edit_layout( );
+
+			return !client.get< hud::Hud >( ).works( ) && !opened && !editor.showing( ) &&
+			       !ui.showing( hud::HudEditor::screen_id ) && ui.showing( menu::MenuScreen::screen_id );
+		}
+
 		constexpr test_t tests[]{
 		    { "editor_closed_cost", test_editor_closed_cost },
 		    { "editor_drag", test_editor_drag },
@@ -674,6 +710,8 @@ namespace p2sr::tests {
 		    { "editor_frames", test_editor_frames },
 		    { "editor_on_screen", test_editor_on_screen },
 		    { "editor_drag_direct", test_editor_drag_direct },
+		    { "editor_covered_screens", test_editor_covered_screens },
+		    { "editor_without_hud", test_editor_without_hud },
 		};
 	}
 

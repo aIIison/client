@@ -795,7 +795,7 @@ namespace p2sr::tests {
 			const std::size_t chip   = rig.find( "hud_value_chip" );
 			const hud::box_t  box    = rig.box( chip );
 			editor.key( ui_key::escape, false );
-			const bool untouched = rig.m_closed == 1 && !rig.m_saved && !editor.asking( );
+			const bool untouched = !editor.showing( ) && !editor.asking( );
 
 			// changed and undone.
 			rig.open( );
@@ -803,7 +803,7 @@ namespace p2sr::tests {
 			editor.key( ui_key::right, true );
 			editor.undo( );
 			editor.request_cancel( );
-			const bool undone = rig.m_closed == 2 && !editor.asking( );
+			const bool undone = !editor.showing( ) && !editor.asking( ) && layouts_text( rig.m_hud.registry( ) ) == before;
 
 			// dragged away, on, and back by hand, three steps.
 			rig.open( );
@@ -812,7 +812,7 @@ namespace p2sr::tests {
 			drag( rig, 910.0f, 310.0f, box.m_x + 20.0f, box.m_y + 20.0f );
 			const bool steps = editor.can_undo( );
 			editor.key( ui_key::escape, false );
-			const bool returned = steps && rig.m_closed == 3 && !editor.asking( ) &&
+			const bool returned = steps && !editor.showing( ) && !editor.asking( ) &&
 			                      layouts_text( rig.m_hud.registry( ) ) == before;
 
 			if( !( untouched && undone && returned ) )
@@ -846,7 +846,7 @@ namespace p2sr::tests {
 
 			// asked, and answered with Escape: everything stays.
 			editor.key( ui_key::escape, false );
-			const bool asked = editor.asking( ) && editor.showing( ) && rig.m_closed == 0;
+			const bool asked = editor.asking( ) && editor.showing( );
 			editor.key( ui_key::escape, false );
 			const bool kept = !editor.asking( ) && editor.showing( ) && editor.can_undo( ) &&
 			                  layouts_text( rig.m_hud.registry( ) ) == changed;
@@ -862,7 +862,7 @@ namespace p2sr::tests {
 			// Discard.
 			editor.request_cancel( );
 			editor.cancel( );
-			const bool discarded = rig.m_closed == 1 && !rig.m_saved && !editor.asking( ) &&
+			const bool discarded = !editor.showing( ) && !editor.asking( ) &&
 			                       layouts_text( rig.m_hud.registry( ) ) == before;
 
 			// Enter saves: on the question too, and without one.
@@ -871,13 +871,15 @@ namespace p2sr::tests {
 			editor.key( ui_key::right, true );
 			editor.request_cancel( );
 			editor.key( ui_key::enter, false );
-			const bool saved = rig.m_closed == 2 && rig.m_saved && !editor.asking( ) &&
+			const bool saved = !editor.showing( ) && !editor.asking( ) &&
 			                   layouts_text( rig.m_hud.registry( ) ) == changed;
 			rig.open( );
 			editor.select( chip );
 			editor.key( ui_key::right, true );
+			const std::string further = layouts_text( rig.m_hud.registry( ) );
 			editor.key( ui_key::enter, false );
-			const bool done = rig.m_closed == 3 && rig.m_saved;
+			const bool done = !editor.showing( ) && further != changed &&
+			                  layouts_text( rig.m_hud.registry( ) ) == further;
 
 			if( !( held && asked && kept && on_bar && hidden && discarded && saved && done ) )
 				std::printf( "  held=%d asked=%d kept=%d on_bar=%d hidden=%d discarded=%d saved=%d done=%d\n", held, asked,
@@ -925,7 +927,7 @@ namespace p2sr::tests {
 				                 rig.selected( ) != static_cast< std::int32_t >( chip ) && one_step( rig, before );
 
 				// Enter saves it.
-				const bool enter = key_lets_go( rig, chip, part, ui_key::enter ) && !editor.showing( ) && rig.m_saved;
+				const bool enter = key_lets_go( rig, chip, part, ui_key::enter ) && !editor.showing( );
 				registry.reset( chip );
 				all = all && tab && enter && rig.open( );
 

@@ -47,12 +47,12 @@ namespace p2sr::sandbox {
 			hover,
 		};
 
-		Client&            m_client;
-		tests::FakeGame&   m_game;
-		ConsoleLog         m_log;
-		console::Console&  m_console;
-		std::uint32_t      m_frames{ };
-		bool               m_drag{ };  // --console drag
-		edge_t             m_edge{ edge_t::none };
+		Client&           m_client;
+		tests::FakeGame&  m_game;
+		ConsoleLog        m_log;
+		console::Console& m_console;
+		std::uint32_t     m_frames{ };
+		bool              m_drag{ };  // --console drag
+		edge_t            m_edge{ edge_t::none };
 	};
 }

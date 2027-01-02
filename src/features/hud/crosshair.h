@@ -242,9 +242,11 @@ namespace p2sr::crosshair {
 		};
 
 		// installing.
-		bool add_settings( );
 		bool add_listeners( );
 		void install_pictures( );
+
+		// its settings (crosshair_settings.cpp).
+		bool add_settings( );
 		void read_options( );
 
 		// what it asks the game.

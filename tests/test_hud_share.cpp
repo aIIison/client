@@ -478,11 +478,11 @@ namespace p2sr::tests {
 			// Cancel over a preview closes at once; over an import kept it asks.
 			const bool previewed = preview_theirs( rig, "Theirs" );
 			editor.request_cancel( );
-			const bool at_once = previewed && rig.m_closed == 1 && layouts_text( rig.m_hud.registry( ) ) == before;
+			const bool at_once = previewed && !editor.showing( ) && layouts_text( rig.m_hud.registry( ) ) == before;
 
 			const bool kept = rig.open( ) && preview_theirs( rig, "Theirs" ) && editor.share_panel( ).act( "keep" );
 			editor.request_cancel( );
-			const bool asks = kept && editor.asking( ) && rig.m_closed == 1;
+			const bool asks = kept && editor.asking( ) && editor.showing( );
 			editor.cancel( );
 			const bool discarded = layouts_text( rig.m_hud.registry( ) ) == before;
 

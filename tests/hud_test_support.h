@@ -270,8 +270,6 @@ namespace p2sr::tests {
 
 		hud::HudEditor& m_editor{ m_client.get< hud::HudEditor >( ) };
 		float           m_held_scale{ };  // the scale the UI still measures, as before it drew a new one; 0 for none
-		std::uint32_t   m_closed{ };
-		bool            m_saved{ };
 
 		~editor_rig_t( ) {
 			g_set_measured( { } );
@@ -296,15 +294,9 @@ namespace p2sr::tests {
 			hud_world_t::frame( seconds );
 		}
 
-		static void closed( void* context, bool saved ) {
-			auto* rig = static_cast< editor_rig_t* >( context );
-			++rig->m_closed;
-			rig->m_saved = saved;
-		}
-
 		bool open( ) {
 			measure( );
-			return m_editor.open( &editor_rig_t::closed, this );
+			return m_editor.open( );
 		}
 
 		// a switch that the editor's document reads.

@@ -284,11 +284,9 @@ namespace p2sr::hud {
 	}
 
 	void HudEditor::remove( ) {
-		// going away, not closing for someone: nothing is called back.
-		m_closed = nullptr;
-
+		// going away: the screens it covers stay closed.
 		if( m_open )
-			close( false );
+			close( );
 
 		// the panel's values are in our model, so it goes first.
 		m_share.unbind( );
@@ -318,11 +316,11 @@ namespace p2sr::hud {
 
 		close_covering_screens( );
 
-		if( open( member_callback< &HudEditor::open_covered_screens >, this ) )
+		if( open( ) )
 			return true;
 
 		// it didn't open, so the screens come back at once.
-		open_covered_screens( false );
+		open_covered_screens( );
 		return false;
 	}
 
@@ -357,7 +355,7 @@ namespace p2sr::hud {
 	}
 
 	// the screens it closed come back.
-	void HudEditor::open_covered_screens( bool ) {
+	void HudEditor::open_covered_screens( ) {
 		// the main menu, only while the game is still at it.
 		const bool at_menu = client( ).game_state( ).m_map[ 0 ] == '\0';
 
@@ -383,9 +381,13 @@ namespace p2sr::hud {
 		m_reopen_settings = false;
 	}
 
-	bool HudEditor::open( closed_fn_t closed, void* context ) {
+	bool HudEditor::open( ) {
 		if( m_open )
 			return true;
+
+		// where the HUD couldn't start it never went in: there is nothing to edit.
+		if( m_model == invalid_model )
+			return false;
 
 		// what Cancel goes back to: every layout.
 		Hud&         hud      = get< Hud >( );
@@ -394,18 +396,16 @@ namespace p2sr::hud {
 		m_now = m_saved;
 
 		// nothing selected or dragged, and only the bar shows.
-		m_closed         = closed;
-		m_closed_context = context;
-		m_selected       = -1;
-		m_dragging       = false;
-		m_resizing       = false;
-		m_guide_count    = 0;
-		m_item_count     = 0;
-		m_bar_hidden     = false;
-		m_picker_open    = false;
-		m_searching      = false;
-		m_asking         = false;
-		m_all_layouts    = false;
+		m_selected    = -1;
+		m_dragging    = false;
+		m_resizing    = false;
+		m_guide_count = 0;
+		m_item_count  = 0;
+		m_bar_hidden  = false;
+		m_picker_open = false;
+		m_searching   = false;
+		m_asking      = false;
+		m_all_layouts = false;
 		m_slot_of.clear( );
 
 		// on the layout in use.
@@ -443,7 +443,8 @@ namespace p2sr::hud {
 		let_go( );
 		m_share.close( );
 		registry( ).save_file( );
-		close( true );
+		close( );
+		open_covered_screens( );
 	}
 
 	void HudEditor::cancel( ) {
@@ -455,7 +456,8 @@ namespace p2sr::hud {
 		m_share.close( );
 		restore( m_saved );
 		registry( ).save_file( );
-		close( false );
+		close( );
+		open_covered_screens( );
 	}
 
 	void HudEditor::request_cancel( ) {
@@ -482,7 +484,7 @@ namespace p2sr::hud {
 		publish( );
 	}
 
-	void HudEditor::close( bool saved ) {
+	void HudEditor::close( ) {
 		// no frames and no screen from here on.
 		events( ).remove_listener< frame_event_t >( member_callback< &HudEditor::on_frame >, this );
 		ui( ).close( screen_id );
@@ -500,13 +502,6 @@ namespace p2sr::hud {
 		// back to the layout in use.
 		get< Hud >( ).set_preview( false );
 		registry( ).apply( );
-
-		// whoever opened the editor comes back, and may open it again.
-		const closed_fn_t closed = m_closed;
-		m_closed                 = nullptr;
-
-		if( closed )
-			closed( m_closed_context, saved );
 	}
 
 	void HudEditor::publish( ) {
@@ -627,7 +622,7 @@ namespace p2sr::hud {
 
 			// a hidden element's frame stays where it was while it fades out.
 			if( item.m_shown )
-				measure_item( at, item, now );
+				measure_item( elements, at, item, now );
 
 			if( !same( item, m_items[ at ] ) ) {
 				m_items[ at ] = item;
@@ -652,10 +647,9 @@ namespace p2sr::hud {
 
 	// the UI measures the element as drawn, scaled by its size option about its anchor, which layout_box
 	// keeps in place; so a size between two is the drawn box while the scale tweens.
-	void HudEditor::measure_item( std::size_t slot, editor_item_t& item, double now ) {
-		const HudRegistry& elements = registry( );
-		const auto         index    = static_cast< std::size_t >( item.m_index );
-		const char* const  id       = elements.element( index )->m_id.c_str( );
+	void HudEditor::measure_item( const HudRegistry& elements, std::size_t slot, editor_item_t& item, double now ) {
+		const auto        index = static_cast< std::size_t >( item.m_index );
+		const char* const id    = elements.element( index )->m_id.c_str( );
 
 		float width{ };
 		float height{ };

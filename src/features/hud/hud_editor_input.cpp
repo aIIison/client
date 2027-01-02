@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 // the HUD editor's mouse and keys: elements dragged, resized and nudged into place.
 // Setting the editor up and its frames are in hud_editor.cpp.
@@ -140,10 +141,11 @@ namespace p2sr::hud {
 
 	layout_t HudEditor::place_of( std::size_t index, const box_t& box ) const noexcept {
 		// back where it is saved, was before the last change, or was when the editor opened?
-		const layouts_t& before = m_undo.empty( ) ? m_saved : m_undo.back( ).m_layouts;
+		const layouts_t&   before = m_undo.empty( ) ? m_saved : m_undo.back( ).m_layouts;
+		const std::string& id     = registry( ).element( index )->m_id;
 
 		for( const layouts_t* layouts : { &m_now, &before, &m_saved } ) {
-			const saved_t* element = find( *layouts, registry( ).element( index )->m_id );
+			const saved_t* element = find( *layouts, id );
 			if( !element )
 				continue;
 
