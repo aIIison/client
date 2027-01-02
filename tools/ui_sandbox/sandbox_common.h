@@ -427,9 +427,6 @@ namespace p2sr::sandbox {
 		// who plays: the main menu's player card, and the profile box in the other screens' top bars.
 		SamplePlayer m_player;
 
-		// what stands behind the screens (scripts/lib/menu_pictures.ps1 adds them to a build).
-		GamePictures m_pictures;
-
 		// --menu: the main menu over a sample store; F1 opens the settings screen.
 		SampleMenu m_menu;
 

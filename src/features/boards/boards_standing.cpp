@@ -4,26 +4,30 @@
 namespace p2sr::boards {
 	// asked for once per profile_ttl, and answered from the cache within it and when offline.
 	const leaderboard::standing_t* Boards::standing( ) {
-		if( !can_ask( ) )
-			return nullptr;
+		ask_standing( );
 
-		const bool fresh = m_standing_asked_at != 0 && now( ) - m_standing_asked_at < Leaderboard::profile_ttl;
-		if( m_profile[ 0 ] && !fresh && m_standing_request == invalid_board_request ) {
-			// the peak first: the role is right as soon as the points show.
-			if( m_peak_request == invalid_board_request ) {
-				m_peak_request = get< Leaderboard >( ).request_peak( m_profile );
-				m_pending += m_peak_request != invalid_board_request ? 1 : 0;
-			}
+		return on( ) && m_standing_known ? &m_standing : nullptr;
+	}
 
-			m_standing_request = get< Leaderboard >( ).request_standing( m_profile );
+	void Boards::ask_standing( ) {
+		if( !can_ask( ) || !m_profile[ 0 ] || m_standing_request != invalid_board_request )
+			return;
 
-			if( m_standing_request != invalid_board_request ) {
-				++m_pending;
-				m_standing_asked_at = now( );
-			}
+		if( m_standing_asked_at != 0 && now( ) - m_standing_asked_at < Leaderboard::profile_ttl )
+			return;
+
+		// the peak first: the role is right as soon as the points show.
+		if( m_peak_request == invalid_board_request ) {
+			m_peak_request = get< Leaderboard >( ).request_peak( m_profile );
+			m_pending += m_peak_request != invalid_board_request ? 1 : 0;
 		}
 
-		return m_standing_known ? &m_standing : nullptr;
+		m_standing_request = get< Leaderboard >( ).request_standing( m_profile );
+		if( m_standing_request == invalid_board_request )
+			return;
+
+		++m_pending;
+		m_standing_asked_at = now( );
 	}
 
 	bool Boards::standing_pending( ) const {

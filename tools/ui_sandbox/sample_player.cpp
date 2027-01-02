@@ -1,13 +1,37 @@
 #include "sample_player.h"
 
+#include "../../tests/private_member.h"
+#include "boards/boards.h"
 #include "callback.h"
 #include "clock.h"
+#include "components.h"
 #include "sample_coop_lobby.h"
+#include "text.h"
 
 #include <chrono>
 #include <cstring>
 #include <filesystem>
 #include <system_error>
+
+namespace p2sr::tests {
+	namespace {
+		AvatarCache menu::PlayerCard::* g_avatars{ };
+		speedrun::Boards menu::PlayerCard::* g_speedrun{ };
+
+		// what the boards know of the player.
+		char ( boards::Boards::*g_profile )[ leaderboard::max_profile ]{ };
+		leaderboard::standing_t boards::Boards::* g_standing{ };
+		bool boards::Boards::* g_standing_known{ };
+		board_request_id_t boards::Boards::* g_standing_request{ };
+	}
+
+	template struct private_member_t< g_avatars, &menu::PlayerCard::m_avatars >;
+	template struct private_member_t< g_speedrun, &menu::PlayerCard::m_speedrun >;
+	template struct private_member_t< g_profile, &boards::Boards::m_profile >;
+	template struct private_member_t< g_standing, &boards::Boards::m_standing >;
+	template struct private_member_t< g_standing_known, &boards::Boards::m_standing_known >;
+	template struct private_member_t< g_standing_request, &boards::Boards::m_standing_request >;
+}
 
 namespace p2sr::sandbox {
 	namespace {
@@ -35,7 +59,7 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	SamplePlayer::SamplePlayer( Ui& ui, Config& config ) : m_ui( ui ), m_config( config ) {
+	SamplePlayer::SamplePlayer( Client& client ) : m_client( client ) {
 	}
 
 	SamplePlayer::~SamplePlayer( ) {
@@ -58,50 +82,52 @@ namespace p2sr::sandbox {
 		std::filesystem::create_directories( path, error );
 		m_folder = path.u8string( );
 
-		menu::player_card_sources_t sources{ };
-		sources.m_ui        = &m_ui;
-		sources.m_config    = &m_config;
-		sources.m_events    = &m_events;
-		sources.m_context   = this;
-		sources.m_user_data = m_folder.c_str( );
+		set_standing( );
 
-		// what is known of the player.
-		sources.m_standing         = member_callback< &SamplePlayer::standing >;
-		sources.m_standing_pending = member_callback< &SamplePlayer::standing_pending >;
-		sources.m_steam_id         = []( void* ) { return std::uint64_t{ 76561190000000007 }; };
-		sources.m_avatar           = &player_avatar;
-		sources.m_transport        = member_callback< &SamplePlayer::personal_bests >;
+		// speedrun.com answers from here. started before the card does it, its answers stay in the folder.
+		speedrun::Boards& speedrun = m_card.*tests::g_speedrun;
+		speedrun.set_transport( member_callback< &SamplePlayer::personal_bests >, this );
 
-		// the clicks.
-		sources.m_open_profile  = member_callback< &SamplePlayer::open_profile >;
-		sources.m_open_browser  = member_callback< &SamplePlayer::open_browser >;
-		sources.m_open_category = member_callback< &SamplePlayer::open_category >;
-		sources.m_open_setting  = member_callback< &SamplePlayer::open_setting >;
+		if( !speedrun.install( m_folder.c_str( ) ) )
+			return false;
 
-		if( !m_card.install( sources ) )
+		m_client.components( ).install( m_card );
+		( m_card.*tests::g_avatars ).set_source( &player_avatar, nullptr );
+
+		if( !m_card.works( ) )
 			return false;
 
 		// the name they gave in Settings, one that the full game screen's recorded board has.
+		Config& config = m_client.config( );
 		if( m_state != "noname" )
-			m_config.set_text( m_config.find( speedrun::name_setting ), "interloper" );
+			config.set_text( config.find( speedrun::name_setting ), "interloper" );
 
 		m_card.refresh( unix_time( ) );
 		return true;
 	}
 
+	// a screen that sends the client's frames moves the card too; not every one does.
 	void SamplePlayer::frame( float seconds ) {
-		game_state_t at_menu{ };
-		m_events.dispatch( frame_event_t{ ++m_frame, seconds, &at_menu } );
+		if( m_card.tick( seconds ) )
+			m_card.refresh( unix_time( ) );
 	}
 
 	// -- what is known of the player --
 
-	const leaderboard::standing_t* SamplePlayer::standing( ) {
-		return m_state == "offline" || m_state == "loading" ? nullptr : &sample_standing;
-	}
+	void SamplePlayer::set_standing( ) {
+		boards::Boards& boards = m_client.get< boards::Boards >( );
+		boards.switch_to( true );
+		copy_text( boards.*tests::g_profile, sample_profile );
 
-	bool SamplePlayer::standing_pending( ) const {
-		return m_state == "loading";
+		// its first answer is out, or never comes.
+		if( m_state == "loading" )
+			boards.*tests::g_standing_request = 1;
+
+		if( m_state == "offline" || m_state == "loading" )
+			return;
+
+		boards.*tests::g_standing       = sample_standing;
+		boards.*tests::g_standing_known = true;
 	}
 
 	os::http_response_t SamplePlayer::personal_bests( const os::http_request_t& request ) {
@@ -123,31 +149,5 @@ namespace p2sr::sandbox {
 		response.m_code   = 200;
 
 		return response;
-	}
-
-	// -- the clicks --
-
-	bool SamplePlayer::open_profile( ) {
-		m_ui.toast( "Your page on the boards would open now", toast_t::success );
-		return true;
-	}
-
-	bool SamplePlayer::open_browser( ) {
-		m_ui.toast( "The challenge mode browser would open now", toast_t::success );
-		return true;
-	}
-
-	bool SamplePlayer::open_category( const char* category ) {
-		const std::string text = std::string{ "The Full game screen would open the board of " } + category;
-		m_ui.toast( text.c_str( ), toast_t::success );
-
-		return true;
-	}
-
-	bool SamplePlayer::open_setting( const char* label ) {
-		const std::string text = std::string{ "Settings would open at " } + label;
-		m_ui.toast( text.c_str( ), toast_t::success );
-
-		return true;
 	}
 }

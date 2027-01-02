@@ -61,9 +61,11 @@ namespace p2sr::sandbox {
 		// the same order each time, so shots can be compared.
 		constexpr std::uint32_t seed = 1;
 
-		// before the UI starts, nothing waits for a picture.
-		m_pictures.start( seed );
-		m_pictures.next( );
+		// what stands behind the screens (scripts/lib/menu_pictures.ps1 adds them to a build). before the UI starts,
+		// nothing waits for a picture.
+		GamePictures& pictures = m_client.get< menu::MenuScreen >( ).pictures( );
+		pictures.start( seed );
+		pictures.next( );
 
 		if( !attach_ui( device, window ) )
 			return false;
@@ -242,8 +244,7 @@ namespace p2sr::sandbox {
 		add_sample_settings( m_config );
 		start_player( );
 
-		const bool started = m_settings.install( ) && m_menu.start( m_options.m_badge, m_player.card( ),
-		                                                            m_pictures, m_options.m_invite );
+		const bool started = install_settings( ) && m_menu.start( m_options.m_badge, m_options.m_invite );
 		if( !started )
 			std::printf( "the main menu couldn't start\n" );
 		else if( m_options.m_checklist && !m_menu.open_checklist( m_options.m_checklist_state ) )
