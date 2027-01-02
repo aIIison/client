@@ -78,7 +78,7 @@ default) is off; then the client makes no request at all.
 - **Stopping.** Quitting cancels a download in flight; the next due check starts over.
 - **Shared.** The request for the latest commit, the daily interval, `update.json`,
   `upstream.json`, the worker and replacing a set live in `util/upstream.h`; the viewsnap base
-  routes use the same (docs/viewsnaps-plan.md).
+  routes use the same (docs/viewsnaps.md).
 
 ## Making and managing sets in game
 

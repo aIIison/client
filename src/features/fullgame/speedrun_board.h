@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-// speedrun.com's answers for the client's fullgame categories, parsed (docs/recorded-partner-plan.md, part 2):
+// speedrun.com's answers for the client's fullgame categories, parsed (docs/speedrun_com.md):
 // no network or disk here.
 namespace p2sr::speedrun {
 	// Portal 2 on speedrun.com.

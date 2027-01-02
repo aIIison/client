@@ -2,8 +2,8 @@
 #include "config.h"
 #include "events.h"
 
-// writes the client's settings files while it runs (docs/settings-format-plan.md): once a second when something changed,
-// and at a map load. the client itself writes them as it stops.
+// writes the client's settings files while it runs: once a second when something changed, and at a map load. the client
+// itself writes them as it stops.
 namespace p2sr::settings {
 	class SettingsSaver : public SelfAdding< SettingsSaver, Component > {
 	public:

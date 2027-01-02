@@ -3,7 +3,7 @@
 #include "hud/hud_element.h"
 #include "viewsnaps.h"
 
-// the viewsnap hint on the HUD (docs/viewsnaps-plan.md, "UI"): a card with the armed snap's kind and
+// the viewsnap hint on the HUD (docs/viewsnaps.md, "UI"): a card with the armed snap's kind and
 // place in its route, then a row per instruction.
 namespace p2sr::viewsnaps {
 	class ViewsnapHud : public hud::HudElement< ViewsnapHud > {

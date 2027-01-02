@@ -9,9 +9,9 @@
 #include <string>
 #include <vector>
 
-// the HUD layouts' file, <user data>/hud_layouts.json (docs/settings-format-plan.md): per layout its name and the
-// elements that differ from their defaults, each with only the fields that differ, so a better default in a later
-// release reaches every element the player left alone.
+// the HUD layouts' file, <user data>/hud_layouts.json: per layout its name and the elements that differ from their
+// defaults, each with only the fields that differ, so a better default in a later release reaches every element the
+// player left alone.
 
 // an element's fields: "shown" (true or false), "anchor" (anchor_name), "x" and "y" (the offset), and "options" by
 // option id (a toggle true or false, a choice its id, a number itself).

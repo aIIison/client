@@ -197,6 +197,26 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
 summing `+0x3dbc`), so a switch to 1 gets the same first read either way, and legacy messages stay
 on.
 
+## The mouse settings
+
+How far the view turns for a count, read in `client.dll` for the viewsnaps (#1396,
+[viewsnaps.md](../viewsnaps.md)).
+
+| cvar | Registration in `client.dll` (static initializer near `0x106f2f00`) | Effect |
+|---|---|---|
+| `sensitivity` | `ConVar("sensitivity", "3", 0x80, …, bMin=1, fMin=0.0001 (0x38d1b717 at 0x10741d44), bMax=1, fMax=1e7 (0x4b189680 at 0x107797f0))` | Stock minimum is **0.0001**. srconfigs' `+customsens 0` clamps to 0.0001. That is where srconfigs' "held" sensitivity comes from. |
+| `m_yaw` | `ConVar("m_yaw", "0.022", 0x80, "Mouse yaw factor.")`: the 4-argument constructor, with no bounds and no vtable override | `m_yaw 0` is a real, exact stock **yaw lock**. |
+| `m_pitch` | `ConVar("m_pitch", "0.022", 0x8080 /*ARCHIVE \| SS*/, "Mouse pitch factor.")`, then its vtable is replaced (`mov [0x109e8250], 0x1077960c`). Slot 19 (`0x1015a110`) is a `GetFloat` override. | Without `sv_cheats`, the override returns **+0.022 if the base value is > 0, otherwise −0.022** (floats at `0x1077972c` and `0x10779728`). It finds `sv_cheats` by name (`0x10742cf4`). |
+| ApplyMouse's pitch factor | Our own `apply_mouse_acos` signature contains `mov eax, [edx+0x4c]; call eax; fmul [ebp+0x18]`. `0x4c / 4` is slot 19, the override above, multiplied by `mouse_y`. | The game always turns pitch by **±0.022 × sensitivity** per count. **`m_pitch 0` does not lock pitch; it inverts it.** A tiny `m_pitch` gives +0.022. Stock has **no exact pitch lock** without cheats. |
+
+- **Stock pitch locks.** The best stock "pitch lock" is the one srconfigs uses: sensitivity
+  0.0001, the minimum, with `m_yaw` carrying the turn. Pitch still moves 0.0001 × 0.022 =
+  2.2e-6° per game count. srconfigs reduces that to 4.4e-9° per raw count, because
+  `sar_dpi_scale` divides **both** axes. For a `sens_horiz_only_snap` turn the scale is about 45,
+  which gives 4.9e-8° per raw count.
+- **Stock yaw locks.** The exact stock "yaw lock" is `m_yaw 0`. srconfigs' `sens_vert_only` uses
+  it, and so does any snap whose yaw change is 0.
+
 ## What the thread does with the mouse
 
 - It registers `{ 1, 2, RIDEV_INPUTSINK, its own message-only window }`, so Windows sends every

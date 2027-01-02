@@ -7,7 +7,7 @@
 	<link type="text/rcss" href="../../theme/tool_editor.rcss"/>
 	<link type="text/rcss" href="../share/share_panel.rcss"/>
 	<!--
-		The viewsnap route editor's panel (docs/viewsnaps-plan.md, V7), bound
+		The viewsnap route editor's panel (docs/viewsnaps.md), bound
 		to the 'viewsnap_editor' data model from
 		features/viewsnaps/viewsnaps_panel, laid out as the trigger editor's
 		(screens/triggers/editor.rml) over the running game. It edits the map

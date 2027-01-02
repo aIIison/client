@@ -91,9 +91,9 @@ namespace p2sr {
 		Config( const Config& )            = delete;
 		Config& operator=( const Config& ) = delete;
 
-		// reads settings.ini and state.ini, or once an older config.ini (docs/settings-format-plan.md). false only when
-		// a file existed but couldn't be used; then, and without files, the defaults stay. a line that doesn't read is
-		// skipped, and a value for a setting not added yet waits for it.
+		// reads settings.ini and state.ini, or once an older config.ini. false only when a file existed but couldn't be
+		// used; then, and without files, the defaults stay. a line that doesn't read is skipped, and a value for a
+		// setting not added yet waits for it.
 		bool load( const char* folder );
 
 		// writes the values that differ from their defaults on a worker thread; false when nothing changed since the
