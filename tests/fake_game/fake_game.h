@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -109,6 +110,8 @@ namespace p2sr::tests {
 
 		bool                            m_server_plugins{ };  // one is loaded
 		std::optional< map_entities_t > m_map_entities;       // none: no map runs on the server
+		bool                            m_from_save{ true };  // the level goes on from a save; also when nobody knows
+		std::set< std::string >         m_classes;            // what the level has an entity of
 
 		// -- views --
 

@@ -42,30 +42,12 @@ namespace p2sr::workshop {
 		// how long another download waits for a cancelled one that Steam still writes.
 		static constexpr float drop_seconds{ 20.0f };
 
-		struct sources_t {
-			Events*     m_events{ };
-			std::string m_folder;  // the client's own workshop folder
-
-			// whether the game can open maps in that folder; asked before each download.
-			bool ( *m_usable )( void* context ){ };
-
-			// the size limit in bytes, for all maps together.
-			std::uint64_t ( *m_limit )( void* context ){ };
-
-			// a map arrived: map.m_file is what the game starts.
-			void ( *m_arrived )( void* context, const map_t& map ){ };
-			void* m_context{ };
-		};
-
 		MapDownload( );
 		~MapDownload( ) override;
 
 		void install( ) override;
 		void first_frame( ) override;
 		void remove( ) override;
-
-		// what an earlier session left half done is deleted.
-		void install( const sources_t& sources );
 
 		// false when a function is missing: then nothing downloads.
 		bool connect( const download_functions_t& steam );
@@ -76,7 +58,7 @@ namespace p2sr::workshop {
 			m_transport_context = context;
 		}
 
-		// -- what the page asks (page_sources_t) --
+		// -- what the page asks --
 
 		// false while another one runs, and without Steam.
 		bool start( const map_t& map );
@@ -134,12 +116,14 @@ namespace p2sr::workshop {
 
 		sdk::ISteamRemoteStorage* storage( ) const;
 
-		// what the client gives it (map_download_client.cpp): the size limit, a row in Settings, and the folder.
+		// the size limit in bytes, for all maps together.
 		std::uint64_t limit( ) const;
-		bool          use_folder( );
+
+		// has the game find the maps in m_folder. false when it can't open them there.
+		bool use_folder( );
 
 		setting_id_t             m_limit{ invalid_setting };
-		sources_t                m_sources;
+		std::string              m_folder;  // the client's own workshop folder
 		download_functions_t     m_steam;
 		SteamCall< result_t >    m_call;
 		Pictures::transport_fn_t m_transport{ };

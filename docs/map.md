@@ -307,12 +307,12 @@ the result in a category of its own, `workshop` or `workshop_coop`, and `FinishS
 tells it over the coop link (`src/features/coop/workshop_partner.cpp`).
 
 The Workshop page is `WorkshopScreen` (`workshop_screen.cpp`; its lists and search in `workshop_list.cpp`, what it shows in `workshop_view.cpp`, subscriptions, votes
-and Steam's other answers in `workshop_account.cpp`). It holds the list it shows and gets everything from outside through `page_sources_t`: `SteamLists` (`steam_lists.cpp`) asks Steam for the lists, votes and subscriptions
+and Steam's other answers in `workshop_account.cpp`). It holds the list it shows. `SteamLists` (`steam_lists.cpp`) asks Steam for the lists, votes and subscriptions
 ([re/steam_ugc.md](re/steam_ugc.md)), and `Pictures` (`workshop_pictures.cpp`) loads the rows' pictures on its workers. Once the player rests on a map,
 `SteamDetails` (`steam_details.cpp`) asks for its facts and description, then `Comments` (`comments.cpp`) for its newest
 comments, on a worker. `MapAbout` (`map_about.cpp`) keeps the last answers and has what the card shows of them, and
 `stranger_text.cpp` turns Steam's formatting tags into plain text. Play goes through
-`MapStart::start_map`, or for a map for two to the coop lobby, which also starts `MapStart::start_solo_coop`; `workshop_screen_client.cpp` and `workshop_finish_client.cpp` have what the page and the panel at a map's end do.
+`MapStart::start_map`, or for a map for two to the coop lobby, which also starts `MapStart::start_solo_coop` (`workshop_start.cpp`).
 
 Behind the page lies the marked map's picture, which `Pictures` makes on its workers (`picture_behind( )` in
 `map_picture.cpp`). It comes from a large copy of its own, up to 1920 pixels wide; the rows and the card share a small one.
@@ -345,7 +345,7 @@ guest's download, and what both games tell each other through `MatchLobby` (`mat
 The page's Delete goes through `LocalMaps::delete_map` to `delete_map( )` in `own_files.cpp`: the map, its picture and
 their folder, if nothing else is in it. A map in the game's folder is never deleted; the page opens its folder instead.
 
-Without a download source (`page_sources_t::m_download`) the page never opens and the main menu doesn't list it.
+A page that couldn't go in (`WorkshopScreen::installed`) never opens, and the pause menu doesn't offer it.
 
 ## Adding something
 

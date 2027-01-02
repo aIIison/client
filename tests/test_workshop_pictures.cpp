@@ -2,7 +2,6 @@
 
 #include "callback.h"
 #include "events.h"
-#include "game_state.h"
 #include "http.h"
 #include "loading/loading_screen.h"
 #include "menus/game_pictures.h"
@@ -14,7 +13,7 @@
 #include "workshop/map_files.h"
 #include "workshop/map_picture.h"
 #include "workshop/workshop_pictures.h"
-#include "workshop/workshop_screen.h"
+#include "workshop_test_support.h"
 
 #include <atomic>
 #include <chrono>
@@ -123,47 +122,11 @@ namespace p2sr::tests {
 
 		// -- behind the page --
 
-		// the page over made-up maps, whose pictures come from here.
-		struct page_rig_t {
-			Ui                   m_ui;
-			Events               m_events;
-			game_state_t         m_state{ };
-			WorkshopScreen       m_screen;
-			std::vector< map_t > m_maps;
-			std::string          m_file = plain_picture( 64, 36, 200 );
-			std::atomic_int      m_sent{ };  // the pictures asked for
-
-			// the address of a map says which copies of its picture come: none of a "broken" one, no large one of a "small" one.
-			void add( std::uint64_t id, const std::string& address ) {
-				map_t map;
-				map.m_id      = id;
-				map.m_name    = "Map " + std::to_string( id );
-				map.m_picture = address;
-				m_maps.push_back( std::move( map ) );
-			}
-
-			bool start( ) {
-				page_sources_t sources{ };
-				sources.m_ask      = member_callback< &page_rig_t::ask >;
-				sources.m_download = member_callback< &page_rig_t::download >;
-				sources.m_context  = this;
-				m_screen.set_picture_transport( member_callback< &page_rig_t::send_picture >, this );
-				m_screen.use( { &m_events, nullptr, nullptr, &m_ui } );
-				return m_screen.install( sources ) && m_screen.open( );
-			}
-
-			bool ask( const request_t& request ) {
-				answer_t answer;
-				answer.m_number = request.m_number;
-				answer.m_maps   = m_maps;
-				m_screen.show_answer( std::move( answer ) );
-
-				return true;
-			}
-
-			bool download( const map_t& ) {
-				return false;
-			}
+		// every picture is the same file. an address says which copies of it come: none of a "broken" one, no large one of a
+		// "small" one.
+		struct picture_server_t {
+			std::string     m_file = plain_picture( 64, 36, 200 );
+			std::atomic_int m_sent{ };  // the pictures asked for
 
 			os::http_response_t send_picture( const os::http_request_t& request ) {
 				++m_sent;
@@ -180,44 +143,52 @@ namespace p2sr::tests {
 				return response;
 			}
 
-			void frame( float seconds = 0.01f ) {
-				m_events.dispatch( frame_event_t{ 0, seconds, &m_state } );
+			// waits until so many were asked for.
+			bool sends( int count ) const {
+				waits_until( [ & ] { return m_sent >= count; } );
+				return m_sent == count;
+			}
+		};
+
+		// the page over maps whose pictures come from there.
+		struct page_rig_t : workshop_page_rig_t {
+			picture_server_t m_server;
+
+			// the page's worker asks the server until then.
+			~page_rig_t( ) {
+				m_screen.remove( );
+			}
+
+			void add( std::uint64_t item, const std::string& address ) {
+				g_steam.m_items.push_back( make_item( item ) );
+				g_steam.m_pictures[ item ] = address;
+			}
+
+			bool start( ) {
+				if( !workshop_page_rig_t::start( ) )
+					return false;
+
+				m_screen.set_picture_transport( member_callback< &picture_server_t::send_picture >, &m_server );
+				return open( );
+			}
+
+			// the maps on this PC, which the page reads too, come before Steam's: a list that changes puts the pictures off.
+			bool open( ) {
+				return m_screen.open( ) && read_folders( ) && answer_items( g_steam.m_items.size( ) );
 			}
 
 			std::string shown( ) const {
-				return m_screen.backdrop( ).shown( );
+				return m_page.backdrop( ).shown( );
 			}
 
-			// frames until something else shows behind the page, or not for a while.
+			// frames until something else shows behind the page.
 			bool changes_from( const std::string& before ) {
-				const auto deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds( 10 );
-
-				while( shown( ) == before && std::chrono::steady_clock::now( ) < deadline ) {
-					frame( );
-					std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
-				}
-
-				return shown( ) != before;
+				return frames_until( [ & ] { return shown( ) != before; } );
 			}
 
-			// waits, without a frame, until so many pictures were asked for.
-			bool sends( int count ) const {
-				for( int tries = 0; tries < 5000 && m_sent < count; ++tries )
-					std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
-
-				return m_sent == count;
-			}
-
-			// frames until the row has its picture, or not for a while.
+			// frames until the row has its picture.
 			bool pictured( std::int32_t row ) {
-				const auto deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds( 10 );
-
-				while( !m_screen.row( row ).m_pictured && std::chrono::steady_clock::now( ) < deadline ) {
-					frame( );
-					std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
-				}
-
-				return m_screen.row( row ).m_pictured;
+				return frames_until( [ & ] { return m_page.row( row ).m_pictured; } );
 			}
 		};
 
@@ -251,7 +222,7 @@ namespace p2sr::tests {
 			}
 
 			// the last one's row has its picture all the same.
-			check( rig.pictured( 5 ) && !rig.m_screen.row( 4 ).m_pictured );
+			check( rig.pictured( 5 ) && !rig.m_page.row( 4 ).m_pictured );
 
 			// the search leaves nothing.
 			rig.m_screen.mark( 0 );
@@ -280,22 +251,22 @@ namespace p2sr::tests {
 			checks_t check;
 			check( rig.start( ) );
 			rig.frame( );
-			check( rig.sends( 3 ) && rig.pictured( 0 ) && rig.pictured( 1 ) );
+			check( rig.m_server.sends( 3 ) && rig.pictured( 0 ) && rig.pictured( 1 ) );
 
 			rig.m_screen.mark( 1 );
 			rig.frame( );
 			std::this_thread::sleep_for( std::chrono::milliseconds( 20 ) );
-			check( rig.m_sent == 3 );
+			check( rig.m_server.m_sent == 3 );
 			rig.frame( WorkshopScreen::rest_seconds );
-			check( rig.sends( 4 ) );
+			check( rig.m_server.sends( 4 ) );
 
 			// closed, they are all gone.
 			rig.m_screen.close( );
 			rig.frame( 1.0f );
-			check( rig.m_screen.open( ) );
+			check( rig.open( ) );
 			rig.frame( );
 
-			return check.m_passed && rig.sends( 7 );
+			return check.m_passed && rig.m_server.sends( 7 );
 		}
 
 		// waits for both copies of a marked map's picture.
@@ -316,10 +287,10 @@ namespace p2sr::tests {
 
 		// only the marked map's background stays, and the one that shows, however many come after it. the rows keep theirs.
 		bool test_picture_kept( ) {
-			page_rig_t      server;
-			ChamberBackdrop backdrop;
-			Pictures        pictures;
-			pictures.set_transport( member_callback< &page_rig_t::send_picture >, &server );
+			picture_server_t server;
+			ChamberBackdrop  backdrop;
+			Pictures         pictures;
+			pictures.set_transport( member_callback< &picture_server_t::send_picture >, &server );
 			pictures.set_backdrop( &backdrop );
 
 			fetch_picture( pictures, 1 );
@@ -354,9 +325,9 @@ namespace p2sr::tests {
 
 			put_file( file( "4/map.bsp" ), "a map" );
 
-			page_rig_t server;
-			Pictures   pictures;
-			pictures.set_transport( member_callback< &page_rig_t::send_picture >, &server );
+			picture_server_t server;
+			Pictures         pictures;
+			pictures.set_transport( member_callback< &picture_server_t::send_picture >, &server );
 			pictures.set_own_folder( own );
 
 			checks_t check;

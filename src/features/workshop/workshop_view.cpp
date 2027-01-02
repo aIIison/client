@@ -1,10 +1,12 @@
 #include "workshop_screen.h"
 
 #include "display_format.h"
+#include "local_maps.h"
 #include "map_picture.h"
 #include "render/ui_fonts.h"
 #include "stranger_text.h"
 #include "text.h"
+#include "workshop_run.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -41,14 +43,21 @@ namespace p2sr::workshop {
 		load_fallback_fonts( scripts );
 	}
 
+	// each version of a map has a PB of its own, under its whole path.
+	std::int32_t WorkshopScreen::pb( const map_t& map ) const {
+		chamber_stats_t stats{ };
+		const bool      played = read_stats( store( ), map.m_file.c_str( ), stats );
+
+		return played ? stats.m_pb_ticks : no_time;
+	}
+
 	void WorkshopScreen::write_row( const map_t& map, row_t& row ) const {
 		copy_text( row.m_name, map.m_name );
 		copy_text( row.m_author, map.m_author );
 		row.m_coop = map.m_coop;
 		show_picture( m_pictures.for_row( map.m_id ), row.m_picture, row.m_pictured );
 
-		const std::int32_t pb = m_sources.m_pb ? m_sources.m_pb( m_sources.m_context, map ) : no_time;
-		display::format_time( pb, row.m_pb, sizeof( row.m_pb ) );
+		display::format_time( pb( map ), row.m_pb, sizeof( row.m_pb ) );
 
 		if( downloading( ) && m_download.m_id == map.m_id )
 			display::format_share( static_cast< std::uint64_t >( m_progress.m_percent ), 100, row.m_state,
@@ -70,12 +79,11 @@ namespace p2sr::workshop {
 		m_card.m_known      = chosen->m_item != 0;
 		m_card.m_coop       = chosen->m_coop;
 		m_card.m_here       = !chosen->m_file.empty( );
-		m_card.m_ours       = m_sources.m_ours && m_sources.m_ours( m_sources.m_context, chosen->m_id );
+		m_card.m_ours       = get< LocalMaps >( ).ours( chosen->m_id );
 		m_card.m_subscribed = chosen->m_subscribed;
 		m_confirm           = m_confirm && m_card.m_here;
 
-		const std::int32_t pb = m_sources.m_pb ? m_sources.m_pb( m_sources.m_context, *chosen ) : no_time;
-		display::format_time( pb, m_card.m_pb, sizeof( m_card.m_pb ) );
+		display::format_time( pb( *chosen ), m_card.m_pb, sizeof( m_card.m_pb ) );
 
 		if( chosen->m_size > 0 )
 			display::format_size( chosen->m_size, m_card.m_size, sizeof( m_card.m_size ) );

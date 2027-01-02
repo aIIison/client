@@ -1,10 +1,15 @@
 #include "local_maps.h"
 
+#include "challenge_mode/cm_model.h"
+#include "client.h"
+#include "client_callbacks.h"
 #include "files.h"
 #include "map_files.h"
+#include "map_picture.h"
 #include "own_files.h"
 #include "stranger_text.h"
 #include "text.h"
+#include "workshop_run.h"
 #include "workshop_screen.h"
 
 #include <algorithm>
@@ -105,10 +110,16 @@ namespace p2sr::workshop {
 		remove( );
 	}
 
-	void LocalMaps::connect( WorkshopScreen& page, const std::string& game_folder, const std::string& user_data ) {
+	// the client starts before the game's modules, which tell the game's folder.
+	void LocalMaps::first_frame( ) {
+		if( get< WorkshopScreen >( ).installed( ) )
+			connect( Client::game_root( ) + "/portal2", client( ).user_data( ) );
+	}
+
+	void LocalMaps::connect( const std::string& game_folder, const std::string& user_data ) {
 		remove( );
 
-		m_page        = &page;
+		m_connected   = true;
 		m_game_folder = game_folder;
 		m_own_folder  = user_data + "/workshop";
 		m_index_file  = m_own_folder + "/index.json";
@@ -116,11 +127,6 @@ namespace p2sr::workshop {
 		std::string text;
 		read_own_file( m_index_file, text );
 		m_index = read_index( text );
-	}
-
-	void LocalMaps::set_last_played( last_played_fn_t last_played, void* context ) noexcept {
-		m_last_played = last_played;
-		m_context     = context;
 	}
 
 	void LocalMaps::remove( ) {
@@ -131,10 +137,10 @@ namespace p2sr::workshop {
 		m_worker.stop( );
 		m_cancel = false;
 
-		m_page     = nullptr;
-		m_scanning = false;
-		m_found    = false;
-		m_scan     = { };
+		m_connected = false;
+		m_scanning  = false;
+		m_found     = false;
+		m_scan      = { };
 		m_maps.clear( );
 		m_index.clear( );
 		m_given_out.clear( );
@@ -148,7 +154,7 @@ namespace p2sr::workshop {
 	// -- reading the folders --
 
 	void LocalMaps::refresh( ) {
-		if( !m_page || ( m_scanning && !m_found ) )
+		if( !m_connected || ( m_scanning && !m_found ) )
 			return;
 
 		m_worker.start( );
@@ -197,7 +203,7 @@ namespace p2sr::workshop {
 	void LocalMaps::tick( ) {
 		const deletion_t deletion = m_deletion.exchange( deletion_t::none );
 		if( deletion != deletion_t::none )
-			m_page->tell_deleted( deletion == deletion_t::done );
+			get< WorkshopScreen >( ).tell_deleted( deletion == deletion_t::done );
 
 		if( std::exchange( m_told, false ) )
 			changed( );
@@ -246,7 +252,7 @@ namespace p2sr::workshop {
 	// -- the page's list --
 
 	bool LocalMaps::ask( const request_t& request ) {
-		if( !m_page )
+		if( !m_connected )
 			return false;
 
 		m_asked = request.m_number;
@@ -265,7 +271,7 @@ namespace p2sr::workshop {
 		answer.m_number = std::exchange( m_asked, 0 );
 		answer.m_maps   = rows( );
 
-		m_page->show_answer( std::move( answer ) );
+		get< WorkshopScreen >( ).show_answer( std::move( answer ) );
 	}
 
 	std::vector< map_t > LocalMaps::rows( ) const {
@@ -279,9 +285,16 @@ namespace p2sr::workshop {
 
 	void LocalMaps::sort( ) {
 		for( workshop_map_t& map : m_maps )
-			map.m_last_played = m_last_played ? m_last_played( m_context, map.m_file ) : 0;
+			map.m_last_played = last_played( map.m_file );
 
 		std::sort( m_maps.begin( ), m_maps.end( ), sorted );
+	}
+
+	std::int64_t LocalMaps::last_played( const std::string& file ) const {
+		chamber_stats_t stats{ };
+		const bool      played = read_stats( store( ), file.c_str( ), stats );
+
+		return played ? stats.m_last_attempt_at : 0;
 	}
 
 	void LocalMaps::changed( ) {
@@ -290,7 +303,7 @@ namespace p2sr::workshop {
 		if( m_asked != 0 )
 			answer( );
 		else
-			m_page->update_maps( rows( ) );
+			get< WorkshopScreen >( ).update_maps( rows( ) );
 	}
 
 	const workshop_map_t* LocalMaps::find( std::uint64_t number ) const noexcept {
@@ -318,6 +331,24 @@ namespace p2sr::workshop {
 			return { };
 
 		return ( map->m_ours ? m_own_folder : m_game_folder ) + "/maps/workshop/" + std::to_string( number );
+	}
+
+	// -- what the rest of the client asks --
+
+	map_names_t LocalMaps::names( ) const {
+		return { component_callback< &LocalMaps::name_of >, &client( ), component_callback< &LocalMaps::author_of > };
+	}
+
+	bool LocalMaps::picture( const char* map, image_t& behind ) const {
+		return read_picture_behind( Client::game_root( ) + "/portal2", client( ).user_data( ) + "/workshop", map, behind );
+	}
+
+	bool LocalMaps::here( const char* map ) const {
+		return map_is_here( Client::game_root( ), client( ).user_data( ) + "/workshop", map );
+	}
+
+	bool LocalMaps::for_two( const char* map ) const {
+		return cm::coop_map( map ) || ( map && coop( map ) );
 	}
 
 	// -- deleting --
@@ -465,7 +496,7 @@ namespace p2sr::workshop {
 	}
 
 	void LocalMaps::arrived( const map_t& map ) {
-		if( !m_page )
+		if( !m_connected )
 			return;
 
 		// it isn't among the maps yet, so learn( ) takes it once a scan has found it.

@@ -47,31 +47,27 @@ namespace p2sr::workshop {
 		after< MapDownload >( );
 	}
 
-	SteamLists::~SteamLists( ) {
-		stop( );
-	}
-
 	// without them the page still shows the maps on this PC, and says that Steam can't be reached.
 	void SteamLists::first_frame( ) {
-		WorkshopScreen& page = get< WorkshopScreen >( );
-
-		if( page.available( ) )
-			client( ).require( connect( page, get< LocalMaps >( ), find_steam_functions( ) ),
+		if( get< WorkshopScreen >( ).installed( ) )
+			client( ).require( connect( find_steam_functions( ) ),
 			                   "the Workshop page has no lists: Steam's library lacks a function" );
 	}
 
-	bool SteamLists::connect( WorkshopScreen& page, LocalMaps& here, const steam_functions_t& functions ) {
+	void SteamLists::remove( ) {
 		stop( );
-		m_page = nullptr;
+	}
 
-		if( !found_all( functions ) )
+	bool SteamLists::connect( const steam_functions_t& functions ) {
+		stop( );
+		m_connected = found_all( functions );
+
+		if( !m_connected )
 			return false;
 
 		m_steam   = functions;
-		m_page    = &page;
-		m_here    = &here;
 		m_details = std::make_unique< sdk::SteamUGCDetails_t >( );
-		m_names.install( page, here, functions );
+		m_names.install( get< WorkshopScreen >( ), get< LocalMaps >( ), functions );
 
 		m_list_call.connect( m_steam.m_wait, m_steam.m_forget );
 		m_names_call.connect( m_steam.m_wait, m_steam.m_forget );
@@ -84,7 +80,7 @@ namespace p2sr::workshop {
 	}
 
 	const char* SteamLists::missing( ) const {
-		const bool there = m_page && m_steam.m_ugc( ) && m_steam.m_friends( ) && m_steam.m_user( );
+		const bool there = m_connected && m_steam.m_ugc( ) && m_steam.m_friends( ) && m_steam.m_user( );
 
 		return there && m_steam.m_logged_on( m_steam.m_user( ) ) ? nullptr : "Steam can't be reached.";
 	}
@@ -106,7 +102,7 @@ namespace p2sr::workshop {
 	}
 
 	void SteamLists::tick( float seconds ) {
-		if( !m_page )
+		if( !m_connected )
 			return;
 
 		watch_query( seconds );
@@ -255,7 +251,7 @@ namespace p2sr::workshop {
 		answer.m_more    = m_count > 0 && asked < m_total && m_page_number < max_pages;
 
 		drop_query( );
-		m_page->show_answer( std::move( answer ) );
+		get< WorkshopScreen >( ).show_answer( std::move( answer ) );
 	}
 
 	void SteamLists::fail_page( std::string problem ) {
@@ -264,13 +260,15 @@ namespace p2sr::workshop {
 		answer_t answer;
 		answer.m_number  = m_number;
 		answer.m_problem = std::move( problem );
-		m_page->show_answer( std::move( answer ) );
+		get< WorkshopScreen >( ).show_answer( std::move( answer ) );
 	}
 
 	void SteamLists::read_page( std::vector< map_t >& maps ) {
 		sdk::ISteamUGC* const ugc = m_steam.m_ugc( );
 		if( !ugc )
 			return;
+
+		LocalMaps& here = get< LocalMaps >( );
 
 		for( std::uint32_t index = 0; index < m_count; ++index ) {
 			if( !m_steam.m_read( ugc, m_query, index, m_details.get( ) ) || !playable( *m_details ) )
@@ -279,7 +277,7 @@ namespace p2sr::workshop {
 			map_t map        = read_map( m_query, index );
 			map.m_subscribed = std::binary_search( m_subscriptions.begin( ), m_subscriptions.end( ), map.m_item );
 
-			m_here->learn( map );
+			here.learn( map );
 			maps.push_back( std::move( map ) );
 		}
 
@@ -323,12 +321,13 @@ namespace p2sr::workshop {
 		}
 
 		// looked through only when the maps changed, or some were left over.
-		const bool changed = m_names_revision != m_here->revision( );
+		const std::uint32_t revision = get< LocalMaps >( ).revision( );
+		const bool          changed  = m_names_revision != revision;
 
 		if( m_names_failed || ( !changed && !m_names_due ) || missing( ) )
 			return;
 
-		m_names_revision = m_here->revision( );
+		m_names_revision = revision;
 		m_names_due      = false;
 
 		if( changed )
@@ -339,14 +338,14 @@ namespace p2sr::workshop {
 
 	// maps that were named before their author's name came.
 	void SteamLists::await_local_authors( ) {
-		for( const workshop_map_t& map : m_here->maps( ) ) {
+		for( const workshop_map_t& map : get< LocalMaps >( ).maps( ) ) {
 			if( map.m_author.empty( ) )
 				m_names.await( map.m_author_id );
 		}
 	}
 
 	void SteamLists::ask_names( ) {
-		m_names_items = m_here->take_unnamed( page_size );
+		m_names_items = get< LocalMaps >( ).take_unnamed( page_size );
 		if( m_names_items.empty( ) )
 			return;
 
@@ -370,13 +369,14 @@ namespace p2sr::workshop {
 	}
 
 	void SteamLists::read_names( ) {
-		sdk::ISteamUGC* const ugc = m_steam.m_ugc( );
+		sdk::ISteamUGC* const ugc  = m_steam.m_ugc( );
+		LocalMaps&            here = get< LocalMaps >( );
 
 		for( std::uint32_t index = 0; ugc && index < m_names_count; ++index ) {
 			const bool read = m_steam.m_read( ugc, m_names_query, index, m_details.get( ) );
 
 			if( read && m_details->m_eResult == sdk::k_EResultOK )
-				m_here->learn( read_map( m_names_query, index ) );
+				here.learn( read_map( m_names_query, index ) );
 		}
 
 		// a map Steam has nothing of any more isn't asked for again.
@@ -388,8 +388,8 @@ namespace p2sr::workshop {
 	void SteamLists::drop_names( bool again ) {
 		m_names_call.cancel( );
 
-		if( again && m_here && !m_names_items.empty( ) ) {
-			m_here->give_back( m_names_items );
+		if( again && !m_names_items.empty( ) ) {
+			get< LocalMaps >( ).give_back( m_names_items );
 			m_names_failed = true;
 		}
 
@@ -461,7 +461,7 @@ namespace p2sr::workshop {
 		m_subscribe_call.cancel( );
 		m_unsubscribe_call.cancel( );
 		m_vote_call.cancel( );
-		m_page->warn( "Steam didn't answer" );
+		get< WorkshopScreen >( ).warn( "Steam didn't answer" );
 	}
 
 	void SteamLists::on_subscribed( const subscribe_answer_t* answer ) {
@@ -474,7 +474,7 @@ namespace p2sr::workshop {
 
 	void SteamLists::finish_subscription( std::int32_t result, std::uint64_t item, bool subscribed ) {
 		if( result != sdk::k_EResultOK ) {
-			m_page->warn( "Steam didn't change your subscription" );
+			get< WorkshopScreen >( ).warn( "Steam didn't change your subscription" );
 			return;
 		}
 
@@ -487,14 +487,14 @@ namespace p2sr::workshop {
 		else if( !subscribed && known )
 			m_subscriptions.erase( place );
 
-		m_page->set_subscribed( item, subscribed );
+		get< WorkshopScreen >( ).set_subscribed( item, subscribed );
 	}
 
 	void SteamLists::on_voted( const vote_answer_t* answer ) {
 		if( answer && answer->m_eResult == sdk::k_EResultOK )
-			m_page->set_vote( answer->m_nPublishedFileId, answer->m_bVoteUp ? vote_t::up : vote_t::down );
+			get< WorkshopScreen >( ).set_vote( answer->m_nPublishedFileId, answer->m_bVoteUp ? vote_t::up : vote_t::down );
 		else
-			m_page->warn( "Steam didn't take your vote" );
+			get< WorkshopScreen >( ).warn( "Steam didn't take your vote" );
 	}
 
 	// without a vote, or when Steam doesn't say, both thumbs stay off.
@@ -503,8 +503,8 @@ namespace p2sr::workshop {
 			return;
 
 		if( answer->m_bVotedUp )
-			m_page->set_vote( answer->m_nPublishedFileId, vote_t::up );
+			get< WorkshopScreen >( ).set_vote( answer->m_nPublishedFileId, vote_t::up );
 		else if( answer->m_bVotedDown )
-			m_page->set_vote( answer->m_nPublishedFileId, vote_t::down );
+			get< WorkshopScreen >( ).set_vote( answer->m_nPublishedFileId, vote_t::down );
 	}
 }

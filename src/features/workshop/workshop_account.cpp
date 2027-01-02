@@ -1,5 +1,7 @@
 #include "workshop_screen.h"
 
+#include "steam_details.h"
+#include "steam_lists.h"
 #include "stranger_text.h"
 
 #include <utility>
@@ -33,9 +35,7 @@ namespace p2sr::workshop {
 		if( !asks_steam( chosen ) )
 			return;
 
-		const bool subscribe = !chosen->m_subscribed;
-
-		if( !m_sources.m_subscribe || !m_sources.m_subscribe( m_sources.m_context, chosen->m_item, subscribe ) )
+		if( !get< SteamLists >( ).subscribe( chosen->m_item, !chosen->m_subscribed ) )
 			warn( not_taken );
 	}
 
@@ -51,7 +51,7 @@ namespace p2sr::workshop {
 		if( m_card.m_vote == static_cast< std::int32_t >( vote ) || !asks_steam( chosen ) )
 			return;
 
-		if( !m_sources.m_vote || !m_sources.m_vote( m_sources.m_context, chosen->m_item, vote ) )
+		if( !get< SteamLists >( ).vote( chosen->m_item, vote ) )
 			warn( not_taken );
 	}
 
@@ -59,15 +59,15 @@ namespace p2sr::workshop {
 	void WorkshopScreen::read_vote( ) {
 		const map_t* chosen = map( m_marked );
 
-		if( chosen && chosen->m_item && !offline( ) && m_sources.m_read_vote )
-			m_sources.m_read_vote( m_sources.m_context, chosen->m_item );
+		if( chosen && chosen->m_item && !offline( ) )
+			get< SteamLists >( ).read_vote( chosen->m_item );
 	}
 
 	void WorkshopScreen::read_details( ) {
 		const map_t* chosen = map( m_marked );
 
-		if( chosen && m_about.lacks_answers( ) && m_sources.m_read_details )
-			m_sources.m_read_details( m_sources.m_context, chosen->m_item );
+		if( chosen && m_about.lacks_answers( ) )
+			get< SteamDetails >( ).read( chosen->m_item );
 	}
 
 	// -- what Steam tells --

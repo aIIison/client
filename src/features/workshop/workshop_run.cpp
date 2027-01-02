@@ -1,60 +1,43 @@
 #include "workshop_run.h"
 
+#include "bridge/engine_bridge.h"
 #include "callback.h"
+#include "client.h"
 #include "clock.h"
 #include "console.h"
+#include "coop/workshop_partner.h"
+#include "demos/demos.h"
+#include "fullgame/fullgame.h"
+#include "run/run_mode.h"
 #include "text.h"
 #include "vector_maths.h"
+#include "workshop_finish.h"
 #include "workshop_map.h"
 
 #include <algorithm>
-#include <cstring>
 #include <string>
 
 // timing a workshop map: which level starts go on with the attempt, and what its ends do.
 namespace p2sr::workshop {
-	bool workshop_category( const char* name ) noexcept {
-		return std::strcmp( name, category ) == 0 || std::strcmp( name, coop_category ) == 0;
-	}
-
 	bool read_stats( const Store& store, const char* map, chamber_stats_t& stats ) {
 		const std::string stored = lowercase( std::string{ map } );
 
 		return store.chamber( stored.c_str( ), category, stats ) || store.chamber( stored.c_str( ), coop_category, stats );
 	}
 
-	WorkshopRun::~WorkshopRun( ) {
-		remove( );
+	WorkshopRun::WorkshopRun( ) : SelfAdding{ "workshop_run", stage_t::fullgame } {
+		after< fullgame::Timer >( );
 	}
 
-	bool WorkshopRun::install( const sources_t& sources ) {
-		const bool reads = sources.m_events && sources.m_store && sources.m_state;
-		const bool asks  = sources.m_from_save && sources.m_has_entity && sources.m_not_legal;
-		if( !reads || !asks || !sources.m_show )
-			return false;
-
-		remove( );
-		m_sources = sources;
-
-		// all of the listeners, or none.
-		Events&    events = *sources.m_events;
-		const bool added =
-		    events.add_listener< level_start_event_t >( member_callback< &WorkshopRun::on_level_start >, this ) &&
-		    events.add_listener< level_end_event_t >( member_callback< &WorkshopRun::on_level_end >, this ) &&
-		    events.add_listener< coop_level_resume_event_t >( member_callback< &WorkshopRun::on_coop_resume >, this );
-
-		if( !added )
-			remove( );
-
-		return added;
+	void WorkshopRun::install( ) {
+		listen< &WorkshopRun::on_level_start >( );
+		listen< &WorkshopRun::on_level_end >( );
+		listen< &WorkshopRun::on_coop_resume >( );
 	}
 
 	void WorkshopRun::remove( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-
-		m_state   = state_t::idle;
-		m_sources = { };
+		stop_listening( );
+		m_state = state_t::idle;
 	}
 
 	// -- levels --
@@ -66,7 +49,7 @@ namespace p2sr::workshop {
 		}
 
 		// a save goes on with the attempt, also the one that a death loads. any other start begins one.
-		const bool from_save   = m_sources.m_from_save( m_sources.m_context );
+		const bool from_save   = game( ).level_from_save( );
 		const bool interrupted = m_state == state_t::interrupted && equal_without_case( event.m_map, m_result.m_map );
 
 		// a save from an older attempt can be further on: the level's own clock is the least that it took.
@@ -105,7 +88,7 @@ namespace p2sr::workshop {
 			return false;
 
 		// challenge mode has a timer of its own, and a demo is no attempt.
-		const game_state_t& state = *m_sources.m_state;
+		const game_state_t& state = client( ).game_state( );
 		if( state.m_challenge_mode || state.m_demo_playback )
 			return false;
 
@@ -115,7 +98,7 @@ namespace p2sr::workshop {
 
 		// a map for two that somebody starts alone isn't timed.
 		const bool coop = state.m_coop_role != coop_role_t::none;
-		return m_sources.m_has_entity( m_sources.m_context, "info_coop_spawn" ) == coop;
+		return game( ).server_has( "info_coop_spawn" ) == coop;
 	}
 
 	// nobody can move before both players are there.
@@ -136,7 +119,7 @@ namespace p2sr::workshop {
 		m_result             = { };
 		m_result.m_from_save = from_save;
 		m_result.m_last_part = from_save;
-		m_result.m_coop      = m_sources.m_state->m_coop_role != coop_role_t::none;
+		m_result.m_coop      = client( ).game_state( ).m_coop_role != coop_role_t::none;
 		copy_text( m_result.m_map, event.m_map );
 
 		// a save doesn't say where its level began, so there every end counts.
@@ -146,10 +129,9 @@ namespace p2sr::workshop {
 
 	// every entity input and every frame comes through these, so they are only there while a map is timed. both, or none.
 	bool WorkshopRun::listen_to_level( ) {
-		Events&    events = *m_sources.m_events;
 		const bool added =
-		    events.add_listener< entity_input_event_t >( member_callback< &WorkshopRun::on_input >, this ) &&
-		    events.add_listener< frame_event_t >( member_callback< &WorkshopRun::on_frame >, this );
+		    events( ).add_listener< entity_input_event_t >( member_callback< &WorkshopRun::on_input >, this ) &&
+		    events( ).add_listener< frame_event_t >( member_callback< &WorkshopRun::on_frame >, this );
 
 		if( !added )
 			stop_listening( );
@@ -158,9 +140,8 @@ namespace p2sr::workshop {
 	}
 
 	void WorkshopRun::stop_listening( ) {
-		Events& events = *m_sources.m_events;
-		events.remove_listener< entity_input_event_t >( member_callback< &WorkshopRun::on_input >, this );
-		events.remove_listener< frame_event_t >( member_callback< &WorkshopRun::on_frame >, this );
+		events( ).remove_listener< entity_input_event_t >( member_callback< &WorkshopRun::on_input >, this );
+		events( ).remove_listener< frame_event_t >( member_callback< &WorkshopRun::on_frame >, this );
 	}
 
 	// -- while the map is played --
@@ -191,7 +172,7 @@ namespace p2sr::workshop {
 
 	// a setting that was changed for a moment still marks the attempt.
 	void WorkshopRun::check_legal( ) {
-		m_result.m_not_legal |= m_sources.m_not_legal( m_sources.m_context );
+		m_result.m_not_legal |= get< run_mode::RunMode >( ).attempt_not_legal( );
 	}
 
 	void WorkshopRun::follow_player( const player_state_t& player ) noexcept {
@@ -243,7 +224,7 @@ namespace p2sr::workshop {
 	}
 
 	bool WorkshopRun::host_finished( const coop::workshop_end_t& end ) {
-		const bool guest = m_sources.m_state && m_sources.m_state->m_coop_role == coop_role_t::guest;
+		const bool guest = client( ).game_state( ).m_coop_role == coop_role_t::guest;
 		if( !guest || m_state != state_t::running )
 			return false;
 
@@ -262,7 +243,7 @@ namespace p2sr::workshop {
 		m_state = state_t::finished;
 
 		chamber_stats_t stats{ };
-		const bool      played = read_stats( *m_sources.m_store, m_result.m_map, stats );
+		const bool      played = read_stats( store( ), m_result.m_map, stats );
 		m_result.m_ticks       = ticks;
 		m_result.m_previous_pb = played ? stats.m_pb_ticks : no_time;
 		m_result.m_saved       = store_result( lowercase( std::string{ m_result.m_map } ).c_str( ) );
@@ -270,17 +251,30 @@ namespace p2sr::workshop {
 		console_detail( "[p2sr] workshop map finished: %s in %d ticks, %s\n", m_result.m_map, m_result.m_ticks,
 		                m_result.m_saved ? "saved" : "not saved" );
 
-		if( m_sources.m_finished )
-			m_sources.m_finished( m_sources.m_context, m_result );
+		tell_finished( );
 
 		if( m_result.m_shown )
-			m_sources.m_show( m_sources.m_context, m_result );
+			get< FinishScreen >( ).open( m_result );
 	}
 
-	// the same result, with nothing left to go on with.
+	// its demo ends with it, and a partner's client hears of it.
+	void WorkshopRun::tell_finished( ) const {
+		const bool faster = m_result.m_previous_pb == no_time || m_result.m_ticks < m_result.m_previous_pb;
+		get< demos::Demos >( ).finish_workshop( m_result.m_ticks, m_result.m_saved && faster, m_result.m_last_part );
+
+		if( !m_result.m_coop )
+			return;
+
+		// the next map is asked about when the panel opens.
+		coop::WorkshopPartner& partner = get< coop::WorkshopPartner >( );
+		partner.forget( );
+		partner.tell_end( { m_result.m_ticks, m_result.m_not_legal, m_result.m_shown, m_result.m_can_go_on } );
+	}
+
+	// its way out left a black picture, or the level after it didn't load: the same result, with nothing left to go on with.
 	void WorkshopRun::show_again( ) {
 		m_result.m_can_go_on = false;
-		m_sources.m_show( m_sources.m_context, m_result );
+		get< FinishScreen >( ).open( m_result );
 	}
 
 	// as with chambers, an attempt that doesn't count is never kept.
@@ -294,9 +288,9 @@ namespace p2sr::workshop {
 		attempt.m_result     = attempt_result_t::finished;
 		attempt.m_ticks      = m_result.m_ticks;
 		attempt.m_started_at = m_started_at;
-		m_sources.m_store->record_attempt( attempt, nullptr, 0 );
+		store( ).record_attempt( attempt, nullptr, 0 );
 
 		// a store that couldn't open drops it.
-		return m_sources.m_store->opened( );
+		return store( ).opened( );
 	}
 }

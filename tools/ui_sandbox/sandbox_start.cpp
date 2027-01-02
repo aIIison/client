@@ -134,10 +134,10 @@ namespace p2sr::sandbox {
 
 	// the first of the options that names a screen wins.
 	void Sandbox::start_screen( ) {
-		// the screens with the profile box in their top bar.
+		// the screens with the profile box in their top bar. a map's end can have the Workshop page behind it.
 		if( m_options.m_cm || m_options.m_fullgame_menu || m_options.m_practice || m_options.m_demos ||
 		    m_options.m_pause || m_options.m_in_map || m_options.m_coop_lobby || !m_options.m_workshop.empty( ) ||
-		    !m_options.m_partner.empty( ) )
+		    m_options.m_workshop_finish || !m_options.m_partner.empty( ) )
 			start_player( );
 
 		// one screen: the first the options ask for, else the document.

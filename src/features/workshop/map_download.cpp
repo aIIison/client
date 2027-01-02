@@ -1,11 +1,16 @@
 #include "map_download.h"
 
+#include "bridge/engine_bridge.h"
 #include "callback.h"
+#include "client.h"
 #include "console.h"
 #include "files.h"
 #include "local_maps.h"
 #include "map_picture.h"
+#include "shell.h"
 #include "text.h"
+#include "user_data.h"
+#include "workshop_screen.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -16,6 +21,11 @@ namespace p2sr::workshop {
 	namespace {
 		constexpr const char* steam_failed{ "Steam couldn't download this map" };
 		constexpr const char* unusable{ "Portal 2 can't open maps in the client's data folder because of its path" };
+
+		// how much the maps may take, in GB.
+		constexpr std::int32_t  default_limit{ 5 };
+		constexpr std::int32_t  largest_limit{ 100 };
+		constexpr std::uint64_t gigabyte{ 1024ull * 1024 * 1024 };
 
 		// a line of the log about how far Steam is, at most this often.
 		constexpr float line_seconds{ 1.0f };
@@ -46,16 +56,42 @@ namespace p2sr::workshop {
 		remove( );
 	}
 
-	void MapDownload::install( const sources_t& sources ) {
-		remove( );
-		m_sources = sources;
+	void MapDownload::install( ) {
+		setting_info_t limit{ };
+		limit.m_name        = "workshop_maps_gb";
+		limit.m_owner       = "client";
+		limit.m_section     = "Workshop";
+		limit.m_label       = "Downloaded workshop maps (GB)";
+		limit.m_description = "The ones not played for longest go first.";
+		limit.m_type        = setting_type_t::integer;
+		limit.m_default     = default_limit;
+		limit.m_minimum     = 1;
+		limit.m_maximum     = largest_limit;
+		m_limit             = config( ).add( limit );
+		m_folder            = client( ).user_data( ) + "/workshop";
 
-		// a crash or a closed game may have left one.
+		// a crash or a closed game may have left a part of a map.
 		std::error_code error;
-		const auto      left = std::filesystem::u8path( m_sources.m_folder ) / "downloading";
+		const auto      left = std::filesystem::u8path( m_folder ) / "downloading";
 
 		if( std::filesystem::exists( left, error ) && m_worker.start( ) )
 			clear_files( );
+
+		listen< &MapDownload::on_level_start >( );
+	}
+
+	void MapDownload::first_frame( ) {
+		if( !get< WorkshopScreen >( ).installed( ) )
+			return;
+
+		// no map of ours, no search path: a player without one has no lookup more.
+		std::error_code error;
+		if( std::filesystem::exists( std::filesystem::u8path( m_folder ) / "maps", error ) )
+			client( ).require( use_folder( ), "downloaded workshop maps can't be played: the game can't read the client's "
+			                                  "data folder" );
+
+		client( ).require( connect( find_download_functions( ) ),
+		                   "workshop maps can't be downloaded: Steam's library lacks a function" );
 	}
 
 	bool MapDownload::connect( const download_functions_t& steam ) {
@@ -78,11 +114,23 @@ namespace p2sr::workshop {
 		m_worker.stop( );
 		m_closing = false;
 
-		m_step    = step_t::idle;
-		m_again   = false;
-		m_shown   = { };
-		m_sources = { };
-		m_steam   = { };
+		m_step  = step_t::idle;
+		m_again = false;
+		m_shown = { };
+		m_steam = { };
+		m_folder.clear( );
+	}
+
+	std::uint64_t MapDownload::limit( ) const {
+		return static_cast< std::uint64_t >( config( ).integer( m_limit ) ) * gigabyte;
+	}
+
+	// its path may be too long, or have letters that the game can't read.
+	bool MapDownload::use_folder( ) {
+		std::error_code error;
+		std::filesystem::create_directories( std::filesystem::u8path( m_folder ), error );
+
+		return game( ).search_paths( ).use_workshop( os::game_path( m_folder ).c_str( ) );
 	}
 
 	sdk::ISteamRemoteStorage* MapDownload::storage( ) const {
@@ -90,16 +138,15 @@ namespace p2sr::workshop {
 	}
 
 	void MapDownload::hear_frames( bool wanted ) {
-		if( wanted == m_listening || !m_sources.m_events )
+		if( wanted == m_listening )
 			return;
 
 		if( wanted ) {
-			m_listening = m_sources.m_events->add_listener< frame_event_t >( member_callback< &MapDownload::on_frame >,
-			                                                                 this );
+			m_listening = events( ).add_listener< frame_event_t >( member_callback< &MapDownload::on_frame >, this );
 			return;
 		}
 
-		m_sources.m_events->remove_listener< frame_event_t >( member_callback< &MapDownload::on_frame >, this );
+		events( ).remove_listener< frame_event_t >( member_callback< &MapDownload::on_frame >, this );
 		m_listening = false;
 	}
 
@@ -112,7 +159,7 @@ namespace p2sr::workshop {
 			return false;
 
 		// a map the game couldn't open isn't worth the wait.
-		if( m_sources.m_usable && !m_sources.m_usable( m_sources.m_context ) ) {
+		if( !use_folder( ) ) {
 			m_shown         = { };
 			m_shown.m_id    = map.m_id;
 			m_shown.m_state = download_t::state_t::failed;
@@ -174,11 +221,15 @@ namespace p2sr::workshop {
 		m_shown = { };
 	}
 
+	void MapDownload::on_level_start( const level_start_event_t& event ) {
+		played( event.m_map );
+	}
+
 	void MapDownload::played( const char* map ) {
-		if( !starts_with( map, "workshop/" ) || m_sources.m_folder.empty( ) || !m_worker.start( ) )
+		if( !starts_with( map, "workshop/" ) || m_folder.empty( ) || !m_worker.start( ) )
 			return;
 
-		m_worker.post( [ folder = m_sources.m_folder, name = std::string{ map } ] { mark_played( folder, name ); } );
+		m_worker.post( [ folder = m_folder, name = std::string{ map } ] { mark_played( folder, name ); } );
 	}
 
 	// -- its steps --
@@ -270,7 +321,7 @@ namespace p2sr::workshop {
 		m_step      = step_t::preparing;
 
 		finished_file_t file;
-		file.m_folder = m_sources.m_folder;
+		file.m_folder = m_folder;
 		file.m_size   = m_size;
 		post( &prepare, std::move( file ) );
 	}
@@ -311,7 +362,7 @@ namespace p2sr::workshop {
 
 	void MapDownload::write( ) {
 		sdk::ISteamRemoteStorage* const steam = storage( );
-		m_part                                = part_file( m_sources.m_folder, m_map.m_id, ++m_parts );
+		m_part                                = part_file( m_folder, m_map.m_id, ++m_parts );
 		m_step                                = step_t::writing;
 
 		if( !steam || !m_call.wait( ( *m_steam.m_write )( steam, m_map.m_id, m_part.c_str( ), 0 ),
@@ -332,12 +383,12 @@ namespace p2sr::workshop {
 		}
 
 		finished_file_t file;
-		file.m_folder  = m_sources.m_folder;
+		file.m_folder  = m_folder;
 		file.m_part    = m_part;
 		file.m_map     = m_map.m_file;
 		file.m_item    = m_map.m_item;
 		file.m_size    = m_size;
-		file.m_limit   = m_sources.m_limit ? m_sources.m_limit( m_sources.m_context ) : UINT64_MAX;
+		file.m_limit   = limit( );
 		file.m_playing = playing;
 
 		m_step = step_t::finishing;
@@ -371,12 +422,11 @@ namespace p2sr::workshop {
 		m_shown.m_state = download_t::state_t::done;
 		copy_text( m_shown.m_file, m_map.m_file );
 
-		if( m_sources.m_arrived )
-			m_sources.m_arrived( m_sources.m_context, m_map );
+		get< LocalMaps >( ).arrived( m_map );
 	}
 
 	void MapDownload::clear_files( ) {
-		m_worker.post( [ folder = m_sources.m_folder ] { clear_downloads( folder ); } );
+		m_worker.post( [ folder = m_folder ] { clear_downloads( folder ); } );
 	}
 
 	// -- the worker --
@@ -400,7 +450,7 @@ namespace p2sr::workshop {
 		if( address.empty( ) || m_map.m_item == 0 )
 			return;
 
-		m_worker.post( [ this, address, file = part_picture( m_sources.m_folder, m_map.m_id ) ] {
+		m_worker.post( [ this, address, file = part_picture( m_folder, m_map.m_id ) ] {
 			save_picture( address, file );
 		} );
 	}

@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <system_error>
+#include <utility>
 
 namespace p2sr::tests {
 	namespace {
@@ -56,16 +57,28 @@ namespace p2sr::sandbox {
 		                             game );
 	}
 
+	void show_commands( Client& client, tests::FakeGame& game ) {
+		std::string lines;
+		for( const std::string& line : std::exchange( game.m_commands, { } ) )
+			lines += ( lines.empty( ) ? "" : "; " ) + line;
+
+		if( lines.empty( ) )
+			return;
+
+		std::printf( "the game would run: %s\n", lines.c_str( ) );
+		client.ui( ).toast( ( "The game would run: " + lines ).c_str( ), toast_t::success );
+	}
+
 	Sandbox::Sandbox( const options_t& options )
 	    : m_options( options ), m_hud( m_ui ), m_player( m_ui, m_config ),
 	      m_menu( m_ui, m_config, m_settings ), m_modpacks( m_client, m_game ),
 	      m_mods( m_client ), m_cm( m_ui ),
-	      m_fullgame_menu( m_client ), m_practice( m_ui ), m_partner( m_ui ), m_demos( m_ui ), m_workshop( m_ui ),
+	      m_fullgame_menu( m_client ), m_practice( m_ui ), m_partner( m_ui ), m_demos( m_ui ), m_workshop( m_client, m_game ),
 	      m_game_options( m_client, m_settings, m_menu_sounds ),
 	      m_custom_actions( m_ui, m_config, m_game_options ), m_viewsnaps( m_client, m_game ),
 	      m_sar_import( m_client, m_game ), m_triggers( m_client, m_game ), m_pause( m_ui ),
 	      m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_client, m_game ), m_chat( m_ui ), m_cm_finish( m_ui ),
-	      m_workshop_finish( m_ui ) {
+	      m_workshop_finish( m_client, m_game, m_workshop ) {
 		m_client.*tests::g_user_data = user_data_folder( );
 		m_client.features( )         = default_features( );
 		std::printf( "ui_sandbox %s: %s\n", version( ), options.m_document.c_str( ) );

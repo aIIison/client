@@ -1,9 +1,10 @@
 #pragma once
 
-#include "events.h"
-#include "game_state.h"
-#include "ui.h"
+#include "../../tests/fake_game/fake_game.h"
+#include "client.h"
+#include "sample_workshop.h"
 #include "workshop/workshop_finish.h"
+#include "workshop/workshop_run.h"
 
 #include <string>
 
@@ -12,26 +13,26 @@
 namespace p2sr::sandbox {
 	class SampleWorkshopFinish {
 	public:
-		explicit SampleWorkshopFinish( Ui& ui );
+		// page: what a map has to be started from for a next one.
+		SampleWorkshopFinish( Client& client, tests::FakeGame& game, SampleWorkshop& page );
 		~SampleWorkshopFinish( );
 		SampleWorkshopFinish( const SampleWorkshopFinish& )            = delete;
 		SampleWorkshopFinish& operator=( const SampleWorkshopFinish& ) = delete;
 
 		// the states: pb (the default) and slower: against a PB. first: without one. cheated and save: an attempt that
-		// isn't kept. long: a long map name. black: nothing to go on with. next: with a map to go on to.
+		// isn't kept. long: a long map name. black: nothing to go on with. next: with a map to go on to. away: that one isn't
+		// on this PC.
 		bool start( const std::string& state );
 
 		// once per frame: a closed panel opens again after about a second.
 		void frame( );
 
 	private:
-		static bool say( void* context, const char* text );
-
-		Ui&                    m_ui;
-		Events                 m_events;
-		game_state_t           m_state{ };
-		workshop::result_t     m_result{ };
-		workshop::FinishScreen m_screen;
-		int                    m_closed_frames{ };
+		Client&                 m_client;
+		tests::FakeGame&        m_game;
+		SampleWorkshop&         m_page;
+		workshop::FinishScreen& m_screen;
+		workshop::result_t      m_result{ };
+		int                     m_closed_frames{ };
 	};
 }

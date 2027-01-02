@@ -12,9 +12,6 @@
 // asks Steam for what the Workshop page's card says about one map: its facts and its description first, then its
 // comments. only for the map the player rests on, while the page is open. Game thread only.
 namespace p2sr::workshop {
-	class SteamLists;
-	class WorkshopScreen;
-
 	class SteamDetails : public SelfAdding< SteamDetails, Component > {
 	public:
 		SteamDetails( );
@@ -24,8 +21,8 @@ namespace p2sr::workshop {
 		// stop( ), and ends the comments' worker.
 		void remove( ) override;
 
-		// the lists know whether Steam can be reached, and the names of who commented. they are connected before it.
-		void connect( WorkshopScreen& page, SteamLists& lists, const steam_functions_t& functions );
+		// after the lists, which know whether Steam can be reached, and the names of who commented.
+		void connect( const steam_functions_t& functions );
 
 		// for the comments; tests replace it. before the first read( ).
 		void set_transport( Comments::transport_fn_t transport, void* context ) noexcept {
@@ -50,8 +47,6 @@ namespace p2sr::workshop {
 		void show_comments( map_comments_t comments );
 
 		steam_functions_t m_steam{ };
-		WorkshopScreen*   m_page{ };
-		SteamLists*       m_lists{ };
 
 		// the question that is out, and how it was answered.
 		std::uint64_t         m_item{ };

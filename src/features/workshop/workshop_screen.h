@@ -15,77 +15,9 @@
 #include <vector>
 
 // the Workshop page the main menu opens: single player maps to find, download and play, in four lists with a search,
-// and a card for the marked one. What it shows comes from its sources, and it votes and subscribes only when the player
-// presses that. While it is closed no frame reaches it. Everything on the game thread.
+// and a card for the marked one. SteamLists, SteamDetails, LocalMaps and MapDownload have what it shows, and it votes and
+// subscribes only when the player presses that. While it is closed no frame reaches it. Everything on the game thread.
 namespace p2sr::workshop {
-	// what the page needs from outside. Any function may be null: what it is for is then missing.
-	struct page_sources_t {
-		// -- the lists --
-
-		// each frame while the page is open, and once when it closes: no answer is wanted any more.
-		void ( *m_tick )( void* context, float seconds ){ };
-		void ( *m_stop )( void* context ){ };
-
-		// why Steam's lists are missing, as the page says it; null while they are there. asked when the page opens and at Retry.
-		const char* ( *m_missing )(void* context){ };
-
-		// asks for a page of a list. the answer goes to WorkshopScreen::show_answer, at once or later. on_this_pc is
-		// answered without Steam. false when it can't be asked for.
-		bool ( *m_ask )( void* context, const request_t& request ){ };
-
-		// the player's PB in ticks; no_time without one.
-		std::int32_t ( *m_pb )( void* context, const map_t& map ){ };
-
-		// -- downloads: one at a time --
-
-		// read every frame while the page is open. once m_download said true, it is that map's download.
-		void ( *m_read_download )( void* context, download_t& download ){ };
-		bool ( *m_download )( void* context, const map_t& map ){ };
-		void ( *m_cancel )( void* context ){ };
-
-		// the map_t::m_file of a map on this PC, by its number; empty when it isn't here. update_maps tells more later.
-		std::string ( *m_find_file )( void* context, std::uint64_t id ){ };
-
-		// starts the map: map_t::m_file.
-		bool ( *m_play )( void* context, const char* file ){ };
-
-		// whether a running map is paused. null: never.
-		bool ( *m_paused )( void* context ){ };
-
-		// -- deleting, by the map's number --
-
-		// whether the client downloaded the map. the game's folder is never changed, so only these can be deleted.
-		bool ( *m_ours )( void* context, std::uint64_t id ){ };
-
-		// deletes one of the client's own. tell_deleted hears how it went, and update_maps comes without it. false when it
-		// can't be deleted now.
-		bool ( *m_delete )( void* context, std::uint64_t id ){ };
-
-		// shows the folder of a map on this PC in the file manager.
-		bool ( *m_open_folder )( void* context, std::uint64_t id ){ };
-
-		// the client's own workshop folder, where the marked map's saved picture is replaced by a larger one. empty: nowhere.
-		std::string m_own_folder;
-
-		// -- the player's own account --
-
-		// whether the player is subscribed to it, without asking Steam's servers.
-		bool ( *m_is_subscribed )( void* context, std::uint64_t item ){ };
-
-		// item is map_t::m_item. once Steam did it, set_subscribed and set_vote show it. m_read_vote asks for the vote the player gave before.
-		bool ( *m_subscribe )( void* context, std::uint64_t item, bool subscribe ){ };
-		bool ( *m_vote )( void* context, std::uint64_t item, vote_t vote ){ };
-		void ( *m_read_vote )( void* context, std::uint64_t item ){ };
-
-		// -- what the card says about the marked map --
-
-		// asks for it by its map_t::m_item. the details come with show_details, or fail_details says that they don't, and the
-		// comments with show_comments, if they come.
-		void ( *m_read_details )( void* context, std::uint64_t item ){ };
-
-		void* m_context{ };
-	};
-
 	class WorkshopScreen : public Screen< WorkshopScreen > {
 	public:
 		// -- installing --
@@ -103,13 +35,7 @@ namespace p2sr::workshop {
 		~WorkshopScreen( ) override;
 
 		void install( ) override;
-		void first_frame( ) override;
 		void remove( ) override;
-
-		bool install( const page_sources_t& sources );
-
-		// what the client gives it.
-		page_sources_t client_sources( ) const;
 
 		// for the pictures' files; tests replace it. before the first open( ).
 		void set_picture_transport( Pictures::transport_fn_t transport, void* context ) noexcept {
@@ -117,11 +43,6 @@ namespace p2sr::workshop {
 		}
 
 		// -- opening and closing --
-
-		// without a download source the page is only half there, so it never opens.
-		bool available( ) const noexcept {
-			return installed( ) && m_sources.m_download;
-		}
 
 		// at the list it last showed, or at the maps on this PC while Steam's are missing. a download goes on when it
 		// closes.
@@ -150,9 +71,9 @@ namespace p2sr::workshop {
 		bool start_map( const char* map, const char* );
 		bool start_next_map( const char* map, const char* );
 
-		// -- what the sources tell --
+		// -- what it is told --
 
-		// an answer to an older request is dropped.
+		// the answer to a list it asked for. one to an older request is dropped.
 		void show_answer( answer_t answer );
 
 		// the maps on this PC, or their names, changed: the rows shown get them where they are, and On this PC the new ones.
@@ -164,7 +85,7 @@ namespace p2sr::workshop {
 		// the name of a map's author, or of someone who commented.
 		void set_author( std::uint64_t author, const std::string& name );
 
-		// what m_read_details asked for.
+		// what SteamDetails was asked for.
 		void show_details( map_details_t details );
 		void show_comments( map_comments_t comments );
 		void fail_details( std::uint64_t item );
@@ -239,6 +160,11 @@ namespace p2sr::workshop {
 			std::int32_t m_percent;
 		};
 
+	private:
+		// workshop_account.cpp: what needs the player's Steam account: subscribing, voting, a map's details.
+		// workshop_list.cpp: asking for a list, and the search. workshop_start.cpp: starting a map.
+		// workshop_view.cpp: what the page shows.
+
 		list_t list( ) const noexcept {
 			return static_cast< list_t >( m_list );
 		}
@@ -247,53 +173,8 @@ namespace p2sr::workshop {
 			return static_cast< players_t >( m_players );
 		}
 
-		std::size_t map_count( ) const noexcept {
-			return m_found.size( );
-		}
-
 		// null without such a row.
 		const map_t* map( std::int32_t row ) const noexcept;
-
-		// a bound row.
-		const row_t& row( std::int32_t row ) const noexcept {
-			return m_rows[ row_window_slot( row, row_capacity ) ];
-		}
-
-		std::int32_t marked( ) const noexcept {
-			return m_marked;
-		}
-
-		const card_t& card( ) const noexcept {
-			return m_card;
-		}
-
-		// the card's facts, description and comments.
-		const MapAbout::shown_t& about( ) const noexcept {
-			return m_about.shown( );
-		}
-
-		// whether Delete waits for its second press.
-		bool confirming( ) const noexcept {
-			return m_confirm;
-		}
-
-		const ChamberBackdrop& backdrop( ) const noexcept {
-			return m_backdrop;
-		}
-
-		const progress_t& progress( ) const noexcept {
-			return m_progress;
-		}
-
-		// what the empty list says; "" while it has maps.
-		const char* note( ) const noexcept {
-			return m_empty ? m_note : "";
-		}
-
-	private:
-		// workshop_account.cpp: what needs the player's Steam account: subscribing, voting, a map's details.
-		// workshop_list.cpp: asking for a list, and the search.
-		// workshop_view.cpp: what the page shows.
 
 		// install( )'s steps.
 		void bind_values( model_binder_t& bind ) override;
@@ -327,7 +208,10 @@ namespace p2sr::workshop {
 		// the list.
 		void   ask_list( );
 		void   ask_page( std::int32_t page );
+		bool   send( const request_t& request );
 		void   ask_more( );
+		void   tick_lists( float seconds );
+		void   stop_lists( );
 		void   complete( std::vector< map_t >& maps ) const;
 		void   find( );
 		void   set_mark( std::int32_t row );
@@ -337,6 +221,18 @@ namespace p2sr::workshop {
 		map_t* held( std::uint64_t id ) noexcept;
 
 		std::int32_t row_of( const std::string& file ) const noexcept;
+
+		// the marked map's file.
+		bool delete_from_disk( std::uint64_t number );
+		bool open_folder( std::uint64_t number ) const;
+
+		// starting a map, or another one from the pause menu of a map.
+		bool        play_map( const char* map );
+		bool        change_map( const char* map );
+		const char* change_problem( const char* map ) const;
+
+		// the player's PB in ticks; no_time without one.
+		std::int32_t pb( const map_t& map ) const;
 
 		// the values the document shows.
 		void write_rows( );
@@ -365,25 +261,8 @@ namespace p2sr::workshop {
 			return m_missing[ 0 ] != '\0';
 		}
 
-		// -- what it does with the client (workshop_screen_client.cpp) --
-
-		std::int32_t pb( const map_t& map ) const;
-		bool         delete_from_disk( std::uint64_t number );
-		bool         open_folder( std::uint64_t number ) const;
-
-		// what comes from Steam, with the maps on this PC.
-		bool ask_lists( const request_t& request );
-		void tick_lists( float seconds );
-		void stop_lists( );
-
-		// starting a map, or another one from the pause menu of a map.
-		bool        play_map( const char* map );
-		bool        change_map( const char* map );
-		const char* change_problem( const char* map ) const;
-
-		page_sources_t m_sources{ };
-		bool           m_over_map{ };
-		bool           m_held{ };  // it opens with the list it still has
+		bool m_over_map{ };
+		bool m_held{ };  // it opens with the list it still has
 
 		// the list held, and the indexes of the maps the search leaves.
 		std::vector< map_t >       m_maps;
