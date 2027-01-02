@@ -391,14 +391,6 @@ namespace p2sr::fullgame {
 		return true;
 	}
 
-	bool FullgameScreen::play_watched( const char* path, const char* title ) {
-		return get< boards::PlaybackControls >( ).play( path, title );
-	}
-
-	std::uint32_t FullgameScreen::watch_ends( ) {
-		return game( ).demo_ends( );
-	}
-
 	bool FullgameScreen::watched_run( watched_t& run ) {
 		run.m_demo = m_watch.list_index( );
 		run.m_tick = get< demos::DemoStart >( ).playback_tick( );

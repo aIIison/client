@@ -1,10 +1,14 @@
 #include "playback.h"
 
-#include "callback.h"
+#include "boards.h"
+#include "bridge/engine_bridge.h"
+#include "client.h"
 #include "demos/demo_start.h"
 #include "demos/demos.h"
-#include "hud/hud.h"
 #include "display_format.h"
+#include "fullgame/fullgame_screen.h"
+#include "hud/hud.h"
+#include "menus/menu_screen.h"
 #include "screen_input.h"
 #include "text.h"
 #include "run/timer.h"
@@ -113,38 +117,35 @@ namespace p2sr::boards {
 		return written;
 	}
 
-	PlaybackControls::~PlaybackControls( ) {
-		remove( );
-	}
-
 	// -- installing it --
 
-	bool PlaybackControls::install( const sources_t& sources ) {
-		if( !sources.m_ui || !sources.m_events )
-			return false;
+	PlaybackControls::PlaybackControls( ) : SelfAdding{ "playback", stage_t::menus } {
+		needs< menu::MenuScreen >( );
+	}
 
-		remove( );
-		m_sources = sources;
-
+	void PlaybackControls::install( ) {
 		for( std::size_t index = 0; index < m_segments.size( ); ++index )
 			m_segments[ index ] = { static_cast< std::int32_t >( index ), false };
 
-		Ui& ui  = *m_sources.m_ui;
-		m_model = ui.create_model( model_name );
-		if( m_model == invalid_model )
-			return false;
+		m_model = ui( ).create_model( model_name );
 
-		if( !bind_model( ) || !ui.add_screen( screen_id, document ) )
-			return false;
+		if( m_model == invalid_model || !bind_model( ) || !ui( ).add_screen( screen_id, document ) ) {
+			fail( "the UI refused its document or data" );
+			return;
+		}
 
-		// the controls follow the game's own playback state, whoever started
-		// the demo: one comparison per frame while none plays.
-		return m_sources.m_events->add_listener< frame_event_t >( member_callback< &PlaybackControls::on_frame >,
-		                                                          this );
+		// the controls follow the game's own playback state, whoever started the demo: one comparison per frame while
+		// none plays.
+		listen< &PlaybackControls::on_frame >( );
+	}
+
+	// they show with the client's menus.
+	void PlaybackControls::follow( ) {
+		set_enabled( get< menu::MenuScreen >( ).on( ) );
 	}
 
 	bool PlaybackControls::bind_model( ) {
-		model_binder_t bind{ *m_sources.m_ui, m_model, this };
+		model_binder_t bind{ ui( ), m_model, this };
 
 		// what the bar says.
 		bind.value( "title", m_title );
@@ -221,17 +222,13 @@ namespace p2sr::boards {
 	}
 
 	void PlaybackControls::remove( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-
 		if( m_showing )
 			hide( );
 
-		if( m_sources.m_ui && m_model != invalid_model )
-			m_sources.m_ui->destroy_model( m_model );
+		if( m_model != invalid_model )
+			ui( ).destroy_model( m_model );
 
-		m_model   = invalid_model;
-		m_sources = { };
+		m_model = invalid_model;
 	}
 
 	// -- the demo and its bar --
@@ -252,13 +249,10 @@ namespace p2sr::boards {
 	}
 
 	bool PlaybackControls::switch_side( ) {
-		if( m_asking || m_switch_tick >= 0 )
+		if( m_asking || m_switch_tick >= 0 || !m_side[ 0 ] )
 			return false;
 
-		if( !m_side[ 0 ] || !m_sources.m_switch_side )
-			return false;
-
-		return m_sources.m_switch_side( m_sources.m_context, m_path.c_str( ) );
+		return get< Boards >( ).switch_side( m_path.c_str( ) );
 	}
 
 	bool PlaybackControls::set_clean( bool clean ) {
@@ -268,13 +262,15 @@ namespace p2sr::boards {
 		m_clean = clean;
 
 		// the HUD goes with it, and the notices.
-		if( m_sources.m_hud )
-			m_sources.m_hud->set_away( clean );
+		hud::Hud& hud = get< hud::Hud >( );
+
+		if( hud.works( ) )
+			hud.registry( ).set_away( clean );
 
 		if( clean )
-			m_sources.m_ui->add_stylesheet( clean_style_id, clean_style );
+			ui( ).add_stylesheet( clean_style_id, clean_style );
 		else
-			m_sources.m_ui->remove_stylesheet( clean_style_id );
+			ui( ).remove_stylesheet( clean_style_id );
 
 		bar_changed( );
 		return true;
@@ -293,26 +289,30 @@ namespace p2sr::boards {
 	// the bar went or came back: nothing is left in its place, and
 	// the HUD's bottom elements are lifted clear of it only while it shows.
 	void PlaybackControls::bar_changed( ) {
-		if( m_sources.m_hud )
-			m_sources.m_hud->set_lifted( m_showing && !bar_out_of_sight( ) );
-
+		lift_hud( m_showing && !bar_out_of_sight( ) );
 		publish( );
 	}
 
-	void PlaybackControls::read_side( ) {
-		if( !m_sources.m_other_side )
-			return;
+	void PlaybackControls::lift_hud( bool lifted ) {
+		hud::Hud& hud = get< hud::Hud >( );
 
-		m_boards_revision = m_sources.m_boards_revision ? m_sources.m_boards_revision( m_sources.m_context ) : 0;
-		m_sources.m_other_side( m_sources.m_context, m_path.c_str( ), m_side, sizeof( m_side ), m_side_note,
-		                        sizeof( m_side_note ) );
+		if( hud.works( ) )
+			hud.registry( ).set_lifted( lifted );
+	}
+
+	// a coop run has a demo from each side.
+	void PlaybackControls::read_side( ) {
+		Boards& boards = get< Boards >( );
+
+		m_boards_revision = boards.revision( );
+		boards.other_side( m_path.c_str( ), m_side, sizeof( m_side ), m_side_note, sizeof( m_side_note ) );
 		publish( );
 	}
 
 	// -- playing and seeking --
 
 	bool PlaybackControls::run( const char* command ) {
-		return m_sources.m_command && m_sources.m_command( m_sources.m_context, command );
+		return client( ).run_command( command );
 	}
 
 	bool PlaybackControls::toggle_pause( ) {
@@ -329,17 +329,13 @@ namespace p2sr::boards {
 		return true;
 	}
 
-	std::int32_t PlaybackControls::seek_parity( ) const {
-		return m_sources.m_seek_parity ? m_sources.m_seek_parity( m_sources.m_context ) : -1;
-	}
-
 	bool PlaybackControls::seek( std::int32_t ticks ) {
 		if( m_asking )
 			return false;
 
 		// a demo that plays its ticks in pairs lands only on its aligned
 		// ticks: the step goes to one, as an absolute seek.
-		if( seek_parity( ) >= 0 )
+		if( get< demos::DemoStart >( ).seek_parity( ) >= 0 )
 			return jump( m_position + ticks, ticks, m_paused );
 
 		char command[ 64 ];
@@ -359,11 +355,11 @@ namespace p2sr::boards {
 
 	bool PlaybackControls::jump( std::int32_t target, std::int32_t direction, bool pause ) {
 		char               command[ 64 ];
-		const std::int32_t tick = demos::aligned_tick( target, direction, seek_parity( ), m_total );
+		const std::int32_t tick = demos::aligned_tick( target, direction, get< demos::DemoStart >( ).seek_parity( ), m_total );
 		format_seek_command( tick, false, pause, command, sizeof( command ) );
 
-		if( m_sources.m_jumping )
-			m_sources.m_jumping( m_sources.m_context, tick );
+		// in a demo with a parity it plays one tick a frame until it runs on aligned.
+		get< demos::DemoStart >( ).jump( tick );
 
 		if( !run( command ) )
 			return false;
@@ -396,7 +392,7 @@ namespace p2sr::boards {
 	}
 
 	std::int32_t PlaybackControls::played_to( ) const {
-		const std::int32_t demo_tick = m_sources.m_demo_tick ? m_sources.m_demo_tick( m_sources.m_context ) : 0;
+		const std::int32_t demo_tick = get< demos::DemoStart >( ).playback_tick( );
 
 		return on_its_way( demo_tick ) ? m_position : std::max( m_position, demo_tick );
 	}
@@ -407,7 +403,7 @@ namespace p2sr::boards {
 			return false;
 
 		// a demo that plays its ticks in pairs goes on to the next aligned tick.
-		if( seek_parity( ) >= 0 ) {
+		if( get< demos::DemoStart >( ).seek_parity( ) >= 0 ) {
 			if( !jump( played_to( ) + 1, 1, true ) )
 				return false;
 		}
@@ -479,8 +475,7 @@ namespace p2sr::boards {
 		if( demo < 0 || static_cast< std::size_t >( demo ) >= m_list_count )
 			return false;
 
-		if( !m_sources.m_list_play ||
-		    !m_sources.m_list_play( m_sources.m_context, static_cast< std::size_t >( demo ) ) )
+		if( !get< fullgame::FullgameScreen >( ).watch( ).jump( static_cast< std::size_t >( demo ) ) )
 			return false;
 
 		// forget the seek, the side switch and the open list.
@@ -689,12 +684,7 @@ namespace p2sr::boards {
 	void PlaybackControls::read_list( ) {
 		// ask for the list.
 		m_list_current = 0;
-		m_list_count   = 0;
-
-		if( m_sources.m_list )
-			m_list_count =
-			    std::min( m_sources.m_list( m_sources.m_context, m_list.data( ), m_list.size( ), m_list_current ),
-			              m_list.size( ) );
+		m_list_count   = fullgame_run_demos( m_list.data( ), m_list.size( ), m_list_current );
 
 		// where is this demo in it?
 		m_has_list     = m_list_count > 1 && m_list_current < m_list_count;
@@ -716,10 +706,10 @@ namespace p2sr::boards {
 		m_showing = true;
 		m_paused  = false;
 		m_speed   = normal_speed;
-		m_ends    = demo_ends( );
+		m_ends    = game( ).demo_ends( );
 
 		// the demo may be a few ticks in already.
-		const std::int32_t demo_tick = m_sources.m_demo_tick ? m_sources.m_demo_tick( m_sources.m_context ) : 0;
+		const std::int32_t demo_tick = get< demos::DemoStart >( ).playback_tick( );
 		m_base_tick                  = state.m_tick - std::max( demo_tick, 0 );
 		m_last_tick                  = state.m_tick;
 
@@ -739,7 +729,7 @@ namespace p2sr::boards {
 		run( command );
 
 		update( state.m_tick );
-		m_sources.m_ui->open( screen_id );
+		ui( ).open( screen_id );
 		bar_changed( );
 	}
 
@@ -750,37 +740,28 @@ namespace p2sr::boards {
 		m_leaving = false;
 
 		// everything hidden is back for the next demo.
-		if( m_sources.m_ui ) {
-			set_clean( false );
-			set_bar_hidden( false );
-			m_sources.m_ui->close( screen_id );
-		}
+		set_clean( false );
+		set_bar_hidden( false );
+		ui( ).close( screen_id );
 
 		m_showing     = false;
 		m_seek_frames = 0;
 		m_switch_tick = -1;
 
-		if( m_sources.m_hud )
-			m_sources.m_hud->set_lifted( false );
+		lift_hud( false );
 	}
 
 	void PlaybackControls::update( std::int32_t tick ) {
 		// the demo's own tick says where it is; a seek still on its way there
 		// keeps showing where it goes.
-		if( m_sources.m_demo_tick ) {
-			const std::int32_t demo_tick = std::max( m_sources.m_demo_tick( m_sources.m_context ), 0 );
-			if( on_its_way( demo_tick ) )
-				return;
+		const std::int32_t demo_tick = std::max( get< demos::DemoStart >( ).playback_tick( ), 0 );
 
-			m_base_tick   = tick - demo_tick;
-			m_seek_target = -1;
-		}
-		else if( m_seek_target >= 0 && tick != m_last_tick ) {
-			m_base_tick   = tick - m_seek_target;
-			m_seek_target = -1;
-		}
+		if( on_its_way( demo_tick ) )
+			return;
 
-		m_last_tick = tick;
+		m_base_tick   = tick - demo_tick;
+		m_seek_target = -1;
+		m_last_tick   = tick;
 		show_position( playback_position( tick, m_base_tick, m_total ) );
 	}
 
@@ -802,8 +783,8 @@ namespace p2sr::boards {
 	}
 
 	void PlaybackControls::publish( ) {
-		if( m_sources.m_ui && m_model != invalid_model )
-			m_sources.m_ui->dirty_all( m_model );
+		if( m_model != invalid_model )
+			ui( ).dirty_all( m_model );
 	}
 
 	// -- every frame --
@@ -813,7 +794,7 @@ namespace p2sr::boards {
 
 		// does a demo play that the controls belong over?
 		const bool enabled  = m_enabled.load( std::memory_order_relaxed );
-		const bool starting = m_sources.m_starting && m_sources.m_starting( m_sources.m_context );
+		const bool starting = get< demos::DemoStart >( ).starting( );
 		const bool playing  = state.m_demo_playback && !state.m_loading && enabled && !starting;
 
 		if( !playing && m_switch_tick >= 0 )
@@ -837,7 +818,7 @@ namespace p2sr::boards {
 		// it ended. its last tick is never seen playing: a demo that ran to its
 		// stop frame shows its whole length as the bar goes.
 		if( !playing && m_showing ) {
-			if( m_total > 0 && demo_ends( ) != m_ends )
+			if( m_total > 0 && game( ).demo_ends( ) != m_ends )
 				show_position( m_total );
 
 			hide( );
@@ -851,7 +832,7 @@ namespace p2sr::boards {
 		if( state.m_tick != m_last_tick )
 			update( state.m_tick );
 
-		if( m_sources.m_boards_revision && m_sources.m_boards_revision( m_sources.m_context ) != m_boards_revision )
+		if( get< Boards >( ).revision( ) != m_boards_revision )
 			read_side( );
 	}
 
@@ -876,8 +857,8 @@ namespace p2sr::boards {
 		if( m_asking )
 			return;
 
-		const bool settled = !m_sources.m_demo_tick ||
-		                     m_sources.m_demo_tick( m_sources.m_context ) >= switch_settle_ticks;
+		const bool settled = get< demos::DemoStart >( ).playback_tick( ) >= switch_settle_ticks;
+
 		if( ( m_switch_loading && settled ) || m_seek_frames == 0 )
 			seek_to( std::exchange( m_switch_tick, -1 ) );
 	}

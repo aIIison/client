@@ -23,14 +23,7 @@ namespace p2sr::boards {
 	}
 
 	void ChamberWatch::install( ) {
-		DemoWatch::sources_t sources{ };
-		sources.m_context   = &client( );
-		sources.m_events    = &events( );
-		sources.m_play      = component_callback< &PlaybackControls::play >;
-		sources.m_back      = component_callback< &ChamberWatch::come_back >;
-		sources.m_demo_ends = engine_callback< &EngineBridge::demo_ends >;
-
-		m_watch.install( sources );
+		m_watch.install( client( ), member_callback< &ChamberWatch::come_back >, this );
 	}
 
 	void ChamberWatch::remove( ) {

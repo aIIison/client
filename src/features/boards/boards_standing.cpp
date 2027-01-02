@@ -4,19 +4,18 @@
 namespace p2sr::boards {
 	// asked for once per profile_ttl, and answered from the cache within it and when offline.
 	const leaderboard::standing_t* Boards::standing( ) {
-		Leaderboard* source = m_sources.m_leaderboard;
-		if( !m_installed || !on( ) || !source )
+		if( !can_ask( ) )
 			return nullptr;
 
 		const bool fresh = m_standing_asked_at != 0 && now( ) - m_standing_asked_at < Leaderboard::profile_ttl;
 		if( m_profile[ 0 ] && !fresh && m_standing_request == invalid_board_request ) {
 			// the peak first: the role is right as soon as the points show.
 			if( m_peak_request == invalid_board_request ) {
-				m_peak_request = source->request_peak( m_profile );
+				m_peak_request = get< Leaderboard >( ).request_peak( m_profile );
 				m_pending += m_peak_request != invalid_board_request ? 1 : 0;
 			}
 
-			m_standing_request = source->request_standing( m_profile );
+			m_standing_request = get< Leaderboard >( ).request_standing( m_profile );
 
 			if( m_standing_request != invalid_board_request ) {
 				++m_pending;

@@ -196,8 +196,7 @@ namespace p2sr::boards {
 		}
 
 		// asked for again when it is shown again.
-		if( m_sources.m_leaderboard )
-			m_sources.m_leaderboard->cancel( request );
+		get< Leaderboard >( ).cancel( request );
 
 		m_runs.forget( fetch.m_key );
 	}
@@ -213,14 +212,13 @@ namespace p2sr::boards {
 
 		const bool has_segments = fetch.m_key.m_changelog > 0 &&
 		                          fetch.m_key.m_source == leaderboard::source_t::new_boards;
-		const bool can_match = m_sources.m_leaderboard && m_sources.m_user_data;
-		request_run( fetch, has_segments && can_match );
+		request_run( fetch, has_segments && m_reads_runs );
 	}
 
 	void Boards::request_run( run_fetch_t& fetch, bool segments ) {
-		const run_key_t& key    = fetch.m_key;
-		run_status_t&    status = m_runs.take( key ).m_status;
-		Leaderboard*     source = m_sources.m_leaderboard;
+		const run_key_t& key         = fetch.m_key;
+		run_status_t&    status      = m_runs.take( key ).m_status;
+		Leaderboard&     leaderboard = get< Leaderboard >( );
 
 		// a run the board has no demo of.
 		if( !segments && key.m_demo == 0 ) {
@@ -228,13 +226,13 @@ namespace p2sr::boards {
 			return;
 		}
 
-		if( !source || !m_sources.m_user_data ) {
+		if( !m_reads_runs ) {
 			status = run_status_t::download_failed;
 			return;
 		}
 
-		fetch.m_request = segments ? source->request_segments( key.m_changelog )
-		                           : source->request_demo( key.m_demo, key.m_source );
+		fetch.m_request = segments ? leaderboard.request_segments( key.m_changelog )
+		                           : leaderboard.request_demo( key.m_demo, key.m_source );
 
 		// no segments to be had: the demo is next.
 		if( fetch.m_request != invalid_board_request )
@@ -324,9 +322,7 @@ namespace p2sr::boards {
 	}
 
 	void Boards::cancel_slot( demo_slot_t& slot ) {
-		if( slot.m_request != invalid_board_request && m_sources.m_leaderboard )
-			m_sources.m_leaderboard->cancel( slot.m_request );
-
+		get< Leaderboard >( ).cancel( slot.m_request );
 		slot.m_request = invalid_board_request;
 	}
 
@@ -472,8 +468,8 @@ namespace p2sr::boards {
 
 		// start the download, once.
 		if( slot.m_request == invalid_board_request ) {
-			slot.m_request = m_sources.m_leaderboard ? m_sources.m_leaderboard->request_demo( key.m_demo, key.m_source )
-			                                         : invalid_board_request;
+			slot.m_request = get< Leaderboard >( ).request_demo( key.m_demo, key.m_source );
+
 			if( slot.m_request == invalid_board_request ) {
 				slot.m_failure = run_status_t::download_failed;
 				return slot.m_failure;
@@ -554,22 +550,20 @@ namespace p2sr::boards {
 
 	// the chamber's pick for the next start replaces the one before; one for this session only leaves none.
 	void Boards::keep_chosen( std::size_t index ) {
-		Config* config = m_sources.m_config;
-		if( !config || m_compared_setting == invalid_setting )
+		if( m_compared_setting == invalid_setting )
 			return;
 
 		const picked_run_t& chosen = m_chosen[ index ];
 		const std::string   ids    = chosen.m_session_only ? std::string{ } : ids_text( chosen.m_key );
-		const std::string   picks  = picks_set( config->text( m_compared_setting ), cm_maps[ index ].m_file, ids );
-		config->set_text( m_compared_setting, picks.c_str( ) );
+		const std::string   picks  = picks_set( config( ).text( m_compared_setting ), cm_maps[ index ].m_file, ids );
+		config( ).set_text( m_compared_setting, picks.c_str( ) );
 	}
 
 	void Boards::load_chosen( ) {
-		const Config* config = m_sources.m_config;
-		if( !config || m_compared_setting == invalid_setting )
+		if( m_compared_setting == invalid_setting )
 			return;
 
-		const std::string picks = config->text( m_compared_setting );
+		const std::string picks = config( ).text( m_compared_setting );
 
 		for( std::size_t index = 0; index < cm_map_count; ++index ) {
 			run_key_t& key = m_chosen[ index ].m_key;

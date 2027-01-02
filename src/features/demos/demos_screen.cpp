@@ -96,12 +96,7 @@ namespace p2sr::demos {
 		m_maps.reserve( game_map_count );
 
 		// playing a demo, and coming back after it.
-		boards::DemoWatch::sources_t watch{ };
-		watch.m_events  = &events( );
-		watch.m_play    = member_callback< &DemosScreen::play_path >;
-		watch.m_back    = member_callback< &DemosScreen::open >;
-		watch.m_context = this;
-		m_watch.install( watch );
+		m_watch.install( client( ), member_callback< &DemosScreen::open >, this );
 
 		Screen::install( );
 	}
@@ -556,7 +551,7 @@ namespace p2sr::demos {
 		const std::string title = demo_title( chosen, m_names.shown( chosen.m_map ) );
 
 		if( !m_watch.play( path.c_str( ), title.c_str( ) ) ) {
-			notify( boards::play_problem_text( engine_callback< &EngineBridge::demo_problem >, &client( ) ),
+			notify( boards::play_problem_text( game( ) ),
 			        toast_t::info );
 
 			return false;
@@ -566,10 +561,6 @@ namespace p2sr::demos {
 		close( );
 
 		return true;
-	}
-
-	bool DemosScreen::play_path( const char* path, const char* title ) {
-		return get< boards::PlaybackControls >( ).play( path, title );
 	}
 
 	bool DemosScreen::play_file( const char* file ) {

@@ -6,7 +6,6 @@
 #include "challenge_mode/cm_model.h"
 #include "cm_maps.h"
 #include "config.h"
-#include "demo_watch.h"
 #include "events.h"
 #include "feature.h"
 #include "leaderboard.h"
@@ -25,50 +24,6 @@
 // a board run. the leaderboard's worker does every request; this side queues them, picks the answers up once per frame
 // and keeps the last one per chamber. game thread only.
 namespace p2sr::boards {
-	// what the boards ask of the client. any may be null.
-	struct boards_actions_t {
-		// play a downloaded board demo; title names the run for the
-		// playback controls.
-		bool ( *m_play )( void* context, const char* path, const char* title );
-
-		// plays the coop partner's demo of the run that plays, on from the same
-		// moment.
-		bool ( *m_switch )( void* context, const char* path, const char* title );
-
-		// plays the local PB demo of a map, when the board PB's can't be had.
-		bool ( *m_play_local_pb )( void* context, const char* map );
-		void* m_context;
-
-		play_problem_fn_t m_play_problem{ };
-	};
-
-	struct boards_sources_t {
-		Leaderboard*     m_leaderboard;  // installed; null: every board is unknown
-		Events*          m_events;       // null: answers are only picked up by poll( )
-		Config*          m_config;       // null: the Steam ID and the chosen runs aren't remembered between starts
-		boards_actions_t m_actions;
-		std::int64_t ( *m_clock )( );  // null: the system clock
-		Store* m_store;                // null: the player's board PBs stay out of the store's chamber PBs
-
-		// holds the trigger sets board runs are replayed with; null:
-		// board runs compare by their final time only, and an import brings
-		// no golds.
-		const char* m_user_data;
-
-		// the import's short messages, and how far it is (Ui::progress); null: it runs without them.
-		void ( *m_toast )( void* context, const char* text, toast_t kind );
-		void ( *m_progress )( void* context, const char* text, float share );
-		void* m_toast_context;
-
-		// the least time between two of the import's requests; 0:
-		// BoardImport::request_interval_ms.
-		std::int64_t m_import_interval_ms;
-
-		// import the player's data the first time their Steam ID is set;
-		// false: only import_again( ) does.
-		bool m_first_import;
-	};
-
 	class Boards : public Feature< Boards > {
 	public:
 		// remembers the Steam ID the game ran as, so the rank shows from the
@@ -90,13 +45,10 @@ namespace p2sr::boards {
 		static constexpr const char* compared_setting = "leaderboards.compared";
 
 		Boards( );
-		~Boards( ) override;
 
 		void install( ) override;
 		void remove( ) override;
 		void first_frame( ) override;
-
-		bool install( const boards_sources_t& sources );
 
 		bool installed( ) const noexcept {
 			return m_installed;
@@ -267,12 +219,17 @@ namespace p2sr::boards {
 		void set_changes( const char* map, const std::vector< leaderboard::change_t >& changes );
 
 	private:
-		// what the client gives it, and how it learns the player's account (boards_client.cpp).
-		boards_sources_t client_sources( ) const;
-		bool             add_import_row( );
-		void             press_import( std::int32_t );
-		void             ask_steam_id( const frame_event_t& event );
-		void             take_level_steam_id( const level_start_event_t& event );
+		// the settings that remember the player and the chosen runs between starts.
+		void add_settings( );
+		bool add_import_row( );
+		void press_import( std::int32_t );
+
+		// how it learns the player's account.
+		void ask_steam_id( const frame_event_t& event );
+		void take_level_steam_id( const level_start_event_t& event );
+
+		// on, with a leaderboard to ask.
+		bool can_ask( ) const;
 
 		// the last answer for one chamber.
 		struct map_board_t {
@@ -370,7 +327,6 @@ namespace p2sr::boards {
 
 		// shows how far the import is, when that changed.
 		void tell_import( );
-		void toast( const char* text, toast_t kind ) const;
 
 		// call it first when a button asks the boards for something: that goes out at once.
 		void forget_tries( ) const;
@@ -438,13 +394,19 @@ namespace p2sr::boards {
 
 		void on_frame( const frame_event_t& event );
 
-		boards_sources_t m_sources{ };
-		bool             m_installed{ };
-		setting_id_t     m_steam_id_setting{ invalid_setting };
-		setting_id_t     m_imported_setting{ invalid_setting };
-		setting_id_t     m_begun_setting{ invalid_setting };
-		setting_id_t     m_compared_setting{ invalid_setting };
-		BoardImport      m_import;
+		// the first start imports the player's data once the game told their Steam ID.
+		bool         m_imports_first{ true };
+		std::int64_t m_import_interval_ms{ BoardImport::request_interval_ms };  // between two of its requests
+
+		// board runs are replayed with the trigger sets in the player's folder; without one they compare by their final
+		// time only.
+		bool         m_reads_runs{ };
+		bool         m_installed{ };
+		setting_id_t m_steam_id_setting{ invalid_setting };
+		setting_id_t m_imported_setting{ invalid_setting };
+		setting_id_t m_begun_setting{ invalid_setting };
+		setting_id_t m_compared_setting{ invalid_setting };
+		BoardImport  m_import;
 
 		// how far the import was when the player was last told.
 		static constexpr float import_over{ -1.0f };

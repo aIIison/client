@@ -107,6 +107,7 @@ namespace p2sr::sandbox {
 		bool start_coop_long( );
 		bool start_carousel_run( const std::string& compare, const std::string& layout );
 		bool play_demo( );
+		bool play_run( );
 
 		// tick's steps; the editor's are in sample_hud_editor.cpp.
 		void move_player( );

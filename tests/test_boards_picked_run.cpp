@@ -33,27 +33,11 @@ namespace p2sr::tests {
 			put_board( rig, "sp_a1_intro4", changelog_board( 20 ) );
 		}
 
-		// the client started again: new boards, over the leaderboard's cache and this config.
-		bool restart( boards_rig_t& rig, Config& config ) {
-			// the worker, when the client's stop ended it.
-			if( !rig.m_leaderboard.install( config, rig.m_store, rig.m_folder.path( ) ) )
-				return false;
-
-			boards::boards_sources_t sources{ };
-			sources.m_leaderboard = &rig.m_leaderboard;
-			sources.m_config      = &config;
-			sources.m_clock       = &board_clock_plain;
-			sources.m_user_data   = rig.m_folder.path( );
-
-			if( !rig.m_boards.install( sources ) )
-				return false;
-
-			rig.m_boards.switch_to( true );
-			return true;
-		}
-
+		// the client started again: new boards, over the leaderboard's cache and the same config.
 		bool restart( boards_rig_t& rig ) {
-			return restart( rig, rig.m_config );
+			rig.m_client.client( ).components( ).remove( stage_t::menus );
+
+			return rig.start_boards( );
 		}
 
 		// who "Board run" compares against on a chamber, as the splits name them; "" for nobody.
@@ -456,40 +440,29 @@ namespace p2sr::tests {
 		// between two starts the picks are on disk, with what else the client remembers: here one for every chamber,
 		// so the text is as long as it gets.
 		bool test_picked_runs_on_disk( ) {
-			boards_rig_t rig;
-
-			if( !rig.start( ) )
-				return false;
+			TempFolder folder{ "picked_runs" };
 
 			// one start of the client, which has written its settings when it ends.
 			{
-				Config config;
+				boards_rig_t rig;
 
-				if( !config.load( rig.m_folder.path( ) ) || !restart( rig, config ) )
+				if( !rig.m_config.load( folder.path( ) ) || !rig.start( folder.path( ) ) )
 					return false;
 
-				const bool saved = pick_everywhere( rig, 2 ) && config.save( );
-				rig.m_boards.remove( );
-
-				if( !saved )
+				if( !pick_everywhere( rig, 2 ) || !rig.m_config.save( ) )
 					return false;
 			}
 
 			// the next one reads them.
-			Config     config;
-			const bool started = config.load( rig.m_folder.path( ) ) && restart( rig, config );
-			bool       back{ true };
+			boards_rig_t rig;
+			bool         back = rig.m_config.load( folder.path( ) ) && rig.start( folder.path( ) );
 
 			for( const cm_map_t& chamber : cm_maps ) {
 				put_board( rig, chamber.m_file, changelog_board( 5 ) );
 				back = back && compares( rig, chamber.m_file, "runner 3 (#3)" );
 			}
 
-			rig.m_boards.remove( );
-
-			return started && back &&
-			       read_text( rig.m_folder.file( "state.ini" ) ).find( "sp_a1_intro3 new 502 7002" ) !=
-			           std::string::npos;
+			return back && read_text( folder.file( "state.ini" ) ).find( "sp_a1_intro3 new 502 7002" ) != std::string::npos;
 		}
 
 		constexpr test_t tests[]{

@@ -69,13 +69,7 @@ namespace p2sr::fullgame {
 			return;
 
 		// the list that plays a run's demos.
-		boards::DemoWatch::sources_t watch{ };
-		watch.m_events    = &events( );
-		watch.m_play      = member_callback< &FullgameScreen::play_watched >;
-		watch.m_back      = member_callback< &FullgameScreen::watch_back >;
-		watch.m_context   = this;
-		watch.m_demo_ends = member_callback< &FullgameScreen::watch_ends >;
-		m_watch.install( watch );
+		m_watch.install( client( ), member_callback< &FullgameScreen::watch_back >, this );
 
 		listen< &FullgameScreen::on_finish >( );
 	}

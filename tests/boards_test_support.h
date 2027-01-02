@@ -1,11 +1,18 @@
 #pragma once
 
 #include "boards/boards.h"
+#include "boards/chamber_watch.h"
+#include "boards/playback.h"
 #include "config.h"
+#include "demos/demos.h"
+#include "demos/engine_demo_recorder.h"
 #include "events.h"
+#include "fake_game/fake_display.h"
 #include "files.h"
 #include "leaderboard.h"
 #include "leaderboard_test_support.h"
+#include "menus/menu_screen.h"
+#include "private_member.h"
 #include "run/timer.h"
 #include "store.h"
 #include "test_demo_files.h"
@@ -177,19 +184,6 @@ namespace p2sr::tests {
 		return g_board_now;
 	}
 
-	inline std::int64_t board_clock_plain( ) {
-		return g_board_now;
-	}
-
-	// what the boards asked the client to do.
-	struct boards_log_t {
-		std::string m_played;
-		std::string m_switched;
-		std::string m_title;
-		std::string m_local;       // the map whose local PB stood in
-		const char* m_problem{ };  // no demo plays, and why
-	};
-
 	// polls the way the frame listener does until done( ) holds.
 	template < typename done_t >
 	bool wait_until( boards::Boards& boards, done_t done ) {
@@ -215,39 +209,20 @@ namespace p2sr::tests {
 		return boards.revision( ) != revision;
 	}
 
-	// what the boards ask the client to do, logged.
-	inline bool log_play( void* context, const char* path, const char* title ) {
-		auto* log = static_cast< boards_log_t* >( context );
+	// the title of the demo the controls play, or will once it shows; and whether the first start imports.
+	inline char ( boards::PlaybackControls::*g_playing_title )[ 256 ]{ };
+	inline char ( boards::PlaybackControls::*g_coming_title )[ 256 ]{ };
+	inline bool boards::Boards::* g_imports_first{ };
 
-		if( log->m_problem )
-			return false;
-
-		log->m_played = path;
-		log->m_title  = title;
-
-		return true;
-	}
-
-	inline const char* log_problem( void* context ) {
-		return static_cast< boards_log_t* >( context )->m_problem;
-	}
-
-	inline bool log_switch( void* context, const char* path, const char* title ) {
-		auto* log       = static_cast< boards_log_t* >( context );
-		log->m_switched = path;
-		log->m_title    = title;
-
-		return true;
-	}
-
-	inline bool log_local_play( void* context, const char* map ) {
-		static_cast< boards_log_t* >( context )->m_local = map;
-		return true;
-	}
+	template struct private_member_t< g_playing_title, &boards::PlaybackControls::m_title >;
+	template struct private_member_t< g_coming_title, &boards::PlaybackControls::m_next_title >;
+	template struct private_member_t< g_imports_first, &boards::Boards::m_imports_first >;
 
 	struct boards_rig_t {
 		TempFolder            m_folder{ "boards" };
 		TestClient            m_client;
+		FakeDisplay           m_display{ m_client.client( ) };
+		FakeGame&             m_game{ m_client.game( ) };
 		Store&                m_store{ m_client.store( ) };
 		Config&               m_config{ m_client.config( ) };
 		Events&               m_events{ m_client.events( ) };
@@ -255,41 +230,56 @@ namespace p2sr::tests {
 		fake_boards_network_t m_network;
 		Leaderboard&          m_leaderboard{ m_client.get< Leaderboard >( ) };
 		boards::Boards&       m_boards{ m_client.get< boards::Boards >( ) };
-		boards_log_t          m_log;
 
+		// the boards' worker ends before the network it asks.
 		~boards_rig_t( ) {
-			m_boards.remove( );
-			m_leaderboard.remove( );
-			m_store.close( );
+			m_client.stop( );
 		}
 
 		bool start( ) {
-			// a store in a fresh folder, and a leaderboard over the fake network.
-			g_board_now = static_cast< std::int64_t >( std::time( nullptr ) );
+			return start( m_folder.path( ) );
+		}
 
-			if( !m_store.open( m_folder.path( ) ) )
+		// with the store in this folder, and a leaderboard over the fake network.
+		bool start( const char* folder ) {
+			g_board_now = static_cast< std::int64_t >( std::time( nullptr ) );
+			m_client.set_user_data( folder );
+
+			if( !m_store.open( folder ) )
 				return false;
 
 			m_leaderboard.set_transport( boards_transport, &m_network );
 			m_leaderboard.set_clock( board_clock, nullptr );
 
-			if( !m_leaderboard.install( m_config, m_store, m_folder.path( ) ) )
-				return false;
+			// an import would ask for more than the tests count.
+			m_boards.*g_imports_first = false;
 
-			// the boards over them, their actions logged.
-			boards::boards_sources_t sources{ };
-			sources.m_leaderboard = &m_leaderboard;
-			sources.m_config      = &m_config;
-			sources.m_clock       = &board_clock_plain;
-			sources.m_store       = &m_store;
-			sources.m_user_data   = m_folder.path( );
-			sources.m_actions     = { log_play, log_switch, log_local_play, &m_log, log_problem };
+			return start_boards( );
+		}
 
-			if( !m_boards.install( sources ) )
-				return false;
+		bool start_boards( ) {
+			return m_client.start< Leaderboard, boards::Boards >( );
+		}
 
-			m_boards.switch_to( true );
-			return true;
+		// and what plays the demos that they download.
+		bool start_watching( ) {
+			return m_client.start< menu::MenuScreen, demos::EngineDemoRecorder, demos::Demos, boards::PlaybackControls,
+			                       boards::ChamberWatch >( );
+		}
+
+		// the demo that the game was asked for last, "" for none.
+		std::string played( ) const {
+			const std::vector< std::string >& demos = m_game.m_played;
+			return demos.empty( ) ? std::string{ } : demos.back( );
+		}
+
+		// whether that is this file, under this title.
+		bool plays( const char* file, const char* title ) const {
+			const boards::PlaybackControls& controls = m_client.get< boards::PlaybackControls >( );
+			const char* const               coming   = controls.*g_coming_title;
+			const std::string               shown    = coming[ 0 ] ? coming : controls.*g_playing_title;
+
+			return played( ).find( file ) != std::string::npos && shown.find( title ) != std::string::npos;
 		}
 
 		// a timer on a map, comparing against the runs of these boards.
@@ -297,8 +287,6 @@ namespace p2sr::tests {
 			if( !tests::start_timer( m_client ) )
 				return false;
 
-			// only the boards' own start leaves them on.
-			m_boards.switch_to( true );
 			m_events.dispatch( map_loaded_event_t{ map } );
 
 			return true;

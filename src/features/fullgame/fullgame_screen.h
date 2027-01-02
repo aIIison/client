@@ -230,10 +230,8 @@ namespace p2sr::fullgame {
 		void stop_fetch( );
 
 		// what the list that plays asks for (DemoWatch and the timer).
-		bool          play_watched( const char* path, const char* title );
-		std::uint32_t watch_ends( );
-		bool          watched_run( watched_t& run );
-		void          watch_back( );
+		bool watched_run( watched_t& run );
+		void watch_back( );
 
 		std::string m_saves;      // the game's save folder
 		std::string m_run_saves;  // the bundled run saves'

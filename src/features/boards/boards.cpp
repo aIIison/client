@@ -2,10 +2,14 @@
 
 #include "board_maps.h"
 #include "callback.h"
+#include "bridge/engine_bridge.h"
+#include "client.h"
 #include "clock.h"
 #include "display_format.h"
 #include "find_or_add.h"
 #include "leaderboard.h"
+#include "settings/button_row.h"
+#include "settings/open_settings.h"
 #include "text.h"
 #include "ticks.h"
 #include "run/timer.h"
@@ -20,6 +24,8 @@
 
 namespace p2sr::boards {
 	namespace {
+		constexpr const char* import_row{ "tool_board_import" };
+
 		std::size_t map_slot( const char* map ) noexcept {
 			const std::int32_t index = cm::map_index( map );
 			return index < 0 ? cm_map_count : static_cast< std::size_t >( index );
@@ -44,84 +50,104 @@ namespace p2sr::boards {
 		row( "Leaderboards", "Leaderboards", "Shows the challenge mode boards, and downloads runs to watch." );
 	}
 
-	Boards::~Boards( ) {
-		remove( );
-	}
-
-	bool Boards::install( const boards_sources_t& sources ) {
-		remove( );
-		m_sources = sources;
-
-		if( !m_sources.m_clock )
-			m_sources.m_clock = &unix_time;
-
-		// the settings that remember the player and the chosen runs between starts.
-		if( Config* config = m_sources.m_config ) {
-			m_steam_id_setting =
-			    find_or_add( *config, { steam_id_setting, "client", "Leaderboards", "Your Steam ID",
-			                            "The account whose rank and place the boards show; filled in when a map loads.",
-			                            setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
-
-			// know the player from the last start, before any map loaded.
-			if( m_steam_id_setting != invalid_setting && profile_text( config->text( m_steam_id_setting ) ) )
-				copy_text( m_profile, config->text( m_steam_id_setting ) );
-
-			m_imported_setting =
-			    find_or_add( *config, { imported_setting, "client", "Leaderboards", "Imported Steam ID",
-			                            "The account whose times, golds and PB history were imported from the boards.",
-			                            setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
-
-			m_begun_setting =
-			    find_or_add( *config, { begun_setting, "client", "Leaderboards", "Unfinished import",
-			                            "The account whose import from the boards isn't finished, and when it began.",
-			                            setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
-
-			m_compared_setting =
-			    find_or_add( *config, { compared_setting, "client", "Leaderboards", "Compared runs",
-			                            "The run picked with Compare on each chamber's board.", setting_type_t::text, 0.0,
-			                            0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
-			load_chosen( );
-		}
+	// they ask nothing until a screen wants a board.
+	void Boards::install( ) {
+		add_settings( );
+		load_chosen( );
 
 		// board runs' demos are read on a worker that starts with the first.
-		if( m_sources.m_user_data && !m_reader.start( m_sources.m_user_data ) )
-			m_sources.m_user_data = nullptr;
+		m_reads_runs = m_reader.start( client( ).user_data( ).c_str( ) );
 
-		// answers are picked up once per frame, and only while some are out.
-		if( Events* events = m_sources.m_events ) {
-			if( !events->add_listener< frame_event_t >( member_callback< &Boards::on_frame >, this ) )
-				return false;
+		// answers are picked up once per frame, and only while some are out. what comes in late is dropped there, so it
+		// runs while the boards are off too.
+		if( !events( ).add_listener< frame_event_t >( member_callback< &Boards::on_frame >, this ) ) {
+			fail( "no room for their frame listener" );
+			return;
 		}
 
 		// the player may be known already: ask for their times.
 		m_installed = true;
 		ask_scores( );
 
-		return true;
+		// find out who "you" are, at the main menu or at the first level start; also while the boards are off.
+		const bool asks_steam =
+		    events( ).add_listener< frame_event_t >( member_callback< &Boards::ask_steam_id >, this );
+
+		client( ).require( asks_steam,
+		                   "the boards learn your Steam ID only once a map loads: no room for their frame listener" );
+
+		const bool hears_levels =
+		    events( ).add_listener< level_start_event_t >( member_callback< &Boards::take_level_steam_id >, this );
+
+		client( ).require( hears_levels, "level starts go unheard: the boards don't know your Steam ID" );
+		client( ).require( add_import_row( ), "the leaderboards' import row couldn't be added" );
+	}
+
+	void Boards::add_settings( ) {
+		m_steam_id_setting =
+		    find_or_add( config( ), { steam_id_setting, "client", "Leaderboards", "Your Steam ID",
+		                              "The account whose rank and place the boards show; filled in when a map loads.",
+		                              setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
+
+		// know the player from the last start, before any map loaded.
+		if( m_steam_id_setting != invalid_setting && profile_text( config( ).text( m_steam_id_setting ) ) )
+			copy_text( m_profile, config( ).text( m_steam_id_setting ) );
+
+		m_imported_setting =
+		    find_or_add( config( ), { imported_setting, "client", "Leaderboards", "Imported Steam ID",
+		                              "The account whose times, golds and PB history were imported from the boards.",
+		                              setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
+
+		m_begun_setting =
+		    find_or_add( config( ), { begun_setting, "client", "Leaderboards", "Unfinished import",
+		                              "The account whose import from the boards isn't finished, and when it began.",
+		                              setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
+
+		m_compared_setting =
+		    find_or_add( config( ), { compared_setting, "client", "Leaderboards", "Compared runs",
+		                              "The run picked with Compare on each chamber's board.", setting_type_t::text, 0.0,
+		                              0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
+	}
+
+	// Import has a row that brings the player's own data over from the boards again.
+	bool Boards::add_import_row( ) {
+		const setting_info_t row =
+		    settings::button_row( import_row, "Import times", "Leaderboards", "Your PBs, their history and golds." );
+
+		settings::row_tool_t tool{ };
+		tool.m_setting     = import_row;
+		tool.m_labels[ 0 ] = "Import…";
+		tool.m_act         = member_callback< &Boards::press_import >;
+		tool.m_context     = this;
+
+		return find_or_add( config( ), row ) != invalid_setting &&
+		       get< settings::OpenSettings >( ).screen( ).set_row_tool( tool );
+	}
+
+	void Boards::press_import( std::int32_t ) {
+		import_again( );
 	}
 
 	void Boards::remove( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
+		events( ).remove_listeners( this );
 
 		// nothing may answer into this object any more.
 		cancel_import( );
 		cancel_download( );
 
-		if( Leaderboard* source = m_sources.m_leaderboard ) {
-			source->cancel( m_partner_download );
-			source->cancel( m_watched_fetch );
-			m_watched_fetch = invalid_board_request;
+		Leaderboard& leaderboard = get< Leaderboard >( );
+		leaderboard.cancel( m_partner_download );
+		leaderboard.cancel( m_watched_fetch );
+		m_watched_fetch = invalid_board_request;
 
-			for( const map_board_t& board : m_boards ) {
-				source->cancel( board.m_request );
-				source->cancel( board.m_changes_request );
-			}
-
-			source->cancel( m_scores_request );
-			source->cancel( m_standing_request );
-			source->cancel( m_peak_request );
+		for( const map_board_t& board : m_boards ) {
+			leaderboard.cancel( board.m_request );
+			leaderboard.cancel( board.m_changes_request );
 		}
+
+		leaderboard.cancel( m_scores_request );
+		leaderboard.cancel( m_standing_request );
+		leaderboard.cancel( m_peak_request );
 
 		cancel_runs( );
 		m_reader.stop( );
@@ -151,7 +177,6 @@ namespace p2sr::boards {
 		m_begun_setting    = invalid_setting;
 		m_compared_setting = invalid_setting;
 		m_profile[ 0 ]     = '\0';
-		m_sources          = { };
 	}
 
 	void Boards::set_enabled( bool enabled ) {
@@ -188,23 +213,38 @@ namespace p2sr::boards {
 			++m_revision;
 
 			// remember them for the next start.
-			if( Config* config = m_sources.m_config ) {
-				if( m_steam_id_setting != invalid_setting )
-					config->set_text( m_steam_id_setting, text );
-			}
+			if( m_steam_id_setting != invalid_setting )
+				config( ).set_text( m_steam_id_setting, text );
 		}
 
 		first_import( );
 	}
 
-	void Boards::forget_tries( ) const {
-		if( m_sources.m_leaderboard )
-			m_sources.m_leaderboard->forget_tries( );
+	// "you" on the boards is the account the game runs as, which it knows in the main menu.
+	void Boards::ask_steam_id( const frame_event_t& event ) {
+		// does the game know its account yet?
+		const std::uint64_t steam_id = game( ).steam_account_id( );
+
+		if( steam_id )
+			set_steam_id( steam_id );
+
+		// stop asking once it answered, or a map loaded: the level start tells it then.
+		const bool map_loaded = event.m_state->m_map[ 0 ] != '\0';
+
+		if( steam_id || map_loaded )
+			events( ).remove_listener< frame_event_t >( member_callback< &Boards::ask_steam_id >, this );
 	}
 
-	void Boards::toast( const char* text, toast_t kind ) const {
-		if( m_sources.m_toast )
-			m_sources.m_toast( m_sources.m_toast_context, text, kind );
+	void Boards::take_level_steam_id( const level_start_event_t& ) {
+		set_steam_id( game( ).local_steam_id( ) );
+	}
+
+	void Boards::forget_tries( ) const {
+		get< Leaderboard >( ).forget_tries( );
+	}
+
+	bool Boards::can_ask( ) const {
+		return m_installed && on( ) && get< Leaderboard >( ).installed( );
 	}
 
 	// -- the chambers' boards --
@@ -223,7 +263,7 @@ namespace p2sr::boards {
 	}
 
 	std::int64_t Boards::now( ) const {
-		return m_sources.m_clock ? m_sources.m_clock( ) : unix_time( );
+		return get< Leaderboard >( ).now( );
 	}
 
 	// -- asking the boards --
@@ -232,9 +272,8 @@ namespace p2sr::boards {
 	// once per board_ttl. the first time, the cache is read before the network,
 	// whatever its age, so there is something to show while that is slow or away.
 	void Boards::ask( std::size_t index, bool cache_only ) {
-		map_board_t& board  = m_boards[ index ];
-		Leaderboard* source = m_sources.m_leaderboard;
-		if( !m_installed || !on( ) || !source )
+		map_board_t& board = m_boards[ index ];
+		if( !can_ask( ) )
 			return;
 
 		// is what we have good enough?
@@ -258,11 +297,11 @@ namespace p2sr::boards {
 		const bool  read_cache = !cache_done;
 
 		if( read_cache )
-			board.m_request = source->request_cached_board( id, coop );
+			board.m_request = get< Leaderboard >( ).request_cached_board( id, coop );
 		else if( coop )
-			board.m_request = source->request_coop_board( id );
+			board.m_request = get< Leaderboard >( ).request_coop_board( id );
 		else
-			board.m_request = source->request_sp_board( id );
+			board.m_request = get< Leaderboard >( ).request_sp_board( id );
 
 		// the leaderboard took no request: nothing to wait for.
 		if( board.m_request == invalid_board_request ) {
@@ -324,18 +363,14 @@ namespace p2sr::boards {
 	// cache within it and when offline. every screen shows them (they are the
 	// store's board PBs), so they are asked for as soon as the player is known.
 	void Boards::ask_scores( ) {
-		Leaderboard* source = m_sources.m_leaderboard;
-		if( !m_installed || !on( ) || !source )
-			return;
-
-		if( !m_profile[ 0 ] || m_scores_request != invalid_board_request )
+		if( !can_ask( ) || !m_profile[ 0 ] || m_scores_request != invalid_board_request )
 			return;
 
 		// asked not long ago.
 		if( m_scores_asked_at != 0 && now( ) - m_scores_asked_at < Leaderboard::profile_ttl )
 			return;
 
-		m_scores_request = source->request_scores( m_profile );
+		m_scores_request = get< Leaderboard >( ).request_scores( m_profile );
 		if( m_scores_request == invalid_board_request )
 			return;
 
@@ -348,9 +383,8 @@ namespace p2sr::boards {
 
 	// the player's changelog on one chamber, the same way.
 	void Boards::ask_changes( std::size_t index ) {
-		map_board_t& board  = m_boards[ index ];
-		Leaderboard* source = m_sources.m_leaderboard;
-		if( !m_installed || !on( ) || !source )
+		map_board_t& board = m_boards[ index ];
+		if( !can_ask( ) )
 			return;
 
 		if( !m_profile[ 0 ] || board.m_changes_request != invalid_board_request )
@@ -359,7 +393,7 @@ namespace p2sr::boards {
 		if( board.m_changes_asked_at != 0 && now( ) - board.m_changes_asked_at < Leaderboard::profile_ttl )
 			return;
 
-		board.m_changes_request = source->request_changelog( m_profile, board_map_id( cm_maps[ index ].m_file ) );
+		board.m_changes_request = get< Leaderboard >( ).request_changelog( m_profile, board_map_id( cm_maps[ index ].m_file ) );
 		if( board.m_changes_request == invalid_board_request )
 			return;
 
@@ -390,10 +424,6 @@ namespace p2sr::boards {
 	// the player's board times are the store's board PBs, so the browser,
 	// the menu and the timer use them too; none while the boards are off.
 	void Boards::push_pbs( ) {
-		Store* store = m_sources.m_store;
-		if( !store )
-			return;
-
 		// gather the times the boards gave.
 		std::vector< board_pb_t > pbs;
 
@@ -409,7 +439,7 @@ namespace p2sr::boards {
 			pbs.push_back( pb );
 		}
 
-		store->set_board_pbs( timer::cm_category, pbs.data( ), pbs.size( ) );
+		store( ).set_board_pbs( timer::cm_category, pbs.data( ), pbs.size( ) );
 	}
 
 	// -- what the screens read --
@@ -700,10 +730,6 @@ namespace p2sr::boards {
 	}
 
 	void Boards::poll( ) {
-		Leaderboard* source = m_sources.m_leaderboard;
-		if( !source )
-			return;
-
 		// nothing is out: this is all a frame costs then.
 		const bool downloads = downloading( ) || m_partner_download != invalid_board_request;
 		const bool runs      = fetching_runs( ) || m_reader.pending( ) != 0;
@@ -723,11 +749,13 @@ namespace p2sr::boards {
 
 		// what the leaderboard answered since the last frame.
 		board_result_t result;
-		while( source->take_result( result ) )
+		Leaderboard&   leaderboard = get< Leaderboard >( );
+
+		while( leaderboard.take_result( result ) )
 			take_answer( result );
 
-		step_import( *source );
-		show_progress( *source );
+		step_import( leaderboard );
+		show_progress( leaderboard );
 	}
 
 	bool Boards::fetching_runs( ) noexcept {
