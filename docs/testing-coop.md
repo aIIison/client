@@ -67,6 +67,13 @@ powershell -File tests/game/coop_amc_route.ps1 -From mp_coop_laser_2 -To mp_coop
   taunt (#2413) needs both: `-From mp_coop_rat_maze -To mp_coop_rat_maze -Lag 50 -Settings 'game_options.fps_max = 999'`, and
   `'pace_taunt_accepts = 0'` to see it without the fix.
 
+## When the partner is lost
+
+`tests/game/coop_partner_back.ps1` loses the guest in the middle of a run and has it come back. The guest leaves in a level,
+with `-InLoad` while the next one loads, or with `-Cut 40` the line between the two is dead for that long. The host's game has
+to go to the coop lobby by itself within some seconds, *Go on* has to bring both back into the level, and both have to have the
+same run there and in the next level.
+
 ## How a run starts
 
 `tests/game/coop_run_start.ps1` plays the start of an online All Main Courses run: the host resets alone in the coop

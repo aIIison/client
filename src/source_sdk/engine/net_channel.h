@@ -71,6 +71,8 @@ namespace p2sr::sdk {
 		static constexpr int FLOW_OUTGOING{ 0 };
 		static constexpr int FLOW_INCOMING{ 1 };
 
+		static constexpr float shortest_timeout{ 4.0f };
+
 		// it has no destructor, so GCC's slots are the same.
 		union {
 			// nothing arrived for 4 seconds, on a channel that can time out: on the client's own channel, that is
@@ -86,8 +88,11 @@ namespace p2sr::sdk {
 			// the share of packets the sender held back (choked), 0 to 1.
 			Virtual< float( int flow ), 12 > GetAvgChoke;
 
-			// INetChannel's own, after a destructor: who takes the channel's messages. on the server, that is the
-			// client the channel belongs to.
+			// INetChannel's own, after a destructor: after how many seconds without a packet the connection is over.
+			// without exactly, at least shortest_timeout (docs/re/coop.md, "A partner who is gone").
+			Virtual< void( float seconds, bool exactly ), 32, 33 > SetTimeout;
+
+			// who takes the channel's messages. on the server, that is the client the channel belongs to.
 			Virtual< CBaseClient*( ), 50, 51 > GetMsgHandler;
 		};
 

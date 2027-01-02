@@ -1468,7 +1468,7 @@ Binaries: `client.dll` as in the table above, and `matchmaking.dll` as in #399 (
   - `engine.dll` wraps every command a server sends between two execution markers. The
     dispatcher `Cmd_ExecuteCommand` (`0x10158fd0`) hands a marker to `HandleExecutionMarker`
     (`0x10158c40`). Marker `a` raises a counter (`0x106745c8`) and `b` lowers it.
-  - While the counter is above 0 on a client that isn't its own server, the dispatcher refuses
+  - While the counter is above 0 in a game that isn't single player, the dispatcher refuses
     any command without `FCVAR_SERVER_CAN_EXECUTE` with the warning `FCVAR_SERVER_CAN_EXECUTE
     prevented server running command: %s`.
   - A `disconnect` the guest queues while handling the line runs before marker `b`, inside that
@@ -1484,7 +1484,8 @@ Binaries: `client.dll` as in the table above, and `matchmaking.dll` as in #399 (
   - The host's own server doesn't make the host leave either: when a client drops,
     `CPortalMPGameRules` (`server.dll` `0x10350a70`, string `Client disconnected and we're left
     with no partner!`) sends the remaining player `disconnect "Partner disconnected"`, and that
-    command is refused with the same warning. So the former host runs `disconnect` itself.
+    command is refused with the same warning. So the former host runs `disconnect` itself, and so does every
+    other host who is left ("A partner who is gone", below).
   - Seen in a two-account run (Windows host, Linux guest in WSL, 2026-12-06): the guest left
     its server and session by itself, and its console showed no refused command. The host's
     server only dropped the guest when it timed out (`Dropped Ballbot from server (Ballbot
@@ -2576,6 +2577,36 @@ Read with REA in `engine.dll` (sha256 `a9c3aa41...`). The issue's finding was re
 - **Confidence:** observed. **Status:** verified in game on Windows: after 46 levels without it, the host didn't take the
   guest's Restart (`tests/game/coop_amc_route.ps1`). On Linux in three levels (`tests/game/coop_many_loads_host.cfg`): the
   count was 106 at the second and, set back, 34 at the third, as on Windows. More than 1000 weren't tried there.
+
+### A partner who is gone
+
+Read with REA in `engine.dll` (sha256 `a9c3aa41...`). A host stayed alone in the level: for 65 seconds its server waited
+for the guest, and then the game's own way out was refused.
+
+- **The way out:** the server sends the player who is left `disconnect "Partner disconnected"` (above, #800). It sent
+  nothing when the guest had left while the level loaded, and the host stayed there all the same.
+- **Why it is refused:** while a server's command runs (the counter `0x10674528`), the command dispatcher (`0x10158f70`)
+  takes only commands with `FCVAR_SERVER_CAN_EXECUTE` (`0x10000000`), in every game that isn't single player
+  (`0x101937d0`). It is so on the host itself as well. `ev_44aa87e5c0f4`, `ev_9ad2bbb3220c`.
+- **Why it waits:** a guest who leaves says goodbye only in Steam's beta and internal universes (`disconnect`,
+  `0x10069ef0`, asks `0x10199e50`), so the server only sees that nothing comes any more. `ev_1115cfbee943`.
+- **How long:** `CGameClient`'s change of signon state (`0x10128d50`) gives the connection 300 seconds in state 2, where
+  each level begins, and `sv_timeout` (65) in state 6. Nothing reads `sv_timeout` in between, so changing it later does
+  nothing. `ev_c66c58ca9871`, `ev_7d0d909d02d3`.
+- **`INetChannelInfo::SetTimeout`:** slot 32 of `CNetChan`'s vtable (`0x1038da6c`), `0x101b6a30`. It writes the seconds at
+  `+0x420c`: at most 3600, never for 0 or less, and at least 4 unless its second argument says exactly. `IsTimedOut` is slot
+  59 (`0x101b72b0`), and the server asks it every frame (`0x10143b10`, `%s timed out`). `ev_9889f2008ffb`,
+  `ev_32d5a2717836`, `ev_be2191b54e3b`, `ev_0aa147b20b47`.
+- **Linux, inferred:** slot 33. `INetChannel`'s destructor comes before it and takes two slots with GCC, so everything after
+  it is one later there, as `GetMsgHandler` is (50 and 51), which runs on Linux (#2462). In the public `inetchannel.h` no
+  function between the two has the same name as another, so GCC keeps their order. Not read in `engine.so`, and not run.
+- **Used by:** `src/fixes/coop/lost_partner.cpp`. Once the guest left the match session it sets 4 seconds in every frame
+  until the connection is gone, as a level that begins meanwhile would give it 300 again. One whose connection only broke
+  off for a moment is still in the session and keeps its time. When the guest's connection is gone, it types the server's
+  `disconnect "Partner disconnected"`.
+- **Tried and left:** giving `disconnect` the flag. The level then ends while the server's command still runs, and what the
+  game's menus type meanwhile is refused: `startupmenu`, `gameui_allowescapetoshow`, `unpause`.
+- **Status:** seen in the game on Windows (`tests/game/coop_partner_back.ps1`).
 
 ### The death of a robot that lives on (#2436)
 

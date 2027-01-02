@@ -17,7 +17,7 @@
 namespace p2sr::coop_lobby {
 	namespace {
 		// p2sr_test_lobby host|invite|session|off: asks for a lobby or accepts an invite that stops short of a real one,
-		// or has a match session there (tests/game/amc_session_lobby.cfg). pair <folder>|join|finish: a session with the other
+		// or has a match session there (tests/game/amc_session_lobby.cfg). pair <folder>|join|leave|finish: a session with the other
 		// copy of the game on this computer (tests/game/coop_run_start.ps1).
 		void test_lobby_command( const sdk::CCommand& command ) {
 			using test_lobby_t = LobbyGate::test_lobby_t;
@@ -39,6 +39,11 @@ namespace p2sr::coop_lobby {
 
 			if( argument_is( command, 1, "join" ) ) {
 				gate.join( 1 );
+				return;
+			}
+
+			if( argument_is( command, 1, "leave" ) ) {
+				g_client.get< TestSession >( ).leave( );
 				return;
 			}
 
@@ -116,6 +121,6 @@ namespace p2sr::coop_lobby {
 		if( client( ).test_mode( ) )
 			game( ).add_word_command( "p2sr_test_lobby",
 			                          "Ask for a coop lobby that never opens, or fake a match session (test mode only)",
-			                          "host|invite|session|pair <folder> [port]|join|finish|off", &test_lobby_command );
+			                          "host|invite|session|pair <folder> [port]|join|leave|finish|off", &test_lobby_command );
 	}
 }
