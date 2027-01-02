@@ -351,11 +351,11 @@ namespace p2sr::tests {
 		bool scrolled_past_is_dropped( paced_log_t& log, AvatarCache& cache ) {
 			// a runner Steam is still fetching who scrolls away is dropped.
 			log.m_pending = true;
-			const std::uint64_t far[]{ 401, 402, 403 };
-			cache.request( far, 2 );
+			const std::uint64_t past[]{ 401, 402, 403 };
+			cache.request( past, 2 );
 			cache.tick( 0.0f );
 			const bool waiting = cache.pending( ) == 2;
-			cache.request( far + 2, 1 );
+			cache.request( past + 2, 1 );
 			const bool dropped = cache.source( 401 )[ 0 ] == '\0' && cache.pending( ) == 1;
 
 			return waiting && dropped;
