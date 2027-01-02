@@ -1,10 +1,18 @@
 #include "practice.h"
 
+#include "bridge/engine_bridge.h"
+#include "client.h"
+#include "coop/coop_link.h"
+#include "coop/host_swap.h"
+#include "coop/remote_view.h"
+#include "fps/multicore.h"
 #include "practice_rows.h"
+#include "recorded_partner/recorded_partner.h"
+#include "run/instant_restart.h"
 #include "run/route_line.h"
 #include "run/timer.h"
 #include "text.h"
-#include "triggers/triggers.h"
+#include "triggers/split_triggers.h"
 
 #include <cstdio>
 #include <cstring>
@@ -42,61 +50,63 @@ namespace p2sr::practice {
 
 	// the attempt, the split triggers and the place on the route line as they are at the copy.
 	void Practice::keep_with_savestate( instant_slot_t& kept ) {
-		copy_text( kept.m_map, m_sources.m_state->m_map );
+		copy_text( kept.m_map, client( ).game_state( ).m_map );
 
-		kept.m_timer = timer::timer_snapshot_t{ };
-		if( m_sources.m_timer )
-			m_sources.m_timer->save_state( kept.m_timer );
-
-		kept.m_triggers = triggers::Matcher::progress_t{ };
-		if( m_sources.m_triggers )
-			m_sources.m_triggers->save_progress( kept.m_triggers );
-
-		kept.m_route_place = route_line::place_t{ };
-		if( m_sources.m_route_line )
-			kept.m_route_place = m_sources.m_route_line->save_place( );
+		get< timer::Timer >( ).save_state( kept.m_timer );
+		get< triggers::SplitTriggers >( ).matcher( ).save_progress( kept.m_triggers );
+		kept.m_route_place = get< route_line::RouteLine >( ).save_place( );
 	}
 
 	void Practice::bring_back( const instant_slot_t& kept ) {
-		if( m_sources.m_timer )
-			m_sources.m_timer->restore_state( kept.m_timer );
-
-		if( m_sources.m_triggers )
-			m_sources.m_triggers->restore_progress( kept.m_triggers );
-
-		if( m_sources.m_route_line )
-			m_sources.m_route_line->restore_place( kept.m_route_place );
+		get< timer::Timer >( ).restore_state( kept.m_timer );
+		get< triggers::SplitTriggers >( ).matcher( ).restore_progress( kept.m_triggers );
+		get< route_line::RouteLine >( ).restore_place( kept.m_route_place );
 	}
 
 	// -- a save or load --
 
 	// this game and a partner's on another computer.
 	bool Practice::online( ) const {
-		if( m_sources.m_state->m_coop_role == coop_role_t::none )
-			return false;
-
-		return !m_sources.m_splitscreen || !m_sources.m_splitscreen( m_sources.m_context );
+		return client( ).game_state( ).m_coop_role != coop_role_t::none &&
+		       game( ).coop_partner( ) != coop_partner_t::splitscreen;
 	}
 
 	bool Practice::saved_here( std::size_t slot ) const {
-		return std::strcmp( m_instant_slots[ slot - 1 ].m_map, m_sources.m_state->m_map ) == 0;
+		return std::strcmp( m_instant_slots[ slot - 1 ].m_map, client( ).game_state( ).m_map ) == 0;
 	}
 
 	// savestates are instant ones or none: without them a save or load only says what they need.
 	const char* Practice::savestates_problem( ) const {
-		if( !m_sources.m_instant )
-			return "savestates aren't in this game";
-
-		const char* const start = m_sources.m_instant_problem ? m_sources.m_instant_problem( m_sources.m_context )
-		                                                      : nullptr;
-		if( start || !online( ) )
-			return start;
+		const char* const problem = get< Savestates >( ).instant_problem( );
 
 		// the partner's game has to follow.
-		if( !m_sources.m_partner_problem || !m_sources.m_tell_guest )
-			return "the coop link isn't running, so your partner's game couldn't follow";
+		if( !problem && online( ) )
+			return partner_problem( );
 
-		return m_sources.m_partner_problem( m_sources.m_context );
+		return problem;
+	}
+
+	const char* Practice::partner_problem( ) const {
+		const coop::Link& link = get< coop::Link >( );
+		if( !link.works( ) )
+			return "the coop link couldn't start, so your partner's game couldn't follow";
+
+		return link.savestate_problem( );
+	}
+
+	bool Practice::request_savestate( bool load, std::size_t slot ) {
+		const savestate_op_t operation = load ? savestate_op_t::load : savestate_op_t::save;
+
+		// ask for it; the game counts the slots from 0.
+		if( !game( ).request_savestate( operation, slot - 1, member_callback< &Practice::savestate_done >, this ) )
+			return false;
+
+		if( load )
+			get< instant_restart::InstantRestart >( ).player_placed( );
+
+		// the multicore fix leaves the render mode alone until it is done.
+		get< Multicore >( ).hold( true );
+		return true;
 	}
 
 	bool Practice::use_savestate( bool load, std::size_t slot, print_fn_t print, void* context ) {
@@ -104,7 +114,7 @@ namespace p2sr::practice {
 			return false;
 
 		// a guest's are its host's.
-		if( m_sources.m_state->m_coop_role == coop_role_t::guest )
+		if( guest( ) )
 			return ask_host_for( load, slot, print, context );
 
 		char line[ 256 ];
@@ -125,7 +135,7 @@ namespace p2sr::practice {
 		}
 
 		// it runs at the start of a later frame.
-		if( !m_sources.m_instant( m_sources.m_context, load, slot ) ) {
+		if( !request_savestate( load, slot ) ) {
 			say( print, context, one_waits );
 			return false;
 		}
@@ -156,26 +166,37 @@ namespace p2sr::practice {
 			say( print, context, "[p2sr] usage: p2sr_savestate save|load [1-9]" );
 	}
 
-	void Practice::instant_done( const instant_done_t& done ) {
-		if( done.m_slot < 1 || done.m_slot > bookmark_slots )
-			return;
+	void Practice::savestate_done( const savestate_done_t& done ) {
+		const bool        load   = done.m_op == savestate_op_t::load;
+		const bool        loaded = load && done.m_worked;
+		const std::size_t slot   = done.m_slot + 1;
 
-		const unsigned    slot = static_cast< unsigned >( done.m_slot );
-		const char* const whom = m_instant_for_guest ? " for your coop guest" : "";
-		instant_slot_t&   kept = m_instant_slots[ done.m_slot - 1 ];
+		get< Savestates >( ).savestate_ran( loaded );
+
+		if( loaded )
+			get< coop::HostSwap >( ).savestate_loaded( );
+
+		// the load let go of every held button, the partner view's too.
+		get< coop::RemoteView >( ).savestate_done( load, done.m_worked );
+		get< recorded_partner::RecordedPartner >( ).savestate_done( load, slot, done.m_worked );
+
+		// tell the player how it went.
+		const unsigned    number = static_cast< unsigned >( slot );
+		const char* const whom   = m_instant_for_guest ? " for your coop guest" : "";
+		instant_slot_t&   kept   = m_instant_slots[ done.m_slot ];
 		char              line[ 256 ];
 
 		if( !done.m_worked ) {
-			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u couldn't %s%s: %s", slot,
-			               done.m_load ? "load" : "be saved", whom, done.m_error );
+			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u couldn't %s%s: %s", number,
+			               load ? "load" : "be saved", whom, done.m_error );
 		}
-		else if( done.m_load ) {
+		else if( load ) {
 			bring_back( kept );
-			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u loaded%s in %.0f ms", slot, whom, done.m_ms );
+			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u loaded%s in %.0f ms", number, whom, done.m_ms );
 		}
 		else {
 			keep_with_savestate( kept );
-			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u saved%s (%u MB) in %.0f ms", slot, whom,
+			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u saved%s (%u MB) in %.0f ms", number, whom,
 			               static_cast< unsigned >( done.m_bytes >> 20 ), done.m_ms );
 		}
 
@@ -190,17 +211,17 @@ namespace p2sr::practice {
 	// -- online coop, the host --
 
 	coop_savestate_reply_t Practice::guest_savestate( bool load, std::size_t slot ) {
-		const game_state_t& state = *m_sources.m_state;
+		const game_state_t& state = client( ).game_state( );
 
 		// are savestates on here?
-		if( !m_installed || !m_sources.m_row( m_sources.m_context, Savestates::which( ) ) )
+		if( !works( ) || !row_on( Savestates::which( ) ) )
 			return { coop_savestate_answer_t::off, "" };
 
 		// does this host let its guest use them now?
-		if( m_sources.m_mode( m_sources.m_context ) != run_mode_t::practice )
+		if( client( ).mode( ) != run_mode_t::practice )
 			return { coop_savestate_answer_t::run_mode, "" };
 
-		if( !m_sources.m_config->toggle( m_guest_savestates_setting ) )
+		if( !config( ).toggle( m_guest_savestates_setting ) )
 			return { coop_savestate_answer_t::refused, "" };
 
 		// is there a map to save?
@@ -214,7 +235,7 @@ namespace p2sr::practice {
 			return { coop_savestate_answer_t::empty, "" };
 
 		// it runs at the start of a later frame, and this player reads whose it was.
-		if( !m_sources.m_instant( m_sources.m_context, load, slot ) )
+		if( !request_savestate( load, slot ) )
 			return { coop_savestate_answer_t::busy, "" };
 
 		m_instant_print         = action_print;
@@ -225,15 +246,16 @@ namespace p2sr::practice {
 	}
 
 	// the guest hears of each savestate that ran, and of a failed one only when it asked for it.
-	void Practice::tell_guest( const instant_done_t& done ) {
-		if( !m_sources.m_tell_guest || ( !done.m_worked && !m_instant_for_guest ) )
+	void Practice::tell_guest( const savestate_done_t& done ) {
+		if( !done.m_worked && !m_instant_for_guest )
 			return;
 
-		coop_savestate_news_t news = coop_savestate_news_t::failed;
-		if( done.m_worked )
-			news = done.m_load ? coop_savestate_news_t::loaded : coop_savestate_news_t::saved;
+		coop::Link&       link = get< coop::Link >( );
+		const bool        load = done.m_op == savestate_op_t::load;
+		const std::size_t slot = done.m_slot + 1;
+		const bool        told = done.m_worked ? link.savestate_done( load, slot ) : link.savestate_failed( slot, done.m_error );
 
-		if( !m_sources.m_tell_guest( m_sources.m_context, news, done.m_slot, done.m_error ) )
+		if( !told )
 			say( m_instant_print, m_instant_print_context,
 			     "[p2sr] your coop guest couldn't be told: its timer is wrong until the next attempt" );
 	}
@@ -242,11 +264,7 @@ namespace p2sr::practice {
 
 	bool Practice::ask_host_for( bool load, std::size_t slot, print_fn_t print, void* context ) {
 		// can the host do it now?
-		const char* problem = "the coop link isn't running, and only the host's game can save and load";
-		if( m_sources.m_ask_savestate && m_sources.m_partner_problem )
-			problem = m_sources.m_partner_problem( m_sources.m_context );
-
-		if( problem ) {
+		if( const char* problem = partner_problem( ) ) {
 			char line[ 256 ];
 			std::snprintf( line, sizeof( line ), "[p2sr] savestates are unavailable on a coop guest: %s", problem );
 			say( print, context, line );
@@ -262,7 +280,7 @@ namespace p2sr::practice {
 			return false;
 		}
 
-		if( !m_sources.m_ask_savestate( m_sources.m_context, load, slot ) ) {
+		if( !get< coop::Link >( ).request_savestate( { load, slot } ) ) {
 			say( print, context, "[p2sr] savestate: the request couldn't be sent to your host" );
 			return false;
 		}
@@ -294,7 +312,7 @@ namespace p2sr::practice {
 	}
 
 	void Practice::host_savestate( coop_savestate_news_t news, std::size_t slot, const char* why ) {
-		if( !m_installed || slot < 1 || slot > bookmark_slots )
+		if( !works( ) || slot < 1 || slot > bookmark_slots )
 			return;
 
 		// a failed one changed nothing.

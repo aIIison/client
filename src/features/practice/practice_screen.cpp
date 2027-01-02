@@ -1,11 +1,17 @@
 #include "practice_screen.h"
 
+#include "challenge_mode/cm_finish_screen.h"
+#include "client.h"
 #include "display_format.h"
 #include "find_or_add.h"
+#include "menus/game_menu.h"
 #include "menus/menu_screen.h"
 #include "run/instant_restart.h"
+#include "run/map_start.h"
 #include "screen_input.h"
+#include "takeover/takeover.h"
 #include "text.h"
+#include "triggers/trigger_tools.h"
 
 #include <cstring>
 
@@ -87,21 +93,6 @@ namespace p2sr::practice {
 		return false;
 	}
 
-	const char* demo_text( recorded_partner::demo_state_t state, robot_t partner ) noexcept {
-		switch( state ) {
-		case recorded_partner::demo_state_t::downloading:
-			return "Downloading";
-		case recorded_partner::demo_state_t::ready:
-			return "Ready";
-		case recorded_partner::demo_state_t::no_demo:
-			return partner == robot_t::blue ? "No demo of the blue robot" : "No demo of the orange robot";
-		case recorded_partner::demo_state_t::failed:
-			return "Couldn't be downloaded";
-		default:
-			return "Waiting for the board";
-		}
-	}
-
 	namespace {
 		constexpr std::size_t count_single_player( ) noexcept {
 			std::size_t count = 0;
@@ -114,73 +105,46 @@ namespace p2sr::practice {
 
 		// the first tabs; the coop courses follow.
 		constexpr std::size_t single_player_chapters{ count_single_player( ) };
-
-		// why the partner can't be chosen; null when it can. the WR's joins once its demo is there.
-		const char* partner_problem( const partner_run_t& run ) noexcept {
-			if( run.m_problem )
-				return run.m_problem;
-
-			switch( run.m_demo ) {
-			case recorded_partner::demo_state_t::no_demo:
-				return "This run has no demo of the partner's robot";
-			case recorded_partner::demo_state_t::failed:
-				return "The partner's demo couldn't be downloaded: Retry download tries again";
-			default:
-				return nullptr;
-			}
-		}
 	}
 
 	PracticeScreen::PracticeScreen( ) : Screen{ screen_id } {
 		needs< menu::MenuScreen >( );
 	}
 
-	PracticeScreen::~PracticeScreen( ) {
-		remove( );
-	}
-
-	bool PracticeScreen::install( const sources_t& sources ) {
-		remove( );
-
-		m_sources = sources;
+	void PracticeScreen::install( ) {
 		cm::build_tabs( m_tabs );
 		offer_chapters( true, true );
 
-		if( m_sources.m_config )
-			add_settings( *m_sources.m_config );
-
+		add_settings( );
 		read_choices( );
 
-		m_takeover.install(
-		    { &ui( ), m_sources.m_config, m_sources.m_actions.m_takeover, m_sources.m_actions.m_context } );
-
-		m_restart_lead.follow( m_sources.m_config, instant_restart::lead_setting, restart_lead_row );
+		m_takeover.install( client( ) );
+		m_restart_lead.follow( config( ), instant_restart::lead_setting, restart_lead_row );
 
 		Screen::install( );
-		return installed( );
 	}
 
-	void PracticeScreen::add_settings( Config& config ) {
-		m_last_map = find_or_add( config,
+	void PracticeScreen::add_settings( ) {
+		m_last_map = find_or_add( config( ),
 		                          { last_map_setting, "client", "Menu", "Last practice map",
 		                            "The map the Practice screen started last; it opens there.", setting_type_t::text,
 		                            0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 
 		m_challenge_setting = find_or_add(
-		    config, { challenge_setting, "client", "Menu", "Practice in challenge mode",
-		              "The Practice screen's Challenge mode switch: maps start in challenge mode while it is on.",
-		              setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr, nullptr, 0, setting_store_t::state } );
+		    config( ), { challenge_setting, "client", "Menu", "Practice in challenge mode",
+		                 "The Practice screen's Challenge mode switch: maps start in challenge mode while it is on.",
+		                 setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr, nullptr, 0, setting_store_t::state } );
 
 		m_with_partner_setting = find_or_add(
-		    config, { with_partner_setting, "client", "Menu", "Practice with a recorded partner",
-		              "The Practice screen's start choice: coop maps start with a recorded partner while on.",
-		              setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr, nullptr, 0, setting_store_t::state } );
+		    config( ), { with_partner_setting, "client", "Menu", "Practice with a recorded partner",
+		                 "The Practice screen's start choice: coop maps start with a recorded partner while on.",
+		                 setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr, nullptr, 0, setting_store_t::state } );
 	}
 
 	void PracticeScreen::bind_values( model_binder_t& bind ) {
 		bind_badge( bind );
 		bind.also( m_backdrop.bind( ui( ), model( ) ) );
-		bind.also( m_takeover.bind( model( ) ) );
+		bind.also( m_takeover.bind( ui( ), model( ) ) );
 
 		// the list's head and its search.
 		bind.value( "subtitle", m_subtitle );
@@ -298,28 +262,11 @@ namespace p2sr::practice {
 		publish( );
 	}
 
-	void PracticeScreen::edit_triggers( ) {
-		const practice_actions_t& actions = m_sources.m_actions;
-		const cm_map_t*           map     = selected_map( );
-		if( !map || !actions.m_edit_triggers )
-			return;
-
-		keep_choices( );
-
-		if( !actions.m_edit_triggers( actions.m_context, map->m_file, m_challenge ) )
-			toast( "The chamber couldn't start" );
-	}
-
 	void PracticeScreen::toast( const char* text ) {
 		ui( ).toast( text, toast_t::info );
 	}
 
 	// -- opening and closing --
-
-	void PracticeScreen::remove( ) {
-		Screen::remove( );
-		m_sources = { };
-	}
 
 	bool PracticeScreen::open( ) {
 		return open_at( nullptr );
@@ -366,8 +313,7 @@ namespace p2sr::practice {
 	bool PracticeScreen::show( const char* map ) {
 		// the map asked for, else the last one started here, so the screen opens
 		// where the player was.
-		const bool   remembered = m_sources.m_config && m_last_map != invalid_setting;
-		const char*  last       = remembered ? m_sources.m_config->text( m_last_map ) : nullptr;
+		const char*  last = config( ).text( m_last_map );
 		std::size_t  chapter{ };
 		std::int32_t index{ };
 
@@ -390,16 +336,8 @@ namespace p2sr::practice {
 	// the selected map, so the screen opens there again; saved as it
 	// closes or starts a map, not on every key.
 	void PracticeScreen::remember_map( ) {
-		Config*         config = m_sources.m_config;
-		const cm_map_t* map    = selected_map( );
-		if( !config || m_last_map == invalid_setting || !map )
-			return;
-
-		const char* kept = config->text( m_last_map );
-		if( kept && std::strcmp( kept, map->m_file ) == 0 )
-			return;
-
-		config->set_text( m_last_map, map->m_file );
+		if( const cm_map_t* const map = selected_map( ) )
+			config( ).set_text( m_last_map, map->m_file );
 	}
 
 	void PracticeScreen::closing( ) {
@@ -462,11 +400,7 @@ namespace p2sr::practice {
 		m_backdrop.select( map ? map->m_file : nullptr );
 
 		// can it be played with a recorded partner?
-		const practice_actions_t& actions = m_sources.m_actions;
-		const bool                asked   = m_coop && actions.m_start_partner && actions.m_partner_offered;
-		const bool                offered = asked && actions.m_partner_offered( actions.m_context );
-
-		m_partner = offered ? 1 : 0;
+		m_partner = m_coop && partner_offered( ) ? 1 : 0;
 		build_choices( );
 		publish( );
 	}
@@ -481,63 +415,6 @@ namespace p2sr::practice {
 		const bool            partner = m_partner != 0 && m_with_partner != 0;
 
 		m_takeover.show( map ? map->m_file : nullptr, refusal, m_partner_run.m_player, partner );
-	}
-
-	// the partner's run on the selected map: who, how fast, and its demo.
-	// kept while there is no partner, so the card fades out unchanged.
-	void PracticeScreen::build_partner( ) {
-		const practice_actions_t& actions = m_sources.m_actions;
-		if( m_partner == 0 || !actions.m_partner_run )
-			return;
-
-		m_partner_revision = actions.m_partner_revision ? actions.m_partner_revision( actions.m_context ) : 0;
-
-		// ask for the run.
-		partner_run_t run{ };
-		run.m_player = m_partner_run.m_player;
-		run.m_ticks  = no_time;
-		actions.m_partner_run( actions.m_context, game_maps( )[ m_selected ].m_file, m_challenge, run );
-
-		// can it be chosen?
-		const recorded_partner::demo_state_t demo   = run.m_demo;
-		const bool                           failed = demo == recorded_partner::demo_state_t::failed;
-
-		m_partner_problem  = partner_problem( run );
-		m_partner_usable   = !m_partner_problem;
-		m_with_partner     = m_partner_usable && m_prefer_partner ? 1 : 0;
-		m_download_offered = failed || run.m_to_download;
-
-		// the full run can't start everywhere.
-		m_partner_shown = m_challenge || demo != recorded_partner::demo_state_t::no_demo;
-		if( !m_partner_shown )
-			return;
-
-		m_partner_run    = run;
-		m_timing_offered = m_challenge && m_timing_setting != invalid_setting;
-
-		// who plays it, and how fast.
-		m_partner_known = m_partner_run.m_runners[ 0 ] != 0;
-		if( !m_partner_known )
-			copy_text( m_partner_run.m_runners, display::missing_text );
-
-		m_partner_timed = m_partner_run.m_ticks != no_time;
-		display::format_time( m_partner_run.m_ticks, m_partner_time, sizeof( m_partner_time ) );
-
-		// which robot it plays, and how its demo is doing.
-		m_player_orange = m_partner_run.m_player == robot_t::orange;
-		m_partner_state = static_cast< std::int32_t >( demo );
-
-		if( m_partner_run.m_demos[ 0 ] )
-			copy_text( m_partner_demo, m_partner_run.m_demos );
-		else
-			copy_text( m_partner_demo, demo_text( demo, m_player_orange ? robot_t::blue : robot_t::orange ) );
-
-		// these fade out as they were.
-		if( m_download_offered )
-			copy_text( m_download_label, failed ? "Retry download" : "Download" );
-
-		if( !m_challenge )
-			copy_text( m_partner_goes_on, m_partner_run.m_goes_on );
 	}
 
 	void PracticeScreen::select_chapter( std::size_t chapter ) {
@@ -572,7 +449,7 @@ namespace p2sr::practice {
 
 	bool PracticeScreen::start( ) {
 		const bool  take_over = m_takeover.chosen( );
-		const char* problem   = take_over ? m_takeover.run( ).m_problem : nullptr;
+		const char* problem   = take_over ? m_takeover.problem( ) : nullptr;
 
 		if( problem ) {
 			toast( problem );
@@ -589,14 +466,13 @@ namespace p2sr::practice {
 	}
 
 	bool PracticeScreen::start_alone( ) {
-		const practice_actions_t& actions = m_sources.m_actions;
-		const cm_map_t*           map     = selected_map( );
+		const cm_map_t* map = selected_map( );
 		if( !map )
 			return false;
 
 		keep_choices( );
 
-		if( !actions.m_start || !actions.m_start( actions.m_context, map->m_file, m_challenge ) ) {
+		if( !start_practice( map->m_file ) ) {
 			toast( "The chamber couldn't start" );
 			return false;
 		}
@@ -606,40 +482,66 @@ namespace p2sr::practice {
 		return true;
 	}
 
+	bool PracticeScreen::start_practice( const char* map ) {
+		// its sessions come back to the Practice screen.
+		get< cm::CmFinishScreen >( ).set_chamber_list( cm::chamber_list_t::practice );
+
+		// practice, without the recorded partner or takeover of an earlier start.
+		client( ).set_mode( run_mode_t::practice );
+		get< recorded_partner::RecordedPartner >( ).stop( );
+		get< takeover::Takeover >( ).stop( );
+
+		// a coop map outside a coop session starts as Solo Co-op.
+		const game_state_t& state = client( ).game_state( );
+		if( cm::practice_solo_coop( map, state.m_coop_role ) )
+			return get< map_start::MapStart >( ).start_solo_coop( map, m_challenge );
+
+		// a paused game has to run again before it can change the map.
+		if( state.m_map[ 0 ] && !get< menu::GameMenu >( ).resume_game( ) )
+			return false;
+
+		return get< map_start::MapStart >( ).start_map( map, m_challenge );
+	}
+
+	// Edit triggers starts the map the same way, and its trigger editor opens there.
+	void PracticeScreen::edit_triggers( ) {
+		const cm_map_t* map = selected_map( );
+		if( !map )
+			return;
+
+		keep_choices( );
+
+		// it waits for the map before that starts.
+		triggers::TriggerTools& tools = get< triggers::TriggerTools >( );
+		tools.open_in_next_level( map->m_file );
+
+		if( start_practice( map->m_file ) )
+			return;
+
+		// it didn't start, so no editor waits for it.
+		tools.open_in_next_level( "" );
+		toast( "The chamber couldn't start" );
+	}
+
 	// -- the card's choices --
 
 	void PracticeScreen::read_choices( ) {
-		const practice_actions_t& actions = m_sources.m_actions;
-		const Config*             config  = m_sources.m_config;
-
-		if( actions.m_player_robot )
-			m_partner_run.m_player = actions.m_player_robot( actions.m_context );
-
-		if( !config )
-			return;
-
-		m_challenge      = config->toggle( m_challenge_setting );
-		m_prefer_partner = config->toggle( m_with_partner_setting );
+		m_partner_run.m_player = get< recorded_partner::RecordedPartner >( ).player_robot( );
+		m_challenge            = config( ).toggle( m_challenge_setting );
+		m_prefer_partner       = config( ).toggle( m_with_partner_setting );
 
 		// the partner adds this one, while there is one.
-		m_timing_setting = config->find( recorded_partner::timing_setting );
-		m_partner_exact  = std::strcmp( config->text( m_timing_setting ), "strict" ) == 0;
+		m_timing_setting = config( ).find( recorded_partner::timing_setting );
+		m_partner_exact  = std::strcmp( config( ).text( m_timing_setting ), "strict" ) == 0;
 	}
 
 	// they stay for the next time.
 	void PracticeScreen::keep_choices( ) {
-		const practice_actions_t& actions = m_sources.m_actions;
-		Config*                   config  = m_sources.m_config;
+		get< recorded_partner::RecordedPartner >( ).set_player_robot( m_partner_run.m_player );
 
-		if( actions.m_set_player_robot )
-			actions.m_set_player_robot( actions.m_context, m_partner_run.m_player );
-
-		if( !config )
-			return;
-
-		config->set_toggle( m_challenge_setting, m_challenge );
-		config->set_toggle( m_with_partner_setting, m_prefer_partner );
-		config->set_text( m_timing_setting, m_partner_exact ? "strict" : "adaptive" );
+		config( ).set_toggle( m_challenge_setting, m_challenge );
+		config( ).set_toggle( m_with_partner_setting, m_prefer_partner );
+		config( ).set_text( m_timing_setting, m_partner_exact ? "strict" : "adaptive" );
 	}
 
 	// over a map they wait for a start: the partner in play goes by the same settings, and another robot starts its
@@ -660,32 +562,6 @@ namespace p2sr::practice {
 		choices_changed( );
 	}
 
-	void PracticeScreen::set_player_robot( robot_t robot ) {
-		if( robot == robot_t::none )
-			return;
-
-		m_partner_run.m_player = robot;
-		choices_changed( );
-	}
-
-	bool PracticeScreen::start_partner( ) {
-		const practice_actions_t& actions = m_sources.m_actions;
-		const cm_map_t*           map     = selected_map( );
-		if( m_partner == 0 || !map )
-			return false;
-
-		keep_choices( );
-
-		if( const char* const why = actions.m_start_partner( actions.m_context, map->m_file, m_challenge ) ) {
-			toast( why );
-			return false;
-		}
-
-		remember_map( );
-
-		return true;
-	}
-
 	bool PracticeScreen::start_map( const char* map, bool partner ) {
 		std::size_t  chapter{ };
 		std::int32_t index{ };
@@ -699,36 +575,6 @@ namespace p2sr::practice {
 		build( );
 
 		return partner ? start_partner( ) : start_alone( );
-	}
-
-	bool PracticeScreen::set_start_partner( bool partner ) {
-		if( partner && m_partner_problem ) {
-			toast( m_partner_problem );
-			return false;
-		}
-
-		m_prefer_partner = partner;
-		choices_changed( );
-
-		return true;
-	}
-
-	void PracticeScreen::set_partner_exact( bool exact ) {
-		if( !m_timing_offered || m_partner == 0 )
-			return;
-
-		m_partner_exact = exact;
-		choices_changed( );
-	}
-
-	void PracticeScreen::download_partner( ) {
-		const practice_actions_t& actions = m_sources.m_actions;
-		if( m_partner == 0 || !m_download_offered || !actions.m_download_partner )
-			return;
-
-		actions.m_download_partner( actions.m_context, m_challenge );
-		build_choices( );
-		publish( );
 	}
 
 	void PracticeScreen::move_selection( std::int32_t step ) {
@@ -821,8 +667,7 @@ namespace p2sr::practice {
 
 	// only while open.
 	void PracticeScreen::frame( const frame_event_t& event ) {
-		const practice_actions_t& actions = m_sources.m_actions;
-		const bool                paused  = actions.m_paused && actions.m_paused( actions.m_context );
+		const bool paused = get< menu::GameMenu >( ).over_pause( );
 
 		// a map that starts, or the end of the one it is over, closes it.
 		if( screen_overtaken( event, m_over_map, paused ) ) {
@@ -834,8 +679,7 @@ namespace p2sr::practice {
 		bool changed = m_backdrop.tick( event.m_frame_time );
 
 		// the partner's demo is shown as its download goes.
-		const bool watched = m_partner != 0 && actions.m_partner_revision;
-		if( watched && actions.m_partner_revision( actions.m_context ) != m_partner_revision ) {
+		if( m_partner != 0 && partner_revision( ) != m_partner_revision ) {
 			build_choices( );
 			changed = true;
 		}

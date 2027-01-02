@@ -305,6 +305,10 @@ namespace p2sr {
 			bridge->start_run( rules );
 	}
 
+	bool EngineBridge::marks_unsaved( ) const noexcept {
+		return m_StartRun.installed( ) && m_unsaved_marks.installed( );
+	}
+
 	bool EngineBridge::set_finished_courses( std::int32_t count ) {
 		// looked up by the first who asks for it.
 		if( count != FinishedCourses::off && m_StartRun.installed( ) && !m_finished_courses.ready( ) ) {

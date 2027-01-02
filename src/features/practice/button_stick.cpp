@@ -55,20 +55,12 @@ namespace p2sr::practice {
 		return get< recorded_partner::RecordedPartner >( ).slot( ) != orange_player && !get< takeover::Takeover >( ).plays( );
 	}
 
-	bool ButtonStick::read_button( std::int32_t index, floor_button_t& button ) {
-		return game( ).floor_button( index, button );
-	}
-
-	bool ButtonStick::press_and_release( std::int32_t index ) {
-		return game( ).tap_floor_button( index, orange_player );
-	}
-
 	void ButtonStick::find_buttons( ) {
 		m_buttons.clear( );
 
 		for( std::int32_t index = 0; index < static_cast< std::int32_t >( sdk::MAX_EDICTS ); ++index ) {
 			floor_button_t button{ };
-			if( read_button( index, button ) )
+			if( game( ).floor_button( index, button ) )
 				m_buttons.push_back( { index, {} } );
 		}
 	}
@@ -85,11 +77,11 @@ namespace p2sr::practice {
 
 		for( button_t& button : m_buttons ) {
 			floor_button_t now{ };
-			if( !read_button( button.m_index, now ) )
+			if( !game( ).floor_button( button.m_index, now ) )
 				continue;
 
 			// did orange just hop off it?
-			if( !button.m_watch.hop_ended( who_is_on( now ) ) || !press_and_release( button.m_index ) )
+			if( !button.m_watch.hop_ended( who_is_on( now ) ) || !game( ).tap_floor_button( button.m_index, orange_player ) )
 				continue;
 
 			++m_sticks;

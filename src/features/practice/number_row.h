@@ -26,7 +26,7 @@ namespace p2sr::practice {
 	class NumberRow {
 	public:
 		// the setting it shows, which may be added later, and the row's id in the document's events.
-		void follow( Config* config, const char* setting, std::int32_t id ) noexcept;
+		void follow( Config& config, const char* setting, std::int32_t id ) noexcept;
 
 		// reads the setting again; false while there is none.
 		bool read( );

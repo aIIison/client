@@ -3,8 +3,11 @@
 #include "config.h"
 #include "config_file.h"
 #include "events.h"
+#include "fake_game/test_client.h"
 #include "practice/practice.h"
 #include "practice/practice_logic.h"
+#include "practice/practice_rows.h"
+#include "private_member.h"
 #include "recorded_partner/recorded_partner.h"
 #include "recorded_partner/test_drive.h"
 #include "recorded_partner/view_check.h"
@@ -15,7 +18,9 @@
 #include "text.h"
 
 #include <cstring>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace p2sr::tests {
@@ -31,121 +36,109 @@ namespace p2sr::tests {
 		return player;
 	}
 
-	// the engine and client the tools see.
-	struct fake_engine_t {
-		std::vector< std::string > m_commands;
-		std::vector< vector_t >    m_teleports;
-		std::vector< std::string > m_toasts;
-		std::vector< std::string > m_lines;
-		float                      m_cheats{ };
-		float                      m_timescale{ 1.0f };
-		run_mode_t                 m_mode{ run_mode_t::run };
-		bool                       m_rows{ true };
-		bool                       m_splitscreen{ };
-		bool                       m_run_plays{ };
-		bool                       m_noclips{ };
-		game_state_t               m_state{ };
+	// only a start of the game itself brings instant savestates.
+	inline bool Savestates::* g_in_this_game{ };
+	template struct private_member_t< g_in_this_game, &Savestates::m_in_this_game >;
 
-		// a coop guest's bookmarks: why its host can't take one,
-		// the loads it sent, and the host's moves of its guest.
-		const char*             m_host_problem{ };
-		std::vector< vector_t > m_asked;
-		std::vector< vector_t > m_guest_moves;
+	// a client with the practice tools, in a map of its game.
+	struct practice_rig_t {
+		TestClient                  m_client;
+		FakeGame&                   m_game{ m_client.game( ) };
+		game_state_t&               m_state{ m_game.m_state };
+		std::vector< std::string >& m_commands{ m_game.m_commands };
+		Practice&                   m_practice{ m_client.get< Practice >( ) };
+		std::string                 m_lines;  // what the commands printed
+		std::size_t                 m_toasts_seen{ };
 
-		static bool noclips( void* context, bool& on ) {
-			on = static_cast< fake_engine_t* >( context )->m_noclips;
+		// the game runs as it came, in Run mode. false when the tools couldn't start.
+		bool start( const char* map ) {
+			m_game.enter( map );
+			m_game.m_players[ 0 ].m_known = m_game.m_players[ 1 ].m_known = true;
 
-			return true;
+			set_cheats( false );
+			m_game.m_variables[ "host_timescale" ] = "1";
+
+			return m_client.start< Practice, Teleports, Noclip, Timescale, Savestates >( );
 		}
 
-		static bool run( void* context, const char* command ) {
-			static_cast< fake_engine_t* >( context )->m_commands.emplace_back( command );
-
-			return true;
+		// it is a start with instant savestates, or one without them.
+		void set_savestates( bool in_this_game ) {
+			m_client.get< Savestates >( ).*g_in_this_game = in_this_game;
+			m_game.m_has_savestates                       = in_this_game;
 		}
 
-		static bool teleport( void* context, const vector_t* position, const vector_t*, const vector_t* ) {
-			static_cast< fake_engine_t* >( context )->m_teleports.push_back( position ? *position : vector_t{ } );
-
-			return true;
+		void set_mode( run_mode_t mode ) {
+			m_client.client( ).apply_mode( mode );
 		}
 
-		static bool cvar( void* context, const char* name, float& value ) {
-			const auto& engine = *static_cast< fake_engine_t* >( context );
-			value              = std::strcmp( name, "sv_cheats" ) == 0 ? engine.m_cheats : engine.m_timescale;
-
-			return true;
+		void set_cheats( bool on ) {
+			m_game.m_variables[ "sv_cheats" ] = on ? "1" : "0";
 		}
 
-		static void toast( void* context, const char* text ) {
-			static_cast< fake_engine_t* >( context )->m_toasts.emplace_back( text );
+		// the commands, as the console runs them.
+
+		void bookmark( const char* verb, const char* slot ) {
+			const char* const arguments[]{ "p2sr_bookmark", verb, slot };
+			m_practice.bookmark( 3, arguments, &append_line, &m_lines );
 		}
 
-		static run_mode_t mode( void* context ) {
-			return static_cast< fake_engine_t* >( context )->m_mode;
+		void savestate( const char* verb, const char* slot ) {
+			const char* const arguments[]{ "p2sr_savestate", verb, slot };
+			m_practice.savestate( 3, arguments, &append_line, &m_lines );
 		}
 
-		static bool row( void* context, feature_t ) {
-			return static_cast< fake_engine_t* >( context )->m_rows;
+		void noclip( ) {
+			const char* const arguments[]{ "p2sr_noclip" };
+			m_practice.noclip( 1, arguments, &append_line, &m_lines );
 		}
 
-		static bool run_plays( void* context ) {
-			return static_cast< fake_engine_t* >( context )->m_run_plays;
-		}
-
-		static bool instant( void* context, bool load, std::size_t slot ) {
-			static_cast< fake_engine_t* >( context )->m_commands.emplace_back(
-			    ( load ? "instant load " : "instant save " ) + std::to_string( slot ) );
-
-			return true;
-		}
-
-		static const char* host_problem( void* context ) {
-			return static_cast< fake_engine_t* >( context )->m_host_problem;
-		}
-
-		static bool ask_host( void* context, const bookmark_t& bookmark ) {
-			static_cast< fake_engine_t* >( context )->m_asked.push_back( bookmark.m_position );
-
-			return true;
-		}
-
-		static bool teleport_guest( void* context, const vector_t* position, const vector_t*, const vector_t* ) {
-			static_cast< fake_engine_t* >( context )->m_guest_moves.push_back( position ? *position : vector_t{ } );
-
-			return true;
+		void timescale( const char* speed ) {
+			const char* const arguments[]{ "p2sr_timescale", speed };
+			m_practice.timescale( 2, arguments, &append_line, &m_lines );
 		}
 
 		bool said( const char* text ) const {
-			for( const std::string& line : m_lines ) {
-				if( line.find( text ) != std::string::npos )
-					return true;
-			}
+			return m_lines.find( text ) != std::string::npos;
+		}
 
-			return false;
+		// the commands the game got since the last look.
+		std::vector< std::string > new_commands( ) {
+			return std::exchange( m_commands, { } );
+		}
+
+		// the toasts since the last look, each with a line's end.
+		std::string new_toasts( ) {
+			const std::string& all  = m_client.toasts( );
+			const std::size_t  seen = std::exchange( m_toasts_seen, all.size( ) );
+
+			return all.substr( seen );
+		}
+
+		// the savestate the game was asked for and hasn't done, as "save 2"; "" for none.
+		std::string asked_savestate( ) const {
+			if( !m_game.m_savestate )
+				return "";
+
+			const bool load = m_game.m_savestate->m_op == savestate_op_t::load;
+			return ( load ? "load " : "save " ) + std::to_string( m_game.m_savestate->m_slot + 1 );
+		}
+
+		// it does that one now, or can't. false when it was asked for another.
+		bool do_savestate( const char* asked, const char* error = "" ) {
+			if( asked_savestate( ) != asked )
+				return false;
+
+			const FakeGame::savestate_request_t request = *std::exchange( m_game.m_savestate, std::nullopt );
+			request.m_done( request.m_context, { request.m_op, request.m_slot, !error[ 0 ], 12.0, 1024, error } );
+
+			return true;
+		}
+
+		// the x a player was moved to since the last look, 1 for the guest's; 0 when it wasn't.
+		float moved_to( std::size_t player = 0 ) {
+			return std::exchange( m_game.m_players[ player ].m_position, { } ).m_x;
 		}
 	};
-
-	inline void collect( void* context, const char* line ) {
-		static_cast< fake_engine_t* >( context )->m_lines.emplace_back( line );
-	}
-
-	inline practice_sources_t fake_sources( fake_engine_t& engine, Events& events, Config& config ) {
-		practice_sources_t sources{ };
-		sources.m_events    = &events;
-		sources.m_config    = &config;
-		sources.m_state     = &engine.m_state;
-		sources.m_context   = &engine;
-		sources.m_run       = fake_engine_t::run;
-		sources.m_teleport  = fake_engine_t::teleport;
-		sources.m_cvar      = fake_engine_t::cvar;
-		sources.m_toast     = fake_engine_t::toast;
-		sources.m_mode      = fake_engine_t::mode;
-		sources.m_row       = fake_engine_t::row;
-		sources.m_run_plays = fake_engine_t::run_plays;
-
-		return sources;
-	}
 
 	// writes count bits of value at the bit position, low bit first.
 	inline void put_bits( std::vector< std::uint8_t >& body, std::size_t& at, std::uint32_t value, std::size_t count ) {

@@ -1,7 +1,15 @@
 #include "sample_practice.h"
 
+#include "../../tests/private_member.h"
+#include "boards/boards.h"
 #include "callback.h"
+#include "clock.h"
+#include "components.h"
+#include "files.h"
+#include "leaderboard.h"
 #include "partner_session/partner_session.h"
+#include "partner_sets/partner_sets.h"
+#include "recorded_partner/recorded_partner.h"
 #include "run/instant_restart.h"
 #include "sandbox_common.h"
 #include "takeover/takeover.h"
@@ -9,31 +17,59 @@
 #include "ticks.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <iterator>
+#include <system_error>
+#include <thread>
 #include <utility>
+
+namespace p2sr::tests {
+	namespace {
+		using takeover::ChamberRun;
+		using takeover::Takeover;
+
+		// only a start gives the client its folder, and only a demo the takeover its run. the full run is the shipped one.
+		std::string Client::* g_user_data{ };
+		ChamberRun* Takeover::* g_run_ahead{ };
+		std::uint32_t Takeover::* g_revision{ };
+		takeover::loaded_run_t ChamberRun::* g_loaded_run{ };
+		const char* ChamberRun::* g_run_problem{ };
+		ghost::demo_state_t ChamberRun::* g_run_demo{ };
+		partner_sets::list_t partner_sets::PartnerSets::* g_sets_list{ };
+	}
+
+	template struct private_member_t< g_user_data, &Client::m_user_data >;
+	template struct private_member_t< g_run_ahead, &Takeover::m_ahead >;
+	template struct private_member_t< g_revision, &Takeover::m_shown_revision >;
+	template struct private_member_t< g_loaded_run, &ChamberRun::m_run >;
+	template struct private_member_t< g_run_problem, &ChamberRun::m_problem >;
+	template struct private_member_t< g_run_demo, &ChamberRun::m_demo_state >;
+	template struct private_member_t< g_sets_list, &partner_sets::PartnerSets::m_list >;
+}
 
 namespace p2sr::sandbox {
 	namespace {
-		// --practice partner <state> [orange]: the state the words start with.
-		recorded_partner::demo_state_t demo_state( const std::string& partner ) {
-			using recorded_partner::demo_state_t;
+		// the record's demos: blue's and orange's in the boards' cache, and one that has to be downloaded.
+		constexpr std::int64_t cached_demos[]{ 1, 2 };
+		constexpr std::int64_t missing_demo{ 3 };
 
-			// the made-up states a --practice name starts with.
-			const std::pair< const char*, demo_state_t > states[]{
-			    { "unknown", demo_state_t::unknown },
-			    { "ready", demo_state_t::ready },
-			    { "no_demo", demo_state_t::no_demo },
-			    { "failed", demo_state_t::failed },
-			};
+		// a made-up state: the one the words start with.
+		bool is( const std::string& words, const char* state ) {
+			return words.rfind( state, 0 ) == 0;
+		}
 
-			// the name may carry a suffix.
-			for( const auto& [ name, state ] : states ) {
-				if( partner.rfind( name, 0 ) == 0 )
-					return state;
-			}
+		// the boards' network: no answer, or one that never comes, for the pictures of a download and of a wait.
+		os::http_response_t no_network( void*, const os::http_request_t& ) {
+			return { };
+		}
 
-			return demo_state_t::downloading;
+		os::http_response_t slow_network( void*, const os::http_request_t& request ) {
+			while( !request.m_cancel->load( ) )
+				std::this_thread::sleep_for( std::chrono::milliseconds( 5 ) );
+
+			return { };
 		}
 
 		// -- a made-up run on Fizzler Intro --
@@ -86,155 +122,174 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	SamplePractice::SamplePractice( Ui& ui ) : m_ui( ui ), m_run( sample_run( ) ), m_point( m_run.m_latest / 2 ) {
+	SamplePractice::SamplePractice( Client& client, tests::FakeGame& game )
+	    : m_client( client ), m_game( game ), m_screen( client.get< practice::PracticeScreen >( ) ) {
+	}
+
+	SamplePractice::~SamplePractice( ) {
+		m_screen.remove( );
+		m_client.components( ).remove( stage_t::start, stage_t::display );
+
+		if( !m_folder.empty( ) ) {
+			std::error_code error;
+			std::filesystem::remove_all( std::filesystem::u8path( m_folder ), error );
+		}
 	}
 
 	bool SamplePractice::start( const std::string& badge, const std::string& partner, const std::string& takeover ) {
-		// the screen opens where the last practice map was: Fizzler Intro, or Doors with a partner.
-		const setting_id_t last = m_config.add( { practice::PracticeScreen::last_map_setting, "client", "Practice",
-		                                          "Last practice map", "", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
-		m_config.set_text( last, partner.empty( ) ? "sp_a2_fizzler_intro" : "mp_coop_doors" );
+		m_map = partner.empty( ) ? "sp_a2_fizzler_intro" : "mp_coop_doors";
 
-		m_demo   = demo_state( partner );
-		m_player = partner.find( "orange" ) != std::string::npos ? robot_t::orange : robot_t::blue;
-
-		// the ghost's states are the partner's.
-		m_takeover_demo = static_cast< ghost::demo_state_t >( demo_state( takeover ) );
-
-		if( !install_screen( !partner.empty( ) ) )
+		if( !make_folder( ) || !install( partner.empty( ) ? takeover : partner ) )
 			return false;
 
-		// the takeover needs challenge mode; --probe practice "toggle_challenge()" shows the full run's partner.
-		m_config.set_toggle( m_config.find( practice::TakeoverCard::start_setting ), !takeover.empty( ) );
+		// it opens where the last practice map was. a takeover needs challenge mode; --probe practice
+		// "toggle_challenge()" shows the full run's partner.
+		Config& config = m_client.config( );
+		config.set_text( config.find( practice::PracticeScreen::last_map_setting ), m_map );
+		config.set_toggle( config.find( practice::TakeoverCard::start_setting ), !takeover.empty( ) );
+
+		const bool orange = partner.find( "orange" ) != std::string::npos;
+		m_client.get< recorded_partner::RecordedPartner >( ).set_player_robot( orange ? robot_t::orange : robot_t::blue );
+
+		m_screen.set_enabled( true );
 		m_screen.set_challenge( !partner.empty( ) || !takeover.empty( ) );
 		m_screen.set_badge( sample_badge( badge, sample_mode( badge ) ) );
 
-		return m_screen.open( );
+		if( !m_screen.open( ) )
+			return false;
+
+		if( is( takeover, "ready" ) )
+			put_takeover( );
+
+		return true;
 	}
 
-	bool SamplePractice::install_screen( bool partner ) {
-		// the screen's presses go to the members below.
-		practice::PracticeScreen::sources_t sources{ };
-		sources.m_config                  = &m_config;
-		sources.m_actions.m_start         = member_callback< &SamplePractice::start_map >;
-		sources.m_actions.m_context       = this;
-		sources.m_actions.m_edit_triggers = member_callback< &SamplePractice::edit_triggers >;
-		sources.m_actions.m_takeover      = takeover_actions( );
+	bool SamplePractice::make_folder( ) {
+		std::error_code error;
+		const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
+		const auto      name  = "p2sr_ui_sandbox_practice_" + std::to_string( stamp );
+		m_folder              = ( std::filesystem::temp_directory_path( error ) / name ).u8string( );
 
-		if( partner ) {
-			// the partner's actions only for the partner states.
-			sources.m_actions.m_start_partner    = member_callback< &SamplePractice::start_partner >;
-			sources.m_actions.m_partner_offered  = []( void* ) { return true; };
-			sources.m_actions.m_partner_run      = member_callback< &SamplePractice::partner_run >;
-			sources.m_actions.m_player_robot     = member_callback< &SamplePractice::player_robot >;
-			sources.m_actions.m_set_player_robot = member_callback< &SamplePractice::set_player_robot >;
-			sources.m_actions.m_download_partner = []( void*, bool ) {};
-			m_config.add( recorded_partner::timing_setting_info( ) );
+		m_client.*tests::g_user_data = m_folder;
+
+		const auto cache = std::filesystem::u8path( m_folder ) / "cache" / "demos";
+		std::filesystem::create_directories( cache, error );
+
+		for( std::uint32_t robot = 0; robot < 2; ++robot ) {
+			const std::string file = ( cache / ( "board_" + std::to_string( cached_demos[ robot ] ) + ".dem" ) ).u8string( );
+
+			if( !write_file( file, tests::robot_demo( robot, 100, m_map ) ) )
+				return false;
 		}
+
+		return true;
+	}
+
+	// what the cards ask, with the record's and the full run's demos in that state.
+	bool SamplePractice::install( const std::string& state ) {
+		Leaderboard& leaderboard = m_client.get< Leaderboard >( );
+		const bool   waits       = is( state, "downloading" ) || is( state, "unknown" );
+		leaderboard.set_transport( waits ? &slow_network : &no_network, nullptr );
+
+		Component* const parts[]{
+		    &leaderboard,
+		    &m_client.get< boards::Boards >( ),
+		    &m_client.get< recorded_partner::RecordedPartner >( ),
+		    &m_client.get< partner_session::PartnerSession >( ),
+		    &m_client.get< takeover::Takeover >( ),
+		};
+
+		for( Component* const part : parts ) {
+			m_client.components( ).install( *part );
+
+			if( !part->works( ) )
+				return false;
+		}
+
+		// each goes by its row, as in the client.
+		m_client.apply_enabled_state( );
+
+		put_record( state );
+		put_full_run( state );
 
 		// as instant restarts add it.
-		m_config.add( { instant_restart::lead_setting, "client", "Practice", "Wait after a restart", "",
-		                setting_type_t::decimal, 3.0, 0.0, 15.0, nullptr } );
-		m_screen.use( { &m_events, &m_config, nullptr, &m_ui } );
-		return m_screen.install( sources );
+		m_client.config( ).add( { instant_restart::lead_setting, "client", "Practice", "Wait after a restart", "",
+		                          setting_type_t::decimal, 3.0, 0.0, 15.0, nullptr } );
+
+		// without the main menu, which it needs in the client.
+		m_screen.install( );
+
+		return m_screen.installed( );
 	}
 
-	practice::takeover_actions_t SamplePractice::takeover_actions( ) {
-		// the lead-in's row, as the takeover adds it.
-		m_config.add( { takeover::lead_in_setting, "client", "Practice", "Lead-in", "", setting_type_t::decimal, 1.0,
-		                0.0, 5.0, nullptr } );
-
-		practice::takeover_actions_t actions{ };
-		actions.m_offered   = []( void* ) { return true; };
-		actions.m_look_away = []( void* ) {};
-		actions.m_revision  = []( void* ) { return 0u; };
-		actions.m_start     = []( void* ) { return true; };
-		actions.m_retry     = []( void* ) {};
-		actions.m_run       = member_callback< &SamplePractice::takeover_run >;
-		actions.m_pick      = member_callback< &SamplePractice::pick_point >;
-
-		return actions;
-	}
-
-	bool SamplePractice::edit_triggers( const char* map, bool ) {
-		return say( m_ui, "The game would start %s in practice and open its trigger editor", map );
-	}
-
-	bool SamplePractice::start_map( const char* map, bool ) {
-		return say( m_ui, "The game would switch to practice and start %s now", map );
-	}
-
-	const char* SamplePractice::start_partner( const char* map, bool challenge ) {
-		say( m_ui,
-		     challenge ? "The game would start %s in Solo Co-op with a recorded partner now"
-		               : "The game would start a full run with a recorded partner at %s now",
-		     map );
-
-		return nullptr;
-	}
-
-	// Doors' WR on the public boards (2026-12), as the sandbox's Board tab has it.
-	void SamplePractice::partner_run( const char* map, bool challenge, practice::partner_run_t& run ) {
-		run.m_demo = m_demo;
-
-		if( !challenge ) {
-			if( partner_session::find_start_point( map ) )
-				full_run( run );
-			else
-				run.m_demo = recorded_partner::demo_state_t::no_demo;
-
+	// the map's world record on the public boards (2026-12), as the sandbox's Board tab has it.
+	void SamplePractice::put_record( const std::string& state ) {
+		if( is( state, "unknown" ) )
 			return;
+
+		leaderboard::board_entry_t record{ };
+		record.m_rank         = 1;
+		record.m_runner_count = 1;
+		record.m_score        = 1303;
+		copy_text( record.m_runners[ 0 ].m_name, "Luke" );
+
+		if( cm::coop_map( m_map ) ) {
+			record.m_runner_count = 2;
+			record.m_roles        = true;
+			record.m_score        = 623;
+			copy_text( record.m_runners[ 1 ].m_name, "RealCreative" );
 		}
 
-		if( m_demo == recorded_partner::demo_state_t::unknown )
+		// the run taken over doesn't come from a demo (put_takeover), so nothing may ask for one.
+		const bool ready = is( state, "ready" );
+		const bool none  = is( state, "no_demo" ) || ( ready && !cm::coop_map( m_map ) );
+
+		for( std::size_t robot = 0; robot < 2 && !none; ++robot )
+			record.m_runners[ robot ].m_demo_id = ready ? cached_demos[ robot ] : missing_demo;
+
+		m_client.get< boards::Boards >( ).set_board( m_map, { record }, board_status_t::ok,
+		                                             leaderboard::source_t::new_boards, unix_time( ) );
+	}
+
+	// "unknown" is a player who has none of its demos yet.
+	void SamplePractice::put_full_run( const std::string& state ) {
+		partner_sets::PartnerSets& sets = m_client.get< partner_sets::PartnerSets >( );
+
+		m_full_run.m_stalled     = is( state, "downloading" ) ? "mp_coop_race_2" : "";
+		sets.*tests::g_sets_list = m_full_run.list( m_folder, is( state, "ready" ) ? 0 : 6 );
+		sets.set_transport( member_callback< &tests::full_run_demos_t::get >, &m_full_run );
+		m_client.components( ).install( sets );
+
+		if( is( state, "failed" ) )
+			m_full_run.m_web.clear( );
+
+		if( !is( state, "downloading" ) && !is( state, "failed" ) )
 			return;
 
-		run.m_ticks = 374;  // 6.23
-		copy_text( run.m_runners, "Luke & RealCreative (WR)" );
+		// what is on the disk is looked at first.
+		while( sets.state( ).m_phase == partner_sets::phase_t::checking )
+			std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+
+		sets.download( );
 	}
 
-	// Doors in the All Main Courses run. "unknown" is a player who has none of its demos yet.
-	void SamplePractice::full_run( practice::partner_run_t& run ) const {
-		using recorded_partner::demo_state_t;
+	// the run the takeover has looked ahead for.
+	void SamplePractice::put_takeover( ) {
+		takeover::Takeover&   takeover = m_client.get< takeover::Takeover >( );
+		takeover::ChamberRun& run      = *( takeover.*tests::g_run_ahead );
 
-		run.m_ticks = 1080;  // 18.00
-		copy_text( run.m_runners, "Led_Astray & Rattlery" );
-		copy_text( run.m_goes_on, "Goes on to the end of Team Building." );
-
-		if( m_demo == demo_state_t::ready )
-			return;
-
-		run.m_problem     = "The run's demos aren't all downloaded yet";
-		run.m_to_download = m_demo == demo_state_t::unknown;
-
-		if( m_demo == demo_state_t::unknown )
-			copy_text( run.m_demos, "5 runs to download \xC2\xB7 249.0 MB" );
-		else if( m_demo == demo_state_t::downloading )
-			copy_text( run.m_demos, "Run 2 of 5 \xC2\xB7 30%" );
+		( run.*tests::g_loaded_run ).m_timeline = sample_run( );
+		run.*tests::g_run_problem               = nullptr;
+		run.*tests::g_run_demo                  = ghost::demo_state_t::ready;
+		++( takeover.*tests::g_revision );
 	}
 
-	void SamplePractice::takeover_run( const char*, robot_t, bool, practice::takeover_run_t& run ) {
-		run.m_demo    = m_takeover_demo;
-		run.m_problem = m_takeover_demo == ghost::demo_state_t::ready ? nullptr : "The run's demo isn't there.";
+	void SamplePractice::frame( ) {
+		m_client.events( ).dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_game.m_state } );
 
-		if( m_takeover_demo == ghost::demo_state_t::unknown )
-			return;
+		for( const std::string& line : m_game.m_commands )
+			say( m_client.ui( ), "The game would run %s now", line.c_str( ) );
 
-		run.m_ticks    = run_ticks;
-		run.m_timeline = &m_run;
-		run.m_point    = m_point;
-		copy_text( run.m_runners, "Luke (WR)" );
-	}
-
-	void SamplePractice::pick_point( std::int32_t ticks ) {
-		m_point = ticks;
-	}
-
-	robot_t SamplePractice::player_robot( ) const {
-		return m_player;
-	}
-
-	void SamplePractice::set_player_robot( robot_t robot ) {
-		m_player = robot;
+		m_game.m_commands.clear( );
 	}
 }

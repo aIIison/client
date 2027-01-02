@@ -1,21 +1,75 @@
+#include "boards/boards.h"
 #include "callback.h"
+#include "clock.h"
 #include "config.h"
 #include "events.h"
+#include "fake_game/fake_display.h"
+#include "fake_game/test_client.h"
+#include "fake_object.h"
+#include "full_run_demos.h"
 #include "game_maps.h"
+#include "leaderboard.h"
+#include "match_lobby.h"
+#include "menus/menu_screen.h"
+#include "menus/pause_screen.h"
+#include "partner_session/partner_session.h"
+#include "partner_sets/partner_sets.h"
 #include "practice/practice_screen.h"
+#include "private_member.h"
+#include "recorded_partner/recorded_partner.h"
+#include "run/map_start.h"
+#include "run/timer.h"
 #include "screen_input.h"
+#include "shown.h"
 #include "takeover/takeover.h"
+#include "test_demo_files.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
-#include "ui.h"
 
+#include <array>
+#include <chrono>
 #include <cstdio>
-#include <cstring>
+#include <initializer_list>
+#include <optional>
 #include <string>
+#include <thread>
+#include <vector>
 
 // the Practice screen: its rows, its starts, and the cards of its recorded partner and its takeover.
 namespace p2sr::tests {
+	using practice::PracticeScreen;
+	using recorded_partner::RecordedPartner;
+	using takeover::Takeover;
+
+	namespace {
+		// -- what nothing says from outside --
+
+		std::array< practice::map_row_t, practice::max_rows > PracticeScreen::* g_rows{ };
+		std::size_t PracticeScreen::* g_row_count{ };
+		char ( PracticeScreen::*g_partner_time )[ 16 ]{ };
+		practice::TakeoverCard PracticeScreen::* g_takeover_card{ };
+		practice::card_row_t practice::TakeoverTimeline::* g_point_row{ };
+		char ( practice::TakeoverTimeline::*g_since )[ 128 ]{ };
+		bool map_start::MapStart::* g_in_challenge_mode{ };
+		bool pause::PauseScreen::* g_menu_up{ };
+		sdk::IMatchFramework* MatchLobby::* g_framework{ };
+		partner_sets::list_t partner_sets::PartnerSets::* g_sets_list{ };
+		takeover::ChamberRun* Takeover::* g_taken_over{ };
+	}
+
+	template struct private_member_t< g_rows, &PracticeScreen::m_rows >;
+	template struct private_member_t< g_row_count, &PracticeScreen::m_row_count >;
+	template struct private_member_t< g_partner_time, &PracticeScreen::m_partner_time >;
+	template struct private_member_t< g_takeover_card, &PracticeScreen::m_takeover >;
+	template struct private_member_t< g_point_row, &practice::TakeoverTimeline::m_row >;
+	template struct private_member_t< g_since, &practice::TakeoverTimeline::m_since >;
+	template struct private_member_t< g_in_challenge_mode, &map_start::MapStart::m_challenge >;
+	template struct private_member_t< g_menu_up, &pause::PauseScreen::m_open >;
+	template struct private_member_t< g_framework, &MatchLobby::m_framework >;
+	template struct private_member_t< g_sets_list, &partner_sets::PartnerSets::m_list >;
+	template struct private_member_t< g_taken_over, &Takeover::m_run >;
+
 	namespace {
 		// the map as the screen selects it; -1 for one it doesn't have.
 		std::int32_t map_index( const char* file ) {
@@ -63,32 +117,226 @@ namespace p2sr::tests {
 			return left && course && core && numbered && found;
 		}
 
-		// what the practice action was asked: the map, " cm" in challenge mode.
-		bool practice_start( void* context, const char* map, bool challenge ) {
-			auto& log = *static_cast< std::string* >( context );
-			log += map;
-			log += challenge ? " cm;" : ";";
+		// -- the runs --
 
-			return true;
+		constexpr const char* doors{ "mp_coop_doors" };
+		constexpr const char* after_doors{ "mp_coop_race_2" };
+
+		// the demos of a world record: no demo, the two robots', and one that can't be had.
+		constexpr std::int64_t no_demo{ 0 };
+		constexpr std::int64_t blue_demo{ 1 };
+		constexpr std::int64_t orange_demo{ 2 };
+		constexpr std::int64_t lost_demo{ 3 };
+
+		// five seconds of walking along x, into the zones of write_walk_set at 91 and 191.
+		constexpr std::int32_t run_ticks{ 300 };
+
+		std::string long_run( const char* map ) {
+			std::vector< std::uint8_t > bytes = demo_bytes( map, run_ticks );
+
+			for( std::int32_t tick = 0; tick <= run_ticks; ++tick ) {
+				const vector_t position{ static_cast< float >( tick ), 0.0f, 0.0f };
+
+				add_server_packet( bytes, tick, static_cast< std::uint32_t >( 500 + tick ), position );
+				add_tick_command( bytes, tick, 501 + tick );
+			}
+
+			add_frame( bytes, sdk::dem_stop, run_ticks );
+			return std::string( bytes.begin( ), bytes.end( ) );
 		}
 
-		// the Challenge mode switch starts maps in challenge mode, and is kept: a screen installed again starts with it
-		// on. the log goes on from the starts before.
-		bool challenge_switch_is_kept( Config& config, const services_t& services,
-		                               const practice::PracticeScreen::sources_t& sources,
-		                               practice::PracticeScreen& screen, const std::string& log ) {
-			const setting_id_t challenge = config.find( practice::PracticeScreen::challenge_setting );
-			screen.set_challenge( true );
-			const bool cm = challenge != invalid_setting && config.toggle( challenge ) &&
-			                screen.start_map( "sp_a1_intro3" ) && log == "sp_a3_03;mp_coop_doors;sp_a1_intro3 cm;";
-			screen.remove( );
-			practice::PracticeScreen again;
-			again.use( services );
-			const bool kept = again.install( sources ) && again.challenge( );
-			again.set_challenge( false );
-			const bool off = !config.toggle( challenge ) && again.start_map( "sp_a1_intro4" ) &&
-			                 log == "sp_a3_03;mp_coop_doors;sp_a1_intro3 cm;sp_a1_intro4;";
-			again.remove( );
+		// what isn't in the boards' cache can't be had.
+		os::http_response_t no_network( void*, const os::http_request_t& ) {
+			return { };
+		}
+
+		// -- the screen --
+
+		// the Practice screen at the main menu, with what starts its chambers.
+		struct screen_rig_t {
+			TempFolder       m_folder{ "practice_screen" };
+			full_run_demos_t m_full_run;
+			fake_object_t    m_matchmaking;
+			TestClient       m_client;
+			FakeDisplay      m_display{ m_client.client( ) };
+			FakeGame&        m_game{ m_client.game( ) };
+			Config&          m_config{ m_client.config( ) };
+			PracticeScreen&  m_screen{ m_client.get< PracticeScreen >( ) };
+			RecordedPartner& m_partner{ m_client.get< RecordedPartner >( ) };
+			Takeover&        m_takeover{ m_client.get< Takeover >( ) };
+
+			bool start( ) {
+				m_client.set_user_data( m_folder.path( ) );
+				m_client.get< Leaderboard >( ).set_transport( &no_network, nullptr );
+
+				return m_client.start< menu::MenuScreen, map_start::MapStart, Leaderboard, boards::Boards, timer::Timer,
+				                       RecordedPartner, Takeover, PracticeScreen >( );
+			}
+
+			// -- what it shows --
+
+			bool shows( const char* value, const std::string& text ) const {
+				return shown( PracticeScreen::screen_id, value ) == text;
+			}
+
+			// that chapter, with that chamber selected.
+			bool at( std::size_t chapter, const char* map ) const {
+				return shows( "chapter", std::to_string( chapter ) ) && shows( "selected", std::to_string( map_index( map ) ) );
+			}
+
+			// the same, once it does: what it waits for is read on other threads.
+			bool comes( const char* value, const std::string& text ) {
+				for( int tries = 0; tries < 5000 && !shows( value, text ); ++tries ) {
+					std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+					m_client.frame( );
+				}
+
+				return shows( value, text );
+			}
+
+			std::size_t row_count( ) const {
+				return m_screen.*g_row_count;
+			}
+
+			const practice::map_row_t& row( std::size_t index ) const {
+				return ( m_screen.*g_rows )[ index ];
+			}
+
+			const char* text( const char* setting ) const {
+				return m_config.text( m_config.find( setting ) );
+			}
+
+			void set_text( const char* setting, const char* text ) {
+				m_config.set_text( m_config.find( setting ), text );
+			}
+
+			bool toggle( const char* setting ) const {
+				return m_config.toggle( m_config.find( setting ) );
+			}
+
+			// -- what it does --
+
+			void press( std::initializer_list< std::int32_t > keys ) {
+				for( const std::int32_t key : keys )
+					m_screen.key( key );
+			}
+
+			// the map, in whatever chapter it is.
+			void select( const char* map ) {
+				std::size_t  chapter{ };
+				std::int32_t index{ };
+				practice::find_map( map, chapter, index );
+
+				m_screen.select_chapter( chapter );
+				m_screen.select_map( index );
+			}
+
+			// the client starts again: what the player chose is all it has of before.
+			bool start_again( ) {
+				m_screen.remove( );
+				return m_client.start< PracticeScreen >( );
+			}
+
+			// the level on its way since the last look, as in "mp_coop_doors cm as blue"; "" for none. its partner and its
+			// takeover end here, so that nothing of them is left for the next one.
+			std::string started( ) {
+				std::string level;
+
+				for( const std::string& line : m_game.m_commands ) {
+					if( line.find( "map " ) != std::string::npos || line.find( "changelevel " ) != std::string::npos )
+						level += line.substr( line.rfind( ' ' ) + 1 );
+				}
+
+				m_game.m_commands.clear( );
+				if( level.empty( ) )
+					return level;
+
+				if( m_client.get< map_start::MapStart >( ).*g_in_challenge_mode )
+					level += " cm";
+
+				if( m_partner.session( ) )
+					level += m_partner.player_robot( ) == robot_t::orange ? " as orange" : " as blue";
+
+				if( m_partner.full_run( ) )
+					level += " in the full run";
+
+				if( m_takeover.running( ) )
+					level += " taken over";
+
+				m_client.get< partner_session::PartnerSession >( ).stop( );
+				m_partner.stop( );
+				m_takeover.stop( );
+
+				return level;
+			}
+
+			// -- the game --
+
+			// it is paused in that map: alone, or in Solo Co-op.
+			void pause_in( const char* map ) {
+				const bool coop = cm::coop_map( map );
+
+				m_game.enter( map );
+				m_game.m_state.m_splitscreen = coop;
+				m_game.m_state.m_coop_role   = coop ? coop_role_t::host : coop_role_t::none;
+				m_game.m_partner             = coop ? coop_partner_t::splitscreen : coop_partner_t::none;
+				set_paused( true );
+			}
+
+			void set_paused( bool paused ) {
+				m_client.get< pause::PauseScreen >( ).*g_menu_up = paused;
+			}
+
+			// -- the runs --
+
+			// in the boards' cache.
+			void put_demo( std::int64_t demo, const std::string& bytes ) {
+				put_file( m_folder.file( "cache/demos/board_" ) + std::to_string( demo ) + ".dem", bytes );
+			}
+
+			// the chamber's world record: its demo, or blue's and orange's.
+			void put_record( const char* map, std::int64_t demo, std::int64_t orange = no_demo ) {
+				const bool coop = cm::coop_map( map );
+
+				leaderboard::board_entry_t run{ };
+				run.m_score                  = run_ticks * 100 / 60;
+				run.m_rank                   = 1;
+				run.m_runner_count           = coop ? 2 : 1;
+				run.m_roles                  = coop;
+				run.m_runners[ 0 ].m_demo_id = demo;
+				run.m_runners[ 1 ].m_demo_id = orange;
+				copy_text( run.m_runners[ 0 ].m_name, "a" );
+				copy_text( run.m_runners[ 1 ].m_name, "b" );
+
+				m_client.get< boards::Boards >( ).set_board( map, { run }, board_status_t::ok,
+				                                             leaderboard::source_t::new_boards, unix_time( ) );
+			}
+
+			// the full run, of which only Doors isn't downloaded. it starts where no match session could save what is played.
+			bool add_full_run( ) {
+				m_matchmaking.m_table[ 12 ]                = reinterpret_cast< void* >( &note0< 12 > );
+				m_client.get< MatchLobby >( ).*g_framework = reinterpret_cast< sdk::IMatchFramework* >( &m_matchmaking );
+				m_game.m_marks_unsaved                     = true;
+
+				auto& sets        = m_client.get< partner_sets::PartnerSets >( );
+				sets.*g_sets_list = m_full_run.list( m_folder.path( ), 1 );
+				sets.set_transport( member_callback< &full_run_demos_t::get >, &m_full_run );
+
+				return m_client.start< partner_sets::PartnerSets, partner_session::PartnerSession >( );
+			}
+		};
+
+		// the Challenge mode switch starts maps in challenge mode, and is kept: the next start of the client has it on.
+		bool challenge_switch_is_kept( screen_rig_t& rig ) {
+			rig.m_screen.set_challenge( true );
+			const bool cm = rig.toggle( PracticeScreen::challenge_setting ) && rig.m_screen.start_map( "sp_a1_intro3" ) &&
+			                rig.started( ) == "sp_a1_intro3 cm";
+
+			const bool kept = rig.start_again( ) && rig.shows( "challenge", "1" );
+
+			rig.m_screen.set_challenge( false );
+			const bool off = !rig.toggle( PracticeScreen::challenge_setting ) && rig.m_screen.start_map( "sp_a1_intro4" ) &&
+			                 rig.started( ) == "sp_a1_intro4";
 
 			return cm && kept && off;
 		}
@@ -96,202 +344,119 @@ namespace p2sr::tests {
 		// it opens at the last map, keys move through it, Enter starts it in
 		// practice, in challenge mode by default, and remembers it; no frame while closed.
 		bool test_practice_screen( ) {
-			// the screen with a log of its starts.
-			Ui          ui;
-			Config      config;
-			Events      events;
-			std::string log;
-
-			practice::PracticeScreen            screen;
-			practice::PracticeScreen::sources_t sources{ };
-			sources.m_config  = &config;
-			sources.m_actions = { &practice_start, &log };
-			const services_t services{ &events, &config, nullptr, &ui };
-			screen.use( services );
-
-			if( !screen.install( sources ) || events.listener_count( event_t::frame ) != 0 )
+			screen_rig_t rig;
+			if( !rig.start( ) )
 				return false;
 
+			PracticeScreen&   screen = rig.m_screen;
+			const Ui&         ui     = rig.m_client.ui( );
+			const Events&     events = rig.m_client.events( );
+			const std::size_t others = events.listener_count( event_t::frame );
+
 			// the Challenge mode switch is on until the player turns it off.
-			const bool fresh = screen.challenge( );
+			const bool fresh = rig.shows( "challenge", "1" );
 			screen.set_challenge( false );
 
 			// it opens at the last map.
-			const setting_id_t last = config.find( practice::PracticeScreen::last_map_setting );
-			config.set_text( last, "sp_a2_bts5" );
-			const bool opened = screen.open( ) && ui.showing( practice::PracticeScreen::screen_id ) &&
-			                    screen.chapter( ) == 4 &&
-			                    screen.selected( ) == map_index( "sp_a2_bts5" ) &&
-			                    events.listener_count( event_t::frame ) == 1;
+			rig.set_text( PracticeScreen::last_map_setting, "sp_a2_bts5" );
+			const bool opened = screen.open( ) && ui.showing( PracticeScreen::screen_id ) && rig.at( 4, "sp_a2_bts5" ) &&
+			                    events.listener_count( event_t::frame ) == others + 1;
 			screen.close( );
-			const bool closed = !ui.showing( practice::PracticeScreen::screen_id ) &&
-			                    events.listener_count( event_t::frame ) == 0;
+			const bool closed = !ui.showing( PracticeScreen::screen_id ) && events.listener_count( event_t::frame ) == others;
 
 			// Right: the next chapter's first map; Down and Up; Enter starts it.
 			screen.open( );
-			screen.key( 92 );
-			const bool next = screen.chapter( ) == 5 &&
-			                  screen.selected( ) == map_index( "sp_a3_01" );
-			screen.key( 93 );
-			screen.key( 93 );
-			screen.key( 91 );
-			screen.key( 72 );
-			const bool started = log == "sp_a3_03;" && text_is( config.text( last ), "sp_a3_03" );
+			screen.key( ui_key::right );
+			const bool next = rig.at( 5, "sp_a3_01" );
+			rig.press( { ui_key::down, ui_key::down, ui_key::up, ui_key::enter } );
+			const bool started = rig.started( ) == "sp_a3_03" && text_is( rig.text( PracticeScreen::last_map_setting ), "sp_a3_03" );
 
 			// coop courses are there too; Escape closes it.
 			screen.select_chapter( 9 );
-			const bool coop = screen.row_count( ) > 0 && text_is( screen.rows( )[ 0 ].m_file, "mp_coop_start" );
-			screen.key( 81 );
-			const bool escaped = !screen.showing( ) && events.listener_count( event_t::frame ) == 0;
+			const bool coop = rig.row_count( ) > 0 && text_is( rig.row( 0 ).m_file, "mp_coop_start" );
+			screen.key( ui_key::escape );
+			const bool escaped = !screen.showing( ) && events.listener_count( event_t::frame ) == others;
 
 			// the console's start selects the map, open or not.
-			const bool console = screen.start_map( "mp_coop_doors" ) && screen.chapter( ) == 9 &&
-			                     !screen.start_map( "nope" ) && log == "sp_a3_03;mp_coop_doors;";
+			const bool console = screen.start_map( doors ) && rig.at( 9, doors ) && !screen.start_map( "nope" ) &&
+			                     rig.started( ) == doors;
 
-			return fresh && opened && closed && next && started && coop && escaped && console &&
-			       challenge_switch_is_kept( config, services, sources, screen, log );
+			const bool kept = challenge_switch_is_kept( rig );
+
+			if( !fresh || !opened || !closed || !next || !started || !coop || !escaped || !console || !kept )
+				std::printf( "    practice screen: fresh %d opened %d closed %d next %d started %d coop %d escaped %d console %d "
+				             "kept %d\n",
+				             fresh, opened, closed, next, started, coop, escaped, console, kept );
+
+			return fresh && opened && closed && next && started && coop && escaped && console && kept;
 		}
 
 		// a session started here comes back at its chamber: open_at selects the map, an unknown one keeps the last.
 		bool test_practice_return( ) {
-			// the screen with a log of its starts.
-			Ui          ui;
-			Config      config;
-			Events      events;
-			std::string log;
-
-			practice::PracticeScreen            screen;
-			practice::PracticeScreen::sources_t sources{ };
-			sources.m_config  = &config;
-			sources.m_actions = { &practice_start, &log };
-			screen.use( { &events, &config, nullptr, &ui } );
-
-			if( !screen.install( sources ) )
+			screen_rig_t rig;
+			if( !rig.start( ) )
 				return false;
 
-			config.set_text( config.find( practice::PracticeScreen::last_map_setting ), "sp_a1_intro3" );
+			PracticeScreen& screen = rig.m_screen;
+			rig.set_text( PracticeScreen::last_map_setting, "sp_a1_intro3" );
 
 			// open at once.
-			const bool at = screen.open_at( "sp_a2_bts5" ) && screen.chapter( ) == 4 &&
-			                screen.selected( ) == map_index( "sp_a2_bts5" );
+			const bool at = screen.open_at( "sp_a2_bts5" ) && rig.at( 4, "sp_a2_bts5" );
 			screen.close( );
 
 			// closing remembered the map it showed, so an unknown map opens there.
-			const bool unknown = screen.open_at( "my_workshop_map" ) && screen.chapter( ) == 4 &&
-			                     screen.selected( ) == map_index( "sp_a2_bts5" ) &&
-			                     std::strcmp( config.text( config.find( practice::PracticeScreen::last_map_setting ) ),
-			                                  "sp_a2_bts5" ) == 0;
+			const bool unknown = screen.open_at( "my_workshop_map" ) && rig.at( 4, "sp_a2_bts5" ) &&
+			                     text_is( rig.text( PracticeScreen::last_map_setting ), "sp_a2_bts5" );
 			screen.close( );
 
-			screen.remove( );
-			return at && unknown && log.empty( );
+			return at && unknown && rig.m_game.m_commands.empty( );
 		}
 
 		// a search lists every chapter's maps, over a paused map only its own kind's, and ends with a chapter or as the
 		// screen opens again.
 		bool test_practice_search( ) {
-			// the screen with a log of its starts.
-			Ui          ui;
-			Config      config;
-			Events      events;
-			std::string log;
-
-			practice::PracticeScreen            screen;
-			practice::PracticeScreen::sources_t sources{ };
-			sources.m_config  = &config;
-			sources.m_actions = { &practice_start, &log };
-			screen.use( { &events, &config, nullptr, &ui } );
-
-			if( !screen.install( sources ) || !screen.open_at( "sp_a1_intro3" ) )
+			screen_rig_t rig;
+			if( !rig.start( ) || !rig.m_screen.open_at( "sp_a1_intro3" ) )
 				return false;
+
+			PracticeScreen& screen = rig.m_screen;
 
 			// one of chapter 5, picked at once, with its place in that chapter.
 			screen.search( "neurotoxin SAB" );
-			const bool one = screen.row_count( ) == 1 && screen.selected( ) == map_index( "sp_a2_bts5" ) &&
-			                 text_is( screen.rows( )[ 0 ].m_number, "03" );
+			const bool one = rig.row_count( ) == 1 && rig.at( 0, "sp_a2_bts5" ) && text_is( rig.row( 0 ).m_number, "03" );
 
 			// ten single player chambers and three of coop's. Down goes through them, Enter starts one.
 			screen.search( "laser" );
-			const bool both = screen.row_count( ) == 13 && screen.selected( ) == map_index( "sp_a2_laser_intro" ) &&
-			                  text_is( screen.rows( )[ 12 ].m_file, "mp_coop_tbeam_laser_1" );
-			screen.key( ui_key::down );
-			screen.key( ui_key::enter );
-			const bool started = log == "sp_a2_laser_stairs cm;";
+			const bool both = rig.row_count( ) == 13 && rig.at( 0, "sp_a2_laser_intro" ) &&
+			                  text_is( rig.row( 12 ).m_file, "mp_coop_tbeam_laser_1" );
+			rig.press( { ui_key::down, ui_key::enter } );
+			const bool started = rig.started( ) == "sp_a2_laser_stairs cm";
 
 			// nothing found: no chamber, and no start.
 			screen.search( "no such chamber" );
 			screen.key( ui_key::enter );
-			const bool none = screen.row_count( ) == 0 && screen.selected( ) == -1 && log == "sp_a2_laser_stairs cm;";
+			const bool none = rig.row_count( ) == 0 && rig.shows( "selected", "-1" ) && rig.m_game.m_commands.empty( );
 
 			// the chapter it was at ends it.
 			screen.select_chapter( 0 );
-			const bool chapter = screen.row_count( ) > 1 && screen.selected( ) == map_index( "sp_a1_intro1" );
+			const bool chapter = rig.row_count( ) > 1 && rig.at( 0, "sp_a1_intro1" );
 
 			// so does opening again.
 			screen.search( "laser" );
 			screen.close( );
-			const bool again = screen.open_at( "sp_a1_intro3" ) && screen.selected( ) == map_index( "sp_a1_intro3" );
+			const bool again = screen.open_at( "sp_a1_intro3" ) && rig.at( 0, "sp_a1_intro3" );
 			screen.close( );
 
 			// over a coop map, coop's three.
-			screen.open_over_map( "mp_coop_doors", true, false );
+			screen.open_over_map( doors, true, false );
 			screen.search( "laser" );
-			const bool coop = screen.row_count( ) == 3 && screen.selected( ) == map_index( "mp_coop_laser_2" );
+			const bool coop = rig.row_count( ) == 3 && rig.at( 9, "mp_coop_laser_2" );
 
-			screen.remove( );
-			std::printf( "    practice search: one %d both %d started %d none %d chapter %d again %d coop %d\n", one, both,
-			             started, none, chapter, again, coop );
+			if( !one || !both || !started || !none || !chapter || !again || !coop )
+				std::printf( "    practice search: one %d both %d started %d none %d chapter %d again %d coop %d\n", one, both,
+				             started, none, chapter, again, coop );
 
 			return one && both && started && none && chapter && again && coop;
-		}
-
-		// what the partner card asked: the maps, the robot set, a revision.
-		struct partner_card_t {
-			std::string                    m_log;
-			robot_t                        m_player{ robot_t::blue };
-			recorded_partner::demo_state_t m_demo{ recorded_partner::demo_state_t::downloading };
-			std::uint32_t                  m_revision{ };
-			int                            m_retries{ };
-			int                            m_partner_starts{ };
-		};
-
-		bool practice_nothing( void*, const char*, bool ) {
-			return true;
-		}
-
-		const char* start_card_partner( void* context, const char*, bool ) {
-			++static_cast< partner_card_t* >( context )->m_partner_starts;
-			return nullptr;
-		}
-
-		void retry_card_partner( void* context, bool ) {
-			auto& card = *static_cast< partner_card_t* >( context );
-			++card.m_retries;
-			card.m_demo = recorded_partner::demo_state_t::downloading;
-		}
-
-		bool partner_offered( void* ) {
-			return true;
-		}
-
-		void card_partner_run( void* context, const char* map, bool, practice::partner_run_t& run ) {
-			auto& card = *static_cast< partner_card_t* >( context );
-			card.m_log += std::string( map ) + ( run.m_player == robot_t::orange ? " orange;" : ";" );
-			run.m_demo  = card.m_demo;
-			run.m_ticks = 1054;
-			copy_text( run.m_runners, "a & b (WR)" );
-		}
-
-		robot_t card_robot( void* context ) {
-			return static_cast< partner_card_t* >( context )->m_player;
-		}
-
-		void set_card_robot( void* context, robot_t robot ) {
-			static_cast< partner_card_t* >( context )->m_player = robot;
-		}
-
-		std::uint32_t card_revision( void* context ) {
-			return static_cast< partner_card_t* >( context )->m_revision;
 		}
 
 		// the demo's states as the card words them.
@@ -305,253 +470,133 @@ namespace p2sr::tests {
 		}
 
 		// the partner is picked by default and Enter starts with it; a failed demo takes the choice back until Retry
-		// download asks again, and a new screen remembers it.
-		bool start_choice_follows_demo( practice::PracticeScreen& screen, Events& events, partner_card_t& card,
-		                                const services_t&                          services,
-		                                const practice::PracticeScreen::sources_t& sources ) {
-			game_state_t state{ };
-			const int    starts = card.m_partner_starts;
+		// download asks again, and the next start of the client remembers it.
+		bool start_choice_follows_demo( screen_rig_t& rig ) {
+			PracticeScreen& screen = rig.m_screen;
+
 			screen.key( ui_key::enter );
-			const bool with_partner = screen.start_with_partner( ) && card.m_partner_starts == starts + 1;
-			card.m_demo             = recorded_partner::demo_state_t::failed;
-			++card.m_revision;
-			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
-			const bool failed = !screen.start_with_partner( ) && !screen.set_start_partner( true );
+			const bool with_partner = rig.shows( "with_partner", "1" ) && rig.started( ) == "mp_coop_doors cm as orange";
+
+			rig.put_record( doors, lost_demo, lost_demo );
+			const bool failed = rig.comes( "partner_demo", "Couldn't be downloaded" ) && rig.shows( "with_partner", "0" ) &&
+			                    !screen.set_start_partner( true );
+
 			screen.download_partner( );
-			const bool retried = card.m_retries == 1 &&
-			                     screen.partner_run( ).m_demo == recorded_partner::demo_state_t::downloading &&
-			                     screen.set_start_partner( true );
+			const bool retried = rig.shows( "partner_demo", "Downloading" ) && screen.set_start_partner( true );
 
-			// the start choice is remembered: a new screen starts with the partner too.
-			screen.remove( );
-			practice::PracticeScreen again;
-			again.use( services );
-			const bool kept = again.install( sources ) && again.open_at( "mp_coop_doors" ) && again.start_with_partner( );
-			again.remove( );
+			const bool kept = rig.start_again( ) && screen.open_at( doors ) && rig.shows( "with_partner", "1" );
 
-			std::printf( "    practice partner choice: with %d failed %d retried %d kept %d\n", with_partner, failed,
-			             retried, kept );
+			if( !with_partner || !failed || !retried || !kept )
+				std::printf( "    practice partner choice: with %d failed %d retried %d kept %d\n", with_partner, failed,
+				             retried, kept );
 
 			return with_partner && failed && retried && kept;
 		}
 
-		// on a coop map with a recorded partner offered, the card shows
-		// the partner's run, its time and its demo, You play sets the robot,
-		// and the demo is shown again as its download goes.
+		// on a coop map the card shows the partner's run, its time and its demo, You play sets the robot, and the demo is
+		// shown again as its download goes.
 		bool test_practice_partner_card( ) {
-			// the screen, with a card that answers for the partner.
-			Ui             ui;
-			Config         config;
-			Events         events;
-			partner_card_t card;
-
-			practice::PracticeScreen            screen;
-			practice::PracticeScreen::sources_t sources{ };
-			sources.m_config                     = &config;
-			sources.m_actions                    = { &practice_nothing, &card };
-			sources.m_actions.m_start_partner    = &start_card_partner;
-			sources.m_actions.m_download_partner = &retry_card_partner;
-			sources.m_actions.m_partner_offered  = &partner_offered;
-			sources.m_actions.m_partner_run      = &card_partner_run;
-			sources.m_actions.m_player_robot     = &card_robot;
-			sources.m_actions.m_set_player_robot = &set_card_robot;
-			sources.m_actions.m_partner_revision = &card_revision;
-			const services_t services{ &events, &config, nullptr, &ui };
-			screen.use( services );
-
-			if( !screen.install( sources ) )
+			// the record's orange half can't be had.
+			screen_rig_t rig;
+			rig.put_demo( blue_demo, robot_demo( 0, 100, doors ) );
+			if( !rig.start( ) )
 				return false;
 
+			PracticeScreen& screen = rig.m_screen;
+			rig.put_record( doors, blue_demo, lost_demo );
+
 			// a single-player map asks nothing.
-			config.set_text( config.find( practice::PracticeScreen::last_map_setting ), "sp_a1_intro3" );
-			const bool single = screen.open( ) && card.m_log.empty( );
+			rig.set_text( PracticeScreen::last_map_setting, "sp_a1_intro3" );
+			const bool single = screen.open( ) && rig.shows( "partner", "0" ) && rig.shows( "partner_runners", "" );
 
 			// Doors: the WR's partner, downloading.
-			const bool doors = screen.start_map( "mp_coop_doors", true ) && card.m_log == "mp_coop_doors;" &&
-			                   text_is( screen.partner_run( ).m_runners, "a & b (WR)" ) &&
-			                   screen.partner_run( ).m_ticks == 1054 &&
-			                   screen.partner_run( ).m_demo == recorded_partner::demo_state_t::downloading;
+			const bool starts = screen.start_map( doors, true ) && rig.started( ) == "mp_coop_doors cm as blue" &&
+			                    rig.shows( "partner_runners", "a & b (WR)" ) && rig.shows( "partner_time", "5.00" ) &&
+			                    rig.shows( "partner_demo", "Downloading" );
 
-			// You play Orange: asked again, for the other robot.
+			// You play Orange: asked again, for the other robot, whose demo is there.
 			screen.set_player_robot( robot_t::orange );
-			const bool orange = card.m_player == robot_t::orange && screen.partner_run( ).m_player == robot_t::orange &&
-			                    card.m_log == "mp_coop_doors;mp_coop_doors orange;";
+			const bool orange = rig.m_partner.player_robot( ) == robot_t::orange && rig.shows( "player_orange", "1" ) &&
+			                    rig.comes( "partner_demo", "Ready" );
 
-			// frames ask again only once the revision moves.
-			game_state_t state{ };
-			screen.open( );
-			card.m_log.clear( );
-			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
-			const bool idle = card.m_log.empty( );
-			card.m_demo     = recorded_partner::demo_state_t::ready;
-			++card.m_revision;
-			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
-			const bool ready = card.m_log == "mp_coop_doors orange;" &&
-			                   screen.partner_run( ).m_demo == recorded_partner::demo_state_t::ready;
+			// frames ask again only once the boards have something new.
+			copy_text( screen.*g_partner_time, "kept" );
+			rig.m_client.frame( );
+			const bool idle = rig.shows( "partner_time", "kept" );
+			rig.put_record( doors, blue_demo, lost_demo );
+			rig.m_client.frame( );
+			const bool again = rig.shows( "partner_time", "5.00" ) && rig.shows( "partner_demo", "Ready" );
 
-			const bool choice = start_choice_follows_demo( screen, events, card, services, sources );
+			const bool choice = start_choice_follows_demo( rig );
 			const bool words  = demo_states_worded( );
-			std::printf(
-			    "    practice partner card: single %d doors %d orange %d idle %d ready %d choice %d words %d\n", single,
-			    doors, orange, idle, ready, choice, words );
 
-			return single && doors && orange && idle && ready && choice && words;
-		}
+			if( !single || !starts || !orange || !idle || !again || !choice || !words )
+				std::printf( "    practice partner card: single %d starts %d orange %d idle %d again %d choice %d words %d\n",
+				             single, starts, orange, idle, again, choice, words );
 
-		// what the screen started and asked for, and what the full run says of its demos.
-		struct starts_t {
-			std::string                    m_log;
-			std::uint32_t                  m_revision{ };
-			const char*                    m_problem{ };
-			recorded_partner::demo_state_t m_full_run{ recorded_partner::demo_state_t::ready };
-		};
-
-		bool log_start( void* context, const char*, bool challenge ) {
-			static_cast< starts_t* >( context )->m_log += challenge ? "cm;" : "story;";
-			return true;
-		}
-
-		const char* log_partner_start( void* context, const char*, bool challenge ) {
-			static_cast< starts_t* >( context )->m_log += challenge ? "partner;" : "full run;";
-			return nullptr;
-		}
-
-		void log_download( void* context, bool challenge ) {
-			static_cast< starts_t* >( context )->m_log += challenge ? "download WR;" : "download run;";
-		}
-
-		// the WR's demo is there.
-		void answer_partner_run( void* context, const char*, bool challenge, practice::partner_run_t& run ) {
-			const starts_t& starts = *static_cast< starts_t* >( context );
-			copy_text( run.m_runners, challenge ? "the WR's" : "the full run's" );
-			run.m_demo = recorded_partner::demo_state_t::ready;
-
-			if( challenge )
-				return;
-
-			run.m_demo        = starts.m_full_run;
-			run.m_problem     = starts.m_problem;
-			run.m_to_download = starts.m_full_run == recorded_partner::demo_state_t::unknown;
-		}
-
-		std::uint32_t starts_revision( void* context ) {
-			return static_cast< starts_t* >( context )->m_revision;
-		}
-
-		// what the Takeover block answers and was asked.
-		struct takeover_answers_t {
-			std::string   m_log;
-			const char*   m_problem{ };
-			std::uint32_t m_revision{ };
-			bool          m_partner{ };
-
-			// a run of ten seconds, and the moment picked in it.
-			takeover::run_timeline_t m_run{ 600, 570, { }, { }, {} };
-			std::int32_t             m_point{ 285 };
-		};
-
-		takeover_answers_t& answers_of( void* context ) {
-			return *static_cast< takeover_answers_t* >( context );
-		}
-
-		void answer_takeover_run( void* context, const char*, robot_t, bool partner, practice::takeover_run_t& run ) {
-			takeover_answers_t& answers = answers_of( context );
-			answers.m_partner           = partner;
-			run.m_problem               = answers.m_problem;
-			run.m_demo                  = answers.m_problem ? ghost::demo_state_t::failed : ghost::demo_state_t::ready;
-			run.m_timeline              = &answers.m_run;
-			run.m_point                 = answers.m_point;
-		}
-
-		bool log_takeover_start( void* context ) {
-			answers_of( context ).m_log += "takeover;";
-			return true;
-		}
-
-		bool log_map_start( void* context, const char*, bool ) {
-			answers_of( context ).m_log += "map;";
-			return true;
-		}
-
-		practice::practice_actions_t takeover_actions( takeover_answers_t& answers ) {
-			practice::practice_actions_t actions{ };
-			actions.m_context = &answers;
-			actions.m_start   = &log_map_start;
-
-			practice::takeover_actions_t& takeover = actions.m_takeover;
-			takeover.m_offered                     = []( void* ) { return true; };
-			takeover.m_look_away                   = []( void* ) {};
-			takeover.m_run                         = &answer_takeover_run;
-			takeover.m_start                       = &log_takeover_start;
-			takeover.m_revision                    = []( void* context ) { return answers_of( context ).m_revision; };
-			takeover.m_retry                       = []( void* context ) { answers_of( context ).m_log += "retry;"; };
-			takeover.m_pick                        = []( void* context, std::int32_t ticks ) {
-                answers_of( context ).m_point = ticks;
-			};
-
-			return actions;
+			return single && starts && orange && idle && again && choice && words;
 		}
 
 		// the Takeover block by its keys: the start with it and remembered, the point and the lead-in, all in the
 		// shared settings. Start takes over as the map loads, and starts nothing while the run can't be played.
 		bool test_practice_takeover( ) {
-			Ui                 ui;
-			Config             config;
-			Events             events;
-			takeover_answers_t answers;
+			constexpr const char* chamber{ "sp_a1_intro3" };
 
-			answers.m_run.m_points.push_back( { 126, 126, takeover::point_kind_t::pickup, "Cube" } );
-			const setting_id_t lead_in = config.add( { takeover::lead_in_setting, "client", "Practice", "Lead-in", "",
-			                                           setting_type_t::decimal, 5.0, 0.0, 5.0, nullptr } );
-
-			practice::PracticeScreen screen;
-
-			screen.use( { &events, &config, nullptr, &ui } );
-
-			if( !screen.install( { &config, takeover_actions( answers ) } ) || !screen.open( ) )
+			screen_rig_t rig;
+			rig.put_demo( blue_demo, long_run( chamber ) );
+			write_walk_set( rig.m_folder.path( ), chamber );
+			if( !rig.start( ) )
 				return false;
+
+			PracticeScreen&    screen  = rig.m_screen;
+			const setting_id_t lead_in = rig.m_config.find( takeover::lead_in_setting );
+			rig.put_record( chamber, blue_demo );
+			rig.m_config.set_decimal( lead_in, 5.0f );
+			screen.open_at( chamber );
 
 			// from the beginning first; T takes over, but not without challenge mode.
 			screen.set_challenge( false );
 			screen.key( ui_key::t );
-			const bool needs_challenge = !screen.takeover( ).chosen( );
+			const bool needs_challenge = rig.shows( "take_over", "0" );
 			screen.set_challenge( true );
-			const bool off = !screen.takeover( ).chosen( ) && screen.start( ) && answers.m_log == "map;";
+			const bool off = rig.shows( "take_over", "0" ) && screen.start( ) && rig.started( ) == "sp_a1_intro3 cm";
 			screen.key( ui_key::t );
-			const bool on = screen.takeover( ).chosen( ) &&
-			                config.toggle( config.find( practice::TakeoverCard::start_setting ) );
+			const bool on = rig.shows( "take_over", "1" ) && rig.toggle( practice::TakeoverCard::start_setting ) &&
+			                rig.comes( "takeover_demo", "Ready" );
 
-			// back to what happened before, on by a tick, and the last thing stays the last. the lead-in goes around.
+			// from its middle back to what happened before, on by a tick, and the last thing stays the last.
+			const bool middle = rig.m_takeover.point( ) == 135 && rig.shows( "takeover_since", "0.73 s after Door" );
 			screen.key( ui_key::page_up );
-			const bool cube = answers.m_point == 126 && text_is( screen.takeover( ).timeline( ).since( ), "Cube" );
+			const bool door = rig.m_takeover.point( ) == 91 && rig.shows( "takeover_since", "Door" );
 			screen.key( ui_key::period );
-			screen.key( ui_key::page_down );
-			const bool picked = cube && answers.m_point == 127 &&
-			                    text_is( screen.takeover( ).timeline( ).since( ), "0.01 s after Cube" );
-			screen.key( ui_key::l );
-			const bool shortest = config.decimal( lead_in ) == 0.0f;
-			screen.key( ui_key::l );
-			const bool longer = config.decimal( lead_in ) == 0.1f &&
-			                    screen.takeover( ).lead_in( ).row( ).m_number == 0.1f;
+			const bool picked = middle && door && rig.m_takeover.point( ) == 92 &&
+			                    rig.shows( "takeover_since", "0.01 s after Door" );
+			rig.press( { ui_key::page_down, ui_key::page_down } );
+			const bool exit = rig.m_takeover.point( ) == 191 && rig.shows( "takeover_since", "Exit" );
 
-			answers.m_log.clear( );
-			const bool started = screen.start( ) && answers.m_log == "map;takeover;";
+			// the lead-in goes around.
+			screen.key( ui_key::l );
+			const bool shortest = rig.m_config.decimal( lead_in ) == 0.0f;
+			screen.key( ui_key::l );
+			const bool longer = rig.m_config.decimal( lead_in ) == 0.1f &&
+			                    ( screen.*g_takeover_card ).lead_in( ).row( ).m_number == 0.1f;
+
+			const bool started = screen.start( ) && rig.started( ) == "sp_a1_intro3 cm taken over";
 
 			// its download failed: nothing starts, and D tries again.
-			answers.m_problem = "The run's demo couldn't be downloaded.";
-			++answers.m_revision;
-			game_state_t state{ };
-			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
-			answers.m_log.clear( );
-			const bool refused = !screen.start( );
+			rig.put_record( chamber, lost_demo );
+			const bool refused = rig.comes( "takeover_demo", "Couldn't be downloaded" ) && !screen.start( ) &&
+			                     rig.m_game.m_commands.empty( );
 			screen.key( ui_key::d );
-			const bool retried = answers.m_log == "retry;";
+			const bool retried = rig.shows( "takeover_demo", "Downloading" );
 
-			std::printf( "    practice takeover: challenge %d off %d on %d point %d lead-in %d %d start %d %d %d\n",
-			             needs_challenge, off, on, picked, shortest, longer, started, refused, retried );
+			const bool point = picked && exit;
+			const bool lasts = shortest && longer;
+			if( !needs_challenge || !off || !on || !point || !lasts || !started || !refused || !retried )
+				std::printf( "    practice takeover: challenge %d off %d on %d point %d %d %d %d lead-in %d %d start %d %d %d\n",
+				             needs_challenge, off, on, middle, door, picked, exit, shortest, longer, started, refused, retried );
 
-			return needs_challenge && off && on && picked && shortest && longer && started && refused && retried &&
-			       !answers.m_partner;
+			return needs_challenge && off && on && point && lasts && started && refused && retried;
 		}
 
 		// the timeline's numbers: what its controls do with the point, and what it says of one.
@@ -559,6 +604,9 @@ namespace p2sr::tests {
 			practice::TakeoverTimeline timeline;
 			takeover::run_timeline_t   run{ 600, 570, { }, { }, {} };
 			run.m_points.push_back( { 126, 126, takeover::point_kind_t::pickup, "Cube" } );
+
+			const practice::card_row_t& row   = timeline.*g_point_row;
+			const char* const           since = timeline.*g_since;
 
 			// 4.75 into it: - and + go to the next tenth, Alt by one tick, and nothing goes past the ends.
 			timeline.show( run, 285, 60 );
@@ -568,16 +616,16 @@ namespace p2sr::tests {
 			const bool places = timeline.at( 0.5f ) == 300 && timeline.at( 1.0f ) == 570 && timeline.at( 0.0f ) == 0;
 			const bool typed  = timeline.typed( "3.5" ) == 210 && timeline.typed( "0:03.50" ) == 210 && timeline.typed( "99" ) == 570 &&
 			                   timeline.typed( "-4" ) == 0 && timeline.typed( "soon" ) == 285;
-			const bool says = text_is( timeline.row( ).m_value, "4.75" ) && text_is( timeline.since( ), "2.65 s after Cube" );
+			const bool says = text_is( row.m_value, "4.75" ) && text_is( since, "2.65 s after Cube" );
 
 			// back to the cube, from there to the start, and on to it again.
 			const bool back = timeline.jumped( -1 ) == 126 && timeline.jumped( 1 ) == 285;
 			timeline.show( run, 126, 60 );
 			const bool start = timeline.jumped( -1 ) == 0;
 			timeline.show( run, 60, 60 );
-			const bool before = text_is( timeline.since( ), "1.00 s after the start" );
+			const bool before = text_is( since, "1.00 s after the start" );
 			timeline.show( run, 0, 60 );
-			const bool whole = text_is( timeline.since( ), "The whole run plays" ) && timeline.jumped( 1 ) == 126;
+			const bool whole = text_is( since, "The whole run plays" ) && timeline.jumped( 1 ) == 126;
 
 			if( !steps || !places || !typed || !says || !back || !start || !before || !whole )
 				std::printf( "    takeover timeline: steps %d places %d typed %d says %d back %d start %d before %d whole %d\n",
@@ -589,327 +637,200 @@ namespace p2sr::tests {
 		// with the Challenge mode switch off the partner is the full run's. while that can't start the map starts alone,
 		// and the remembered choice comes back with the partner.
 		bool test_practice_full_run_partner( ) {
-			using recorded_partner::demo_state_t;
-
-			// the screen with a partner offered and ready.
-			Ui       ui;
-			Config   config;
-			Events   events;
-			starts_t starts;
-
-			practice::PracticeScreen            screen;
-			practice::PracticeScreen::sources_t sources{ };
-			sources.m_config                     = &config;
-			sources.m_actions                    = { &log_start, &starts };
-			sources.m_actions.m_start_partner    = &log_partner_start;
-			sources.m_actions.m_partner_offered  = &partner_offered;
-			sources.m_actions.m_partner_run      = &answer_partner_run;
-			sources.m_actions.m_partner_revision = &starts_revision;
-			sources.m_actions.m_download_partner = &log_download;
-			screen.use( { &events, &config, nullptr, &ui } );
-
-			if( !screen.install( sources ) )
+			screen_rig_t rig;
+			if( !rig.start( ) || !rig.add_full_run( ) )
 				return false;
 
+			PracticeScreen& screen = rig.m_screen;
+			rig.put_record( doors, lost_demo, lost_demo );
+
 			// on, as it is at first: with the WR's partner, then alone or with them, as chosen.
-			const bool on = screen.open_at( "mp_coop_doors" ) && screen.start( ) && screen.set_start_partner( false ) &&
-			                screen.start( ) && screen.set_start_partner( true ) && screen.start( ) &&
-			                starts.m_log == "partner;cm;partner;";
+			const bool first = screen.open_at( doors ) && screen.start( ) && rig.started( ) == "mp_coop_doors cm as blue";
+			const bool alone = screen.set_start_partner( false ) && screen.start( ) && rig.started( ) == "mp_coop_doors cm";
+			const bool on    = first && alone && screen.set_start_partner( true ) && screen.start( ) &&
+			                rig.started( ) == "mp_coop_doors cm as blue";
 
-			// off: the same choice, out of challenge mode.
-			starts.m_log.clear( );
+			// off, and not all of its demos are here: alone, until D has them downloaded.
 			screen.set_challenge( false );
-			const bool off = screen.start_with_partner( ) && screen.start( ) && screen.set_start_partner( false ) &&
-			                 screen.start( ) && screen.set_start_partner( true ) && !screen.challenge( ) &&
-			                 text_is( screen.partner_run( ).m_runners, "the full run's" ) &&
-			                 starts.m_log == "full run;story;";
+			const bool missing = rig.comes( "download_offered", "1" ) && rig.shows( "with_partner", "0" ) &&
+			                     !screen.set_start_partner( true ) && screen.start( ) && rig.started( ) == doors;
+			screen.key( ui_key::d );
+			const bool here = missing && rig.comes( "partner_demo", "Ready" ) && rig.shows( "with_partner", "1" );
+			screen.key( ui_key::d );
+			const bool once = here && rig.shows( "partner_demo", "Ready" );
 
-			// its demos aren't here: alone, until D has them downloaded.
-			starts.m_log.clear( );
-			starts.m_full_run = demo_state_t::unknown;
-			starts.m_problem  = "not all here";
-			++starts.m_revision;
-			game_state_t state{ };
-			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
-			const bool missing = !screen.start_with_partner( ) && !screen.set_start_partner( true ) && screen.start( );
-			screen.key( ui_key::d );
-			starts.m_full_run = demo_state_t::ready;
-			starts.m_problem  = nullptr;
-			++starts.m_revision;
-			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
-			screen.key( ui_key::d );
-			const bool here = missing && screen.start_with_partner( ) && starts.m_log == "story;download run;";
+			// the same choice as before, out of challenge mode.
+			const bool full = screen.start( ) && rig.started( ) == "mp_coop_doors as blue in the full run" &&
+			                  rig.shows( "partner_runners", "Led_Astray & Rattlery" );
+			const bool story = screen.set_start_partner( false ) && screen.start( ) && rig.started( ) == doors;
+			const bool off   = full && story && screen.set_start_partner( true ) && rig.shows( "challenge", "0" );
 
 			// a chamber it can't start in: alone there, and the partner again in the next.
-			starts.m_log.clear( );
-			starts.m_full_run = demo_state_t::no_demo;
-			screen.select_map( map_index( "mp_coop_race_2" ) );
+			rig.select( "mp_coop_separation_1" );
 			screen.key( ui_key::p );
-			const bool elsewhere = !screen.start_with_partner( ) && screen.start( ) && starts.m_log == "story;" &&
-			                       screen.partner_run( ).m_player != robot_t::orange;
-			starts.m_full_run = demo_state_t::ready;
-			screen.select_map( map_index( "mp_coop_doors" ) );
-			const bool back = screen.start_with_partner( );
-			screen.remove( );
+			const bool elsewhere = rig.shows( "with_partner", "0" ) && screen.start( ) &&
+			                       rig.started( ) == "mp_coop_separation_1" && rig.m_partner.player_robot( ) != robot_t::orange;
+			rig.select( doors );
+			const bool back = rig.shows( "with_partner", "1" );
 
-			if( !on || !off || !here || !elsewhere || !back )
-				std::printf( "    practice full run partner: on %d off %d here %d elsewhere %d back %d (%s)\n", on, off,
-				             here, elsewhere, back, starts.m_log.c_str( ) );
+			if( !on || !once || !off || !elsewhere || !back )
+				std::printf( "    practice full run partner: on %d missing %d here %d once %d full %d story %d elsewhere %d back %d\n",
+				             on, missing, here, once, full, story, elsewhere, back );
 
-			return on && off && here && elsewhere && back;
+			return on && once && off && elsewhere && back;
 		}
 
-		// a client that notes what the Practice screen starts.
-		struct first_start_t {
-			std::string                    m_log;
-			recorded_partner::demo_state_t m_demo;
-			bool                           m_offered;
+		// what Enter starts on Doors in a new player's Practice screen, once the card says this of the partner's demo.
+		// the record's orange half has that demo; without one the board isn't known.
+		std::string first_start( const char* says, std::optional< std::int64_t > orange = { } ) {
+			screen_rig_t rig;
+			rig.put_demo( orange_demo, robot_demo( 1, 100, doors ) );
+			if( !rig.start( ) )
+				return "not in";
 
-			bool start( const char*, bool challenge ) {
-				m_log += challenge ? "alone cm;" : "alone;";
-				return true;
-			}
+			if( orange )
+				rig.put_record( doors, blue_demo, *orange );
 
-			const char* start_partner( const char*, bool ) {
-				m_log += "partner;";
-				return nullptr;
-			}
-
-			bool partner_offered( ) {
-				return m_offered;
-			}
-
-			void partner_run( const char*, bool, practice::partner_run_t& run ) {
-				run.m_demo = m_demo;
-			}
-		};
-
-		// what Enter starts on Doors in a new player's Practice screen, with the partner's demo in this state.
-		std::string first_start( recorded_partner::demo_state_t demo, bool offered ) {
-			// a screen with nothing chosen yet.
-			Ui            ui;
-			Config        config;
-			Events        events;
-			first_start_t starts{ { }, demo, offered };
-
-			practice::PracticeScreen            screen;
-			practice::PracticeScreen::sources_t sources{ };
-			sources.m_config                    = &config;
-			sources.m_actions.m_context         = &starts;
-			sources.m_actions.m_start           = member_callback< &first_start_t::start >;
-			sources.m_actions.m_start_partner   = member_callback< &first_start_t::start_partner >;
-			sources.m_actions.m_partner_offered = member_callback< &first_start_t::partner_offered >;
-			sources.m_actions.m_partner_run     = member_callback< &first_start_t::partner_run >;
-			screen.use( { &events, &config, nullptr, &ui } );
-
-			if( !screen.install( sources ) || !screen.open_at( "mp_coop_doors" ) )
+			if( !rig.m_screen.open_at( doors ) || !rig.comes( "partner_demo", says ) )
 				return "not open";
 
-			screen.key( ui_key::enter );
-			screen.remove( );
+			rig.m_screen.key( ui_key::enter );
+			return rig.started( );
+		}
 
-			return starts.m_log;
+		// the same with a partner online: none is offered.
+		std::string first_start_online( ) {
+			screen_rig_t rig;
+			rig.m_game.m_state.m_coop_role = coop_role_t::host;
+			rig.m_game.m_partner           = coop_partner_t::stock;
+
+			if( !rig.start( ) || !rig.m_screen.open_at( doors ) || !rig.shows( "partner", "0" ) )
+				return "not open";
+
+			rig.m_screen.key( ui_key::enter );
+			return rig.started( );
 		}
 
 		// a coop chamber starts with the recorded partner by default, also while its demo is on its way; without a
 		// demo, or with a partner online, it starts without one.
 		bool test_practice_partner_default( ) {
-			using recorded_partner::demo_state_t;
+			const char* const with_partner = "mp_coop_doors cm as blue";
+			const char* const alone        = "mp_coop_doors cm";
 
-			const bool with_partner = first_start( demo_state_t::unknown, true ) == "partner;" &&
-			                          first_start( demo_state_t::downloading, true ) == "partner;" &&
-			                          first_start( demo_state_t::ready, true ) == "partner;";
-			const bool alone = first_start( demo_state_t::no_demo, true ) == "alone cm;" &&
-			                   first_start( demo_state_t::failed, true ) == "alone cm;";
-			const bool online = first_start( demo_state_t::ready, false ) == "alone cm;";
+			const bool unknown     = first_start( "Waiting for the board" ) == with_partner;
+			const bool downloading = first_start( "Downloading", orange_demo ) == with_partner;
+			const bool ready       = first_start( "Ready", orange_demo ) == with_partner;
+			const bool none        = first_start( "No demo of the orange robot", no_demo ) == alone;
+			const bool failed      = first_start( "Couldn't be downloaded", lost_demo ) == alone;
+			const bool online      = first_start_online( ) == alone;
 
-			return with_partner && alone && online;
-		}
+			if( !unknown || !downloading || !ready || !none || !failed || !online )
+				std::printf( "    practice partner by default: unknown %d downloading %d ready %d none %d failed %d online %d\n",
+				             unknown, downloading, ready, none, failed, online );
 
-		// a session with a recorded partner, in which the player is Orange: what its settings are, and what the screen
-		// over its pause menu starts.
-		struct partner_session_t {
-			std::string m_log;
-			robot_t     m_player{ robot_t::orange };
-			robot_t     m_takes_over{ robot_t::none };  // the robot the takeover's run was asked for with
-			bool        m_paused{ true };
-
-			takeover::run_timeline_t m_run{ 600, 570, { }, { }, {} };
-
-			bool start( const char* map, bool challenge ) {
-				m_log += std::string( map ) + ( challenge ? " alone cm;" : " alone;" );
-				return true;
-			}
-
-			const char* start_partner( const char* map, bool challenge ) {
-				m_log += std::string( map ) + ( m_player == robot_t::orange ? " as orange" : " as blue" );
-				m_log += challenge ? ";" : " in the full run;";
-				return nullptr;
-			}
-
-			bool partner_offered( ) {
-				return true;
-			}
-
-			void partner_run( const char*, bool, practice::partner_run_t& run ) {
-				run.m_demo = recorded_partner::demo_state_t::ready;
-			}
-
-			robot_t player_robot( ) {
-				return m_player;
-			}
-
-			void set_player_robot( robot_t robot ) {
-				m_player = robot;
-			}
-
-			bool paused( ) {
-				return m_paused;
-			}
-
-			void takeover_run( const char*, robot_t player, bool, practice::takeover_run_t& run ) {
-				m_takes_over   = player;
-				run.m_demo     = ghost::demo_state_t::ready;
-				run.m_timeline = &m_run;
-			}
-
-			bool take_over( ) {
-				m_log += "takeover;";
-				return true;
-			}
-		};
-
-		practice::practice_actions_t session_actions( partner_session_t& session ) {
-			practice::practice_actions_t actions{ };
-			actions.m_context          = &session;
-			actions.m_start            = member_callback< &partner_session_t::start >;
-			actions.m_start_partner    = member_callback< &partner_session_t::start_partner >;
-			actions.m_partner_offered  = member_callback< &partner_session_t::partner_offered >;
-			actions.m_partner_run      = member_callback< &partner_session_t::partner_run >;
-			actions.m_player_robot     = member_callback< &partner_session_t::player_robot >;
-			actions.m_set_player_robot = member_callback< &partner_session_t::set_player_robot >;
-			actions.m_paused           = member_callback< &partner_session_t::paused >;
-
-			actions.m_takeover.m_offered   = []( void* ) { return true; };
-			actions.m_takeover.m_look_away = []( void* ) {};
-			actions.m_takeover.m_run       = member_callback< &partner_session_t::takeover_run >;
-			actions.m_takeover.m_start     = member_callback< &partner_session_t::take_over >;
-			actions.m_takeover.m_revision  = []( void* ) { return 0u; };
-
-			return actions;
+			return unknown && downloading && ready && none && failed && online;
 		}
 
 		// over the pause menu it shows the session's chamber and choices. what is changed there touches the partner in
 		// play only once a chamber starts.
 		bool test_practice_over_map( ) {
-			// the player left the Practice screen's switches off, and its last map elsewhere.
-			Ui                ui;
-			Config            config;
-			Events            events;
-			partner_session_t session;
-			const auto        timing = config.add( recorded_partner::timing_setting_info( ) );
-
-			practice::PracticeScreen screen;
-
-			screen.use( { &events, &config, nullptr, &ui } );
-
-			if( !screen.install( { &config, session_actions( session ) } ) )
+			// the next chamber's record, and a full run that goes through it.
+			screen_rig_t rig;
+			rig.put_demo( blue_demo, long_run( after_doors ) );
+			rig.put_demo( orange_demo, long_run( after_doors ) );
+			if( !rig.start( ) || !rig.add_full_run( ) )
 				return false;
 
-			const auto last         = config.find( practice::PracticeScreen::last_map_setting );
-			const auto with_partner = config.find( practice::PracticeScreen::with_partner_setting );
-			config.set_text( last, "sp_a1_intro3" );
-			config.set_text( timing, "strict" );
-			config.set_toggle( with_partner, false );
+			rig.put_record( after_doors, blue_demo, orange_demo );
+
+			// the player left the Practice screen's switches off, and its last map elsewhere, and plays Orange in Doors.
+			PracticeScreen&   screen  = rig.m_screen;
+			RecordedPartner&  partner = rig.m_partner;
+			const char* const last    = PracticeScreen::last_map_setting;
+			const char* const timing  = recorded_partner::timing_setting;
+			rig.set_text( last, "sp_a1_intro3" );
+			rig.set_text( timing, "strict" );
+			rig.m_config.set_toggle( rig.m_config.find( PracticeScreen::with_partner_setting ), false );
+			partner.set_player_robot( robot_t::orange );
+			rig.pause_in( doors );
 
 			// it opens at the chamber, as it is played.
-			const std::int32_t doors  = map_index( "mp_coop_doors" );
-			const bool         opened = screen.open_over_map( "mp_coop_doors", true, true ) && screen.selected( ) == doors &&
-			                    screen.start_with_partner( ) && screen.partner_run( ).m_player == robot_t::orange &&
-			                    !screen.takeover( ).chosen( );
+			const bool opened = screen.open_over_map( doors, true, true ) && rig.at( 9, doors ) &&
+			                    rig.shows( "with_partner", "1" ) && rig.shows( "player_orange", "1" ) &&
+			                    rig.shows( "take_over", "0" );
 
 			// other choices, and Escape: nothing changed.
-			screen.key( ui_key::p );
-			screen.key( ui_key::e );
-			screen.key( ui_key::tab );
-			screen.key( ui_key::down );
-			screen.key( ui_key::escape );
-			const bool left = !screen.showing( ) && session.m_player == robot_t::orange && session.m_log.empty( ) &&
-			                  text_is( config.text( timing ), "strict" ) &&
-			                  text_is( config.text( last ), "sp_a1_intro3" ) && !config.toggle( with_partner );
+			rig.press( { ui_key::p, ui_key::e, ui_key::tab, ui_key::down, ui_key::escape } );
+			const bool left = !screen.showing( ) && partner.player_robot( ) == robot_t::orange &&
+			                  rig.m_game.m_commands.empty( ) && text_is( rig.text( timing ), "strict" ) &&
+			                  text_is( rig.text( last ), "sp_a1_intro3" ) &&
+			                  !rig.toggle( PracticeScreen::with_partner_setting );
 
 			// it starts the next chamber as chosen, and then without the partner.
-			screen.open_over_map( "mp_coop_doors", true, true );
-			screen.key( ui_key::p );
-			screen.key( ui_key::e );
-			screen.key( ui_key::down );
-			screen.key( ui_key::enter );
-			const bool started = session.m_log == "mp_coop_race_2 as blue;" &&
-			                     text_is( config.text( timing ), "adaptive" ) &&
-			                     text_is( config.text( last ), "mp_coop_race_2" );
-			session.m_log.clear( );
-			screen.key( ui_key::tab );
-			screen.key( ui_key::enter );
-			const bool alone = session.m_log == "mp_coop_race_2 alone cm;";
-			session.m_log.clear( );
+			screen.open_over_map( doors, true, true );
+			rig.press( { ui_key::p, ui_key::e, ui_key::down, ui_key::enter } );
+			const bool started = rig.started( ) == "mp_coop_race_2 cm as blue" && text_is( rig.text( timing ), "adaptive" ) &&
+			                     text_is( rig.text( last ), after_doors );
+			rig.press( { ui_key::tab, ui_key::enter } );
+			const bool alone = rig.started( ) == "mp_coop_race_2 cm";
 
 			// single player chapters aren't offered there, by the arrow keys either.
-			const std::size_t course = screen.chapter( );
 			screen.select_chapter( 0 );
 			screen.key( ui_key::left );
-			const bool coop_only = screen.chapter( ) == course;
+			const bool coop_only = rig.shows( "chapter", "9" );
 
 			// nor the courses over a single player map, whose next one starts out of challenge mode as it is played.
 			screen.key( ui_key::escape );
+			rig.pause_in( "sp_a1_intro3" );
 			screen.open_over_map( "sp_a1_intro3", false, false );
-			screen.select_chapter( course );
-			screen.key( ui_key::down );
-			screen.key( ui_key::enter );
-			const bool single = coop_only && screen.chapter( ) == 0 && session.m_log == "sp_a1_intro4 alone;";
+			screen.select_chapter( 9 );
+			rig.press( { ui_key::down, ui_key::enter } );
+			const bool single = coop_only && rig.shows( "chapter", "0" ) && rig.started( ) == "sp_a1_intro4";
 
 			// a map without a chamber opens at the first of its kind, wherever the player was last.
 			screen.key( ui_key::escape );
+			rig.pause_in( "mp_coop_lobby_3" );
 			screen.open_over_map( "mp_coop_lobby_3", false, false );
-			const bool hub = screen.chapter( ) == course;
+			const bool hub = rig.shows( "chapter", "9" );
 
 			// the main menu has them all.
 			screen.key( ui_key::escape );
+			rig.m_game.leave( );
 			screen.open( );
 			screen.select_chapter( 0 );
-			const bool both = screen.chapter( ) == 0;
+			const bool both = rig.shows( "chapter", "0" );
 
 			// a full run goes on from the next chamber, with its partner.
-			session.m_log.clear( );
 			screen.key( ui_key::escape );
-			screen.open_over_map( "mp_coop_doors", false, true );
+			rig.pause_in( doors );
+			screen.open_over_map( doors, false, true );
 			screen.key( ui_key::down );
+			const bool ready = rig.comes( "partner_demo", "Ready" );
 			screen.key( ui_key::enter );
-			const bool full_run = session.m_log == "mp_coop_race_2 as blue in the full run;";
+			const bool full_run = ready && rig.started( ) == "mp_coop_race_2 as blue in the full run";
 
 			// the next chamber can start with a takeover, for the robot chosen here.
-			session.m_log.clear( );
-			session.m_player = robot_t::orange;
-			screen.open_over_map( "mp_coop_doors", true, true );
-			screen.key( ui_key::t );
-			screen.key( ui_key::p );
-			screen.key( ui_key::down );
+			screen.key( ui_key::escape );
+			partner.set_player_robot( robot_t::orange );
+			screen.open_over_map( doors, true, true );
+			rig.press( { ui_key::t, ui_key::p, ui_key::down } );
+			const bool read = rig.comes( "takeover_demo", "Ready" );
 			screen.key( ui_key::enter );
-			const bool takes_over = session.m_log == "mp_coop_race_2 as blue;takeover;" && session.m_takes_over == robot_t::blue;
-			screen.open_over_map( "mp_coop_doors", true, true );
+			const takeover::robots_t robots     = ( rig.m_takeover.*g_taken_over )->robots( );
+			const bool               takes_over = read && robots.m_slot == 0 && !robots.m_both &&
+			                        rig.started( ) == "mp_coop_race_2 cm as blue taken over";
 
 			// it stays while the map is paused, and goes with the pause.
-			game_state_t state{ };
-			copy_text( state.m_map, "mp_coop_doors" );
-			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
+			rig.m_client.frame( );
 			const bool stays = screen.showing( );
-			session.m_paused = false;
-			events.dispatch( frame_event_t{ 0, 0.016f, &state } );
+			rig.set_paused( false );
+			rig.m_client.frame( );
 			const bool goes = !screen.showing( );
 
-			std::printf( "    practice over a map: opened %d left %d started %d alone %d single %d hub %d "
-			             "both %d full run %d takes over %d stays %d goes %d (%s)\n",
-			             opened, left, started, alone, single, hub, both, full_run, takes_over, stays, goes,
-			             session.m_log.c_str( ) );
+			if( !opened || !left || !started || !alone || !single || !hub || !both || !full_run || !takes_over || !stays || !goes )
+				std::printf( "    practice over a map: opened %d left %d started %d alone %d single %d hub %d both %d full run %d %d "
+				             "takes over %d %d stays %d goes %d\n",
+				             opened, left, started, alone, single, hub, both, ready, full_run, read, takes_over, stays, goes );
 
 			return opened && left && started && alone && single && hub && both && full_run && takes_over && stays && goes;
 		}

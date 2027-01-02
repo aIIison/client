@@ -1,19 +1,18 @@
 #include "config.h"
-#include "config_file.h"
-#include "events.h"
+#include "coop/coop_link.h"
+#include "coop_test_support.h"
+#include "fullgame/fullgame.h"
 #include "practice/practice.h"
 #include "practice/practice_logic.h"
+#include "practice/practice_rows.h"
 #include "practice_support.h"
-#include "recorded_partner/recorded_partner.h"
-#include "recorded_partner/test_drive.h"
-#include "recorded_partner/view_check.h"
+#include "run/timer.h"
+#include "server/entities.h"
 #include "settings/settings_layout.h"
 #include "settings/settings_model.h"
-#include "test_support.h"
 #include "tests.h"
 #include "text.h"
 
-#include <cmath>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -21,7 +20,8 @@
 namespace p2sr::tests {
 	namespace {
 		using namespace practice;
-		using namespace recorded_partner;
+
+		using commands_t = std::vector< std::string >;
 
 		bool test_bookmarks( ) {
 			Bookmarks   bookmarks;
@@ -74,51 +74,37 @@ namespace p2sr::tests {
 		// run mode refuses; practice mode saves and loads through the teleport;
 		// a coop guest and a switched-off row refuse with a reason.
 		bool test_practice_bookmarks( ) {
-			// // an engine in a map, with the tools installed.
-			fake_engine_t engine;
-			Events        events;
-			Config        config;
-			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
-			engine.m_state.m_player = player_at( 5, 6, 7 );
-			Practice practice;
-
-			if( !practice.install( fake_sources( engine, events, config ) ) )
+			practice_rig_t rig;
+			if( !rig.start( "sp_a1_intro3" ) )
 				return false;
 
-			const char* save[ 3 ]{ "p2sr_bookmark", "save", "2" };
-			const char* load[ 3 ]{ "p2sr_bookmark", "load", "2" };
+			rig.m_state.m_player = player_at( 5, 6, 7 );
 
-			// // run mode: neither save nor load moves the player.
-			practice.bookmark( 3, save, &collect, &engine );
-			practice.bookmark( 3, load, &collect, &engine );
-			if( !( engine.m_teleports.empty( ) ) )
+			// run mode: neither save nor load moves the player.
+			rig.bookmark( "save", "2" );
+			rig.bookmark( "load", "2" );
+			if( rig.moved_to( ) != 0 )
 				return false;
 
-			// // practice mode: the load goes back to the saved spot.
-			engine.m_mode = run_mode_t::practice;
-			practice.bookmark( 3, save, &collect, &engine );
-			engine.m_state.m_player = player_at( 50, 60, 70 );
-			practice.bookmark( 3, load, &collect, &engine );
-			if( !( engine.m_teleports.size( ) == 1 && engine.m_teleports[ 0 ].m_x == 5 &&
-			       engine.said( "bookmark 2 loaded" ) ) )
+			// practice mode: the load goes back to the saved spot.
+			rig.set_mode( run_mode_t::practice );
+			rig.bookmark( "save", "2" );
+			rig.m_state.m_player = player_at( 50, 60, 70 );
+			rig.bookmark( "load", "2" );
+			if( rig.moved_to( ) != 5 || !rig.said( "bookmark 2 loaded" ) )
 				return false;
 
-			// // refused for a coop guest without a host, and with the row off.
-			engine.m_state.m_coop_role = coop_role_t::guest;
-			practice.bookmark( 3, load, &collect, &engine );
-			if( !( engine.m_teleports.size( ) == 1 && engine.said( "coop guest" ) ) )
+			// refused for a coop guest without a host, and with the row off.
+			rig.m_state.m_coop_role = coop_role_t::guest;
+			rig.bookmark( "load", "2" );
+			if( rig.moved_to( ) != 0 || !rig.said( "coop guest" ) )
 				return false;
 
-			engine.m_state.m_coop_role = coop_role_t::none;
-			engine.m_rows              = false;
-			practice.bookmark( 3, load, &collect, &engine );
-			if( !( engine.m_teleports.size( ) == 1 &&
-			       engine.said( "Can't use bookmarks. The tool is switched off" ) ) )
-				return false;
+			rig.m_state.m_coop_role = coop_role_t::none;
+			rig.m_client.client( ).set_feature( Teleports::which( ), 0 );
+			rig.bookmark( "load", "2" );
 
-			practice.remove( );
-
-			return true;
+			return rig.moved_to( ) == 0 && rig.said( "Can't use bookmarks. The tool is switched off" );
 		}
 
 		// the row a toggle shows, by its setting's name.
@@ -168,146 +154,144 @@ namespace p2sr::tests {
 
 		// noclip: the row runs the bind's commands and shows it on; the bind switches it off and
 		// the row follows.
-		bool shows_noclip( Practice& practice, settings::SettingsModel& model, const Config& config,
-		                   fake_engine_t& engine ) {
+		bool shows_noclip( practice_rig_t& rig, settings::SettingsModel& model ) {
+			const Config&      config     = rig.m_client.config( );
 			const setting_id_t noclip_row = config.find( practice::noclip_row_setting );
 
-			// // off at first.
+			// off at first.
 			const settings::row_t* row = tool_row( model, practice::noclip_row_setting, config );
 			if( !( row && row->m_tool && !row->m_on && row->m_actions == 0 ) )
 				return false;
 
-			// // the row switches it on.
-			if( !( model.toggle( noclip_row ) && engine.m_commands == std::vector< std::string >{ "noclip 1" } &&
-			       practice.noclipping( ) ) )
+			// the row switches it on.
+			if( !model.toggle( noclip_row ) || rig.new_commands( ) != commands_t{ "noclip 1" } ||
+			    !rig.m_practice.noclipping( ) )
 				return false;
 
 			row = tool_row( model, practice::noclip_row_setting, config );
 			if( !( row && row->m_on && !row->m_changed && !model.tools_changed( ) ) )
 				return false;
 
-			// // the bind switches it off.
-			if( !( practice.action( "noclip" ) && !practice.noclipping( ) && model.tools_changed( ) ) )
+			// the bind switches it off.
+			if( !rig.m_practice.action( "noclip" ) || rig.m_practice.noclipping( ) || !model.tools_changed( ) )
 				return false;
 
 			model.rebuild( );
 			row = tool_row( model, practice::noclip_row_setting, config );
-			if( !( row && !row->m_on && config.saved( noclip_row ) == 0.0 ) )
-				return false;
 
-			return true;
+			return row && !row->m_on && config.saved( noclip_row ) == 0.0;
 		}
 
 		// timescale: the row switches to the practice timescale and back, and shows the game's
 		// speed whoever set it.
-		bool shows_timescale( Practice& practice, settings::SettingsModel& model, const Config& config,
-		                      fake_engine_t& engine ) {
-			const setting_id_t     timescale_row = config.find( practice::timescale_row_setting );
-			const settings::row_t* row{ };
+		bool shows_timescale( practice_rig_t& rig, settings::SettingsModel& model ) {
+			const Config&      config        = rig.m_client.config( );
+			const setting_id_t timescale_row = config.find( practice::timescale_row_setting );
+			std::string&       speed         = rig.m_game.m_variables[ "host_timescale" ];
 
-			// // the row switches to the practice speed.
-			engine.m_commands.clear( );
-			if( !( model.toggle( timescale_row ) &&
-			       engine.m_commands == std::vector< std::string >{ "host_timescale 0.500" } ) )
+			// the row switches to the practice speed.
+			rig.new_commands( );
+			if( !model.toggle( timescale_row ) || rig.new_commands( ) != commands_t{ "host_timescale 0.500" } )
 				return false;
 
-			engine.m_timescale = 0.5f;
-			if( !( model.tools_changed( ) ) )
+			speed = "0.5";
+			if( !model.tools_changed( ) )
 				return false;
 
 			model.rebuild( );
-			row = tool_row( model, practice::timescale_row_setting, config );
+			const settings::row_t* row = tool_row( model, practice::timescale_row_setting, config );
 			if( !( row && row->m_on && model.on( timescale_row ) ) )
 				return false;
 
-			// // the bind switches back.
-			if( !( practice.action( "timescale" ) && engine.m_commands.back( ) == "host_timescale 1.000" ) )
+			// the bind switches back.
+			if( !rig.m_practice.action( "timescale" ) || rig.new_commands( ) != commands_t{ "host_timescale 1.000" } )
 				return false;
 
-			engine.m_timescale = 1.0f;
-			if( !( model.tools_changed( ) ) )
-				return false;
-
-			return true;
+			speed = "1";
+			return model.tools_changed( );
 		}
 
 		// bookmarks: Save and Load beside the slot row, as the binds; the row's value still steps.
-		bool saves_bookmarks( settings::SettingsModel& model, const Config& config, fake_engine_t& engine ) {
-			const setting_id_t     slot_row = config.find( practice::bookmark_slot_setting );
-			const settings::row_t* row{ };
+		bool saves_bookmarks( practice_rig_t& rig, settings::SettingsModel& model ) {
+			const Config&      config   = rig.m_client.config( );
+			const setting_id_t slot_row = config.find( practice::bookmark_slot_setting );
 
-			row = tool_row( model, practice::bookmark_slot_setting, config );
+			const settings::row_t* row = tool_row( model, practice::bookmark_slot_setting, config );
 			if( !( row && row->m_actions == 2 &&
 			       std::strcmp( row->m_action_icon0, "/p2sr/theme/icons/save.tga" ) == 0 &&
 			       std::strcmp( row->m_action_tip1, "Load bookmark" ) == 0 ) )
 				return false;
 
-			if( !( model.act( slot_row, 0 ) ) )
+			if( !model.act( slot_row, 0 ) )
 				return false;
 
-			engine.m_state.m_player = player_at( 50, 60, 70 );
-			if( !( model.act( slot_row, 1 ) && engine.m_teleports.size( ) == 1 && engine.m_teleports[ 0 ].m_x == 5 ) )
+			rig.m_state.m_player = player_at( 50, 60, 70 );
+			if( !model.act( slot_row, 1 ) || rig.moved_to( ) != 5 )
 				return false;
 
 			// a slot row's own value still steps, and it keeps its Reset.
-			if( !( model.step( slot_row, 1.0 ) && config.integer( slot_row ) == 2 &&
-			       model.changed_from_default( slot_row ) && !model.act( slot_row, 2 ) ) )
-				return false;
-
-			return true;
+			return model.step( slot_row, 1.0 ) && config.integer( slot_row ) == 2 &&
+			       model.changed_from_default( slot_row ) && !model.act( slot_row, 2 );
 		}
 
 		// savestates save and load the slot, EHM sets the serial.
-		bool works_other_rows( settings::SettingsModel& model, const Config& config, fake_engine_t& engine ) {
-			const setting_id_t savestate_row = config.find( practice::savestate_slot_setting );
-			if( !( model.act( savestate_row, 0 ) && engine.m_commands.back( ) == "instant save 1" ) )
+		bool works_other_rows( practice_rig_t& rig, settings::SettingsModel& model ) {
+			const Config& config = rig.m_client.config( );
+
+			if( !model.act( config.find( practice::savestate_slot_setting ), 0 ) )
+				return false;
+
+			const auto& asked = rig.m_game.m_savestate;
+			if( !asked || asked->m_op != savestate_op_t::save || asked->m_slot != 0 )
 				return false;
 
 			// custom EHM: Set beside the serial, the bind's command.
-			if( !( model.act( config.find( practice::ehm_serial_setting ), 0 ) &&
-			       engine.m_commands.back( ) == "p2sr_slot_serial 0 16384" &&
-			       !model.act( config.find( practice::ehm_serial_setting ), 1 ) ) )
-				return false;
+			const setting_id_t serial_row = config.find( practice::ehm_serial_setting );
 
-			return true;
+			return model.act( serial_row, 0 ) && rig.new_commands( ) == commands_t{ "p2sr_slot_serial 0 16384" } &&
+			       !model.act( serial_row, 1 );
 		}
 
 		// Run mode refuses the rows as it does the binds.
-		bool refuses_in_run_mode( Practice& practice, settings::SettingsModel& model, const Config& config,
-		                          fake_engine_t& engine, Events& events ) {
-			const setting_id_t noclip_row = config.find( practice::noclip_row_setting );
+		bool refuses_in_run_mode( practice_rig_t& rig, settings::SettingsModel& model ) {
+			const Config& config = rig.m_client.config( );
 
-			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
-			engine.m_mode = run_mode_t::run;
-			engine.m_commands.clear( );
-			model.toggle( noclip_row );
-			if( !( engine.m_commands.empty( ) && !practice.noclipping( ) ) )
-				return false;
+			rig.set_mode( run_mode_t::run );
+			rig.new_commands( );
+			rig.moved_to( );
 
-			return true;
+			// every one of them.
+			model.toggle( config.find( practice::noclip_row_setting ) );
+			model.toggle( config.find( practice::timescale_row_setting ) );
+			model.act( config.find( practice::bookmark_slot_setting ), 1 );
+			model.act( config.find( practice::savestate_slot_setting ), 0 );
+			model.act( config.find( practice::ehm_serial_setting ), 0 );
+
+			return rig.new_commands( ).empty( ) && !rig.m_practice.noclipping( ) && rig.moved_to( ) == 0 &&
+			       rig.asked_savestate( ) == "";
 		}
 
 		// the Session settings rows of the tools do what the binds do, through the same Practice actions,
 		// and show what a bind did.
 		bool test_practice_tool_rows( ) {
-			// // an engine in practice mode, with the tools installed.
-			fake_engine_t engine;
-			Events        events;
-			Config        config;
-			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
-			engine.m_state.m_player    = player_at( 5, 6, 7 );
-			engine.m_mode              = run_mode_t::practice;
-			engine.m_cheats            = 1;
-			practice_sources_t sources = fake_sources( engine, events, config );
-			sources.m_instant          = fake_engine_t::instant;
-
-			Practice practice;
-
-			if( !practice.install( sources ) )
+			practice_rig_t rig;
+			if( !rig.start( "sp_a1_intro3" ) )
 				return false;
 
-			// // the rows as the client hands them to Settings.
-			settings::SettingsModel model( config, true );
+			rig.m_state.m_player = player_at( 5, 6, 7 );
+
+			// a game with instant savestates and custom EHM, in Practice mode.
+			rig.set_savestates( true );
+
+			const feature_t custom_ehm                                                      = row_named( "custom_ehm" );
+			rig.m_client.client( ).available( )[ static_cast< std::size_t >( custom_ehm ) ] = true;
+			rig.m_client.client( ).set_feature( custom_ehm, 1 );
+
+			rig.set_cheats( true );
+			rig.set_mode( run_mode_t::practice );
+
+			// the rows as the client hands them to Settings.
+			settings::SettingsModel model( rig.m_client.config( ), true );
 			settings::row_tool_t    noclip{ practice::noclip_row_setting };
 			noclip.m_state = row_noclip;
 			noclip.m_act   = bind_noclip;
@@ -328,433 +312,344 @@ namespace p2sr::tests {
 			serial.m_act = bind_serial;
 
 			for( settings::row_tool_t* tool : { &noclip, &timescale, &bookmarks, &savestates, &serial } ) {
-				tool->m_context = &practice;
-				if( !( model.set_row_tool( *tool ) ) )
+				tool->m_context = &rig.m_practice;
+				if( !model.set_row_tool( *tool ) )
 					return false;
 			}
 
-			// // each row, then run mode.
-			if( !( shows_noclip( practice, model, config, engine ) &&
-			       shows_timescale( practice, model, config, engine ) && saves_bookmarks( model, config, engine ) &&
-			       works_other_rows( model, config, engine ) &&
-			       refuses_in_run_mode( practice, model, config, engine, events ) ) )
-				return false;
+			// each row, then run mode.
+			return shows_noclip( rig, model ) && shows_timescale( rig, model ) && saves_bookmarks( rig, model ) &&
+			       works_other_rows( rig, model ) && refuses_in_run_mode( rig, model );
+		}
 
-			practice.remove( );
+		// where the guest last asked its host to take it.
+		vector_t asked_spot( const practice_rig_t& rig ) {
+			const std::vector< std::string > words     = split_words( rig.m_game.m_coop_lines.back( ) );
+			const std::vector< const char* > arguments = as_arguments( words );
 
-			return true;
+			char                     id[ 32 ];
+			coop::teleport_request_t request{ };
+			coop::parse_teleport_request( static_cast< std::int32_t >( arguments.size( ) ) - 1, arguments.data( ) + 1, id,
+			                              sizeof( id ), request );
+
+			return request.m_position;
 		}
 
 		// a host that can't take them: unavailable, with its reason.
-		bool refuses_without_host( Practice& practice, fake_engine_t& engine ) {
-			const char* save[ 3 ]{ "p2sr_bookmark", "save", "1" };
+		bool refuses_without_host( practice_rig_t& rig ) {
+			rig.m_game.m_partner = coop_partner_t::stock;
+			rig.bookmark( "save", "1" );
 
-			engine.m_host_problem = "your host doesn't run P2SR";
-			practice.bookmark( 3, save, &collect, &engine );
-			if( !( engine.said( "unavailable on a coop guest: your host doesn't run P2SR" ) &&
-			       engine.m_asked.empty( ) ) )
-				return false;
-
-			return true;
+			return rig.said( "unavailable on a coop guest: your host doesn't run P2SR" ) &&
+			       rig.m_game.m_coop_lines.empty( );
 		}
 
 		// a P2SR host: the guest saves here, its load goes to the host and the answer is shown once.
-		bool loads_through_host( Practice& practice, fake_engine_t& engine ) {
-			const char* save[ 3 ]{ "p2sr_bookmark", "save", "1" };
-			const char* load[ 3 ]{ "p2sr_bookmark", "load", "1" };
+		bool loads_through_host( practice_rig_t& rig ) {
+			const std::vector< std::string >& asks = rig.m_game.m_coop_lines;
 
-			engine.m_host_problem = nullptr;
-			engine.m_lines.clear( );
-			practice.bookmark( 3, save, &collect, &engine );
-			engine.m_state.m_player = player_at( 50, 60, 70 );
-			practice.bookmark( 3, load, &collect, &engine );
-			if( !( engine.said( "bookmark 1 saved" ) && engine.m_asked.size( ) == 1 && engine.m_asked[ 0 ].m_x == 5 &&
-			       engine.m_teleports.empty( ) ) )
+			rig.m_game.m_partner          = coop_partner_t::p2sr;
+			rig.m_game.m_partner_protocol = coop_protocol;
+
+			rig.bookmark( "save", "1" );
+			rig.m_state.m_player = player_at( 50, 60, 70 );
+			rig.bookmark( "load", "1" );
+			if( !rig.said( "bookmark 1 saved" ) || asks.size( ) != 1 || asked_spot( rig ).m_x != 5 || rig.moved_to( ) != 0 )
 				return false;
 
 			// the answer is shown once.
-			practice.host_answered( coop_teleport_answer_t::done );
-			practice.host_answered( coop_teleport_answer_t::done );
-			if( !( engine.m_toasts == std::vector< std::string >{ "bookmark 1 loaded" } ) )
+			rig.m_practice.host_answered( coop_teleport_answer_t::done );
+			rig.m_practice.host_answered( coop_teleport_answer_t::done );
+			if( rig.m_client.toasts( ) != "bookmark 1 loaded\n" )
 				return false;
 
-			practice.bookmark( 3, load, &collect, &engine );
-			practice.host_answered( coop_teleport_answer_t::refused );
-			if( !( engine.m_toasts.size( ) == 2 &&
-			       engine.m_toasts[ 1 ].find( "refuses guest bookmarks" ) != std::string::npos ) )
+			rig.bookmark( "load", "1" );
+			rig.m_practice.host_answered( coop_teleport_answer_t::refused );
+			if( rig.m_client.toasts( ).find( "refuses guest bookmarks" ) == std::string::npos )
 				return false;
 
 			// run mode on the guest: nothing is sent.
-			engine.m_mode = run_mode_t::run;
-			practice.bookmark( 3, load, &collect, &engine );
-			if( !( engine.m_asked.size( ) == 2 ) )
-				return false;
+			rig.set_mode( run_mode_t::run );
+			rig.bookmark( "load", "1" );
 
-			return true;
+			return asks.size( ) == 2;
 		}
 
 		// the host moves the guest only in Practice mode, with its bookmarks and the row on, in a map.
-		bool host_checks_loads( Practice& practice, fake_engine_t& engine, Config& config ) {
-			// // run mode refuses, practice mode moves the guest.
-			const vector_t spot{ 1.0f, 2.0f, 3.0f }, still{ };
-			engine.m_state.m_coop_role = coop_role_t::host;
-			if( !( practice.guest_load( spot, still, still ) == coop_teleport_answer_t::run_mode ) )
+		bool host_checks_loads( practice_rig_t& rig ) {
+			const auto answers = [ & ]( coop_teleport_answer_t answer ) {
+				return rig.m_practice.guest_load( { 1.0f, 2.0f, 3.0f }, { }, { } ) == answer;
+			};
+
+			// run mode refuses, practice mode moves the guest.
+			rig.m_state.m_coop_role = coop_role_t::host;
+			if( !answers( coop_teleport_answer_t::run_mode ) )
 				return false;
 
-			engine.m_mode = run_mode_t::practice;
-			if( !( practice.guest_load( spot, still, still ) == coop_teleport_answer_t::done &&
-			       engine.m_guest_moves.size( ) == 1 && engine.m_guest_moves[ 0 ].m_x == 1 ) )
+			rig.set_mode( run_mode_t::practice );
+			if( !answers( coop_teleport_answer_t::done ) || rig.moved_to( 1 ) != 1 )
 				return false;
 
-			// // then the row off, a load running and the feature off.
-			const setting_id_t row = config.find( guest_bookmarks_setting );
-			config.set_toggle( row, false );
-			if( !( practice.guest_load( spot, still, still ) == coop_teleport_answer_t::refused ) )
+			// then the row off, a load running and the feature off.
+			Config&            config = rig.m_client.config( );
+			const setting_id_t row    = config.find( guest_bookmarks_setting );
+			if( !config.set_toggle( row, false ) || !answers( coop_teleport_answer_t::refused ) )
 				return false;
 
 			config.set_toggle( row, true );
-			engine.m_state.m_loading = true;
-			if( !( practice.guest_load( spot, still, still ) == coop_teleport_answer_t::busy ) )
+			rig.m_state.m_loading = true;
+			if( !answers( coop_teleport_answer_t::busy ) )
 				return false;
 
-			engine.m_state.m_loading = false;
-			engine.m_rows            = false;
-			if( !( practice.guest_load( spot, still, still ) == coop_teleport_answer_t::off ) )
+			rig.m_state.m_loading = false;
+			rig.m_client.client( ).set_feature( Teleports::which( ), 0 );
+			if( !answers( coop_teleport_answer_t::off ) || rig.moved_to( 1 ) != 0 )
 				return false;
 
-			engine.m_rows = true;
-			if( !( practice.guest_load( spot, still, still ) == coop_teleport_answer_t::done &&
-			       engine.m_guest_moves.size( ) == 2 ) )
-				return false;
-
-			return row != invalid_setting;
+			rig.m_client.client( ).set_feature( Teleports::which( ), 1 );
+			return answers( coop_teleport_answer_t::done ) && rig.moved_to( 1 ) == 1;
 		}
 
 		// a coop guest's bookmarks go through its P2SR host: the guest keeps its own spots and sends a load,
 		// and the host moves its player only when it may.
 		bool test_practice_guest_bookmarks( ) {
-			// // a coop guest in practice mode, with a host to ask.
-			fake_engine_t engine;
-			Events        events;
-			Config        config;
-			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "mp_coop_doors" );
-			engine.m_state.m_coop_role = coop_role_t::guest;
-			engine.m_state.m_player    = player_at( 5, 6, 7 );
-			engine.m_mode              = run_mode_t::practice;
-			practice_sources_t sources = fake_sources( engine, events, config );
-			sources.m_host_problem     = fake_engine_t::host_problem;
-
-			sources.m_ask_host = fake_engine_t::ask_host;
-
-			sources.m_teleport_guest = fake_engine_t::teleport_guest;
-
-			Practice practice;
-
-			if( !practice.install( sources ) )
+			practice_rig_t rig;
+			if( !rig.start( "mp_coop_doors" ) || !rig.m_client.start< timer::Timer, coop::Link >( ) )
 				return false;
 
-			// // the guest's side, then the host's.
-			if( !( refuses_without_host( practice, engine ) && loads_through_host( practice, engine ) &&
-			       host_checks_loads( practice, engine, config ) ) )
-				return false;
+			rig.m_state.m_coop_role = coop_role_t::guest;
+			rig.m_state.m_player    = player_at( 5, 6, 7 );
+			rig.set_mode( run_mode_t::practice );
 
-			practice.remove( );
-
-			return true;
-		}
-
-		bool always( void* ) {
-			return true;
+			// the guest's side, then the host's.
+			return refuses_without_host( rig ) && loads_through_host( rig ) && host_checks_loads( rig );
 		}
 
 		// entering practice mode puts sv_cheats on by itself; run mode puts
 		// the value from before back.
 		bool test_practice_mode_cheats( ) {
-			fake_engine_t engine;
-			Events        events;
-			Config        config;
-			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
-			Practice practice;
-
-			if( !practice.install( fake_sources( engine, events, config ) ) )
+			practice_rig_t rig;
+			if( !rig.start( "sp_a1_intro3" ) )
 				return false;
 
-			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			if( !( engine.m_commands == std::vector< std::string >{ "sv_cheats 1" } ) )
+			rig.set_mode( run_mode_t::practice );
+			if( rig.new_commands( ) != commands_t{ "sv_cheats 1" } )
 				return false;
 
-			engine.m_commands.clear( );
-			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
-			if( !( engine.m_commands == std::vector< std::string >{ "host_timescale 1.000", "sv_cheats 0" } ) )
+			rig.set_mode( run_mode_t::run );
+			if( rig.new_commands( ) != commands_t{ "host_timescale 1.000", "sv_cheats 0" } )
 				return false;
 
 			// cheats that were on before stay on.
-			engine.m_commands.clear( );
-			engine.m_cheats = 1;
-			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
-			if( !( engine.m_commands == std::vector< std::string >{ "host_timescale 1.000", "sv_cheats 1" } ) )
+			rig.set_cheats( true );
+			rig.set_mode( run_mode_t::practice );
+			rig.set_mode( run_mode_t::run );
+			if( rig.new_commands( ) != commands_t{ "host_timescale 1.000", "sv_cheats 1" } )
 				return false;
 
 			// a coop guest can't change the host's game, and the status says so.
-			engine.m_commands.clear( );
-			engine.m_cheats            = 0;
-			engine.m_mode              = run_mode_t::practice;
-			engine.m_state.m_coop_role = coop_role_t::guest;
-			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			if( !( engine.m_commands.empty( ) && practice.cheats_problem( ) != nullptr ) )
+			rig.set_cheats( false );
+			rig.m_state.m_coop_role = coop_role_t::guest;
+			rig.set_mode( run_mode_t::practice );
+
+			return rig.new_commands( ).empty( ) && rig.m_practice.cheats_problem( );
+		}
+
+		// Solo Co-op runs with cheats, so leaving practice leaves them on.
+		bool test_practice_solo_coop_cheats( ) {
+			practice_rig_t rig;
+			if( !rig.start( "mp_coop_doors" ) || !rig.m_client.start< timer::Timer, fullgame::Timer >( ) )
 				return false;
 
-			practice.remove( );
+			Config& config = rig.m_client.config( );
+			config.set_text( config.find( fullgame::category_setting ), "solo" );
 
-			// Solo Co-op runs with cheats, so leaving practice leaves them on.
-			engine.m_state.m_coop_role = coop_role_t::none;
-			practice_sources_t solo    = fake_sources( engine, events, config );
-			solo.m_keep_cheats         = always;
-			Practice solo_practice;
-			if( !( solo_practice.install( solo ) ) )
-				return false;
+			rig.m_game.m_partner = coop_partner_t::splitscreen;
+			rig.set_mode( run_mode_t::practice );
+			rig.set_mode( run_mode_t::run );
 
-			engine.m_commands.clear( );
-			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
-			if( !( !solo_practice.cheats_problem( ) &&
-			       engine.m_commands == std::vector< std::string >{ "sv_cheats 1", "host_timescale 1.000" } ) )
-				return false;
-
-			solo_practice.remove( );
-
-			return true;
+			return !rig.m_practice.cheats_problem( ) &&
+			       rig.new_commands( ) == commands_t{ "sv_cheats 1", "host_timescale 1.000" };
 		}
 
 		// noclip and timescale turn sv_cheats on only in practice mode, and
 		// switching to run mode puts everything back as it was.
 		bool test_practice_cheats( ) {
-			fake_engine_t engine;
-			Events        events;
-			Config        config;
-			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
-			Practice practice;
-
-			if( !practice.install( fake_sources( engine, events, config ) ) )
+			practice_rig_t rig;
+			if( !rig.start( "sp_a1_intro3" ) )
 				return false;
 
-			const char* noclip[ 1 ]{ "p2sr_noclip" };
-			const char* slow[ 2 ]{ "p2sr_timescale", "0.5" };
-			practice.noclip( 1, noclip, &collect, &engine );
-			practice.timescale( 2, slow, &collect, &engine );
-			if( !( engine.m_commands.empty( ) ) )
+			rig.noclip( );
+			rig.timescale( "0.5" );
+			if( !rig.new_commands( ).empty( ) )
 				return false;
 
-			engine.m_mode = run_mode_t::practice;
-			practice.noclip( 1, noclip, &collect, &engine );
-			engine.m_cheats = 1;  // the game has it on now
-			practice.timescale( 2, slow, &collect, &engine );
-			if( !( engine.m_commands ==
-			       std::vector< std::string >{ "sv_cheats 1", "noclip 1", "host_timescale 0.500" } ) )
+			rig.set_mode( run_mode_t::practice );
+			rig.new_commands( );
+
+			rig.noclip( );
+			rig.set_cheats( true );  // the game has it on now
+			rig.timescale( "0.5" );
+			if( rig.new_commands( ) != commands_t{ "sv_cheats 1", "noclip 1", "host_timescale 0.500" } )
 				return false;
 
-			engine.m_commands.clear( );
-			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
-			if( !( engine.m_commands ==
-			       std::vector< std::string >{ "noclip 0", "host_timescale 1.000", "sv_cheats 0" } ) )
+			rig.set_mode( run_mode_t::run );
+			if( rig.new_commands( ) != commands_t{ "noclip 0", "host_timescale 1.000", "sv_cheats 0" } )
 				return false;
 
 			// nothing left to put back the second time.
-			engine.m_commands.clear( );
-			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
-			practice.remove( );
-
-			return engine.m_commands.empty( );
+			rig.m_client.events( ).dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			return rig.new_commands( ).empty( );
 		}
 
 		// the game's own noclip: the row shows it, and leaving practice ends it.
 		bool test_practice_game_noclip( ) {
-			fake_engine_t engine;
-			Events        events;
-			Config        config;
-			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
-			engine.m_mode = run_mode_t::practice;
+			practice_rig_t rig;
+			if( !rig.start( "sp_a1_intro3" ) )
+				return false;
 
-			practice_sources_t sources = fake_sources( engine, events, config );
-			sources.m_noclips          = &fake_engine_t::noclips;
-
-			Practice practice;
-			if( !practice.install( sources ) || practice.noclipping( ) )
+			std::int64_t& move_type = rig.m_game.m_fields[ { 1, "m_MoveType" } ];
+			rig.set_mode( run_mode_t::practice );
+			if( rig.m_practice.noclipping( ) )
 				return false;
 
 			// the player's bind runs the game's command, which the tools don't hear of.
-			engine.m_noclips = true;
-			if( !practice.noclipping( ) )
+			move_type = sdk::MOVETYPE_NOCLIP;
+			if( !rig.m_practice.noclipping( ) )
 				return false;
 
-			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
-			const bool ended = engine.m_commands == std::vector< std::string >{ "noclip 0" };
+			rig.new_commands( );
+			rig.set_mode( run_mode_t::run );
 
-			practice.remove( );
-			return ended;
+			return rig.new_commands( ) == commands_t{ "noclip 0", "host_timescale 1.000", "sv_cheats 0" };
 		}
 
 		// a coop guest's noclip goes to the host's server while the host has sv_cheats on; the guest never
 		// sets sv_cheats and timescale stays the host's.
 		bool test_practice_guest_noclip( ) {
-			fake_engine_t engine;
-			Events        events;
-			Config        config;
-			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "mp_coop_doors" );
-			engine.m_state.m_coop_role = coop_role_t::guest;
-			engine.m_mode              = run_mode_t::practice;
-			Practice practice;
-
-			if( !practice.install( fake_sources( engine, events, config ) ) )
+			practice_rig_t rig;
+			if( !rig.start( "mp_coop_doors" ) )
 				return false;
 
-			const char* noclip[ 1 ]{ "p2sr_noclip" };
-			const char* slow[ 2 ]{ "p2sr_timescale", "0.5" };
-			practice.noclip( 1, noclip, &collect, &engine );
-			if( !( engine.m_commands.empty( ) && engine.said( "host's game" ) ) )
+			rig.m_state.m_coop_role = coop_role_t::guest;
+			rig.set_mode( run_mode_t::practice );
+
+			rig.noclip( );
+			if( !rig.new_commands( ).empty( ) || !rig.said( "host's game" ) )
 				return false;
 
-			engine.m_cheats = 1;  // the host's practice mode turned it on
-			practice.noclip( 1, noclip, &collect, &engine );
-			practice.timescale( 2, slow, &collect, &engine );
-			if( !( engine.m_commands == std::vector< std::string >{ "noclip 1" } && engine.said( "coop guest" ) ) )
+			rig.set_cheats( true );  // the host's practice mode turned it on
+			rig.noclip( );
+			rig.timescale( "0.5" );
+			if( rig.new_commands( ) != commands_t{ "noclip 1" } || !rig.said( "coop guest" ) )
 				return false;
 
 			// back to run mode, as the host's line says: noclip goes off, and
 			// sv_cheats is left to the host.
-			engine.m_commands.clear( );
-			engine.m_mode = run_mode_t::run;
-			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
-			if( !( engine.m_commands == std::vector< std::string >{ "noclip 0" } ) )
-				return false;
-
-			practice.remove( );
-
-			return true;
+			rig.set_mode( run_mode_t::run );
+			return rig.new_commands( ) == commands_t{ "noclip 0" };
 		}
 
 		// a coop host whose guest follows its mode holds sv_cheats on for a moment after leaving practice,
 		// so the guest's noclip 0 still arrives; going back to practice lets it go.
 		bool test_practice_host_holds_cheats( ) {
-			fake_engine_t engine;
-			Events        events;
-			Config        config;
-			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "mp_coop_doors" );
-			engine.m_state.m_coop_role = coop_role_t::host;
-			practice_sources_t sources = fake_sources( engine, events, config );
-			sources.m_guest_follows    = always;
-			Practice practice;
-
-			if( !practice.install( sources ) )
+			practice_rig_t rig;
+			if( !rig.start( "mp_coop_doors" ) || !rig.m_client.start< timer::Timer, coop::Link >( ) )
 				return false;
 
-			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			engine.m_commands.clear( );
-			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
-			if( !( engine.m_commands == std::vector< std::string >{ "host_timescale 1.000" } ) )
+			rig.m_state.m_coop_role       = coop_role_t::host;
+			rig.m_game.m_partner          = coop_partner_t::p2sr;
+			rig.m_game.m_partner_protocol = coop_protocol;
+
+			const auto wait = [ & ]( float seconds ) {
+				rig.m_client.events( ).dispatch( frame_event_t{ 1, seconds, &rig.m_state } );
+			};
+
+			rig.set_mode( run_mode_t::practice );
+			rig.new_commands( );
+			rig.set_mode( run_mode_t::run );
+			if( rig.new_commands( ) != commands_t{ "host_timescale 1.000" } )
 				return false;
 
-			events.dispatch( frame_event_t{ 1, 1.0f, &engine.m_state } );
-			if( !( engine.m_commands.size( ) == 1 ) )
+			wait( 1.0f );
+			if( !rig.new_commands( ).empty( ) )
 				return false;
 
-			events.dispatch( frame_event_t{ 1, 1.5f, &engine.m_state } );
-			events.dispatch( frame_event_t{ 1, 1.0f, &engine.m_state } );
-			if( !( engine.m_commands == std::vector< std::string >{ "host_timescale 1.000", "sv_cheats 0" } ) )
+			wait( 1.5f );
+			wait( 1.0f );
+			if( rig.new_commands( ) != commands_t{ "sv_cheats 0" } )
 				return false;
 
 			// practice again while it is held: it goes out first, and the next
 			// run mode puts that value back.
-			engine.m_commands.clear( );
-			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
-			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			if( !( engine.m_commands ==
-			       std::vector< std::string >{ "sv_cheats 1", "host_timescale 1.000", "sv_cheats 0", "sv_cheats 1" } ) )
+			rig.set_mode( run_mode_t::practice );
+			rig.set_mode( run_mode_t::run );
+			rig.set_mode( run_mode_t::practice );
+			if( rig.new_commands( ) != commands_t{ "sv_cheats 1", "host_timescale 1.000", "sv_cheats 0", "sv_cheats 1" } )
 				return false;
 
 			// removing the tools lets a held one go too.
-			engine.m_commands.clear( );
-			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
-			practice.remove( );
-			if( !( engine.m_commands == std::vector< std::string >{ "host_timescale 1.000", "sv_cheats 0" } ) )
-				return false;
+			rig.set_mode( run_mode_t::run );
+			rig.m_client.stop( );
 
-			return true;
+			return rig.new_commands( ) == commands_t{ "host_timescale 1.000", "sv_cheats 0" };
 		}
 
 		// the slot setting picks the bookmark the keys use.
-		bool uses_picked_slot( Practice& practice, fake_engine_t& engine, Config& config ) {
+		bool uses_picked_slot( practice_rig_t& rig ) {
+			Config& config = rig.m_client.config( );
 			if( !config.set_integer( config.find( bookmark_slot_setting ), 3 ) )
 				return false;
 
-			engine.m_state.m_player = player_at( 5, 6, 7 );
-			practice.action( "save_bookmark" );
-			engine.m_state.m_player = player_at( 50, 0, 0 );
-			practice.action( "load_bookmark" );
-			if( !( engine.m_teleports.size( ) == 1 && engine.m_teleports[ 0 ].m_x == 5 && !engine.m_toasts.empty( ) &&
-			       engine.m_toasts.back( ) == "bookmark 3 loaded" ) )
-				return false;
+			rig.m_state.m_player = player_at( 5, 6, 7 );
+			rig.m_practice.action( "save_bookmark" );
+			rig.m_state.m_player = player_at( 50, 0, 0 );
+			rig.m_practice.action( "load_bookmark" );
 
-			return true;
+			return rig.moved_to( ) == 5 && ends_with( rig.m_client.toasts( ), "bookmark 3 loaded\n" );
 		}
 
 		// a slot in the command goes before the one in Settings.
-		bool uses_given_slot( Practice& practice, fake_engine_t& engine ) {
-			practice.action( "save_bookmark", "7" );
-			practice.action( "load_bookmark", "7" );
-			if( engine.m_toasts.back( ) != "bookmark 7 loaded" )
+		bool uses_given_slot( practice_rig_t& rig ) {
+			rig.m_practice.action( "save_bookmark", "7" );
+			rig.m_practice.action( "load_bookmark", "7" );
+			if( !ends_with( rig.m_client.toasts( ), "bookmark 7 loaded\n" ) )
 				return false;
 
-			practice.action( "load_bookmark", "10" );
-			return engine.m_toasts.back( ) == "the slot is a number from 1 to 9";
+			rig.m_practice.action( "load_bookmark", "10" );
+			return ends_with( rig.m_client.toasts( ), "the slot is a number from 1 to 9\n" );
 		}
 
 		// noclip; then the timescale key switches to the practice speed and back.
-		bool toggles_tools( Practice& practice, fake_engine_t& engine ) {
-			practice.action( "noclip" );
-			engine.m_cheats = 1;
-			practice.action( "timescale" );
-			engine.m_timescale = 0.5f;
-			practice.action( "timescale" );
-			if( !( engine.m_commands == std::vector< std::string >{ "sv_cheats 1", "noclip 1", "host_timescale 0.500",
-			                                                        "host_timescale 1.000" } ) )
-				return false;
+		bool toggles_tools( practice_rig_t& rig ) {
+			rig.new_commands( );
+			rig.m_practice.action( "noclip" );
+			rig.set_cheats( true );
+			rig.m_practice.action( "timescale" );
+			rig.m_game.m_variables[ "host_timescale" ] = "0.5";
+			rig.m_practice.action( "timescale" );
 
-			return true;
+			return rig.new_commands( ) ==
+			       commands_t{ "sv_cheats 1", "noclip 1", "host_timescale 0.500", "host_timescale 1.000" };
 		}
 
 		// run mode: the keys refuse, as the commands do.
-		bool refuses_keys( Practice& practice, fake_engine_t& engine ) {
-			engine.m_mode        = run_mode_t::run;
-			const auto teleports = engine.m_teleports.size( );
-			practice.action( "load_bookmark" );
-			if( !( engine.m_teleports.size( ) == teleports ) )
-				return false;
+		bool refuses_keys( practice_rig_t& rig ) {
+			rig.set_mode( run_mode_t::run );
+			rig.moved_to( );
+			rig.m_practice.action( "load_bookmark" );
 
-			return true;
+			return rig.moved_to( ) == 0;
 		}
 
 		// every tool by its action, as its key runs it, with the player told in a toast.
 		bool test_practice_keys( ) {
-			fake_engine_t engine;
-			Events        events;
-			Config        config;
-			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
-			engine.m_mode = run_mode_t::practice;
-			Practice practice;
-
-			if( !practice.install( fake_sources( engine, events, config ) ) || practice.action( "fly" ) ||
-			    practice.action( nullptr ) )
+			practice_rig_t rig;
+			if( !rig.start( "sp_a1_intro3" ) || rig.m_practice.action( "fly" ) || rig.m_practice.action( nullptr ) )
 				return false;
 
-			if( !( uses_picked_slot( practice, engine, config ) && uses_given_slot( practice, engine ) &&
-			       toggles_tools( practice, engine ) && refuses_keys( practice, engine ) ) )
-				return false;
-
-			practice.remove( );
-			return true;
+			rig.set_mode( run_mode_t::practice );
+			return uses_picked_slot( rig ) && uses_given_slot( rig ) && toggles_tools( rig ) && refuses_keys( rig );
 		}
 
 		constexpr test_t tests[]{
@@ -763,6 +658,7 @@ namespace p2sr::tests {
 		    { "practice tools bookmarks", test_practice_bookmarks },
 		    { "practice guest bookmarks", test_practice_guest_bookmarks },
 		    { "practice mode cheats", test_practice_mode_cheats },
+		    { "practice solo coop cheats", test_practice_solo_coop_cheats },
 		    { "practice tools cheats", test_practice_cheats },
 		    { "practice tool rows", test_practice_tool_rows },
 		    { "practice game noclip", test_practice_game_noclip },
@@ -772,6 +668,5 @@ namespace p2sr::tests {
 		};
 	}
 
-	// practice tests go here, in this file only.
 	const add_tests_t add{ tests };
 }

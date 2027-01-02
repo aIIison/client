@@ -27,8 +27,8 @@ namespace p2sr::practice {
 		bind.list( name, row_fields, &row, one_row );
 	}
 
-	void NumberRow::follow( Config* config, const char* setting, std::int32_t id ) noexcept {
-		m_config   = config;
+	void NumberRow::follow( Config& config, const char* setting, std::int32_t id ) noexcept {
+		m_config   = &config;
 		m_setting  = setting;
 		m_row      = { };
 		m_row.m_id = id;
@@ -38,8 +38,8 @@ namespace p2sr::practice {
 	}
 
 	bool NumberRow::read( ) {
-		const setting_id_t    setting = m_config ? m_config->find( m_setting ) : invalid_setting;
-		const setting_info_t* info    = m_config ? m_config->info( setting ) : nullptr;
+		const setting_id_t    setting = m_config->find( m_setting );
+		const setting_info_t* info    = m_config->info( setting );
 		if( !info )
 			return false;
 

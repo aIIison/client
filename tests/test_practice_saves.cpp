@@ -1,261 +1,192 @@
+#include "bridge/engine_bridge.h"
 #include "config.h"
-#include "config_file.h"
-#include "events.h"
 #include "practice/practice.h"
-#include "practice/practice_logic.h"
 #include "practice/practice_rows.h"
 #include "practice_support.h"
-#include "recorded_partner/recorded_partner.h"
-#include "recorded_partner/test_drive.h"
-#include "recorded_partner/view_check.h"
-#include "settings/settings_layout.h"
-#include "settings/settings_model.h"
-#include "test_demo_files.h"
-#include "test_support.h"
+#include "private_member.h"
+#include "takeover/takeover.h"
 #include "tests.h"
-#include "text.h"
 
-#include <cstdio>
-#include <cstring>
-#include <filesystem>
 #include <string>
-#include <system_error>
-#include <vector>
+#include <type_traits>
 
 namespace p2sr::tests {
 	namespace {
 		using namespace practice;
-		using namespace recorded_partner;
 
-		const char* switched_off( void* context ) {
-			return static_cast< fake_engine_t* >( context )->m_timescale == 1.0f ? nullptr : "switched off";
-		}
+		void ( *g_set_phase )( takeover::Takeover& takeover, int phase ){ };
 
-		bool splitscreen( void* context ) {
-			return static_cast< fake_engine_t* >( context )->m_splitscreen;
-		}
+		// a client in a start with instant savestates.
+		struct savestates_rig_t : practice_rig_t {
+			bool start( ) {
+				set_savestates( true );
+
+				return practice_rig_t::start( "sp_a1_intro3" );
+			}
+		};
 
 		// refused in Run mode, where the savestates row is off whatever it is set to; in practice a
 		// load needs a save.
-		bool saves_in_practice( Practice& practice, fake_engine_t& engine ) {
-			const char* save[ 3 ]{ "p2sr_savestate", "save", "2" };
-			const char* load[ 3 ]{ "p2sr_savestate", "load", "2" };
-
-			if( !( feature_info( practice::Savestates::which( ) ).m_default == 1 ) )
+		bool saves_in_practice( practice_rig_t& rig ) {
+			if( feature_info( Savestates::which( ) ).m_default != 1 )
 				return false;
 
-			// // nothing in run mode.
-			engine.m_mode = run_mode_t::run;
-			practice.savestate( 3, save, &collect, &engine );
-			practice.savestate( 3, load, &collect, &engine );
-			if( !( engine.m_commands.empty( ) ) )
+			// nothing in run mode.
+			rig.savestate( "save", "2" );
+			rig.savestate( "load", "2" );
+			if( rig.asked_savestate( ) != "" )
 				return false;
 
-			// // no load before a save, then both reach the bridge.
-			engine.m_mode                   = run_mode_t::practice;
-			engine.m_state.m_challenge_mode = true;
-			practice.savestate( 3, load, &collect, &engine );
-			if( !( engine.m_commands.empty( ) && engine.said( "isn't saved on this map" ) ) )
+			// no load before a save, then both reach the game.
+			rig.set_mode( run_mode_t::practice );
+			rig.m_state.m_challenge_mode = true;
+			rig.savestate( "load", "2" );
+			if( rig.asked_savestate( ) != "" || !rig.said( "isn't saved on this map" ) )
 				return false;
 
-			practice.savestate( 3, save, &collect, &engine );
-			practice.instant_done( instant_done_t{ false, 2, true, 40.0, 1024, "" } );
-			practice.savestate( 3, load, &collect, &engine );
-			if( !( engine.m_commands == std::vector< std::string >{ "instant save 2", "instant load 2" } ) )
+			rig.savestate( "save", "2" );
+			if( !rig.do_savestate( "save 2" ) )
 				return false;
 
-			return true;
+			rig.savestate( "load", "2" );
+			return rig.do_savestate( "load 2" );
 		}
 
 		// online coop without the coop link refuses; test_coop_savestates.cpp has it with one.
-		bool refuses_online_coop( Practice& practice, fake_engine_t& engine ) {
-			const char* save[ 3 ]{ "p2sr_savestate", "save", "2" };
-			const char* load[ 3 ]{ "p2sr_savestate", "load", "2" };
+		bool refuses_online_coop( practice_rig_t& rig ) {
+			rig.m_state.m_coop_role = coop_role_t::host;
+			rig.savestate( "save", "2" );
+			rig.savestate( "load", "2" );
 
-			engine.m_state.m_coop_role = coop_role_t::host;
-			practice.savestate( 3, save, &collect, &engine );
-			practice.savestate( 3, load, &collect, &engine );
-			if( !( engine.m_commands.size( ) == 2 && engine.said( "the coop link isn't running" ) ) )
-				return false;
-
-			return true;
+			return rig.asked_savestate( ) == "" && rig.said( "the coop link couldn't start" );
 		}
 
-		// split screen has both players here; a save that doesn't work says why.
-		bool works_in_splitscreen( Practice& practice, fake_engine_t& engine ) {
-			const char* save[ 3 ]{ "p2sr_savestate", "save", "2" };
-			const char* load[ 3 ]{ "p2sr_savestate", "load", "2" };
-
-			engine.m_splitscreen = true;
-			practice.savestate( 3, save, &collect, &engine );
-			practice.savestate( 3, load, &collect, &engine );
-			if( !( engine.m_commands == std::vector< std::string >{ "instant save 2", "instant load 2",
-			                                                        "instant save 2", "instant load 2" } ) )
+		// split screen has both players here.
+		bool works_in_splitscreen( practice_rig_t& rig ) {
+			rig.m_game.m_partner = coop_partner_t::splitscreen;
+			rig.savestate( "save", "2" );
+			if( !rig.do_savestate( "save 2" ) )
 				return false;
 
-			engine.m_commands.resize( 2 );
-
-			engine.m_splitscreen       = false;
-			engine.m_state.m_coop_role = coop_role_t::none;
-			engine.m_timescale         = 2.0f;
-			practice.savestate( 3, save, &collect, &engine );
-
-			return true;
+			rig.savestate( "load", "2" );
+			return rig.do_savestate( "load 2" );
 		}
 
-		// instant savestates go to the bridge, also in challenge mode and split screen, never in online coop
-		// without the link; while they don't work a save says why.
+		// instant savestates go to the game, also in challenge mode and split screen, never in online coop
+		// without the link; while the game can't do them a save says why.
 		bool test_practice_instant_savestates( ) {
-			// // an engine with instant savestates.
-			fake_engine_t engine;
-			Events        events;
-			Config        config;
-			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
-			engine.m_mode              = run_mode_t::practice;
-			practice_sources_t sources = fake_sources( engine, events, config );
-			sources.m_instant          = fake_engine_t::instant;
-
-			sources.m_instant_problem = switched_off;
-
-			sources.m_splitscreen = splitscreen;
-
-			Practice practice;
-
-			if( !practice.install( sources ) )
+			savestates_rig_t rig;
+			if( !rig.start( ) || !saves_in_practice( rig ) || !refuses_online_coop( rig ) || !works_in_splitscreen( rig ) )
 				return false;
 
-			// // when a save and a load go through.
-			engine.m_timescale = 1.0f;
+			rig.m_state.m_coop_role     = coop_role_t::none;
+			rig.m_game.m_has_savestates = false;
+			rig.savestate( "save", "2" );
 
-			if( !( saves_in_practice( practice, engine ) && refuses_online_coop( practice, engine ) &&
-			       works_in_splitscreen( practice, engine ) ) )
-				return false;
-
-			practice.remove( );
-
-			return engine.m_commands.size( ) == 2 && engine.said( "switched off" );
+			return rig.said( rig.m_client.client( ).game( ).instant_savestates_problem( ) );
 		}
 
 		// while a takeover's run plays the player, neither a savestate nor a bookmark is saved or loaded.
 		bool test_practice_run_plays( ) {
-			fake_engine_t engine;
-			Events        events;
-			Config        config;
-			copy_text( engine.m_state.m_map, "sp_a1_intro3" );
-			engine.m_mode = run_mode_t::practice;
-
-			practice_sources_t sources = fake_sources( engine, events, config );
-			sources.m_instant          = fake_engine_t::instant;
-
-			Practice practice;
-
-			if( !practice.install( sources ) )
+			savestates_rig_t rig;
+			if( !rig.start( ) )
 				return false;
 
-			const char* const actions[]{ "save_savestate", "load_savestate", "save_bookmark", "load_bookmark" };
+			rig.m_state.m_player = player_at( 5, 6, 7 );
+			rig.set_mode( run_mode_t::practice );
 
 			// one of each is there to load.
-			practice.action( "save_savestate" );
-			practice.instant_done( instant_done_t{ false, 1, true, 40.0, 1024, "" } );
-			practice.action( "save_bookmark" );
-			engine.m_commands.clear( );
-			engine.m_toasts.clear( );
+			rig.m_practice.action( "save_savestate" );
+			rig.m_practice.action( "save_bookmark" );
+			if( !rig.do_savestate( "save 1" ) )
+				return false;
 
-			engine.m_run_plays = true;
+			// each of the four is refused, with its reason.
+			constexpr int hurrying{ 3 };  // what Takeover's private phases count for a run that plays fast
+			auto&         takeover = rig.m_client.get< takeover::Takeover >( );
+			g_set_phase( takeover, hurrying );
 
-			for( const char* const action : actions )
-				practice.action( action );
+			const struct {
+				const char* m_action;
+				const char* m_toast;
+			} refused[]{
+			    { "save_savestate", "savestates: wait until the takeover gives you the controls\n" },
+			    { "load_savestate", "savestates: wait until the takeover gives you the controls\n" },
+			    { "save_bookmark", "bookmarks: wait until the takeover gives you the controls\n" },
+			    { "load_bookmark", "bookmarks: wait until the takeover gives you the controls\n" },
+			};
 
-			if( !engine.m_commands.empty( ) || !engine.m_teleports.empty( ) || engine.m_toasts.size( ) != 4 ||
-			    engine.m_toasts[ 0 ] != "savestates: wait until the takeover gives you the controls" )
+			rig.new_toasts( );
+			for( const auto& [ action, toast ] : refused ) {
+				rig.m_practice.action( action );
+				if( rig.new_toasts( ) != toast )
+					return false;
+			}
+
+			if( rig.asked_savestate( ) != "" || rig.moved_to( ) != 0 )
 				return false;
 
 			// the player has the controls.
-			engine.m_run_plays = false;
+			g_set_phase( takeover, 0 );
+			rig.m_practice.action( "save_savestate" );
+			if( !rig.do_savestate( "save 1" ) )
+				return false;
 
-			for( const char* const action : actions )
-				practice.action( action );
+			rig.m_practice.action( "load_savestate" );
+			rig.m_practice.action( "load_bookmark" );
 
-			return engine.m_commands == std::vector< std::string >{ "instant save 1", "instant load 1" } &&
-			       engine.m_teleports.size( ) == 1;
-		}
-
-		// the client's answer in a start without instant savestates.
-		const char* needs_instant( void* context ) {
-			return static_cast< fake_engine_t* >( context )->m_timescale == 1.0f ? nullptr
-			                                                                     : "savestates need Instant savestates";
+			return rig.do_savestate( "load 1" ) && rig.moved_to( ) == 5;
 		}
 
 		// the binds' actions: slot 2 from the setting.
-		bool binds_use_slot( Practice& practice, fake_engine_t& engine, Config& config ) {
-			if( !config.set_integer( config.find( savestate_slot_setting ), 2 ) ||
-			    !practice.action( "save_savestate" ) )
+		bool binds_use_slot( practice_rig_t& rig ) {
+			Config& config = rig.m_client.config( );
+			if( !config.set_integer( config.find( savestate_slot_setting ), 2 ) )
 				return false;
 
-			practice.instant_done( instant_done_t{ false, 2, true, 40.0, 1024, "" } );
-
-			if( !practice.action( "load_savestate" ) )
+			if( !rig.m_practice.action( "save_savestate" ) || !rig.do_savestate( "save 2" ) )
 				return false;
 
-			if( !( engine.m_commands == std::vector< std::string >{ "instant save 2", "instant load 2" } ) )
-				return false;
-
-			return true;
+			return rig.m_practice.action( "load_savestate" ) && rig.do_savestate( "load 2" );
 		}
 
 		// savestates are instant ones or none: a start without them says what they need, and run mode and a
 		// switched-off row refuse first.
 		bool test_practice_savestates( ) {
-			fake_engine_t engine;
-			Events        events;
-			Config        config;
-			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
-			practice_sources_t sources = fake_sources( engine, events, config );
-			sources.m_instant          = fake_engine_t::instant;
-
-			// the client's answer in a start without them.
-			sources.m_instant_problem = needs_instant;
-
-			Practice practice;
-
-			if( !practice.install( sources ) )
+			savestates_rig_t rig;
+			if( !rig.start( ) )
 				return false;
 
-			const char* save[ 3 ]{ "p2sr_savestate", "save", "2" };
-			const char* load[ 3 ]{ "p2sr_savestate", "load", "2" };
-			const char* slot[ 3 ]{ "p2sr_savestate", "save", "0" };
-			practice.savestate( 3, save, &collect, &engine );
-			if( !( engine.m_commands.empty( ) ) )
+			rig.savestate( "save", "2" );
+			if( rig.asked_savestate( ) != "" )
 				return false;
 
-			engine.m_mode      = run_mode_t::practice;
-			engine.m_timescale = 2.0f;
-			practice.savestate( 3, save, &collect, &engine );
-			practice.savestate( 3, load, &collect, &engine );
+			// a start without them.
+			const char* const needs = "savestates need instant savestates, which only Practice mode's restart brings";
+			rig.set_mode( run_mode_t::practice );
+			rig.new_toasts( );
 
-			if( !practice.action( "save_savestate" ) )
+			rig.set_savestates( false );
+			rig.savestate( "save", "2" );
+			rig.savestate( "load", "2" );
+			if( !rig.m_practice.action( "save_savestate" ) || rig.asked_savestate( ) != "" || !rig.said( needs ) ||
+			    !starts_with( rig.new_toasts( ), needs ) )
 				return false;
 
-			if( !( engine.m_commands.empty( ) && engine.said( "savestates need Instant savestates" ) &&
-			       !engine.m_toasts.empty( ) && engine.m_toasts.back( ) == "savestates need Instant savestates" ) )
+			// the row off.
+			rig.set_savestates( true );
+			rig.m_client.client( ).set_feature( Savestates::which( ), 0 );
+			rig.savestate( "save", "2" );
+			if( rig.asked_savestate( ) != "" || !rig.said( "Can't use savestates. The tool is switched off" ) )
 				return false;
 
-			engine.m_timescale = 1.0f;
-			engine.m_rows      = false;
-			practice.savestate( 3, save, &collect, &engine );
-			if( !( engine.m_commands.empty( ) && engine.said( "Can't use savestates. The tool is switched off" ) ) )
+			// a slot there isn't.
+			rig.m_client.client( ).set_feature( Savestates::which( ), 1 );
+			rig.savestate( "save", "0" );
+			if( rig.asked_savestate( ) != "" || !rig.said( "the slot is a number from 1 to 9" ) )
 				return false;
 
-			engine.m_rows = true;
-			practice.savestate( 3, slot, &collect, &engine );
-			if( !( engine.m_commands.empty( ) && engine.said( "the slot is a number from 1 to 9" ) ) )
-				return false;
-
-			if( !binds_use_slot( practice, engine, config ) )
-				return false;
-
-			practice.remove( );
-			return true;
+			return binds_use_slot( rig );
 		}
 
 		constexpr test_t tests[]{
@@ -264,6 +195,17 @@ namespace p2sr::tests {
 		    { "practice while a run plays", test_practice_run_plays },
 		};
 	}
+
+	// what the takeover does now. the type of its phase is private too, so only this can name both.
+	template < auto phase >
+	struct takeover_phase_t {
+		static void set( takeover::Takeover& takeover, int value ) {
+			takeover.*phase = static_cast< std::remove_reference_t< decltype( takeover.*phase ) > >( value );
+		}
+
+		static inline const bool filled_in = ( g_set_phase = &set, true );
+	};
+	template struct takeover_phase_t< &takeover::Takeover::m_phase >;
 
 	// practice save tests go here, in this file only.
 	const add_tests_t add{ tests };
