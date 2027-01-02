@@ -37,14 +37,9 @@ namespace p2sr::hud {
 	class Hud : public Feature< Hud > {
 	public:
 		Hud( );
-		~Hud( ) override;
 
 		void install( ) override;
 		void first_frame( ) override;  // its commands and the editor's (hud_commands.cpp)
-
-		// listens to the frame, level and mode events; the elements join after it. user_data is the folder with
-		// hud_layouts.json; null: the layouts are never written.
-		bool install( const services_t& services, const char* user_data );
 		void remove( ) override;
 
 		void report( Report& report ) const override;
@@ -60,10 +55,6 @@ namespace p2sr::hud {
 		// the HUD layout editor: the HUD shows over whatever is on screen, and an element with nothing of its own shows
 		// a sample, so every element has its usual size.
 		void set_preview( bool preview );
-
-		bool preview( ) const noexcept {
-			return m_preview;
-		}
 
 		HudRegistry& registry( ) noexcept {
 			return m_registry;
@@ -98,22 +89,13 @@ namespace p2sr::hud {
 			return m_player;
 		}
 
-	protected:
-		// -- what it asks the client; tests and ui_sandbox answer with made-up data --
-
-		// a demo's own player at this moment; not known when the client didn't start the demo.
-		virtual player_state_t demo_player( ) const;
-
-		// the pause menu stands over the level, which hides the HUD.
-		virtual bool covered( );
-
-		// the game shows its own connection warning at the top right.
-		virtual bool warning_shows( );
-
 	private:
 		void pick_layout( );
 		void follow_challenge_mode( const game_state_t& state );
 		void show_in_level( const game_state_t& state );
+
+		// the pause menu stands over the level, which hides the HUD.
+		bool covered( );
 
 		// the top right corner makes room for the game's own connection warning; end_warning puts it back.
 		void update_warning( const game_state_t& state );
@@ -126,7 +108,6 @@ namespace p2sr::hud {
 
 		std::atomic_bool m_enabled{ true };
 
-		services_t                     m_services{ };
 		HudRegistry                    m_registry;
 		std::vector< HudElementBase* > m_elements;
 

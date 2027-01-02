@@ -3,10 +3,11 @@
 #include "config.h"
 
 #include <cstdint>
+#include <string>
 
 // the settings from before the one compact set (version 2) and before the game's look was a style (version 3), folded
 // once into today's, so no player loses a setup. a place where an old setting had a value gets what those make there.
-// the old ones are then reset and leave the files. game thread; pure on the Config, for the tests.
+// the old ones are then reset and leave the files. game thread.
 namespace p2sr::crosshair {
 	// the version the settings are at once folded; the version setting
 	// holds it.
@@ -14,7 +15,6 @@ namespace p2sr::crosshair {
 
 	// folds the old settings into the new ones; true when it ran. every setting it names must be added: a fold with
 	// one missing is skipped. a choice the Config refuses (a picture no longer in the folder) keeps the setting's own
-	// value. picture_width: a crosshair picture's width by name, 0 when it can't be read; null: none can.
-	using picture_width_fn_t = std::int32_t ( * )( void* context, const char* name );
-	bool migrate_settings( Config& config, picture_width_fn_t picture_width = nullptr, void* context = nullptr );
+	// value. pictures: the folder the crosshair pictures are in, whose widths count; empty for none.
+	bool migrate_settings( Config& config, const std::string& pictures );
 }

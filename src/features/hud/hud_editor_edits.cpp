@@ -256,7 +256,7 @@ namespace p2sr::hud {
 
 		// the HUD fades to the other one.
 		m_layout = static_cast< std::int32_t >( layout );
-		registry( ).select( layout, m_sources.m_hud->clock( ), true );
+		registry( ).select( layout, get< Hud >( ).clock( ), true );
 
 		// the practice layout lists the practice-only elements too.
 		list_elements( );
@@ -337,9 +337,7 @@ namespace p2sr::hud {
 		copy_element( index );
 		keep_undo( );
 		show_again( index );
-
-		if( m_sources.m_ui )
-			m_sources.m_ui->toast( "Applied to all three layouts", toast_t::success );
+		ui( ).toast( "Applied to all three layouts", toast_t::success );
 
 		return true;
 	}
@@ -353,9 +351,7 @@ namespace p2sr::hud {
 
 		keep_undo( );
 		show_all( );
-
-		if( m_sources.m_ui )
-			m_sources.m_ui->toast( "Copied to all three layouts", toast_t::success );
+		ui( ).toast( "Copied to all three layouts", toast_t::success );
 
 		return true;
 	}

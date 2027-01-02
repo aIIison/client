@@ -14,23 +14,6 @@ namespace p2sr::hud {
 			m_jumps.clear( );
 		}
 
-		// as shown, for the tests.
-		const char* gain_text( ) const noexcept {
-			return m_gain.m_text;
-		}
-
-		const char* takeoff_text( ) const noexcept {
-			return m_takeoff.m_text;
-		}
-
-		const char* distance_text( ) const noexcept {
-			return m_distance.m_text;
-		}
-
-		const char* height_text( ) const noexcept {
-			return m_height.m_text;
-		}
-
 	private:
 		void comes_on( ) override {
 			m_jumps.clear( );

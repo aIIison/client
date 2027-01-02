@@ -3,6 +3,7 @@
 #include "crosshair_styles.h"
 
 #include "render/ui_images.h"
+#include "settings/open_settings.h"
 #include "ui_scale.h"
 
 #include <algorithm>
@@ -92,16 +93,13 @@ namespace p2sr::crosshair {
 			return 1.0f;
 
 		// beside a shape, which that row isn't for, the portal indicator keeps its stock size.
-		const bool sized = crosshair_has_width( *m_sources.m_config );
+		const bool sized = crosshair_has_width( config( ) );
 		return sized ? m_scale * m_options.m_pixels / stock_crosshair_pixels : m_scale;
 	}
 
 	// the crosshair and an example quickhud, as they look with the options now, or
 	// nothing for one that is off; built on a change, never per frame.
 	void Crosshair::build_preview( ) {
-		if( !m_sources.m_set_preview )
-			return;
-
 		const preview_part_t quickhud  = preview_quickhud( );
 		const preview_part_t crosshair = preview_crosshair( );
 
@@ -128,13 +126,13 @@ namespace p2sr::crosshair {
 		if( !ui_image_source( name, source, sizeof( source ) ) )
 			return;
 
-		m_sources.m_set_preview( m_sources.m_context, source, width );
+		get< settings::OpenSettings >( ).screen( ).set_preview( source, width );
 		m_preview = next;
 	}
 
 	Crosshair::preview_part_t Crosshair::preview_quickhud( ) const {
 		preview_part_t part{ };
-		if( !indicator_shown( *m_sources.m_config ) )
+		if( !indicator_shown( config( ) ) )
 			return part;
 
 		if( !m_own_quickhud ) {
@@ -165,7 +163,7 @@ namespace p2sr::crosshair {
 
 	Crosshair::preview_part_t Crosshair::preview_crosshair( ) const {
 		preview_part_t part{ };
-		if( !crosshair_shown( *m_sources.m_config ) )
+		if( !crosshair_shown( config( ) ) )
 			return part;
 
 		if( !m_own_crosshair ) {
@@ -199,8 +197,8 @@ namespace p2sr::crosshair {
 
 	void Crosshair::remove_preview( ) {
 		// Settings lets go of the picture before it goes.
-		if( m_preview >= 0 && m_sources.m_set_preview )
-			m_sources.m_set_preview( m_sources.m_context, "", 0 );
+		if( m_preview >= 0 )
+			get< settings::OpenSettings >( ).screen( ).set_preview( "", 0 );
 
 		for( const char* name : preview_names )
 			remove_ui_image( name );

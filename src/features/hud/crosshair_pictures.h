@@ -11,7 +11,7 @@
 
 // the custom crosshair's and quickhud's pictures: PNG files the player puts in <user data>/crosshairs. a crosshair
 // picture is one file there, a quickhud picture set a folder with one per side and state (set_files). scanning and
-// loading touch the disk, so never per frame. plain functions, for the tests.
+// loading touch the disk, so never per frame.
 namespace p2sr::crosshair {
 	// the folder in the user data folder.
 	inline constexpr const char* pictures_folder{ "crosshairs" };

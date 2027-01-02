@@ -8,7 +8,7 @@
 
 // the custom crosshair and quickhud's shapes: lists of rects around the screen's centre pixel, which the overlay draws
 // (WorldDraw::add_screen_rect) and the settings' preview rasterizes. sizes are pixels and may be fractions of one: a
-// rect's edge pixels show as much as it covers of them. pure, for the tests.
+// rect's edge pixels show as much as it covers of them.
 namespace p2sr::crosshair {
 	// one rect: x and y its top-left corner in pixels from the centre pixel (which covers 0 to 1), width and height in
 	// pixels, its colour 0xAARRGGBB, and a key that stays with the same part of the shape from one build to the next,

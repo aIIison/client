@@ -199,12 +199,9 @@ namespace p2sr::tests {
 		};
 
 		// a game with three lines, the client's times for two of them, and frames at the game's ticks.
-		struct rig_t {
+		struct rig_t : hud_world_t {
 			TempFolder   m_folder{ "subtitles" };
-			Client       m_client;
-			FedHud       m_hud;
 			FedSubtitles m_subtitles;
-			game_state_t m_state{ };
 
 			subtitles::SubtitleHud& m_element{ m_client.get< subtitles::SubtitleHud >( ) };
 
@@ -219,7 +216,6 @@ namespace p2sr::tests {
 
 			~rig_t( ) {
 				m_subtitles.switch_to( false );
-				m_element.remove( );
 			}
 
 			void write( const char* folder, const char* language, const texts_t& texts ) {
@@ -229,7 +225,7 @@ namespace p2sr::tests {
 			}
 
 			bool install( run_mode_t mode = run_mode_t::practice ) {
-				if( !m_hud.install( services_of( m_client ), nullptr ) || !m_element.join( m_client.ui( ), m_hud ) )
+				if( !start( ) )
 					return false;
 
 				m_client.events( ).dispatch( mode_changed_event_t{ mode, run_mode_t::run } );

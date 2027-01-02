@@ -36,10 +36,6 @@ namespace p2sr::hud {
 		value( "player_known", m_player_known );
 	}
 
-	HudElementBase::~HudElementBase( ) {
-		remove( );
-	}
-
 	// -- what its constructor says --
 
 	void HudElementBase::place( anchor_t anchor, float x, float y ) noexcept {
@@ -97,26 +93,22 @@ namespace p2sr::hud {
 
 	void HudElementBase::install( ) {
 		// without a HUD there is nothing to join, and its row says why.
-		Hud& hud = get< Hud >( );
-
-		if( !hud.works( ) )
+		if( !get< Hud >( ).works( ) )
 			return;
 
-		if( !join( ui( ), hud ) )
+		if( !join( ) )
 			fail( "the UI refused its document or its values" );
 	}
 
-	bool HudElementBase::join( Ui& ui, Hud& hud ) {
-		remove( );
-		m_joined_ui = &ui;
-		m_hud       = &hud;
+	bool HudElementBase::join( ) {
+		m_hud = &get< Hud >( );
 
 		// its document reads the values as it loads, the numbers with their widths.
 		m_fresh = true;
 		fit_numbers( 0.0 );
-		m_model = ui.create_model( m_model_name.c_str( ) );
+		m_model = ui( ).create_model( m_model_name.c_str( ) );
 
-		if( m_model == invalid_model || !bind( ui ) )
+		if( m_model == invalid_model || !bind( ) )
 			return false;
 
 		m_element.m_options       = m_options.data( );
@@ -124,15 +116,15 @@ namespace p2sr::hud {
 		m_element.m_apply         = member_callback< &HudElementBase::take_options >;
 		m_element.m_apply_context = this;
 
-		return hud.join( *this, m_element, m_placed_before );
+		return m_hud->join( *this, m_element, m_placed_before );
 	}
 
-	bool HudElementBase::bind( Ui& ui ) {
+	bool HudElementBase::bind( ) {
 		bool        bound = true;
 		std::size_t place = 0;
 
 		for( value_t& value : m_values ) {
-			bound = bind( ui, value ) && bound;
+			bound = bind( value ) && bound;
 
 			value.m_place = place;
 			place += value.m_size;
@@ -147,7 +139,8 @@ namespace p2sr::hud {
 		return bound;
 	}
 
-	bool HudElementBase::bind( Ui& ui, value_t& value ) {
+	bool HudElementBase::bind( value_t& value ) {
+		Ui&               ui   = this->ui( );
 		const char* const name = value.m_name.c_str( );
 
 		if( value.m_rows ) {
@@ -177,13 +170,12 @@ namespace p2sr::hud {
 
 		// its document went before the model it reads.
 		if( m_model != invalid_model )
-			m_joined_ui->destroy_model( m_model );
+			ui( ).destroy_model( m_model );
 
-		m_model     = invalid_model;
-		m_hud       = nullptr;
-		m_joined_ui = nullptr;
-		m_live      = false;
-		m_held      = false;
+		m_model = invalid_model;
+		m_hud   = nullptr;
+		m_live  = false;
+		m_held  = false;
 	}
 
 	// -- a frame --
@@ -278,8 +270,7 @@ namespace p2sr::hud {
 
 			std::memcpy( pushed, value.m_data, used );
 			value.m_pushed_rows = rows;
-			m_joined_ui->dirty( m_model, value.m_name.c_str( ) );
-			++m_pushes;
+			ui( ).dirty( m_model, value.m_name.c_str( ) );
 		}
 	}
 

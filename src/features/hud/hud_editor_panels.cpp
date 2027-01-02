@@ -279,7 +279,7 @@ namespace p2sr::hud {
 
 		// not a number: the field shows the value again.
 		else
-			m_sources.m_ui->dirty( m_model, "options" );
+			ui( ).dirty( m_model, "options" );
 	}
 
 	void HudEditor::set_option( std::size_t option, std::int32_t value ) {

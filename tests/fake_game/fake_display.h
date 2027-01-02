@@ -2,11 +2,13 @@
 
 #include "client.h"
 #include "game_display.h"
+#include "screen_lines.h"
 
 #include "../private_member.h"
 
 #include <atomic>
 #include <cstdint>
+#include <memory>
 
 namespace p2sr::tests {
 	// -- what the picture's hook keeps to itself --
@@ -19,6 +21,7 @@ namespace p2sr::tests {
 	inline std::atomic< IDirect3DDevice9* > RenderHook::* g_hook_device{ };
 	inline std::atomic< std::uint32_t > RenderHook::* g_hook_pictures{ };
 	inline std::atomic< present_fn_t >*               g_hook_present{ };
+	inline std::unique_ptr< ScreenLines > GameDisplay::* g_lines{ };
 
 	template struct private_member_t< g_hook_installed, &RenderHook::m_installed >;
 	template struct private_member_t< g_hook_attached, &RenderHook::m_attached >;
@@ -26,8 +29,10 @@ namespace p2sr::tests {
 	template struct private_member_t< g_hook_device, &RenderHook::m_device >;
 	template struct private_member_t< g_hook_pictures, &RenderHook::m_pictures >;
 	template struct private_member_t< g_hook_present, &RenderHook::m_original_present >;
+	template struct private_member_t< g_lines, &GameDisplay::m_lines >;
 
-	// a client's picture, for programs without the game's. while it is there the client's screens go in.
+	// a client's picture, for programs without the game's. while it is there the client's screens go in, and what it draws
+	// into the world has its lines.
 	class FakeDisplay {
 	public:
 		~FakeDisplay( ) {
@@ -35,7 +40,8 @@ namespace p2sr::tests {
 		}
 
 		explicit FakeDisplay( const Client& client ) : m_render{ client.get< GameDisplay >( ).render( ) } {
-			m_render.*g_hook_installed = true;
+			m_render.*g_hook_installed            = true;
+			client.get< GameDisplay >( ).*g_lines = std::make_unique< ScreenLines >( );
 		}
 
 		FakeDisplay( const FakeDisplay& )            = delete;

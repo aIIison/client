@@ -33,16 +33,6 @@ namespace p2sr::share {
 
 		m_sources = sources;
 
-		// the OS's clipboard and file manager, unless the caller has its own.
-		if( !m_sources.m_copy )
-			m_sources.m_copy = os::copy_text;
-
-		if( !m_sources.m_paste )
-			m_sources.m_paste = os::paste_text;
-
-		if( !m_sources.m_show_folder )
-			m_sources.m_show_folder = os::open_folder;
-
 		// the panel's values, in the editor's model.
 		const ui_field_t file_fields[]{
 		    { "index", ui_value_t::integer, offsetof( file_row_t, m_index ), 0 },
@@ -151,8 +141,7 @@ namespace p2sr::share {
 
 		// each side starts clean.
 		drop( );
-		m_mode = static_cast< std::int32_t >( mode );
-		m_code.clear( );
+		m_mode         = static_cast< std::int32_t >( mode );
 		m_summary[ 0 ] = '\0';
 		m_note[ 0 ]    = '\0';
 		m_failed       = false;
@@ -185,9 +174,7 @@ namespace p2sr::share {
 		publish( );
 	}
 
-	bool SharePanel::make_code( ) {
-		m_code.clear( );
-
+	bool SharePanel::make_code( std::string& code ) {
 		// a share needs a name.
 		const std::string name = trim( m_name );
 		if( name.empty( ) ) {
@@ -203,16 +190,18 @@ namespace p2sr::share {
 			return false;
 		}
 
-		m_code = encode( m_sources.m_kind, m_sources.m_version, payload );
+		code = encode( m_sources.m_kind, m_sources.m_version, payload );
 
 		return true;
 	}
 
 	bool SharePanel::copy( ) {
-		if( mode( ) != panel_mode_t::exporting || !make_code( ) )
+		std::string code;
+
+		if( mode( ) != panel_mode_t::exporting || !make_code( code ) )
 			return false;
 
-		if( !m_sources.m_copy( m_code.c_str( ) ) ) {
+		if( !os::copy_text( code.c_str( ) ) ) {
 			say( "The clipboard couldn't be reached. Save it as a file instead.", true );
 			return false;
 		}
@@ -222,12 +211,14 @@ namespace p2sr::share {
 	}
 
 	bool SharePanel::save( ) {
-		if( mode( ) != panel_mode_t::exporting || !make_code( ) )
+		std::string code;
+
+		if( mode( ) != panel_mode_t::exporting || !make_code( code ) )
 			return false;
 
 		std::string path;
 
-		if( !save_file( m_sources.m_user_data, m_sources.m_kind, trim( m_name ), m_code, path ) ) {
+		if( !save_file( m_sources.m_user_data, m_sources.m_kind, trim( m_name ), code, path ) ) {
 			say( "The file couldn't be saved. Copy the code instead.", true );
 			return false;
 		}
@@ -242,7 +233,7 @@ namespace p2sr::share {
 
 		std::string text;
 
-		if( !m_sources.m_paste( text ) ) {
+		if( !os::paste_text( text ) ) {
 			drop( );
 			say( "The clipboard holds no text. Copy a code first.", true );
 
@@ -336,7 +327,7 @@ namespace p2sr::share {
 		std::error_code   error;
 		std::filesystem::create_directories( std::filesystem::u8path( shared ), error );
 
-		if( !m_sources.m_show_folder( shared.c_str( ) ) ) {
+		if( !os::open_folder( shared.c_str( ) ) ) {
 			say( "The folder couldn't be opened. It is " + shared + ".", true );
 			return false;
 		}

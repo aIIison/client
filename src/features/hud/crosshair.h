@@ -6,13 +6,18 @@
 #include "events.h"
 #include "feature.h"
 #include "ui.h"
-#include "world/world_draw.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
+
+namespace p2sr {
+	namespace sdk {
+		struct ConVar;
+	}
+}
 
 // the crosshair and the portal indicator ("quickhud"): the game draws its own in the stock style. else they are shapes in
 // WorldDraw's crosshair layer or the player's pictures in a HUD document, a set per view, built only on a change. fixes/
@@ -105,60 +110,8 @@ namespace p2sr::crosshair {
 		blake3_digest_t m_digest;
 	};
 
-	struct crosshair_sources_t {
-		Events*    m_events;
-		Config*    m_config;
-		WorldDraw* m_draw;  // null: nothing can be drawn, install fails
-
-		// the held portal gun as the quickhud shows it; false: none held.
-		// slot: in split screen the robot of that slot (0, 1); otherwise
-		// the local player, whatever the slot.
-		bool ( *m_portal_gun )( void* context, std::int32_t slot, quickhud_state_t& out );
-
-		// in split screen the slot the keyboard and mouse play (0, 1), the one
-		// view while m_view_centre knows none; null: 0.
-		std::int32_t ( *m_controlled_slot )( void* context );
-
-		// in split screen whether slot's view is on the screen, and its centre
-		// in pixels from the screen's centre, where its pictures go.
-		// null, or no view known: the controlled slot's, at the centre.
-		bool ( *m_view_centre )( void* context, std::int32_t slot, std::int32_t& x, std::int32_t& y );
-
-		// the window's height in pixels now; 0 when it isn't known.
-		float ( *m_window_height )( void* context );
-
-		// the preview's source, "" for none, and how many pixels wide it is; null: no preview.
-		void ( *m_set_preview )( void* context, const char* source, std::int32_t width );
-
-		// whether the game draws its own crosshair now: both draw only then, as the stock one would. slot: in split
-		// screen that robot's HUD's answer; otherwise the one answer. null: they draw whenever a map is shown.
-		bool ( *m_game_draws )( void* context, std::int32_t slot );
-
-		// whether the game's hud_quickinfo is on: without it the
-		// game draws no portal brackets, and the portal indicator draws
-		// nothing either. Read, never set. null: on.
-		bool ( *m_quickinfo )( void* context );
-
-		// whether the settings screen is open; null: the lists are scanned
-		// only at install and by open_folder.
-		bool ( *m_settings_open )( void* context );
-
-		// a setting changed, and the stock crosshair may follow it; null:
-		// nobody is told.
-		void ( *m_stock_changed )( void* context );
-
-		// the pictures of a style setting were loaded, or couldn't be: picture_files has them. null: nobody is told.
-		void ( *m_pictures_loaded )( void* context, const char* setting );
-		void* m_context;
-
-		// draws the pictures and shows the toasts; null: no pictures, the
-		// picture settings list only the shapes.
-		Ui*         m_ui;
-		const char* m_user_data;  // the user data folder; the pictures are in pictures_folder there
-	};
-
 	// the options as the settings hold them; unknown or bad values give
-	// the defaults. Pure, for the tests.
+	// the defaults.
 	crosshair_options_t crosshair_options( const Config& config ) noexcept;
 	quickhud_options_t  quickhud_options( const Config& config ) noexcept;
 
@@ -172,46 +125,25 @@ namespace p2sr::crosshair {
 
 	// the scale the sizes are drawn at on a window height pixels high: 1
 	// with Scale with resolution off, else height over resolution_height
-	// (1 for a height that isn't known). Pure, for the tests.
+	// (1 for a height that isn't known).
 	float resolution_scale( bool resolution, float height ) noexcept;
 
 	// a thickness on thickness_step's grid, the nearest step, one step at
-	// least. Pure, for the tests.
+	// least.
 	float snapped_thickness( double thickness ) noexcept;
 
 	class Crosshair : public Feature< Crosshair > {
 	public:
 		Crosshair( );
-		~Crosshair( ) override;
 
 		void install( ) override;
-
-		// adds the settings and listens to them and to frames. false when
-		// there is nothing to draw with, or a setting or listener was refused.
-		bool install( const crosshair_sources_t& sources );
 		void remove( ) override;
 		void report( Report& report ) const override;
 		void follow( ) override;
 
-		bool installed( ) const noexcept {
-			return m_installed;
-		}
-
 		// the two rows: its own, and CustomQuickhud's.
-		void set_enabled( bool crosshair, bool quickhud );
-
-		void set_enabled( bool crosshair ) override {
-			set_enabled( crosshair, m_quickhud );
-		}
-
-		void set_quickhud( bool quickhud ) {
-			set_enabled( m_crosshair, quickhud );
-		}
-
-		// the folder button beside both styles: makes the pictures folder
-		// if it isn't there, shows it in the file manager and lists it again.
-		// false when the folder couldn't be made or shown.
-		bool open_folder( );
+		void set_enabled( bool crosshair ) override;
+		void set_quickhud( bool quickhud );
 
 		// the line under each style's row: the pictures and the picture sets in the folder that aren't listed, and why
 		// (picture_names_t). "" with none.
@@ -225,11 +157,6 @@ namespace p2sr::crosshair {
 
 		// the files of the pictures a style setting chose, as they were loaded; none while it chooses none.
 		void picture_files( const char* setting, std::vector< picture_file_t >& files ) const;
-
-		// the folder's path (UTF-8), empty without a user data folder.
-		const std::string& folder( ) const noexcept {
-			return m_folder;
-		}
 
 		// whether the client draws each: on, in a style that isn't the game's.
 		bool drawing_crosshair( ) const noexcept {
@@ -250,12 +177,6 @@ namespace p2sr::crosshair {
 			return m_installed && ( !m_quickhud || m_own_quickhud );
 		}
 
-		// whether Scale with resolution is on: the stock crosshair's size row
-		// is in 1080p pixels too.
-		bool resolution( ) const noexcept {
-			return m_resolution;
-		}
-
 		// a picture as the HUD document draws it (a row of its list): its
 		// source, its tint as #RRGGBBAA and its place in pixels from the
 		// screen's centre (in split screen its view's centre moved there).
@@ -268,26 +189,21 @@ namespace p2sr::crosshair {
 			std::int32_t m_height;
 		};
 
-		// the rows the HUD document draws now, for the tests.
-		const picture_row_view_t* picture_rows( ) const noexcept {
-			return m_rows.data( );
-		}
-
-		std::size_t picture_row_count( ) const noexcept {
-			return m_row_count;
-		}
-
 	private:
 		// the rows: the crosshair picture's layers and the quickhud's sides,
 		// for each split-screen view.
 		using picture_rows_t = std::array< picture_row_view_t, ( max_picture_layers + 2 ) * split_slots >;
 
-		// crosshair_client.cpp: what it asks of the client, the buttons beside its rows, and the stock crosshair as it
-		// leaves it: its dots and brackets hidden under the client's or while off, its size in 1080p pixels with Scale
-		// with resolution.
-		crosshair_sources_t client_sources( ) const;
-		void                add_row_tools( );
-		void                update_stock( );
+		// the buttons beside its rows. the folder's makes the pictures folder if it isn't there, shows it in the file
+		// manager and lists it again.
+		void add_row_tools( );
+		void open_folder( std::int32_t );
+
+		void set_rows( bool crosshair, bool quickhud );
+
+		// the stock crosshair as it leaves it: its dots and brackets hidden under the client's or while off, its size in
+		// 1080p pixels with Scale with resolution.
+		void update_stock( );
 
 		// what shows, for report( ).
 		const char* drawn_word( bool drawing, bool hiding ) const noexcept;
@@ -327,11 +243,14 @@ namespace p2sr::crosshair {
 
 		// installing.
 		bool add_settings( );
+		bool add_listeners( );
 		void install_pictures( );
 		void read_options( );
 
-		// migrate_settings' picture_width_fn_t.
-		std::int32_t picture_width( const char* name ) const;
+		// what it asks the game.
+		float            window_height( ) const;
+		bool             quickinfo_on( );
+		quickhud_state_t held_gun( std::size_t slot ) const;
 
 		// what goes by the window's height is drawn again when that changes.
 		void follow_window( );
@@ -377,12 +296,12 @@ namespace p2sr::crosshair {
 
 		// loads the chosen pictures, only the ones whose choice changed. one that
 		// can't be used is reported and the shapes stay.
-		void load_pictures( bool toast );
-		bool load_crosshair_picture( bool resample, bool toast );
-		bool load_picture_set( bool resample, bool toast );
-		void load_set_files( bool toast );
-		bool load_one( const std::string& path, const char* label, const char* kind, picture_t& out, bool toast );
-		void report_unusable( const char* label, const char* kind, picture_error_t error, bool toast );
+		void load_pictures( );
+		bool load_crosshair_picture( bool resample );
+		bool load_picture_set( bool resample );
+		void load_set_files( );
+		bool load_one( const std::string& path, const char* label, const char* kind, picture_t& out );
+		void report_unusable( const char* label, const char* kind, picture_error_t error );
 		void drop( picture_t& picture );
 		void drop_set( );
 		void flush_retired( );
@@ -395,9 +314,10 @@ namespace p2sr::crosshair {
 			return m_set[ 0 ][ 0 ].m_source[ 0 ] != '\0';
 		}
 
-		crosshair_sources_t m_sources{ };
-		bool                m_installed{ };
-		bool                m_listening{ };
+		bool m_installed{ };
+		bool m_ui_draws{ };  // without the UI there are no pictures, only the shapes
+
+		const sdk::ConVar* m_quickinfo{ };  // once the engine has it
 
 		// the two rows.
 		bool m_crosshair{ };

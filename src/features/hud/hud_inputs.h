@@ -25,8 +25,6 @@ namespace p2sr::hud {
 
 	// the keys: forward, left, back, right, jump, duck, primary, secondary, use.
 	inline constexpr std::size_t key_count{ 9 };
-	inline constexpr std::size_t key_jump{ 4 };
-	inline constexpr std::size_t key_use{ 8 };
 
 	// every command's buttons since the last frame count, so a press between two frames shows too.
 	bool pressed( const player_state_t& player, std::size_t key ) noexcept;
@@ -35,14 +33,9 @@ namespace p2sr::hud {
 	public:
 		InputsElement( );
 
-		bool join( Ui& ui, Hud& hud ) override;
-
-		// as last shown, for the tests.
-		bool key( std::size_t index ) const noexcept {
-			return m_keys[ index ];
-		}
-
 	private:
+		bool join( ) override;
+
 		void comes_on( ) override {
 			m_holds = { };
 		}

@@ -664,7 +664,12 @@ namespace p2sr::tests {
 			return set;
 		}
 
-		// the tools with the tests' clipboard, in Practice on sp_test.
+		// that set as a code for the Share panel.
+		std::string code_of( const char* name, const char* map ) {
+			return share::encode( share::kind_t::trigger_set, format_version, write_set( shared_set( name, map ) ) );
+		}
+
+		// the tools, in Practice on sp_test.
 		struct share_rig_t {
 			tools_fixture_t    m_fixture{ "trigger_share" };
 			TriggerTools&      m_tools{ m_fixture.m_tools };
@@ -674,20 +679,18 @@ namespace p2sr::tests {
 				if( !m_fixture.start( ) )
 					return false;
 
-				m_panel.set_clipboard( fake_copy, fake_paste );
 				m_fixture.mode( run_mode_t::practice );
 				m_fixture.load( "sp_test" );
 
 				return true;
 			}
 
-			// pastes the code of a set named Doors, so the editor shows it.
+			// imports the code of a set named Doors, so the editor shows it.
 			bool preview( ) {
-				g_clipboard = share::encode( share::kind_t::trigger_set, format_version,
-				                             write_set( shared_set( "Doors", "sp_test" ) ) );
 				m_panel.act( "import" );
 
-				return m_panel.act( "paste" ) && m_panel.ready( ) && m_tools.editor( ).set( ).m_name == "Doors";
+				return m_panel.load( code_of( "Doors", "sp_test" ) ) && m_panel.ready( ) &&
+				       m_tools.editor( ).set( ).m_name == "Doors";
 			}
 
 			// the set in the editor, and the one in the player's own file, as text.
@@ -750,14 +753,17 @@ namespace p2sr::tests {
 		}
 
 		// export: named after the set (a new set is named after its map).
-		bool exports_set( TriggerTools& tools, share::SharePanel& panel ) {
-			g_clipboard.clear( );
+		bool exports_set( TriggerTools& tools, share::SharePanel& panel, const std::string& folder ) {
 			if( !( panel.act( "toggle" ) && panel.mode( ) == share::panel_mode_t::exporting &&
 			       std::strcmp( panel.name( ), "sp_test" ) == 0 ) )
 				return false;
 
 			panel.set_name( "My route" );
-			if( !( panel.act( "copy" ) && g_clipboard.rfind( "p2sr.triggers.1.", 0 ) == 0 ) )
+			if( !panel.act( "save" ) )
+				return false;
+
+			const std::string code = read_text( share::folder( folder.c_str( ) ) + "/My route.p2sr-triggers.txt" );
+			if( code.rfind( "p2sr.triggers.1.", 0 ) != 0 )
 				return false;
 
 			// the code holds the set under that name; the edited set keeps its own.
@@ -765,7 +771,7 @@ namespace p2sr::tests {
 			share::kind_t kind{ };
 			std::int32_t  version{ };
 			trigger_set_t exported;
-			if( !( share::decode( g_clipboard, share::kind_t::trigger_set, format_version, payload, kind, version ) ==
+			if( !( share::decode( code, share::kind_t::trigger_set, format_version, payload, kind, version ) ==
 			           share::decode_t::ok &&
 			       read_set( payload.data( ), payload.size( ), exported, error ) && exported.m_name == "My route" &&
 			       exported.m_rules.size( ) == 1 && tools.editor( ).set( ).m_name == "sp_test" ) )
@@ -777,22 +783,20 @@ namespace p2sr::tests {
 		// a set for another map, a broken one and another kind are refused and change nothing.
 		bool refuses_imports( TriggerTools& tools, share::SharePanel& panel ) {
 			panel.act( "import" );
-			g_clipboard = share::encode( share::kind_t::trigger_set, format_version,
-			                             write_set( shared_set( "Elsewhere", "sp_other" ) ) );
-			if( !( !panel.act( "paste" ) && std::strstr( panel.note( ), "not sp_test" ) && !panel.ready( ) &&
+			if( !( !panel.load( code_of( "Elsewhere", "sp_other" ) ) && std::strstr( panel.note( ), "not sp_test" ) && !panel.ready( ) &&
 			       tools.editor( ).set( ).m_rules.size( ) == 1 ) )
 				return false;
 
 			// a broken set.
-			g_clipboard = share::encode( share::kind_t::trigger_set, format_version,
-			                             "{ \"version\": 1, \"name\": \"x\" }" );
-			if( !( !panel.act( "paste" ) && std::strstr( panel.note( ), "can't be read" ) &&
+			const std::string broken = share::encode( share::kind_t::trigger_set, format_version,
+			                                          "{ \"version\": 1, \"name\": \"x\" }" );
+			if( !( !panel.load( broken ) && std::strstr( panel.note( ), "can't be read" ) &&
 			       tools.editor( ).set( ).m_rules.size( ) == 1 ) )
 				return false;
 
 			// a HUD layout.
-			g_clipboard = share::encode( share::kind_t::hud_layout, 1, "Name\ntimer 1 top_left 0 0\n" );
-			if( !( !panel.act( "paste" ) && std::strstr( panel.note( ), "not a trigger set" ) ) )
+			const std::string layout = share::encode( share::kind_t::hud_layout, 1, "Name\ntimer 1 top_left 0 0\n" );
+			if( !( !panel.load( layout ) && std::strstr( panel.note( ), "not a trigger set" ) ) )
 				return false;
 
 			return true;
@@ -801,14 +805,10 @@ namespace p2sr::tests {
 		// a set for this map is previewed at once in the editor; Close puts the edit back.
 		bool previews_import( TriggerTools& tools, share::SharePanel& panel ) {
 			// another map's name first, then this map's.
-			g_clipboard = share::encode( share::kind_t::trigger_set, format_version,
-			                             write_set( shared_set( "Doors", "sp_test_alias" ) ) );
-			if( !( !panel.act( "paste" ) && std::strstr( panel.note( ), "not sp_test" ) ) )
+			if( !( !panel.load( code_of( "Doors", "sp_test_alias" ) ) && std::strstr( panel.note( ), "not sp_test" ) ) )
 				return false;
 
-			g_clipboard = share::encode( share::kind_t::trigger_set, format_version,
-			                             write_set( shared_set( "Doors", "sp_test" ) ) );
-			if( !( panel.act( "paste" ) && panel.ready( ) && std::strcmp( panel.name( ), "Doors" ) == 0 &&
+			if( !( panel.load( code_of( "Doors", "sp_test" ) ) && panel.ready( ) && std::strcmp( panel.name( ), "Doors" ) == 0 &&
 			       tools.editor( ).set( ).m_rules.size( ) == 5 && tools.editor( ).dirty( ) &&
 			       text_is( panel.summary( ),
 			                "5 rules for sp_test, 3 splits. Import saves it as your own set for this map." ) ) )
@@ -829,7 +829,7 @@ namespace p2sr::tests {
 			std::string error;
 
 			panel.act( "import" );
-			if( !( panel.act( "paste" ) ) )
+			if( !panel.load( code_of( "Doors", "sp_test" ) ) )
 				return false;
 
 			panel.set_name( "Doors, imported" );
@@ -857,9 +857,8 @@ namespace p2sr::tests {
 			std::string error;
 
 			panel.act( "import" );
-			g_clipboard = share::encode( share::kind_t::trigger_set, format_version,
-			                             write_set( shared_set( "Later", "sp_test" ) ) );
-			if( !( panel.act( "paste" ) && panel.ready( ) ) )
+			const std::string later = code_of( "Later", "sp_test" );
+			if( !( panel.load( later ) && panel.ready( ) ) )
 				return false;
 
 			fixture.mode( run_mode_t::run );
@@ -869,13 +868,13 @@ namespace p2sr::tests {
 				return false;
 
 			panel.act( "import" );
-			if( !( !panel.act( "paste" ) && !panel.ready( ) && !tools.editor( ).editing( ) ) )
+			if( !( !panel.load( later ) && !panel.ready( ) && !tools.editor( ).editing( ) ) )
 				return false;
 
 			return true;
 		}
 
-		// the Share panel: export copies the edited set's code; import previews a set for the loaded map and saves
+		// the Share panel: export saves the edited set's code; import previews a set for the loaded map and saves
 		// it as the player's own. other sets are refused, and Run mode turns it off.
 		bool test_trigger_tools_share( ) {
 			share_rig_t rig;
@@ -893,13 +892,12 @@ namespace p2sr::tests {
 				return false;
 
 			// export, refusals, preview, import, then Run mode.
-			if( !( fills_input_rows( fixture, tools ) && exports_set( tools, panel ) &&
+			if( !( fills_input_rows( fixture, tools ) && exports_set( tools, panel, folder ) &&
 			       refuses_imports( tools, panel ) && previews_import( tools, panel ) &&
 			       keeps_import( fixture, tools, panel, folder ) &&
 			       drops_import_in_run_mode( fixture, tools, panel, folder ) ) )
 				return false;
 
-			g_clipboard.clear( );
 			return true;
 		}
 

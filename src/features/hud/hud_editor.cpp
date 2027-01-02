@@ -1,7 +1,13 @@
 #include "hud_editor.h"
 
 #include "callback.h"
+#include "client.h"
+#include "components.h"
 #include "hud_share.h"
+#include "menus/menu_screen.h"
+#include "menus/pause_screen.h"
+#include "menus/screen.h"
+#include "settings/open_settings.h"
 #include "text.h"
 #include "ui_scale.h"
 
@@ -146,32 +152,35 @@ namespace p2sr::hud {
 	HudEditor::HudEditor( ) : SelfAdding{ "hud_editor", stage_t::settings } {
 	}
 
-	HudEditor::~HudEditor( ) {
-		remove( );
-	}
-
-	bool HudEditor::install( const sources_t& sources ) {
-		if( !sources.m_ui || !sources.m_hud )
-			return false;
-
-		remove( );
-		m_sources = sources;
+	void HudEditor::install( ) {
+		// it moves the HUD's elements, mods' included.
+		if( !get< Hud >( ).works( ) )
+			return;
 
 		// the most frames there can be, so the list the document binds never moves.
 		m_items.assign( max_items, editor_item_t{ } );
 		m_sizes.assign( max_items, frame_size_t{ } );
 
-		Ui& ui  = *sources.m_ui;
-		m_model = ui.create_model( model_name );
-		if( m_model == invalid_model )
-			return false;
+		m_model = ui( ).create_model( model_name );
 
-		m_installed = bind_model( ) && ui.add_screen( screen_id, document );
-		return m_installed;
+		if( m_model == invalid_model || !bind_model( ) || !ui( ).add_screen( screen_id, document ) ) {
+			fail( "the UI refused its document or data" );
+			return;
+		}
+
+		// the button beside the HUD's switch in Settings.
+		settings::row_tool_t edit{ };
+		edit.m_setting     = "feature_hud";
+		edit.m_labels[ 0 ] = "Edit layout";
+		edit.m_act         = member_callback< &HudEditor::press_edit >;
+		edit.m_context     = this;
+		edit.m_beside      = true;
+
+		get< settings::OpenSettings >( ).screen( ).set_row_tool( edit );
 	}
 
 	bool HudEditor::bind_model( ) {
-		model_binder_t bind{ *m_sources.m_ui, m_model, this };
+		model_binder_t bind{ ui( ), m_model, this };
 
 		// the frames and the guides.
 		bind.list( "items", item_fields, m_items.data( ), m_item_count );
@@ -216,11 +225,11 @@ namespace p2sr::hud {
 
 	bool HudEditor::bind_share( ) {
 		share::SharePanel::sources_t sources{ };
-		sources.m_ui        = m_sources.m_ui;
+		sources.m_ui        = &ui( );
 		sources.m_model     = m_model;
 		sources.m_kind      = share::kind_t::hud_layout;
 		sources.m_version   = share_version;
-		sources.m_user_data = m_sources.m_user_data;
+		sources.m_user_data = client( ).user_data( ).c_str( );
 
 		share::panel_actions_t& actions = sources.m_actions;
 		actions.m_name                  = member_callback< &HudEditor::share_name >;
@@ -284,29 +293,103 @@ namespace p2sr::hud {
 		// the panel's values are in our model, so it goes first.
 		m_share.unbind( );
 
-		if( m_sources.m_ui && m_model != invalid_model )
-			m_sources.m_ui->destroy_model( m_model );
+		if( m_model != invalid_model )
+			ui( ).destroy_model( m_model );
 
-		m_model     = invalid_model;
-		m_installed = false;
-		m_sources   = { };
-		m_saved     = { };
-		m_now       = { };
+		m_model = invalid_model;
+		m_saved = { };
+		m_now   = { };
 		m_slot_of.clear( );
 		m_picker.set_entries( { } );
 	}
 
 	// -- opening and closing --
 
-	bool HudEditor::open( closed_fn_t closed, void* context ) {
-		if( !m_installed )
+	void HudEditor::press_edit( std::int32_t ) {
+		edit_layout( );
+	}
+
+	bool HudEditor::edit_layout( ) {
+		if( showing( ) )
+			return true;
+
+		if( !works( ) )
 			return false;
 
+		close_covering_screens( );
+
+		if( open( member_callback< &HudEditor::open_covered_screens >, this ) )
+			return true;
+
+		// it didn't open, so the screens come back at once.
+		open_covered_screens( false );
+		return false;
+	}
+
+	void HudEditor::close_covering_screens( ) {
+		Ui&                       screens  = ui( );
+		pause::PauseScreen&       pause    = get< pause::PauseScreen >( );
+		settings::SettingsScreen& settings = get< settings::OpenSettings >( ).screen( );
+
+		// only the main menu's document: the menu stays open for itself, or its frame check would
+		// open it again at once.
+		m_reopen_menu = screens.showing( menu::MenuScreen::screen_id );
+
+		if( m_reopen_menu )
+			screens.close( menu::MenuScreen::screen_id );
+
+		// the pause menu.
+		m_reopen_pause = pause.showing( );
+
+		if( m_reopen_pause )
+			pause.close( );
+
+		for( Component* const component : client( ).components( ).in_order( ) ) {
+			if( ScreenBase* const screen = component->as_screen( ) )
+				screen->step_aside( );
+		}
+
+		// Settings.
+		m_reopen_settings = screens.showing( settings::SettingsScreen::screen_id );
+
+		if( m_reopen_settings )
+			settings.close( );
+	}
+
+	// the screens it closed come back.
+	void HudEditor::open_covered_screens( bool ) {
+		// the main menu, only while the game is still at it.
+		const bool at_menu = client( ).game_state( ).m_map[ 0 ] == '\0';
+
+		if( m_reopen_menu && at_menu )
+			ui( ).open( menu::MenuScreen::screen_id );
+
+		// the pause menu, which closes itself again if the game was resumed meanwhile.
+		if( m_reopen_pause )
+			get< pause::PauseScreen >( ).open( );
+
+		// Settings.
+		if( m_reopen_settings )
+			get< settings::OpenSettings >( ).screen( ).open( );
+
+		// the screens over them.
+		for( Component* const component : client( ).components( ).in_order( ) ) {
+			if( ScreenBase* const screen = component->as_screen( ) )
+				screen->come_back( );
+		}
+
+		m_reopen_menu     = false;
+		m_reopen_pause    = false;
+		m_reopen_settings = false;
+	}
+
+	bool HudEditor::open( closed_fn_t closed, void* context ) {
 		if( m_open )
 			return true;
 
 		// what Cancel goes back to: every layout.
-		HudRegistry& elements = registry( );
+		Hud&         hud      = get< Hud >( );
+		HudRegistry& elements = hud.registry( );
 		capture( m_saved );
 		m_now = m_saved;
 
@@ -326,15 +409,14 @@ namespace p2sr::hud {
 		m_slot_of.clear( );
 
 		// on the layout in use.
-		m_sources.m_hud->set_preview( true );
-		m_active_layout = static_cast< std::int32_t >( m_sources.m_hud->layout( ) );
+		hud.set_preview( true );
+		m_active_layout = static_cast< std::int32_t >( hud.layout( ) );
 		m_layout        = m_active_layout;
-		elements.select( m_sources.m_hud->layout( ), m_sources.m_hud->clock( ), false );
+		elements.select( hud.layout( ), hud.clock( ), false );
 
 		// the HUD goes back to itself when the screen can't open.
-		Ui& ui = *m_sources.m_ui;
-		if( !ui.open( screen_id ) && !ui.showing( screen_id ) ) {
-			m_sources.m_hud->set_preview( false );
+		if( !ui( ).open( screen_id ) && !ui( ).showing( screen_id ) ) {
+			hud.set_preview( false );
 			elements.apply( );
 
 			return false;
@@ -344,8 +426,7 @@ namespace p2sr::hud {
 
 		// sizes arrive from the UI's next frames and follow any resize, so
 		// it measures every frame, but only while open.
-		if( m_sources.m_events )
-			m_sources.m_events->add_listener< frame_event_t >( member_callback< &HudEditor::on_frame >, this );
+		events( ).add_listener< frame_event_t >( member_callback< &HudEditor::on_frame >, this );
 
 		refresh( );
 		describe( );
@@ -403,11 +484,8 @@ namespace p2sr::hud {
 
 	void HudEditor::close( bool saved ) {
 		// no frames and no screen from here on.
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listener< frame_event_t >( member_callback< &HudEditor::on_frame >, this );
-
-		if( m_installed )
-			m_sources.m_ui->close( screen_id );
+		events( ).remove_listener< frame_event_t >( member_callback< &HudEditor::on_frame >, this );
+		ui( ).close( screen_id );
 
 		m_open        = false;
 		m_picker_open = false;
@@ -420,7 +498,7 @@ namespace p2sr::hud {
 		seal( );
 
 		// back to the layout in use.
-		m_sources.m_hud->set_preview( false );
+		get< Hud >( ).set_preview( false );
 		registry( ).apply( );
 
 		// whoever opened the editor comes back, and may open it again.
@@ -432,8 +510,7 @@ namespace p2sr::hud {
 	}
 
 	void HudEditor::publish( ) {
-		if( m_sources.m_ui && m_model != invalid_model )
-			m_sources.m_ui->dirty_all( m_model );
+		ui( ).dirty_all( m_model );
 	}
 
 	// -- the frames --
@@ -450,11 +527,6 @@ namespace p2sr::hud {
 
 	std::int32_t HudEditor::selected_slot( ) const noexcept {
 		return m_selected >= 0 ? slot( static_cast< std::size_t >( m_selected ) ) : -1;
-	}
-
-	const editor_item_t* HudEditor::item( std::size_t index ) const noexcept {
-		const std::int32_t at = slot( index );
-		return at >= 0 ? &m_items[ static_cast< std::size_t >( at ) ] : nullptr;
 	}
 
 	box_t HudEditor::item_box( std::size_t slot ) const noexcept {
@@ -520,11 +592,12 @@ namespace p2sr::hud {
 
 	// only the frames of elements shown stay, in their order.
 	void HudEditor::compact( ) {
-		std::size_t kept = 0;
+		const HudRegistry& elements = registry( );
+		std::size_t        kept     = 0;
 
 		for( std::size_t at = 0; at < m_item_count; ++at ) {
 			const auto index = static_cast< std::size_t >( m_items[ at ].m_index );
-			if( !registry( ).visible( index ) ) {
+			if( !elements.visible( index ) ) {
 				m_slot_of[ index ] = -1;
 				continue;
 			}
@@ -539,8 +612,9 @@ namespace p2sr::hud {
 	}
 
 	void HudEditor::refresh( ) {
-		const HudRegistry& elements = registry( );
-		const double       now      = m_sources.m_hud->clock( );
+		const Hud&         hud      = get< Hud >( );
+		const HudRegistry& elements = hud.registry( );
+		const double       now      = hud.clock( );
 		bool               changed  = gather( );
 
 		// each frame as its element is now.
@@ -565,7 +639,7 @@ namespace p2sr::hud {
 			select( -1 );
 
 		// the bar marks the layout in use, which a mode change may move.
-		const auto active = static_cast< std::int32_t >( m_sources.m_hud->layout( ) );
+		const auto active = static_cast< std::int32_t >( hud.layout( ) );
 		changed           = changed || active != m_active_layout;
 		m_active_layout   = active;
 
@@ -579,21 +653,16 @@ namespace p2sr::hud {
 	// the UI measures the element as drawn, scaled by its size option about its anchor, which layout_box
 	// keeps in place; so a size between two is the drawn box while the scale tweens.
 	void HudEditor::measure_item( std::size_t slot, editor_item_t& item, double now ) {
-		const auto           index   = static_cast< std::size_t >( item.m_index );
-		const hud_element_t* element = registry( ).element( index );
-
-		// what the UI says, or a test in its place.
-		constexpr measure_fn_t measure_ui{ member_callback< &Ui::hud_element_size > };
-
-		const measure_fn_t measure = m_measure ? m_measure : measure_ui;
-		void* const        context = m_measure ? m_measure_context : m_sources.m_ui;
+		const HudRegistry& elements = registry( );
+		const auto         index    = static_cast< std::size_t >( item.m_index );
+		const char* const  id       = elements.element( index )->m_id.c_str( );
 
 		float width{ };
 		float height{ };
 		float screen_width{ };
 		float screen_height{ };
 
-		if( !measure( context, element->m_id.c_str( ), width, height, screen_width, screen_height ) )
+		if( !ui( ).hud_element_size( id, width, height, screen_width, screen_height ) )
 			return;
 
 		m_screen_width  = screen_width;
@@ -618,7 +687,7 @@ namespace p2sr::hud {
 			size.m_rescaled        = false;
 		}
 
-		const float scale = scale_of( registry( ).values( index ) );
+		const float scale = scale_of( elements.values( index ) );
 		size.m_rescaled   = size.m_rescaled || scale != size.m_scale;
 		size.m_scale      = scale;
 
@@ -632,7 +701,7 @@ namespace p2sr::hud {
 		}
 
 		// the frame around it, where the element sits.
-		const layout_t place = live ? m_live : registry( ).layout( index );
+		const layout_t place = live ? m_live : elements.layout( index );
 		const box_t    box   = layout_box( place, size.m_width.opacity( now ), size.m_height.opacity( now ), screen_width,
 		                                   screen_height );
 		item.m_left          = box.m_x;

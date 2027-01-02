@@ -21,18 +21,15 @@ namespace p2sr::hud {
 		look( );
 	}
 
-	bool PositionElement::eye_offset( vector_t& offset ) const {
-		return game( ).player_view_offset( offset );
-	}
-
 	bool PositionElement::read( const player_state_t& player, vector_t& value ) {
 		value = player.m_position;
 
 		if( m_point != eye )
 			return true;
 
+		// from the feet to the eye.
 		vector_t offset{ };
-		if( !eye_offset( offset ) )
+		if( !game( ).player_view_offset( offset ) )
 			return false;
 
 		value = { value.m_x + offset.m_x, value.m_y + offset.m_y, value.m_z + offset.m_z };

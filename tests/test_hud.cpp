@@ -1,7 +1,9 @@
 #include "tests.h"
 
-#include "config.h"
+#include "boards/playback.h"
 #include "bridge/coop_logic.h"
+#include "config.h"
+#include "demos/demo_values.h"
 #include "events.h"
 #include "game_state.h"
 #include "hud/hud.h"
@@ -19,7 +21,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <string>
 #include <type_traits>
+#include <vector>
 
 namespace p2sr::tests {
 	namespace {
@@ -69,16 +73,12 @@ namespace p2sr::tests {
 				return registry.set_value( index, registry.options( index ).find( "hold" ), milliseconds );
 			}
 
-			bool key( std::size_t index ) const {
-				return get< hud::InputsElement >( ).key( index );
-			}
-
 			// one frame at 60 fps; jump in this frame's commands only.
 			bool frame( bool jump ) {
 				m_state.m_player.m_buttons_seen = jump ? sdk::IN_JUMP : 0u;
 				hud_world_t::frame( 1.0f / 60.0f );
 
-				return key( hud::key_jump );
+				return key_lit( "key_jump" );
 			}
 		};
 
@@ -106,7 +106,7 @@ namespace p2sr::tests {
 			// the velocity again: its three axes at once, the inputs still nothing.
 			const bool shown = registry.set_visible( rig.find( "velocity" ), true );
 			rig.frame( false );
-			const bool fed = shown && rig.pushes( ) > before && rig.get< hud::InputsElement >( ).pushes( ) == 0;
+			const bool fed = shown && rig.pushes( ) > before && rig.pushes_of< hud::InputsElement >( ) == 0;
 
 			if( !unfed || !fed )
 				std::printf( "  unfed=%d fed=%d pushes %llu -> %llu\n", unfed, fed,
@@ -195,8 +195,8 @@ namespace p2sr::tests {
 
 			rig.m_state.m_player.m_buttons = sdk::IN_FORWARD | sdk::IN_DUCK;
 			rig.frame( false );
-			const bool held = rig.key( 0 ) && rig.key( 5 ) && !rig.key( 1 ) &&
-			                  !rig.key( hud::key_jump );
+			const bool held = key_lit( "key_forward" ) && key_lit( "key_duck" ) && !key_lit( "key_left" ) &&
+			                  !key_lit( "key_jump" );
 
 			// released after ten frames: off once the hold from the press start is over.
 			for( int frame = 0; frame < 10; ++frame )
@@ -205,7 +205,7 @@ namespace p2sr::tests {
 			rig.m_state.m_player.m_buttons = 0;
 			rig.frame( false );
 
-			return held && !rig.key( 0 ) && !rig.key( 5 );
+			return held && !key_lit( "key_forward" ) && !key_lit( "key_duck" );
 		}
 
 		// a tap of use lights its key like the others', and a layout saved before the key had an option shows it, with
@@ -219,16 +219,16 @@ namespace p2sr::tests {
 			// one frame of use, then nothing.
 			rig.m_state.m_player.m_buttons = sdk::IN_USE;
 			rig.frame( false );
-			const bool pressed = rig.key( hud::key_use ) && !rig.key( hud::key_jump );
+			const bool pressed = key_lit( "key_use" ) && !key_lit( "key_jump" );
 
 			rig.m_state.m_player.m_buttons = 0;
 			rig.frame( false );
-			const bool still_lit = rig.key( hud::key_use );
+			const bool still_lit = key_lit( "key_use" );
 
 			for( int frame = 0; frame < 10; ++frame )
 				rig.frame( false );
 
-			const bool released = !rig.key( hud::key_use );
+			const bool released = !key_lit( "key_use" );
 
 			// the older layout.
 			const hud::HudRegistry&   registry = rig.m_hud.registry( );
@@ -387,16 +387,15 @@ namespace p2sr::tests {
 			// the picker: not in the challenge mode layout, listed in the practice one.
 			const bool opened = rig.open( );
 			rig.m_editor.open_picker( );
-			const std::size_t run_listed = rig.m_editor.picker( ).count( );
+			const std::size_t run_listed = rig.picker( ).count( );
 			rig.m_editor.pick_layout( layout_id_t::practice );
 
 			// the takeover and the subtitles are practice only too.
-			const bool listed = opened && run_listed + 4 == rig.m_editor.picker( ).count( ) &&
+			const bool listed = opened && run_listed + 4 == rig.picker( ).count( ) &&
 			                    rig.m_editor.set_shown( jump, true ) && rig.m_editor.set_shown( sync, true );
 			rig.frame( );
 
-			const bool samples = std::strcmp( rig.get< hud::JumpStatsElement >( ).gain_text( ), "+18" ) == 0 &&
-			                     std::strcmp( rig.get< hud::StrafeSyncElement >( ).text( ), "82%" ) == 0;
+			const bool samples = shown( "jump_stats", "gain" ) == "+18" && shown( "strafe_sync", "sync" ) == "82%";
 			rig.m_editor.done( );
 
 			return listed && samples;
@@ -411,13 +410,11 @@ namespace p2sr::tests {
 			if( !rig.start( ) )
 				return false;
 
-			hud::HudRegistry&             registry = rig.m_hud.registry( );
-			hud::Hud&                     hud      = rig.m_hud;
-			const hud::JumpStatsElement&  stats_of = rig.get< hud::JumpStatsElement >( );
-			const hud::StrafeSyncElement& sync_of  = rig.get< hud::StrafeSyncElement >( );
-			const std::size_t             jump     = rig.find( "jump_stats" );
-			const std::size_t             sync     = rig.find( "strafe_sync" );
-			const bool                    refused  = jump < registry.count( ) && sync < registry.count( ) &&
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			hud::Hud&         hud      = rig.m_hud;
+			const std::size_t jump     = rig.find( "jump_stats" );
+			const std::size_t sync     = rig.find( "strafe_sync" );
+			const bool        refused  = jump < registry.count( ) && sync < registry.count( ) &&
 			                     !registry.set_visible( jump, true ) && !registry.visible( jump ) &&
 			                     !registry.set_placement( sync, layout_id_t::fullgame, { { }, true } ) &&
 			                     !registry.placement( sync, layout_id_t::fullgame ).m_visible;
@@ -430,23 +427,25 @@ namespace p2sr::tests {
 			rig.m_state.m_challenge_mode = false;
 			play_tick( rig, recorded_jump[ 0 ] );
 			const bool fresh = hud.layout( ) == layout_id_t::practice && registry.visible( jump ) &&
-			                   std::strcmp( stats_of.gain_text( ), "\xE2\x80\x94" ) == 0 &&
-			                   std::strcmp( sync_of.text( ), "\xE2\x80\x94" ) == 0;
+			                   shown( "jump_stats", "gain" ) == "\xE2\x80\x94" &&
+			                   shown( "strafe_sync", "sync" ) == "\xE2\x80\x94";
 
 			for( const recorded_tick_t& tick : recorded_jump )
 				play_tick( rig, tick );
 
-			const bool stats = std::strcmp( stats_of.gain_text( ), "+12" ) == 0 &&
-			                   std::strcmp( stats_of.takeoff_text( ), "300" ) == 0 &&
-			                   std::strcmp( stats_of.distance_text( ), "50.0" ) == 0 &&
-			                   std::strcmp( stats_of.height_text( ), "8.0" ) == 0 &&
-			                   std::strcmp( sync_of.text( ), "67%" ) == 0;
+			const std::string jumped = shown( "jump_stats", "gain" ) + " " + shown( "jump_stats", "takeoff" ) + " " +
+			                           shown( "jump_stats", "distance" ) + " " + shown( "jump_stats", "height" ) + " " +
+			                           shown( "strafe_sync", "sync" );
+			const bool stats = jumped == "+12 300 50.0 8.0 67%";
 
 			// once the numbers have their room, a tick that changes nothing sends nothing.
 			rig.settle( );
-			const std::uint64_t before = stats_of.pushes( ) + sync_of.pushes( );
+			const auto pushed = [ & ] {
+				return rig.pushes_of< hud::JumpStatsElement >( ) + rig.pushes_of< hud::StrafeSyncElement >( );
+			};
+			const std::uint64_t before = pushed( );
 			play_tick( rig, recorded_jump[ 5 ] );
-			const bool quiet = stats_of.pushes( ) + sync_of.pushes( ) == before;
+			const bool quiet = pushed( ) == before;
 
 			// Run mode: the challenge mode layout, where they never show; a
 			// longer jump there is not followed.
@@ -462,12 +461,11 @@ namespace p2sr::tests {
 			}
 
 			const bool run = hud.layout( ) == layout_id_t::challenge_mode && !registry.visible( jump ) &&
-			                 !registry.visible( sync ) && std::strcmp( stats_of.distance_text( ), "50.0" ) == 0;
+			                 !registry.visible( sync ) && shown( "jump_stats", "distance" ) == "50.0";
 
 			if( !( refused && listed && fresh && stats && quiet && run ) )
-				std::printf( "refused=%d listed=%d fresh=%d stats=%d (%s %s %s %s %s) quiet=%d run=%d\n", refused,
-				             listed, fresh, stats, stats_of.gain_text( ), stats_of.takeoff_text( ), stats_of.distance_text( ),
-				             stats_of.height_text( ), sync_of.text( ), quiet, run );
+				std::printf( "refused=%d listed=%d fresh=%d stats=%d (%s) quiet=%d run=%d\n", refused, listed, fresh,
+				             stats, jumped.c_str( ), quiet, run );
 
 			return refused && listed && fresh && stats && quiet && run;
 		}
@@ -533,8 +531,7 @@ namespace p2sr::tests {
 
 		// the editor's preview shows a sample out of coop, and the element is held hidden after.
 		bool connection_preview_works( editor_rig_t& rig, std::size_t index ) {
-			hud::HudRegistry& registry   = rig.m_hud.registry( );
-			auto&             connection = static_cast< FedConnection& >( rig.get< hud::ConnectionElement >( ) );
+			hud::HudRegistry& registry = rig.m_hud.registry( );
 
 			// the editor's preview: a good sample where nothing is read; out
 			// of coop it shows too, saying it is for coop only, and is
@@ -544,9 +541,9 @@ namespace p2sr::tests {
 			rig.frame( );
 			const bool opened = rig.open( );
 			rig.frame( );
-			const bool sample = opened && std::strcmp( connection.view( ).m_status, "Coop only" ) == 0 &&
-			                    std::strcmp( connection.view( ).m_ping.m_text, "42" ) == 0 && registry.drawn( index ) &&
-			                    connection.m_reads == 5;
+			const bool sample = opened && shown( "coop_connection", "status" ) == "Coop only" &&
+			                    shown( "coop_connection", "ping" ) == "42" && registry.drawn( index ) &&
+			                    rig.m_test_client.game( ).m_connection_reads == 5;
 			rig.m_editor.done( );
 			const bool held = registry.visible( index ) && !registry.drawn( index );
 
@@ -564,72 +561,91 @@ namespace p2sr::tests {
 			if( !rig.start( ) )
 				return false;
 
-			hud::HudRegistry& registry   = rig.m_hud.registry( );
-			auto&             connection = static_cast< FedConnection& >( rig.get< hud::ConnectionElement >( ) );
-			const std::size_t index      = rig.find( "coop_connection" );
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			FakeGame&         game     = rig.m_test_client.game( );
+			const std::size_t index    = rig.find( "coop_connection" );
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "mp_coop_doors" );
 			rig.m_state.m_challenge_mode = false;
 			rig.settle( );
 
 			// single player: never read, nothing pushed.
 			run_frames( rig, 100 );
-			const bool single = index < registry.count( ) && registry.visible( index ) && connection.m_reads == 0 &&
-			                    connection.pushes( ) == 0;
+			const bool single = index < registry.count( ) && registry.visible( index ) && game.m_connection_reads == 0 &&
+			                    rig.pushes_of< hud::ConnectionElement >( ) == 0;
 
 			// a coop host with its guest: read on the first frame, then every half second.
 			rig.m_state.m_coop_role = coop_role_t::host;
-			connection.m_now        = { coop_link_t::online, 0.05f, 0.0f, 0.0f };
+			game.m_connection       = { coop_link_t::online, 0.05f, 0.0f, 0.0f };
 			rig.frame( );
-			const bool read = connection.m_reads == 1 && connection.pushes( ) > 0 &&
-			                  std::strcmp( connection.view( ).m_status, "Good" ) == 0 &&
-			                  std::strcmp( connection.view( ).m_ping.m_text, "50" ) == 0;
+			const bool read = game.m_connection_reads == 1 && rig.pushes_of< hud::ConnectionElement >( ) > 0 &&
+			                  shown( "coop_connection", "status" ) == "Good" &&
+			                  shown( "coop_connection", "ping" ) == "50";
 
 			run_frames( rig, 25 );
-			const bool waits = connection.m_reads == 1;
+			const bool waits = game.m_connection_reads == 1;
 
 			// the same numbers again change nothing.
-			const std::uint64_t pushes = connection.pushes( );
+			const std::uint64_t pushes = rig.pushes_of< hud::ConnectionElement >( );
 			run_frames( rig, 10 );
-			const bool again = connection.m_reads == 2 && connection.pushes( ) == pushes;
+			const bool again = game.m_connection_reads == 2 && rig.pushes_of< hud::ConnectionElement >( ) == pushes;
 
 			// the ping climbs: the next reading warns.
-			connection.m_now.m_latency = 0.2f;
+			game.m_connection.m_latency = 0.2f;
 			run_frames( rig, 32 );
-			const bool warns = connection.m_reads == 3 && connection.view( ).m_warning &&
-			                   connection.view( ).m_ping_high &&
-			                   std::strcmp( connection.view( ).m_status, "Lagging" ) == 0;
+			const bool warns = game.m_connection_reads == 3 && shown( "coop_connection", "warning" ) == "1" &&
+			                   shown( "coop_connection", "ping_high" ) == "1" &&
+			                   shown( "coop_connection", "status" ) == "Lagging";
 
 			// split screen: nothing to report, so held hidden (no space left) and not read; a partner online shows it
 			// again, read at once and then every half second.
 			rig.m_state.m_splitscreen = true;
 			run_frames( rig, 32 );
-			const bool split = connection.m_reads == 3 && registry.visible( index ) && !registry.drawn( index );
+			const bool split = game.m_connection_reads == 3 && registry.visible( index ) && !registry.drawn( index );
 
 			rig.m_state.m_splitscreen = false;
-			connection.m_now          = { coop_link_t::online, 0.05f, 0.0f, 0.0f };
+			game.m_connection         = { coop_link_t::online, 0.05f, 0.0f, 0.0f };
 			run_frames( rig, 35 );
-			const bool online = connection.m_reads == 5 && registry.drawn( index );
+			const bool online = game.m_connection_reads == 5 && registry.drawn( index );
 
 			// out of coop, or hidden by the player: not read any more.
 			rig.m_state.m_coop_role = coop_role_t::none;
 			run_frames( rig, 100 );
-			const bool left         = connection.m_reads == 5;
+			const bool left         = game.m_connection_reads == 5;
 			rig.m_state.m_coop_role = coop_role_t::guest;
 			const bool hidden       = registry.set_visible( index, false );
 			run_frames( rig, 100 );
-			const bool off = hidden && connection.m_reads == 5;
+			const bool off = hidden && game.m_connection_reads == 5;
 
 			const bool preview = connection_preview_works( rig, index );
 
 			if( !( single && read && waits && again && warns && split && online && left && off && preview ) )
 				std::printf(
 				    "single=%d read=%d waits=%d again=%d warns=%d split=%d online=%d left=%d off=%d preview=%d "
-				    "(%u reads, %s)\n",
-				    single, read, waits, again, warns, split, online, left, off, preview,
-				    static_cast< unsigned >( connection.m_reads ), connection.view( ).m_status );
+				    "(%d reads, %s)\n",
+				    single, read, waits, again, warns, split, online, left, off, preview, game.m_connection_reads,
+				    shown( "coop_connection", "status" ).c_str( ) );
 
 			return single && read && waits && again && warns && split && online && left && off && preview;
 		}
+
+		// whether the top right corner goes down, and how far it is: 0 in its place, 1 clear of the warning.
+		struct drop_state_t {
+			bool  m_lowered;
+			float m_share;
+		};
+
+		drop_state_t ( *g_drop )( const hud::HudRegistry& registry ){ };
+
+		template < auto drop >
+		struct drop_of_t {
+			static drop_state_t read( const hud::HudRegistry& registry ) {
+				return { ( registry.*drop ).m_out, ( registry.*drop ).m_share };
+			}
+
+			static inline const bool filled_in = ( g_drop = &read, true );
+		};
+
+		template struct drop_of_t< &hud::HudRegistry::m_drop >;
 
 		// the top right corner moves down while the game's connection warning shows and back up once its lines are
 		// gone, tweened. it is asked for now and then, and only in online coop.
@@ -640,46 +656,47 @@ namespace p2sr::tests {
 				return false;
 
 			const hud::HudRegistry& registry = rig.m_hud.registry( );
+			FakeGame&               game     = rig.m_test_client.game( );
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "mp_coop_doors" );
-			rig.m_hud.m_warns = true;
+			game.m_connection_warning = true;
 
 			// single player and split screen never ask.
 			run_frames( rig, 100 );
 			rig.m_state.m_coop_role   = coop_role_t::host;
 			rig.m_state.m_splitscreen = true;
 			run_frames( rig, 100 );
-			const bool never = rig.m_hud.m_warning_reads == 0 && !registry.lowered( ) && !registry.sliding( );
+			const bool never = game.m_warning_reads == 0 && !g_drop( registry ).m_lowered && !registry.sliding( );
 
 			// online without a warning: asked now and then, and nothing moves.
 			rig.m_state.m_splitscreen = false;
-			rig.m_hud.m_warns         = false;
+			game.m_connection_warning = false;
 			run_frames( rig, 60 );
-			const bool still = rig.m_hud.m_warning_reads > 0 && rig.m_hud.m_warning_reads < 6 && !registry.sliding( ) &&
-			                   registry.drop( ) == 0.0f;
+			const bool still = game.m_warning_reads > 0 && game.m_warning_reads < 6 && !registry.sliding( ) &&
+			                   g_drop( registry ).m_share == 0.0f;
 
 			// the warning comes: down, tweened, while the bottom edge stays.
-			rig.m_hud.m_warns = true;
+			game.m_connection_warning = true;
 
-			for( int frame = 0; frame < 60 && registry.drop( ) == 0.0f; ++frame )
+			for( int frame = 0; frame < 60 && g_drop( registry ).m_share == 0.0f; ++frame )
 				rig.frame( );
 
-			const bool tweened = registry.drop( ) > 0.0f && registry.drop( ) < 1.0f && registry.lift( ) == 0.0f;
+			const bool tweened = g_drop( registry ).m_share > 0.0f && g_drop( registry ).m_share < 1.0f && registry.lift( ) == 0.0f;
 			run_frames( rig, 60 );
-			const bool down = registry.lowered( ) && !registry.sliding( ) && registry.drop( ) == 1.0f;
+			const bool down = g_drop( registry ).m_lowered && !registry.sliding( ) && g_drop( registry ).m_share == 1.0f;
 
 			// packets again: it stays until the lines went, then goes back.
-			rig.m_hud.m_warns = false;
+			game.m_connection_warning = false;
 			run_frames( rig, 60 );
-			const bool holds = registry.lowered( ) && registry.drop( ) == 1.0f;
+			const bool holds = g_drop( registry ).m_lowered && g_drop( registry ).m_share == 1.0f;
 			run_frames( rig, 60 );
-			const bool back = !registry.lowered( ) && !registry.sliding( ) && registry.drop( ) == 0.0f;
+			const bool back = !g_drop( registry ).m_lowered && !registry.sliding( ) && g_drop( registry ).m_share == 0.0f;
 
 			// the HUD editor shows every element in its own place.
-			rig.m_hud.m_warns = true;
+			game.m_connection_warning = true;
 			run_frames( rig, 60 );
 			rig.m_hud.set_preview( true );
 			run_frames( rig, 60 );
-			const bool edits = !registry.lowered( ) && registry.drop( ) == 0.0f;
+			const bool edits = !g_drop( registry ).m_lowered && g_drop( registry ).m_share == 0.0f;
 
 			if( !( never && still && tweened && down && holds && back && edits ) )
 				std::printf( "never=%d still=%d tweened=%d down=%d holds=%d back=%d edits=%d\n", never, still, tweened,
@@ -688,22 +705,38 @@ namespace p2sr::tests {
 			return never && still && tweened && down && holds && back && edits;
 		}
 
-		std::size_t lit_keys( const hud_world_t& world ) {
-			const auto& inputs = world.get< hud::InputsElement >( );
+		std::size_t lit_keys( ) {
 			std::size_t lit{ };
 
-			for( std::size_t key = 0; key < hud::key_count; ++key )
-				lit += inputs.key( key ) ? 1 : 0;
+			for( const char* key : { "key_forward", "key_left", "key_back", "key_right", "key_jump", "key_duck", "key_primary",
+			                         "key_secondary", "key_use" } )
+				lit += key_lit( key ) ? 1 : 0;
 
 			return lit;
+		}
+
+		bool boards::PlaybackControls::* g_controls_showing{ };
+		std::string boards::PlaybackControls::* g_controls_path{ };
+		demos::DemoValues boards::PlaybackControls::* g_controls_values{ };
+		std::vector< demos::demo_moment_t > demos::DemoValues::* g_moments{ };
+
+		// a demo plays that the client started, and its player does this all through.
+		demos::demo_moment_t& play_demo( hud_world_t& world ) {
+			auto& controls               = world.get< boards::PlaybackControls >( );
+			controls.*g_controls_path    = "made_up.dem";
+			controls.*g_controls_showing = true;
+
+			auto& moments = controls.*g_controls_values.*g_moments;
+			moments.assign( 1, { } );
+
+			return moments.front( );
 		}
 
 		// a demo's values are its recording player's, never the viewer's;
 		// with the demo UI hidden nothing is pushed, and it all comes back after.
 		bool test_demo_playback( ) {
-			hud_world_t     world;
-			player_state_t& recorded = world.m_hud.m_demo_player;
-			game_state_t&   state    = world.m_state;
+			hud_world_t   world;
+			game_state_t& state = world.m_state;
 
 			if( !world.start( ) )
 				return false;
@@ -712,33 +745,32 @@ namespace p2sr::tests {
 			registry.set_visible( world.find( "inputs" ), true );
 
 			// jumping in the demo, walking forward here.
-			recorded.m_known          = true;
-			recorded.m_velocity       = { 300.0f, 0.0f, 0.0f };
-			recorded.m_buttons        = sdk::IN_JUMP;
-			state.m_map[ 0 ]          = 'x';
-			state.m_demo_playback     = true;
-			state.m_player.m_known    = true;
-			state.m_player.m_velocity = { 10.0f, 0.0f, 0.0f };
-			state.m_player.m_buttons  = sdk::IN_FORWARD;
+			demos::demo_moment_t& recorded = play_demo( world );
+			recorded.m_velocity            = { 300.0f, 0.0f, 0.0f };
+			recorded.m_buttons             = sdk::IN_JUMP;
+			state.m_map[ 0 ]               = 'x';
+			state.m_demo_playback          = true;
+			state.m_player.m_known         = true;
+			state.m_player.m_velocity      = { 10.0f, 0.0f, 0.0f };
+			state.m_player.m_buttons       = sdk::IN_FORWARD;
 			world.frame( 1.0f );
-			const bool shown = shown_speed( world.m_hud ) == 300 && lit_keys( world ) == 1 &&
-			                   world.get< hud::InputsElement >( ).key( hud::key_jump );
+			const bool shown = shown_speed( world.m_hud ) == 300 && lit_keys( ) == 1 && key_lit( "key_jump" );
 
 			registry.set_away( true );
 			recorded.m_buttons         = sdk::IN_JUMP | sdk::IN_USE;
 			const std::uint64_t pushed = world.pushes( );
 			world.frame( 1.0f );
-			const bool away = world.pushes( ) == pushed && lit_keys( world ) == 1;
+			const bool away = world.pushes( ) == pushed && lit_keys( ) == 1;
 
 			registry.set_away( false );
 			world.frame( 1.0f );
-			const bool back = lit_keys( world ) == 2 && world.pushes( ) > pushed;
+			const bool back = lit_keys( ) == 2 && world.pushes( ) > pushed;
 
 			// a demo nothing is known of shows nothing of the player here.
-			recorded = { };
+			( world.get< boards::PlaybackControls >( ).*g_controls_values.*g_moments ).clear( );
 			world.frame( 1.0f );
 			world.frame( 1.0f );
-			const bool unknown = shown_speed( world.m_hud ) == 0 && lit_keys( world ) == 0;
+			const bool unknown = shown_speed( world.m_hud ) == 0 && lit_keys( ) == 0;
 
 			return shown && away && back && unknown;
 		}
@@ -804,6 +836,11 @@ namespace p2sr::tests {
 		    { "hidden_elements_unfed", test_hidden_elements_unfed },
 		};
 	}
+
+	template struct private_member_t< g_controls_showing, &boards::PlaybackControls::m_showing >;
+	template struct private_member_t< g_controls_path, &boards::PlaybackControls::m_path >;
+	template struct private_member_t< g_controls_values, &boards::PlaybackControls::m_values >;
+	template struct private_member_t< g_moments, &demos::DemoValues::m_moments >;
 
 	const add_tests_t add{ tests };
 }

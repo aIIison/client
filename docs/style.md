@@ -166,7 +166,7 @@ bool CmScreen::watch_pb( const char* map ) {
 - **Put testable logic in free functions declared in the feature's header**, so tests can call
   them without the game. Example: `margin_ticks( ... )`, `format_time( ... )`.
 - When a class is split across files, comment the private section with the file that implements it:
-  `// hud_editor_client.cpp`.
+  `// hud_editor_edits.cpp`.
 - No file headers and no license headers. A file starts with `#pragma once` or `#include`.
 
 ---

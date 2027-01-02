@@ -231,7 +231,7 @@ namespace p2sr::tests {
 				            hud::default_values( registry.options( 0 ) ) &&
 				        stored_text( registry, "cm", "chip" ) == "1 top_left 0.1 0.1";
 				refused = registry.set_value( 1, hud::option_size, 120 ) &&
-				          registry.applied( 1 )[ hud::option_size ] == 120 &&
+				          g_applied( registry, 1 )[ hud::option_size ] == 120 &&
 				          !registry.set_value( 1, hud::common_option_count, 1 ) &&
 				          registry.options( 1 ).count( ) == hud::common_option_count;
 			}
@@ -268,11 +268,10 @@ namespace p2sr::tests {
 				return false;
 
 			hud::HudRegistry&          registry = rig.m_hud.registry( );
-			const hud::TimerElement&   element  = rig.get< hud::TimerElement >( );
 			const std::size_t          timer    = rig.find( "timer" );
 			const std::size_t          status   = rig.find( "status" );
 			const std::size_t          chip     = rig.find( "hud_value_chip" );
-			const hud::option_values_t styles[]{ registry.applied( status ), registry.applied( chip ) };
+			const hud::option_values_t styles[]{ g_applied( registry, status ), g_applied( registry, chip ) };
 			const std::size_t          splits = registry.options( timer ).find( "splits" );
 
 			// in a level, frames with nothing changing push nothing, before and after.
@@ -282,17 +281,18 @@ namespace p2sr::tests {
 			rig.frame( );
 			const bool quiet = rig.pushes( ) == idle;
 
-			const std::uint64_t others  = idle - element.pushes( );
+			const std::uint64_t others  = idle - rig.pushes_of< hud::TimerElement >( );
 			const bool          changed = registry.set_value( timer, hud::option_size, 130 ) &&
 			                     registry.set_value( timer, splits, 2 );
 			rig.frame( );
 
 			// the splits reach the document; the size is the registry's own.
 			const std::uint64_t pushed = rig.pushes( ) - idle;
-			const bool          view   = registry.applied( timer )[ hud::option_size ] == 130 &&
-			                  registry.applied( timer )[ splits ] == 2;
-			const bool alone = rig.pushes( ) - element.pushes( ) == others && styles[ 0 ] == registry.applied( status ) &&
-			                   styles[ 1 ] == registry.applied( chip );
+			const bool          view   = g_applied( registry, timer )[ hud::option_size ] == 130 &&
+			                  g_applied( registry, timer )[ splits ] == 2;
+			const bool alone = rig.pushes( ) - rig.pushes_of< hud::TimerElement >( ) == others &&
+			                   styles[ 0 ] == g_applied( registry, status ) &&
+			                   styles[ 1 ] == g_applied( registry, chip );
 
 			const std::uint64_t again = rig.pushes( );
 			registry.set_value( timer, hud::option_size, 130 );
@@ -336,25 +336,25 @@ namespace p2sr::tests {
 			const bool                 added        = registry.add( { "mod_chip", "/mods/m/chip.rml", "Mod chip", 0.2f, 0.2f, true } );
 			const std::size_t          fullgame     = element_index( registry, "fullgame" );
 			const std::size_t          chip         = element_index( registry, "mod_chip" );
-			const hud::option_values_t timer_before = registry.applied( element_index( registry, "timer" ) );
+			const hud::option_values_t timer_before = g_applied( registry, element_index( registry, "timer" ) );
 			const hud::option_values_t defaults     = hud::default_values( { } );
 
 			const bool start = added && fullgame < registry.count( ) && chip < registry.count( ) &&
-			                   registry.applied( fullgame ) == hud::default_values( registry.options( fullgame ) ) &&
-			                   registry.applied( chip ) == defaults;
+			                   g_applied( registry, fullgame ) == hud::default_values( registry.options( fullgame ) ) &&
+			                   g_applied( registry, chip ) == defaults;
 
 			const bool set = registry.set_value( fullgame, hud::option_size, 150 ) &&
 			                 registry.set_value( fullgame, hud::option_background, 0 ) &&
 			                 registry.set_value( chip, hud::option_opacity, 40 ) &&
 			                 registry.set_value( chip, hud::option_size, 80 );
-			const hud::option_values_t full_shown = registry.applied( fullgame );
-			const hud::option_values_t chip_shown = registry.applied( chip );
+			const hud::option_values_t full_shown = g_applied( registry, fullgame );
+			const hud::option_values_t chip_shown = g_applied( registry, chip );
 
 			const bool fullgame_style = hud::scale_of( full_shown ) == 1.5f && hud::opacity_of( full_shown ) == 1.0f &&
 			                            !hud::panel_of( full_shown );
 			const bool chip_style = near_to( hud::scale_of( chip_shown ), 0.8f ) &&
 			                        near_to( hud::opacity_of( chip_shown ), 0.4f ) && hud::panel_of( chip_shown );
-			const bool alone = registry.applied( element_index( registry, "timer" ) ) == timer_before;
+			const bool alone = g_applied( registry, element_index( registry, "timer" ) ) == timer_before;
 
 			// what the registry hands the UI, the UI takes for these ids.
 			const bool taken = ui.set_hud_element_style( "fullgame", hud::scale_of( full_shown ),

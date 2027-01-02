@@ -22,8 +22,6 @@
 namespace p2sr::hud {
 	class HudElementBase : public Component {
 	public:
-		~HudElementBase( ) override;
-
 		void install( ) override;
 		void remove( ) override;
 		void report( Report& report ) const override;
@@ -31,9 +29,6 @@ namespace p2sr::hud {
 		HudElementBase* as_hud_element( ) noexcept final {
 			return this;
 		}
-
-		// joins the HUD: false when the UI refused its document or its values.
-		virtual bool join( Ui& ui, Hud& hud );
 
 		// -- the HUD's --
 
@@ -53,16 +48,14 @@ namespace p2sr::hud {
 			return m_hud && m_hud->registry( ).layout_shows( m_element.m_id.c_str( ) );
 		}
 
-		// values pushed to its document so far, to check that unchanged ones cost nothing.
-		std::uint64_t pushes( ) const noexcept {
-			return m_pushes;
-		}
-
 	protected:
 		// id is its document's and its data model's name, and its key in the saved layouts.
 		HudElementBase( const char* id, const char* label );
 
 		// -- what an element does --
+
+		// joins the HUD: false when the UI refused its document or its values.
+		virtual bool join( );
 
 		// works its values out. called only while it shows.
 		virtual void update( const hud_frame_t& frame ) = 0;
@@ -182,8 +175,8 @@ namespace p2sr::hud {
 		void  fitted( const char* name, const number_t& number );
 		float width( const number_t& number ) const noexcept;
 
-		bool bind( Ui& ui );
-		bool bind( Ui& ui, value_t& value );
+		bool bind( );
+		bool bind( value_t& value );
 		void hold( bool held );
 		bool shown( const hud_frame_t& frame );
 		void fit_numbers( double now );
@@ -204,7 +197,6 @@ namespace p2sr::hud {
 		std::vector< std::uint8_t >  m_pushed;   // every value's bytes as the document has them
 		bool                         m_player_known{ };
 
-		Ui*         m_joined_ui{ };
 		Hud*        m_hud{ };
 		ui_model_t  m_model{ invalid_model };
 		std::size_t m_index{ };    // in the registry, as last found
@@ -212,8 +204,6 @@ namespace p2sr::hud {
 		bool        m_held{ };     // as the registry has it
 		bool        m_editing{ };  // the editor was open then
 		bool        m_fresh{ };
-
-		std::uint64_t m_pushes{ };
 	};
 
 	// base is one of an element's own, for elements that share their code.

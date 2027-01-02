@@ -1,10 +1,12 @@
 #include "crosshair_migration.h"
 
 #include "crosshair.h"
+#include "crosshair_pictures.h"
 #include "crosshair_shapes.h"
 #include "feature_table.h"
 #include "setting_info.h"
 #include "settings/settings_screen.h"
+#include "text.h"
 
 #include <algorithm>
 #include <cmath>
@@ -64,15 +66,9 @@ namespace p2sr::crosshair {
 			return false;
 		}
 
-		// what the combinations read besides the values: a picture's width.
-		struct picture_widths_t {
-			picture_width_fn_t m_width;
-			void*              m_context;
-		};
-
 		// a new setting's value from its own value and the old ones', in the order
-		// its fold_t lists them.
-		using combine_fn_t = value_t ( * )( const value_t* values, const picture_widths_t& widths );
+		// its fold_t lists them, and from the pictures' folder.
+		using combine_fn_t = value_t ( * )( const value_t* values, const std::string& pictures );
 
 		// a new setting and the old ones folded into it; null ends the list early.
 		struct fold_t {
@@ -115,13 +111,13 @@ namespace p2sr::crosshair {
 
 		// what the settings make together at a place; null for their own values.
 		value_t combined_at( const Config& config, const std::vector< setting_id_t >& ids, const char* place,
-		                     const fold_t& row, const picture_widths_t& widths ) {
+		                     const fold_t& row, const std::string& pictures ) {
 			std::vector< value_t > values;
 
 			for( const setting_id_t id : ids )
 				values.push_back( value_at( config, id, place ) );
 
-			return row.m_combine( values.data( ), widths );
+			return row.m_combine( values.data( ), pictures );
 		}
 
 		// every place any of the settings has a value at, once.
@@ -144,7 +140,7 @@ namespace p2sr::crosshair {
 
 		// the target from its own value and the sources', for its value and
 		// at every place any of them has one.
-		void fold( Config& config, const fold_t& row, const picture_widths_t& widths ) {
+		void fold( Config& config, const fold_t& row, const std::string& pictures ) {
 			const setting_id_t          target = config.find( row.m_target );
 			std::vector< setting_id_t > ids{ target };
 
@@ -162,11 +158,11 @@ namespace p2sr::crosshair {
 
 			// the values to be, before any of them changes.
 			const std::vector< std::string > places = places_of( config, ids );
-			const value_t                    own    = combined_at( config, ids, nullptr, row, widths );
+			const value_t                    own    = combined_at( config, ids, nullptr, row, pictures );
 			std::vector< value_t >           values;
 
 			for( const std::string& place : places )
-				values.push_back( combined_at( config, ids, place.c_str( ), row, widths ) );
+				values.push_back( combined_at( config, ids, place.c_str( ), row, pictures ) );
 
 			// the ones the target takes. they point into places and values.
 			std::vector< setting_variant_t > variants;
@@ -187,7 +183,7 @@ namespace p2sr::crosshair {
 		}
 
 		// the style, the centre dot, the picture.
-		value_t crosshair_style( const value_t* values, const picture_widths_t& ) {
+		value_t crosshair_style( const value_t* values, const std::string& ) {
 			const std::string& style   = values[ 0 ].m_text;
 			const std::string& picture = values[ 2 ].m_text;
 			if( !picture.empty( ) && picture != shapes_choice )
@@ -201,7 +197,7 @@ namespace p2sr::crosshair {
 		}
 
 		// the colour and the opacity, 0 to 255.
-		value_t crosshair_colour( const value_t* values, const picture_widths_t& ) {
+		value_t crosshair_colour( const value_t* values, const std::string& ) {
 			const double alpha = std::clamp( values[ 1 ].m_number, 0.0, 255.0 );
 			if( alpha >= 255.0 )
 				return values[ 0 ];
@@ -217,7 +213,7 @@ namespace p2sr::crosshair {
 		}
 
 		// the style, hidden, the picture set.
-		value_t quickhud_style( const value_t* values, const picture_widths_t& ) {
+		value_t quickhud_style( const value_t* values, const std::string& ) {
 			const std::string& set = values[ 2 ].m_text;
 
 			if( values[ 1 ].m_number != 0.0 )
@@ -233,7 +229,7 @@ namespace p2sr::crosshair {
 		// their defaults, so a setup saved with the new settings stays as it is.
 
 		// the thickness and the old one, snapped to the steps.
-		value_t thickness( const value_t* values, const picture_widths_t& ) {
+		value_t thickness( const value_t* values, const std::string& ) {
 			const double old     = values[ 1 ].m_number;
 			const bool   changed = old != crosshair_options_t{ }.m_thickness;
 
@@ -246,25 +242,29 @@ namespace p2sr::crosshair {
 
 		// Scale with resolution, the size mode and the window height: either
 		// scaled the custom crosshair before.
-		value_t resolution( const value_t* values, const picture_widths_t& ) {
+		value_t resolution( const value_t* values, const std::string& ) {
 			return scaled( values[ 1 ], values[ 2 ] ) ? number_value( 1.0 ) : values[ 0 ];
+		}
+
+		// how wide the crosshair picture of a style is; 0 for a shape's, and for a picture that can't be read.
+		std::int32_t picture_width( const std::string& style, const std::string& pictures ) {
+			if( !starts_with( style, picture_prefix ) || pictures.empty( ) )
+				return 0;
+
+			const std::string name = style.substr( std::strlen( picture_prefix ) );
+			image_t           image{ };
+			load_picture( pictures + "/" + picture_file( pictures, name ), image );
+
+			return image.m_width;
 		}
 
 		// the crosshair size, the window height, the size mode, the style, in 1080p
 		// pixels. a window height H drew the stock crosshair stock × screen / H, so
 		// stock × 1080 / H; a picture its width, with the size mode × screen / H.
-		value_t pixels( const value_t* values, const picture_widths_t& widths ) {
+		value_t pixels( const value_t* values, const std::string& pictures ) {
 			const feature_info_t& row    = feature_info( row_named( "crosshair_pixels" ) );
 			const double          height = values[ 1 ].m_number;
-			const std::string&    style  = values[ 3 ].m_text;
-
-			// is there a picture, and how wide is it?
-			std::int32_t width = 0;
-			if( style.rfind( picture_prefix, 0 ) == 0 && widths.m_width ) {
-				const std::string picture = style.substr( std::strlen( picture_prefix ) );
-				if( !picture.empty( ) )
-					width = widths.m_width( widths.m_context, picture.c_str( ) );
-			}
+			const std::int32_t    width  = picture_width( values[ 3 ].m_text, pictures );
 
 			// neither a picture nor a window height: the size stays.
 			if( width <= 0 && height <= 0.0 )
@@ -281,22 +281,22 @@ namespace p2sr::crosshair {
 		}
 
 		// the style, when none was set: the files leave defaults out, and these were the styles'.
-		value_t was_classic( const value_t* values, const picture_widths_t& ) {
+		value_t was_classic( const value_t* values, const std::string& ) {
 			return values[ 0 ].m_text == stock_choice ? text_value( "classic" ) : values[ 0 ];
 		}
 
-		value_t was_brackets( const value_t* values, const picture_widths_t& ) {
+		value_t was_brackets( const value_t* values, const std::string& ) {
 			return values[ 0 ].m_text == stock_choice ? text_value( "brackets" ) : values[ 0 ];
 		}
 
 		// the switch, the old one, the style: only the Hidden style hid the game's too.
-		value_t indicator_switch( const value_t* values, const picture_widths_t& ) {
+		value_t indicator_switch( const value_t* values, const std::string& ) {
 			const bool hidden = values[ 1 ].m_number != 0.0 && values[ 2 ].m_text == hidden_choice;
 			return number_value( hidden ? 0.0 : 1.0 );
 		}
 
 		// the style, the old switch: off was the game's own.
-		value_t style_drawn( const value_t* values, const picture_widths_t& ) {
+		value_t style_drawn( const value_t* values, const std::string& ) {
 			const bool drawn = values[ 1 ].m_number != 0.0 && values[ 0 ].m_text != hidden_choice;
 			return drawn ? values[ 0 ] : text_value( stock_choice );
 		}
@@ -324,24 +324,22 @@ namespace p2sr::crosshair {
 		};
 	}
 
-	bool migrate_settings( Config& config, picture_width_fn_t picture_width, void* context ) {
+	bool migrate_settings( Config& config, const std::string& pictures ) {
 		// was it done before?
 		const setting_id_t version = config.find( settings_version_setting );
 		if( version == invalid_setting || config.integer( version ) >= settings_version )
 			return false;
 
-		const picture_widths_t widths{ picture_width, context };
-
 		for( const fold_t& row : old_defaults )
-			fold( config, row, widths );
+			fold( config, row, pictures );
 
 		if( config.integer( version ) < 2 ) {
 			for( const fold_t& row : folds )
-				fold( config, row, widths );
+				fold( config, row, pictures );
 		}
 
 		for( const fold_t& row : switch_folds )
-			fold( config, row, widths );
+			fold( config, row, pictures );
 
 		rename_favourites( config );
 

@@ -652,16 +652,38 @@ namespace p2sr {
 		return false;
 	}
 
-	bool EngineBridge::player_view_offset( vector_t& ) noexcept {
-		return false;
+	bool EngineBridge::player_view_offset( vector_t& offset ) noexcept {
+		FakeGame* const game = FakeGame::of( *this );
+		if( !game )
+			return false;
+
+		++game->m_eye_reads;
+
+		if( !game->m_eye_offset )
+			return false;
+
+		offset = *game->m_eye_offset;
+		return true;
 	}
 
-	bool EngineBridge::crosshair_drawn( std::int32_t, bool& ) const noexcept {
-		return false;
+	bool EngineBridge::crosshair_drawn( std::int32_t slot, bool& shown ) const noexcept {
+		const FakeGame* const game = FakeGame::of( *this );
+		if( !game )
+			return false;
+
+		shown = game->m_crosshair_drawn[ slot ];
+		return true;
 	}
 
-	bool EngineBridge::split_view_centre( std::int32_t, std::int32_t&, std::int32_t& ) const noexcept {
-		return false;
+	bool EngineBridge::split_view_centre( std::int32_t slot, std::int32_t& x, std::int32_t& y ) const noexcept {
+		const FakeGame* const game = FakeGame::of( *this );
+		if( !game || !game->m_view_shown[ slot ] )
+			return false;
+
+		x = game->m_view_centre[ slot ][ 0 ];
+		y = game->m_view_centre[ slot ][ 1 ];
+
+		return true;
 	}
 
 	// -- coop: coop_bridge.cpp --
@@ -681,12 +703,21 @@ namespace p2sr {
 	}
 
 	std::int32_t EngineBridge::controlled_slot( ) const noexcept {
-		return 0;
+		const FakeGame* const game = FakeGame::of( *this );
+		return game ? game->m_controlled : 0;
 	}
 
-	bool EngineBridge::portal_gun( std::int32_t, portal_gun_t& out ) const noexcept {
-		out = { };
-		return false;
+	bool EngineBridge::portal_gun( std::int32_t slot, portal_gun_t& out ) const noexcept {
+		FakeGame* const game = FakeGame::of( *this );
+		out                  = { };
+
+		if( !game )
+			return false;
+
+		++game->m_gun_reads[ slot ];
+		out = game->m_portal_gun[ slot ];
+
+		return true;
 	}
 
 	bool EngineBridge::set_player_fade( std::int32_t, bool ) noexcept {
@@ -705,11 +736,21 @@ namespace p2sr {
 	}
 
 	coop_connection_t EngineBridge::coop_connection( ) const {
-		return { };
+		FakeGame* const game = FakeGame::of( *this );
+		if( !game )
+			return { };
+
+		++game->m_connection_reads;
+		return game->m_connection;
 	}
 
 	bool EngineBridge::connection_warning( ) const {
-		return false;
+		FakeGame* const game = FakeGame::of( *this );
+		if( !game )
+			return false;
+
+		++game->m_warning_reads;
+		return game->m_connection_warning;
 	}
 
 	bool EngineBridge::send_coop_sync( const char* ) {

@@ -7,8 +7,7 @@
 #include <cstdint>
 
 // the HUD's numbers. a value is kept as the steps it shows (the number times 10^decimals, rounded), so it is formatted
-// only when what it shows changes, and its width on screen follows its text. pure functions on plain data, so the tests
-// cover them without a UI.
+// only when what it shows changes, and its width on screen follows its text.
 namespace p2sr::hud {
 	// a float's full precision (its max_digits10), for routing outside runs:
 	// values of 0.1 and up read the same only when they are the same.

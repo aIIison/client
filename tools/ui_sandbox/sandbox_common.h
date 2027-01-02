@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../../tests/fake_game/fake_display.h"
 #include "../../tests/fake_game/fake_game.h"
 #include "callback.h"
 #include "client.h"
@@ -346,10 +347,6 @@ namespace p2sr::sandbox {
 		void press_sar_import( std::int32_t action );
 		void press_livesplit_import( std::int32_t action );
 
-		// the crosshair's preview: the window it is for, and where its picture goes.
-		float window_height( ) const;
-		void  set_crosshair_preview( const char* source, std::int32_t width );
-
 		// the row menus' callbacks.
 		std::uint32_t row_offers( setting_id_t row ) const;
 		void          turn_favourite( setting_id_t row );
@@ -399,6 +396,9 @@ namespace p2sr::sandbox {
 		tests::FakeGame m_game{ m_client.game( ), const_cast< game_state_t& >( m_client.game_state( ) ) };
 		Ui&             m_ui{ m_client.ui( ) };
 
+		// its picture, which the crosshair and the console need.
+		tests::FakeDisplay m_display{ m_client };
+
 		// fake data: a ticking timer any document can bind as {{ sandbox.time }},
 		// a frame count and a list.
 		ui_model_t        m_model{ invalid_model };
@@ -420,9 +420,7 @@ namespace p2sr::sandbox {
 		settings::FeatureSettings& m_feature_settings{ m_client.get< settings::FeatureSettings >( ) };  // over made-up states
 		settings::SessionRows      m_session_rows{ m_config };                                          // the Session settings panel's values
 		settings::SettingsScreen&  m_settings{ m_client.get< settings::OpenSettings >( ).screen( ) };
-		Events                     m_crosshair_events;  // the Crosshair feature over the sample rows
-		WorldDraw                  m_crosshair_draw;
-		crosshair::Crosshair       m_crosshair;
+		crosshair::Crosshair&      m_crosshair{ m_client.get< crosshair::Crosshair >( ) };  // over the sample rows
 		settings::SessionPanel     m_session;
 		bool                       m_session_switched{ };  // Switch to Practice was pressed
 

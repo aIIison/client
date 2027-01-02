@@ -30,35 +30,33 @@ namespace p2sr::tests {
 			rig.m_state.m_player.m_known    = true;
 			rig.m_state.m_player.m_velocity = { 300.0f, 0.0f, 0.0f };
 			rig.frame( );
-			const auto& speed  = rig.get< hud::SpeedElement >( );
-			const bool  hidden = speed.pushes( ) == 0;
+			const bool hidden = rig.pushes_of< hud::SpeedElement >( ) == 0;
 
 			rig.m_hud.registry( ).set_visible( rig.find( "speed" ), true );
 			rig.frame( );
-			const std::uint64_t shown = speed.pushes( );
+			const std::uint64_t shown = rig.pushes_of< hud::SpeedElement >( );
 
 			rig.frame( );
-			const bool still = speed.pushes( ) == shown;
+			const bool still = rig.pushes_of< hud::SpeedElement >( ) == shown;
 
 			// falling as fast as it runs: the speed, the vertical one with its width and room, and the meter.
 			rig.m_state.m_player.m_velocity = { 300.0f, 0.0f, -300.0f };
 			rig.frame( );
-			const bool moved = speed.pushes( ) == shown + 5;
+			const bool moved = rig.pushes_of< hud::SpeedElement >( ) == shown + 5;
 
 			return hidden && shown > 0 && still && moved;
 		}
 
 		// what the document gets in some frames at a speed.
 		std::uint64_t pushes_at( editor_rig_t& rig, float velocity, int frames ) {
-			const auto&         speed  = rig.get< hud::SpeedElement >( );
-			const std::uint64_t before = speed.pushes( );
+			const std::uint64_t before = rig.pushes_of< hud::SpeedElement >( );
 
 			rig.m_state.m_player.m_velocity = { velocity, 0.0f, 0.0f };
 
 			for( int frame = 0; frame < frames; ++frame )
 				rig.frame( );
 
-			return speed.pushes( ) - before;
+			return rig.pushes_of< hud::SpeedElement >( ) - before;
 		}
 
 		// a number's room tweens from the frame its text changes in, a shorter one's as well as a longer one's, and then
@@ -88,14 +86,13 @@ namespace p2sr::tests {
 				return false;
 
 			hud::HudRegistry&   registry = rig.m_hud.registry( );
-			const auto&         speed    = rig.get< hud::SpeedElement >( );
 			const std::size_t   index    = rig.find( "speed" );
-			const std::uint64_t before   = speed.pushes( );
+			const std::uint64_t before   = rig.pushes_of< hud::SpeedElement >( );
 
 			const bool set = registry.set_value( index, registry.options( index ).find( "meter" ), 0 );
 			rig.frame( );
 
-			return set && speed.pushes( ) == before + 1;
+			return set && rig.pushes_of< hud::SpeedElement >( ) == before + 1;
 		}
 
 		// gone from the HUD, it gets no frame and its place is free.
@@ -108,8 +105,11 @@ namespace p2sr::tests {
 			auto&             speed = rig.get< hud::SpeedElement >( );
 			speed.remove( );
 			rig.frame( );
+			const bool gone = rig.m_hud.registry( ).count( ) == count - 1;
 
-			return rig.m_hud.registry( ).count( ) == count - 1 && speed.join( rig.m_ui, rig.m_hud );
+			speed.install( );
+
+			return gone && rig.m_hud.registry( ).count( ) == count;
 		}
 
 		constexpr test_t tests[]{

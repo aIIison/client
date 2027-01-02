@@ -1,12 +1,19 @@
 #include "crosshair.h"
 
+#include "bridge/engine_bridge.h"
 #include "callback.h"
+#include "client.h"
 #include "find_or_add.h"
 #include "console.h"
 #include "crosshair_migration.h"
 #include "crosshair_styles.h"
+#include "game_display.h"
+#include "report.h"
+#include "settings/open_settings.h"
 #include "text.h"
 #include "ui_bind.h"
+#include "visuals/crosshair_scale.h"
+#include "visuals/stock_crosshair_dots.h"
 
 #include <algorithm>
 #include <cmath>
@@ -206,71 +213,73 @@ namespace p2sr::crosshair {
 		return thickness_step * static_cast< float >( std::max( 1.0, std::round( thickness / thickness_step ) ) );
 	}
 
-	Crosshair::~Crosshair( ) {
-		remove( );
+	// -- in and out --
+
+	Crosshair::Crosshair( )
+	    : Feature{ "crosshair",
+	               "the crosshair, the game's or your own: its style, size, gap, thickness, outline, colour and opacity "
+	               "are set in the Crosshair section; off hides both" } {
+		row( section, "Crosshair", "The game's own or yours. Off: none at all." );
+		goes_in( stage_t::menus );
 	}
 
-	bool Crosshair::install( const crosshair_sources_t& sources ) {
-		if( m_installed )
-			return false;
+	void Crosshair::install( ) {
+		GameDisplay& display = get< GameDisplay >( );
 
-		if( !sources.m_events || !sources.m_config || !sources.m_draw )
-			return false;
-
-		if( !sources.m_portal_gun || !sources.m_window_height )
-			return false;
-
-		m_sources = sources;
+		// it draws with the screen lines.
+		if( !display.draws_world( ) ) {
+			fail( "world drawing is unavailable" );
+			return;
+		}
 
 		// the pictures folder, listed into the styles; without the UI only the shapes.
-		const bool user_data = sources.m_user_data && sources.m_user_data[ 0 ];
-		m_folder             = user_data ? std::string( sources.m_user_data ) + "/" + pictures_folder : std::string( );
+		const std::string& user_data = client( ).user_data( );
+		m_folder                     = user_data.empty( ) ? "" : user_data + "/" + pictures_folder;
+		m_ui_draws                   = display.render( ).installed( );
 		fill_lists( );
 
-		if( m_sources.m_ui && !m_folder.empty( ) ) {
+		if( m_ui_draws && !m_folder.empty( ) ) {
 			make_folder( );
 			scan( );
 		}
 
 		// the settings, with the old ones folded in once.
-		const bool settings_added = add_settings( );
-		if( settings_added &&
-		    migrate_settings( *sources.m_config, member_callback< &Crosshair::picture_width >, this ) )
+		const bool added = add_settings( );
+		if( added && migrate_settings( config( ), m_folder ) )
 			console_detail( "[p2sr] crosshair: the crosshair settings were folded into the new set\n" );
 
 		m_folded = true;
 		fill_lists( );
 
 		// hear of changes, frames and maps.
-		Events& events = *sources.m_events;
-		m_listening    = sources.m_config->add_listener( member_callback< &Crosshair::on_setting >, this );
-
-		const bool ready =
-		    settings_added && m_listening &&
-		    events.add_listener< frame_event_t >( member_callback< &Crosshair::on_frame >, this ) &&
-		    events.add_listener< map_loaded_event_t >( member_callback< &Crosshair::on_map_loaded >, this ) &&
-		    events.add_listener< level_start_event_t >( member_callback< &Crosshair::on_level_start >, this ) &&
-		    events.add_listener< level_end_event_t >( member_callback< &Crosshair::on_level_end >, this );
 		m_installed = true;
 
-		if( !ready ) {
-			remove( );
-			return false;
+		if( !add_listeners( ) || !added ) {
+			fail( "its settings or listeners were refused" );
+			return;
 		}
 
 		// show what is chosen.
 		read_options( );
 		install_pictures( );
-		load_pictures( true );
+		load_pictures( );
 		build_preview( );
+		add_row_tools( );
+	}
 
-		return true;
+	// with its row off too: the indicator's row is another feature's, and the pictures folder is watched while both are off.
+	bool Crosshair::add_listeners( ) {
+		Events& heard = events( );
+
+		return config( ).add_listener( member_callback< &Crosshair::on_setting >, this ) &&
+		       heard.add_listener< frame_event_t >( member_callback< &Crosshair::on_frame >, this ) &&
+		       heard.add_listener< map_loaded_event_t >( member_callback< &Crosshair::on_map_loaded >, this ) &&
+		       heard.add_listener< level_start_event_t >( member_callback< &Crosshair::on_level_start >, this ) &&
+		       heard.add_listener< level_end_event_t >( member_callback< &Crosshair::on_level_end >, this );
 	}
 
 	// false when one was refused.
 	bool Crosshair::add_settings( ) {
-		Config& config = *m_sources.m_config;
-
 		// the styles list the folder's pictures and picture sets after their shapes.
 		setting_info_t style{ };
 		style.m_name         = style_setting;
@@ -297,57 +306,44 @@ namespace p2sr::crosshair {
 
 		// the options, in the order they are shown.
 		std::size_t slot     = 0;
-		m_settings[ slot++ ] = find_or_add( config, style );
-		m_settings[ slot++ ] = find_or_add( config, quickhud );
+		m_settings[ slot++ ] = find_or_add( config( ), style );
+		m_settings[ slot++ ] = find_or_add( config( ), quickhud );
 
 		for( const setting_info_t& info : option_settings )
-			m_settings[ slot++ ] = find_or_add( config, info );
+			m_settings[ slot++ ] = find_or_add( config( ), info );
 
 		const auto options_end = m_settings.begin( ) + option_count;
 		bool       added       = std::find( m_settings.begin( ), options_end, invalid_setting ) == options_end;
 
 		// the size row sizes a crosshair picture, and the preview follows the switches; the client adds them first.
 		for( const char* row : { pixels_row, crosshair_row, indicator_row } )
-			m_settings[ slot++ ] = config.find( row );
+			m_settings[ slot++ ] = config( ).find( row );
 
 		// the old settings, hidden.
 		for( setting_info_t info : old_settings ) {
 			info.m_store = setting_store_t::state;
-			added        = added && find_or_add( config, info ) != invalid_setting;
+			added        = added && find_or_add( config( ), info ) != invalid_setting;
 		}
 
 		return added;
 	}
 
-	// 0 for a picture that can't be read.
-	std::int32_t Crosshair::picture_width( const char* name ) const {
-		if( m_folder.empty( ) )
-			return 0;
-
-		image_t image{ };
-		if( load_picture( m_folder + "/" + picture_file( m_folder, name ), image ) != picture_error_t::none )
-			return 0;
-
-		return image.m_width;
-	}
-
 	// the HUD document that draws the pictures, hidden until one shows.
 	void Crosshair::install_pictures( ) {
-		// the UI queues these until its backend attaches.
-		Ui* ui = m_sources.m_ui;
-		if( !ui )
+		if( !m_ui_draws )
 			return;
 
-		m_model = ui->create_model( pictures_element );
+		// the UI queues these until its backend attaches.
+		m_model = ui( ).create_model( pictures_element );
 		if( m_model == invalid_model )
 			return;
 
 		// the document draws a list of pictures.
-		model_binder_t bind{ *ui, m_model, this };
+		model_binder_t bind{ ui( ), m_model, this };
 		bind.list( "pictures", picture_fields, m_rows.data( ), m_row_count );
 
-		if( !bind.m_bound || !ui->add_hud_element( pictures_element, pictures_document ) ) {
-			ui->destroy_model( m_model );
+		if( !bind.m_bound || !ui( ).add_hud_element( pictures_element, pictures_document ) ) {
+			ui( ).destroy_model( m_model );
 			m_model = invalid_model;
 
 			return;
@@ -355,9 +351,9 @@ namespace p2sr::crosshair {
 
 		// the element has no size of its own: its top-left corner is the
 		// screen's centre, and the pictures are placed from there.
-		ui->set_hud_element_anchor( pictures_element, 0.0f, 0.0f );
-		ui->set_hud_element_position( pictures_element, 0.5f, 0.5f );
-		ui->set_hud_element_visible( pictures_element, false );
+		ui( ).set_hud_element_anchor( pictures_element, 0.0f, 0.0f );
+		ui( ).set_hud_element_position( pictures_element, 0.5f, 0.5f );
+		ui( ).set_hud_element_visible( pictures_element, false );
 		m_element       = true;
 		m_element_shown = false;
 	}
@@ -367,23 +363,20 @@ namespace p2sr::crosshair {
 			return;
 
 		if( m_shown )
-			m_sources.m_draw->clear( draw_layer_t::crosshair );
+			game( ).world_draw( ).clear( draw_layer_t::crosshair );
 
-		m_sources.m_events->remove_listeners( this );
-
-		if( m_listening )
-			m_sources.m_config->remove_listener( member_callback< &Crosshair::on_setting >, this );
-
+		events( ).remove_listeners( this );
+		config( ).remove_listener( member_callback< &Crosshair::on_setting >, this );
 		remove_preview( );
 
 		// the document lets go of the pictures before they go.
 		if( m_element ) {
 			m_row_count = 0;
-			m_sources.m_ui->remove_hud_element( pictures_element );
+			ui( ).remove_hud_element( pictures_element );
 		}
 
 		if( m_model != invalid_model )
-			m_sources.m_ui->destroy_model( m_model );
+			ui( ).destroy_model( m_model );
 
 		drop( m_picture );
 		drop_set( );
@@ -393,7 +386,6 @@ namespace p2sr::crosshair {
 		m_installed      = false;
 		m_crosshair      = false;
 		m_quickhud       = false;
-		m_listening      = false;
 		m_in_map         = false;
 		m_shown          = false;
 		m_element        = false;
@@ -401,10 +393,45 @@ namespace p2sr::crosshair {
 		m_model          = invalid_model;
 		m_picture_choice = { };
 		m_set_choice     = { };
-		m_sources        = { };
 	}
 
-	void Crosshair::set_enabled( bool crosshair, bool quickhud ) {
+	// -- its rows and options --
+
+	void Crosshair::add_row_tools( ) {
+		settings::SettingsScreen& settings = get< settings::OpenSettings >( ).screen( );
+
+		// a button beside both styles opens the folder of the player's own pictures; a line under each names the ones
+		// it can't list.
+		if( m_ui_draws && !m_folder.empty( ) ) {
+			settings::row_tool_t folder{ };
+			folder.m_setting    = style_setting;
+			folder.m_icons[ 0 ] = "folder";
+			folder.m_tips[ 0 ]  = "Open pictures folder";
+			folder.m_act        = member_callback< &Crosshair::open_folder >;
+			folder.m_note       = member_callback< &Crosshair::left_out_pictures >;
+			folder.m_context    = this;
+			folder.m_beside     = true;
+			settings.set_row_tool( folder );
+
+			folder.m_setting = quickhud_style_setting;
+			folder.m_note    = member_callback< &Crosshair::left_out_sets >;
+			settings.set_row_tool( folder );
+		}
+
+		// the colours take two more digits for their opacity, which the picker's alpha strip edits.
+		for( const char* colour : { colour_setting, blue_setting, orange_setting } )
+			settings.set_colour_alpha( colour, nullptr );
+	}
+
+	void Crosshair::set_enabled( bool crosshair ) {
+		set_rows( crosshair, m_quickhud );
+	}
+
+	void Crosshair::set_quickhud( bool quickhud ) {
+		set_rows( m_crosshair, quickhud );
+	}
+
+	void Crosshair::set_rows( bool crosshair, bool quickhud ) {
 		if( crosshair == m_crosshair && quickhud == m_quickhud )
 			return;
 
@@ -417,29 +444,43 @@ namespace p2sr::crosshair {
 			state = { };
 	}
 
+	void Crosshair::follow( ) {
+		update_stock( );
+	}
+
+	void Crosshair::update_stock( ) {
+		get< StockCrosshairDots >( ).set_hidden( hiding_dots( ) );
+
+		CrosshairScale& stock = get< CrosshairScale >( );
+		stock.set_hide_brackets( hiding_brackets( ) );
+		stock.set_reference_height( m_resolution ? static_cast< int >( resolution_height ) : 0 );
+		stock.set_sized( crosshair_has_width( config( ) ) );
+	}
+
 	void Crosshair::read_options( ) {
-		m_options          = crosshair_options( *m_sources.m_config );
-		m_quickhud_options = quickhud_options( *m_sources.m_config );
-		m_resolution       = resolution_mode( *m_sources.m_config );
-		m_own_crosshair    = own_crosshair_style( *m_sources.m_config );
-		m_own_quickhud     = own_indicator_style( *m_sources.m_config );
-		m_window_height    = m_sources.m_window_height( m_sources.m_context );
+		const Config& settings = config( );
+
+		m_options          = crosshair_options( settings );
+		m_quickhud_options = quickhud_options( settings );
+		m_resolution       = resolution_mode( settings );
+		m_own_crosshair    = own_crosshair_style( settings );
+		m_own_quickhud     = own_indicator_style( settings );
+		m_window_height    = window_height( );
 		m_scale            = resolution_scale( m_resolution, m_window_height );
 	}
 
 	// the HUD document draws the first count rows; with none it is hidden.
-
 	void Crosshair::show_rows( std::size_t count ) {
 		m_row_count = count;
 
 		if( !m_element )
 			return;
 
-		m_sources.m_ui->dirty( m_model, "pictures" );
+		ui( ).dirty( m_model, "pictures" );
 		const bool shown = count != 0;
 		if( shown != m_element_shown ) {
 			m_element_shown = shown;
-			m_sources.m_ui->set_hud_element_visible( pictures_element, shown );
+			ui( ).set_hud_element_visible( pictures_element, shown );
 		}
 	}
 
@@ -451,11 +492,10 @@ namespace p2sr::crosshair {
 		read_options( );
 
 		// the stock crosshair follows some of them.
-		if( m_sources.m_stock_changed )
-			m_sources.m_stock_changed( m_sources.m_context );
+		update_stock( );
 
 		// show the change.
-		load_pictures( true );
+		load_pictures( );
 		m_dirty = true;
 		build_preview( );
 	}
@@ -473,6 +513,44 @@ namespace p2sr::crosshair {
 		m_in_map = false;
 	}
 
+	// -- what it asks the game --
+
+	// 0 when it isn't known.
+	float Crosshair::window_height( ) const {
+		view_matrix_t matrix{ };
+		float         width{ };
+		float         height{ };
+
+		return game( ).view( matrix, width, height ) ? height : 0.0f;
+	}
+
+	// the player's hud_quickinfo, only read: with it at 0 the game draws no portal brackets.
+	bool Crosshair::quickinfo_on( ) {
+		if( !m_quickinfo )
+			m_quickinfo = game( ).find_variable( "hud_quickinfo" );
+
+		return !m_quickinfo || m_quickinfo->GetInt( ) != 0;
+	}
+
+	// in split screen the gun that slot's robot holds, otherwise the local player's.
+	quickhud_state_t Crosshair::held_gun( std::size_t slot ) const {
+		portal_gun_t gun{ };
+		if( !game( ).portal_gun( static_cast< std::int32_t >( slot ), gun ) )
+			return { };
+
+		quickhud_state_t shown{ };
+		shown.m_held = gun.m_held;
+
+		for( std::size_t side = 0; side < 2; ++side ) {
+			shown.m_can_fire[ side ] = gun.m_can_fire[ side ];
+			shown.m_placed[ side ]   = gun.m_placed[ side ];
+		}
+
+		return shown;
+	}
+
+	// -- a frame --
+
 	void Crosshair::on_frame( const frame_event_t& event ) {
 		// with both off nothing has a size.
 		if( m_crosshair || m_quickhud )
@@ -482,7 +560,7 @@ namespace p2sr::crosshair {
 	}
 
 	void Crosshair::follow_window( ) {
-		const float height = m_sources.m_window_height( m_sources.m_context );
+		const float height = window_height( );
 		if( height == m_window_height )
 			return;
 
@@ -545,8 +623,11 @@ namespace p2sr::crosshair {
 		if( paused )
 			return false;
 
-		return !m_sources.m_game_draws ||
-		       m_sources.m_game_draws( m_sources.m_context, static_cast< std::int32_t >( slot ) );
+		// yes while the game doesn't say.
+		bool drawn = true;
+		game( ).crosshair_drawn( static_cast< std::int32_t >( slot ), drawn );
+
+		return drawn;
 	}
 
 	// in split screen each slot's HUD answers for its own view.
@@ -577,7 +658,7 @@ namespace p2sr::crosshair {
 	}
 
 	void Crosshair::hide( ) {
-		m_sources.m_draw->clear( draw_layer_t::crosshair );
+		game( ).world_draw( ).clear( draw_layer_t::crosshair );
 		show_rows( 0 );
 		flush_retired( );
 		m_shown = false;
@@ -587,25 +668,22 @@ namespace p2sr::crosshair {
 	// the split-screen views and their centres. only the pictures need them: a view
 	// keeps its shapes centred itself.
 	void Crosshair::follow_views( ) {
-		bool         shown[ split_slots ]{ };
-		std::int32_t centres[ split_slots ][ 2 ]{ };
+		const EngineBridge& engine = game( );
+		bool                shown[ split_slots ]{ };
+		std::int32_t        centres[ split_slots ][ 2 ]{ };
 
 		// which views are on the screen, and where?
 		for( std::size_t slot = 0; slot < split_slots; ++slot ) {
 			std::int32_t( &centre )[ 2 ] = centres[ slot ];
-			shown[ slot ]                = m_sources.m_view_centre &&
-			                m_sources.m_view_centre( m_sources.m_context, static_cast< std::int32_t >( slot ),
-			                                         centre[ 0 ], centre[ 1 ] );
+			shown[ slot ]                = engine.split_view_centre( static_cast< std::int32_t >( slot ), centre[ 0 ], centre[ 1 ] );
 
 			if( !shown[ slot ] )
 				centre[ 0 ] = centre[ 1 ] = 0;
 		}
 
 		// none known: the controlled robot's, at the screen's centre.
-		if( !shown[ 0 ] && !shown[ 1 ] ) {
-			const bool second       = m_sources.m_controlled_slot && m_sources.m_controlled_slot( m_sources.m_context ) == 1;
-			shown[ second ? 1 : 0 ] = true;
-		}
+		if( !shown[ 0 ] && !shown[ 1 ] )
+			shown[ engine.controlled_slot( ) == 1 ? 1 : 0 ] = true;
 
 		const bool crosshair_drawn = drawing_crosshair( ) && crosshair_picture( );
 		const bool indicator_drawn = drawing_quickhud( ) && quickhud_pictures( );
@@ -627,14 +705,12 @@ namespace p2sr::crosshair {
 
 	// each robot's view shows its own gun.
 	void Crosshair::follow_guns( ) {
-		// hud_quickinfo 0: the game draws no brackets, so no side shows.
-		const bool quickinfo = !m_sources.m_quickinfo || m_sources.m_quickinfo( m_sources.m_context );
+		// where the game draws no brackets, no side shows.
+		const bool quickinfo = quickinfo_on( );
 
 		// what each robot holds, and which portals are placed.
 		for( std::size_t slot = 0; slot < slot_count( ); ++slot ) {
-			quickhud_state_t gun{ };
-			if( !quickinfo || !m_sources.m_portal_gun( m_sources.m_context, static_cast< std::int32_t >( slot ), gun ) )
-				gun = { };
+			const quickhud_state_t gun = quickinfo ? held_gun( slot ) : quickhud_state_t{ };
 
 			if( gun == m_states[ slot ] )
 				continue;
@@ -649,10 +725,12 @@ namespace p2sr::crosshair {
 		}
 	}
 
+	// -- what is drawn --
+
 	// everything drawn again: in split screen a set for each robot's view, kept to
 	// it and from its own state; otherwise one, in every view.
 	void Crosshair::build( ) {
-		m_sources.m_draw->clear( draw_layer_t::crosshair );
+		game( ).world_draw( ).clear( draw_layer_t::crosshair );
 		built_t built{ };
 
 		for( std::size_t slot = 0; slot < slot_count( ); ++slot ) {
@@ -724,12 +802,12 @@ namespace p2sr::crosshair {
 	// m_rects into the layer, for one view in split screen.
 	void Crosshair::add_rects( std::size_t slot, built_t& built ) {
 		const std::uint8_t view = m_split ? static_cast< std::uint8_t >( slot ) : WorldDraw::every_slot;
+		WorldDraw&         draw = game( ).world_draw( );
 
 		for( std::size_t index = 0; index < m_rects.m_count; ++index ) {
 			const rect_t& rect = m_rects.m_rects[ index ];
-			if( m_sources.m_draw->add_screen_rect( draw_layer_t::crosshair,
-			                                       { rect.m_x, rect.m_y, rect.m_width, rect.m_height }, rect.m_colour,
-			                                       rect.m_key, view ) )
+			if( draw.add_screen_rect( draw_layer_t::crosshair, { rect.m_x, rect.m_y, rect.m_width, rect.m_height },
+			                          rect.m_colour, rect.m_key, view ) )
 				++built.m_shapes;
 		}
 	}
@@ -753,5 +831,44 @@ namespace p2sr::crosshair {
 		row.m_top    = layer.m_place.m_top + ( m_split ? m_centres[ slot ][ 1 ] : 0 );
 		row.m_width  = layer.m_place.m_width;
 		row.m_height = layer.m_place.m_height;
+	}
+
+	// -- what the demos say --
+
+	const char* Crosshair::drawn_word( bool drawing, bool hiding ) const noexcept {
+		if( !m_installed )
+			return "unavailable";
+
+		if( drawing )
+			return "custom";
+
+		return hiding ? "hidden" : "stock";
+	}
+
+	void Crosshair::report( Report& report ) const {
+		// the options and the pictures' hashes have records of their own. these say what of them is drawn.
+		report.state( "crosshair", drawn_word( drawing_crosshair( ), hiding_dots( ) ) );
+		report.value( "picture", crosshair_picture( ) );
+		report.value( "scale", static_cast< double >( m_scale ) );
+		report.value( "shown", m_slot_draws[ 0 ] || ( m_split && m_slot_draws[ 1 ] ) );
+
+		report.state( "portal_indicator", drawn_word( drawing_quickhud( ), hiding_brackets( ) ) );
+		report.value( "pictures", quickhud_pictures( ) );
+	}
+
+	// -- the portal indicator's row --
+
+	CustomQuickhud::CustomQuickhud( )
+	    : Feature{ "portal_indicator",
+	               "the portal indicator, the game's brackets or your own: a side for each portal, filled while it is "
+	               "placed, in a style and colours set in the Crosshair section; off hides both" } {
+		row( section, "Portal indicator",
+		     "Which portals are placed, beside the crosshair: the game's own or yours. Off: none at all." );
+		goes_in( stage_t::menus );
+		needs< Crosshair >( );
+	}
+
+	void CustomQuickhud::set_enabled( bool enabled ) {
+		get< Crosshair >( ).set_quickhud( enabled );
 	}
 }

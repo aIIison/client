@@ -1,6 +1,7 @@
 #pragma once
 
 #include "bridge/command_watch.h"
+#include "bridge/coop_guest.h"
 #include "bridge/coop_logic.h"
 #include "game_state.h"
 #include "robot.h"
@@ -143,12 +144,32 @@ namespace p2sr::tests {
 		// -- views --
 
 		std::optional< fake_view_t > m_view;
+		std::optional< vector_t >    m_eye_offset;    // the eyes over the feet, none without a player
+		std::int32_t                 m_eye_reads{ };  // and how often that was asked for
+
+		// by split-screen slot: whether its HUD draws the crosshair, and its view on the screen, with the centre from the
+		// screen's.
+		bool         m_crosshair_drawn[ 2 ]{ true, true };
+		bool         m_view_shown[ 2 ]{ };
+		std::int32_t m_view_centre[ 2 ][ 2 ]{ };
 
 		// -- coop --
 
 		robot_t               m_robot{ };  // the one the player controls
 		coop_partner_t        m_partner{ };
 		mutable std::uint32_t m_partner_asks{ };
+
+		std::int32_t m_controlled{ };  // the split-screen player the keys are for
+
+		// the portal gun in each split-screen slot, and how often it was asked for.
+		portal_gun_t m_portal_gun[ 2 ]{ };
+		std::int32_t m_gun_reads[ 2 ]{ };
+
+		// the connection to the partner, whether the game warns of it, and how often each was asked for.
+		coop_connection_t m_connection{ };
+		bool              m_connection_warning{ };
+		std::int32_t      m_connection_reads{ };
+		std::int32_t      m_warning_reads{ };
 
 	private:
 		const EngineBridge&                  m_bridge;

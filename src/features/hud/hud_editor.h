@@ -105,36 +105,21 @@ namespace p2sr::hud {
 		static constexpr float nudge_step{ 1.0f };
 		static constexpr float nudge_step_large{ 10.0f };
 
-		// an element's content size and the screen's in pixels; false while
-		// it has none. Ui::hud_element_size unless a test sets its own.
-		using measure_fn_t = bool ( * )( void* context, const char* id, float& width, float& height,
-		                                 float& screen_width, float& screen_height );
-
 		// called once the editor closed; saved is false after Cancel.
 		using closed_fn_t = void ( * )( void* context, bool saved );
 
-		struct sources_t {
-			Ui*         m_ui;
-			Events*     m_events;  // may be null: call refresh( ) every frame yourself
-			Hud*        m_hud;
-			const char* m_user_data;  // where shared files go; null: none
-		};
-
 		HudEditor( );
-		~HudEditor( ) override;
 
 		void install( ) override;
-
-		bool install( const sources_t& sources );
 		void remove( ) override;
 
 		// opens over the HUD. closed( context, saved ) runs when it closes, to
-		// bring back the screen that opened it. false when not installed or
-		// the UI refused the screen.
+		// bring back the screen that opened it. false when the UI refused
+		// the screen.
 		bool open( closed_fn_t closed = nullptr, void* context = nullptr );
 
 		// from Settings, the pause menu or p2sr_hud_edit: the screens that would cover the HUD close while it is open, and
-		// come back when it closes (hud_editor_client.cpp).
+		// come back when it closes.
 		bool edit_layout( );
 
 		// keep the layouts and write them; or put back the ones from when it opened.
@@ -152,12 +137,6 @@ namespace p2sr::hud {
 
 		bool showing( ) const noexcept {
 			return m_open;
-		}
-
-		// the measure the editor uses instead of the UI's; null goes back to the UI.
-		void set_measure( measure_fn_t measure, void* context ) noexcept {
-			m_measure         = measure;
-			m_measure_context = context;
 		}
 
 		// input, as the document hands it over: positions in screen pixels. press picks the topmost element under the
@@ -228,14 +207,6 @@ namespace p2sr::hud {
 		void search( const char* query );
 		void scroll_picker( std::int32_t rows );
 
-		bool picker_open( ) const noexcept {
-			return m_picker_open;
-		}
-
-		const ElementPicker& picker( ) const noexcept {
-			return m_picker;
-		}
-
 		// every element of the edited layout (with all layouts, of every
 		// layout) back to its defaults.
 		void reset_all( );
@@ -252,25 +223,10 @@ namespace p2sr::hud {
 			return m_option_count;
 		}
 
-		const editor_option_t* options( ) const noexcept {
-			return m_options.data( );
-		}
-
 		// an option pressed or its field focused: marked focused, so
 		// the panel, which scrolls when it is taller than the screen allows,
 		// scrolls it into view whole.
 		void focus_option( std::size_t option );
-
-		// counts selections: when it changes the panel scrolls back to its top.
-		std::int32_t options_serial( ) const noexcept {
-			return m_options_serial;
-		}
-
-		// the panel shows: an element is selected, nothing is dragged and the
-		// bar isn't hidden, with the picker open or not.
-		bool options_shown( ) const noexcept {
-			return m_options_shown;
-		}
 
 		// edit another layout: the HUD shows it, fading between the two.
 		void pick_layout( layout_id_t layout );
@@ -292,10 +248,6 @@ namespace p2sr::hud {
 		// and " layout" when it has none.
 		std::string layout_name_text( layout_id_t layout ) const;
 
-		// the elements' sizes again from the UI, and the screen's; the frame
-		// listener calls it while the editor is open.
-		void refresh( );
-
 		// the frames, in the order the elements first showed.
 		std::size_t item_count( ) const noexcept {
 			return m_item_count;
@@ -303,43 +255,6 @@ namespace p2sr::hud {
 
 		const editor_item_t* items( ) const noexcept {
 			return m_items.data( );
-		}
-
-		// an element's frame by its index in the registry; null for none.
-		const editor_item_t* item( std::size_t index ) const noexcept;
-
-		std::size_t guide_count( ) const noexcept {
-			return m_guide_count;
-		}
-
-		const editor_guide_t* guides( ) const noexcept {
-			return m_guides.data( );
-		}
-
-		std::int32_t selected( ) const noexcept {
-			return m_selected;
-		}
-
-		bool dragging( ) const noexcept {
-			return m_dragging;
-		}
-
-		// the drag is the resize handle's.
-		bool resizing( ) const noexcept {
-			return m_resizing;
-		}
-
-		bool bar_hidden( ) const noexcept {
-			return m_bar_hidden;
-		}
-
-		bool bar_bottom( ) const noexcept {
-			return m_bar_bottom;
-		}
-
-		// faded out and letting clicks through: while dragging or hidden.
-		bool bar_passive( ) const noexcept {
-			return m_bar_passive;
 		}
 
 		// the screen in pixels as last measured; 0 before the first measure.
@@ -384,7 +299,7 @@ namespace p2sr::hud {
 		};
 
 		HudRegistry& registry( ) const noexcept {
-			return m_sources.m_hud->registry( );
+			return get< Hud >( ).registry( );
 		}
 
 		// the layouts as they are, and putting them back. elements go by their id, since a mod may have come or gone
@@ -483,6 +398,9 @@ namespace p2sr::hud {
 		bool gather( );
 		void compact( );
 
+		// every frame: the elements' sizes again from the UI, and the screen's.
+		void refresh( );
+
 		// the frame at a slot as the UI measures its element now; item is what it becomes.
 		void measure_item( std::size_t slot, editor_item_t& item, double now );
 
@@ -505,14 +423,10 @@ namespace p2sr::hud {
 		bool share_keep( const std::string& name, std::string& error );
 		void share_drop( );
 
-		sources_t    m_sources{ };
-		ui_model_t   m_model{ invalid_model };
-		bool         m_installed{ };
-		bool         m_open{ };
-		measure_fn_t m_measure{ };
-		void*        m_measure_context{ };
-		closed_fn_t  m_closed{ };
-		void*        m_closed_context{ };
+		ui_model_t  m_model{ invalid_model };
+		bool        m_open{ };
+		closed_fn_t m_closed{ };
+		void*       m_closed_context{ };
 
 		// the layouts when the editor opened, and as the last change left them.
 		layouts_t m_saved;
@@ -581,15 +495,15 @@ namespace p2sr::hud {
 		std::size_t                                m_guide_count{ };
 		std::array< editor_option_t, max_options > m_options{ };
 		std::size_t                                m_option_count{ };
-		bool                                       m_options_shown{ };
+		bool                                       m_options_shown{ };  // with one selected, no drag and the bar there
 		bool                                       m_options_left{ };
-		std::int32_t                               m_options_serial{ };
+		std::int32_t                               m_options_serial{ };  // another one: the panel scrolls to its top
 
 		std::int32_t m_focused_option{ -1 };  // in the selected element's values; -1 for none
 		bool         m_has_selection{ };
 		bool         m_bar_bottom{ };
 		bool         m_bar_hidden{ };
-		bool         m_bar_passive{ };
+		bool         m_bar_passive{ };    // faded out and letting clicks through: while dragging or hidden
 		std::int32_t m_layout{ };         // layout_id_t: the one edited
 		std::int32_t m_active_layout{ };  // layout_id_t: the one the mode uses
 		bool         m_all_layouts{ };    // Edit all layouts: edits land in every layout

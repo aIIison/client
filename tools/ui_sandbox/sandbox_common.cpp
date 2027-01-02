@@ -70,7 +70,7 @@ namespace p2sr::sandbox {
 	}
 
 	Sandbox::Sandbox( const options_t& options )
-	    : m_options( options ), m_hud( m_ui ), m_player( m_ui, m_config ),
+	    : m_options( options ), m_hud( m_client, m_game ), m_player( m_ui, m_config ),
 	      m_menu( m_ui, m_config, m_settings ), m_modpacks( m_client, m_game ),
 	      m_mods( m_client ), m_cm( m_ui ),
 	      m_fullgame_menu( m_client, m_game ), m_practice( m_ui ), m_partner( m_ui ), m_demos( m_ui ), m_workshop( m_client, m_game ),

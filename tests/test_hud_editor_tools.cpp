@@ -1,21 +1,49 @@
 #include "tests.h"
 
+#include "abi.h"
+#include "engine/engine_vgui.h"
+#include "fake_object.h"
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
 #include "hud/hud_layout.h"
 #include "hud/hud_picker.h"
+#include "menus/pause_screen.h"
+#include "pause_takeover.h"
+#include "private_member.h"
 #include "screen_input.h"
 #include "hud_test_support.h"
 
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <map>
 #include <string>
 #include <vector>
 
 namespace p2sr::tests {
 	namespace {
+		// the elements that are on, as the groups' headings count them ("5 of 37").
+		std::size_t listed_on( hud::ElementPicker picker ) {
+			std::map< std::string, int > groups;
+
+			for( std::size_t line = 0; line < picker.line_count( ); ++line ) {
+				picker.scroll_to( line );
+				const hud::picker_row_t& top = picker.rows( )[ 0 ];
+
+				if( top.m_heading )
+					groups[ top.m_label ] = std::atoi( top.m_count );
+			}
+
+			std::size_t on{ };
+
+			for( const auto& [ label, count ] : groups )
+				on += static_cast< std::size_t >( count );
+
+			return on;
+		}
+
 		// the picker lists the client's group, then the mods' by name, under headings that count what is on;
 		// its window of rows scrolls inside the list, and a search ignores case.
 		bool test_picker_list( ) {
@@ -35,7 +63,7 @@ namespace p2sr::tests {
 
 			// 150 elements and 4 headings; the client's group first (37 of
 			// them, 5 on), its labels in order.
-			const bool grouped = picker.count( ) == 150 && picker.on_count( ) == 5 && picker.line_count( ) == 154 &&
+			const bool grouped = picker.count( ) == 150 && listed_on( picker ) == 5 && picker.line_count( ) == 154 &&
 			                     *picker.row_count( ) == hud::ElementPicker::shown_rows && rows[ 0 ].m_heading &&
 			                     std::strcmp( rows[ 0 ].m_label, hud::client_source ) == 0 &&
 			                     std::strcmp( rows[ 0 ].m_count, "5 of 37" ) == 0 && !rows[ 1 ].m_heading &&
@@ -56,7 +84,7 @@ namespace p2sr::tests {
 			// turned on: its row and its heading show it.
 			const auto element = static_cast< std::size_t >( rows[ 1 ].m_element );
 			const bool on      = !rows[ 1 ].m_on && picker.set_on( element, true ) && rows[ 1 ].m_on &&
-			                std::strcmp( rows[ 0 ].m_count, "6 of 37" ) == 0 && picker.on_count( ) == 6 &&
+			                std::strcmp( rows[ 0 ].m_count, "6 of 37" ) == 0 && listed_on( picker ) == 6 &&
 			                !picker.set_on( element, true ) && !picker.set_on( 999, true );
 
 			// a search on labels keeps the headings of groups with a match;
@@ -109,12 +137,12 @@ namespace p2sr::tests {
 			// with the picker open the selected element still nudges and takes its options.
 			const hud::layout_t before = registry.layout( fake );
 			editor.key( ui_key::right, false );
-			const bool nudged = editor.picker_open( ) &&
+			const bool nudged = rig.editor_shows( "picker_shown" ) &&
 			                    !hud::same_placement( { registry.layout( fake ), true }, { before, true } ) &&
-			                    editor.options_shown( );
+			                    rig.editor_shows( "options_shown" );
 			const std::int32_t opacity = registry.values( fake )[ hud::option_opacity ];
 			editor.step_option( hud::option_opacity, -1.0 );
-			const bool edited = editor.picker_open( ) && registry.values( fake )[ hud::option_opacity ] != opacity;
+			const bool edited = rig.editor_shows( "picker_shown" ) && registry.values( fake )[ hud::option_opacity ] != opacity;
 
 			// while the search has the focus the keys are its own: no nudge, no hiding the bar, no removing.
 			editor.set_searching( true );
@@ -123,14 +151,14 @@ namespace p2sr::tests {
 			editor.key( ui_key::a + ( 'h' - 'a' ), false );
 			editor.key( ui_key::del, false );
 			const bool typed = hud::same_placement( { registry.layout( fake ), true }, { place, true } ) &&
-			                   !editor.bar_hidden( ) && registry.visible( fake ) && editor.showing( );
+			                   !rig.editor_shows( "bar_hidden" ) && registry.visible( fake ) && editor.showing( );
 
 			// Escape closes the picker first, with the search focused or not, then the editor would go.
 			editor.key( ui_key::escape, false );
-			const bool closed = !editor.picker_open( ) && editor.showing( ) && editor.options_shown( );
+			const bool closed = !rig.editor_shows( "picker_shown" ) && editor.showing( ) && rig.editor_shows( "options_shown" );
 			editor.open_picker( );
 			editor.key( ui_key::escape, false );
-			const bool closed_again = !editor.picker_open( ) && editor.showing( );
+			const bool closed_again = !rig.editor_shows( "picker_shown" ) && editor.showing( );
 
 			if( !( nudged && edited && typed && closed && closed_again ) )
 				std::printf( "  nudged=%d edited=%d typed=%d closed=%d closed_again=%d\n", nudged, edited, typed,
@@ -145,21 +173,21 @@ namespace p2sr::tests {
 			hud::HudRegistry& registry = rig.m_hud.registry( );
 			hud::HudEditor&   editor   = rig.m_editor;
 
-			const hud::ElementPicker& picker = editor.picker( );
+			const hud::ElementPicker& picker = rig.picker( );
 
 			// Remove: hidden again, its frame fading out, off in the picker.
 			editor.remove_selected( );
 			editor.open_picker( );
 			editor.search( "fake 50" );
-			const bool removed = !registry.visible( fake ) && editor.selected( ) == -1 &&
-			                     !editor.item( fake )->m_shown && !picker.rows( )[ 1 ].m_on &&
+			const bool removed = !registry.visible( fake ) && rig.selected( ) == -1 &&
+			                     !rig.item( fake )->m_shown && !picker.rows( )[ 1 ].m_on &&
 			                     std::strncmp( stored_text( rig.m_hud.registry( ), "cm", "fake_50" ).c_str( ), "0 ",
 			                                   2 ) == 0;
 
 			// another layout: the picker shows its elements.
 			editor.pick_layout( layout_id_t::fullgame );
 			editor.search( "" );
-			const bool other = picker.on_count( ) == rig.shown_count( ) && !registry.visible( rig.find( "timer" ) );
+			const bool other = listed_on( picker ) == rig.shown_count( ) && !registry.visible( rig.find( "timer" ) );
 			editor.done( );
 
 			if( !( removed && other ) )
@@ -190,15 +218,15 @@ namespace p2sr::tests {
 
 			const std::size_t elements = registry.count( );
 			const bool        framed   = rig.shown_count( ) == editor_rig_t::shown_by_default + 3 &&
-			                    editor.item_count( ) == rig.shown_count( ) && !editor.item( rig.find( "fake_50" ) );
+			                    editor.item_count( ) == rig.shown_count( ) && !rig.item( rig.find( "fake_50" ) );
 
 			// every element listed but the four practice-only ones, the shown
 			// ones on; closed, nothing of it bound.
 			editor.open_picker( );
-			const hud::ElementPicker& picker   = editor.picker( );
+			const hud::ElementPicker& picker   = rig.picker( );
 			const std::size_t         listable = elements - 4;
-			const bool                listed   = editor.picker_open( ) && picker.count( ) == listable &&
-			                    picker.on_count( ) == rig.shown_count( ) && picker.line_count( ) == listable + 3 &&
+			const bool                listed   = rig.editor_shows( "picker_shown" ) && picker.count( ) == listable &&
+			                    listed_on( picker ) == rig.shown_count( ) && picker.line_count( ) == listable + 3 &&
 			                    picker.scrolls( );
 
 			// found and turned on: a frame, selected, saved in the CM layout only.
@@ -209,12 +237,12 @@ namespace p2sr::tests {
 			const auto fake = static_cast< std::size_t >( rows[ 1 ].m_element );
 			const bool added =
 			    editor.set_shown( fake, true ) && rows[ 1 ].m_on && registry.visible( fake ) &&
-			    editor.selected( ) == static_cast< std::int32_t >( fake ) && editor.item( fake ) &&
-			    editor.item( fake )->m_shown && !registry.placement( fake, layout_id_t::fullgame ).m_visible &&
+			    rig.selected( ) == static_cast< std::int32_t >( fake ) && rig.item( fake ) &&
+			    rig.item( fake )->m_shown && !registry.placement( fake, layout_id_t::fullgame ).m_visible &&
 			    std::strncmp( stored_text( rig.m_hud.registry( ), "cm", "fake_50" ).c_str( ), "1 ", 2 ) == 0 &&
-			    editor.options_shown( );
+			    rig.editor_shows( "options_shown" );
 			rig.frame( );
-			const bool measured = editor.item( fake )->m_measured;
+			const bool measured = rig.item( fake )->m_measured;
 
 			const bool keys = picker_keys_work( rig, fake );
 
@@ -331,7 +359,7 @@ namespace p2sr::tests {
 			rig.frame( );
 			editor.remove_selected( );
 			const bool removed = !registry.visible( chip ) && editor.can_undo( );
-			const bool back    = editor.undo( ) && registry.visible( chip ) && editor.selected( ) == selected &&
+			const bool back    = editor.undo( ) && registry.visible( chip ) && rig.selected( ) == selected &&
 			                  !editor.can_undo( );
 
 			// Reset after a nudge, undone with Ctrl+Z.
@@ -342,7 +370,7 @@ namespace p2sr::tests {
 			const bool reset = !near_to( registry.layout( chip ).m_x, moved.m_x, 0.0001f );
 			editor.key( ui_key::z, false, true );
 			const bool unreset = near_to( registry.layout( chip ).m_x, moved.m_x, 0.0001f ) &&
-			                     editor.selected( ) == selected;
+			                     rig.selected( ) == selected;
 
 			// Reset layout, then Copy to all layouts: undone in turn.
 			editor.reset_all( );
@@ -379,10 +407,11 @@ namespace p2sr::tests {
 			return !rig.m_editor.can_undo( ) && layouts_text( rig.m_hud.registry( ) ) == before;
 		}
 
-		void drag( hud::HudEditor& editor, float x, float y, float to_x, float to_y ) {
-			editor.press( x, y );
-			editor.move( to_x, to_y, true );
-			editor.release( to_x, to_y, true );
+		void drag( editor_rig_t& rig, float x, float y, float to_x, float to_y ) {
+			rig.m_editor.press( x, y );
+			rig.m_editor.move( to_x, to_y, true );
+			rig.measure( );
+			rig.m_editor.release( to_x, to_y, true );
 		}
 
 		// a drag and a resize whose release never came, as outside the window: the next click leaves the element as it is
@@ -398,8 +427,9 @@ namespace p2sr::tests {
 				const float y = box.m_y + box.m_height * part;
 				editor.press( x, y );
 				editor.move( x + 120.0f, y + 90.0f, false );
+				rig.measure( );
 				const hud::box_t held = rig.box( chip );
-				drag( editor, x + 120.0f, y + 90.0f, x + 120.0f, y + 90.0f );
+				drag( rig, x + 120.0f, y + 90.0f, x + 120.0f, y + 90.0f );
 				ended = ended && !same_box( held, box ) && same_box( rig.box( chip ), held ) && one_step( rig, before );
 			}
 
@@ -429,10 +459,10 @@ namespace p2sr::tests {
 			const std::string before   = layouts_text( registry );
 			const hud::box_t  box      = rig.box( chip );
 
-			drag( editor, box.m_x + 10.0f, box.m_y + 10.0f, 300.0f, 400.0f );
+			drag( rig, box.m_x + 10.0f, box.m_y + 10.0f, 300.0f, 400.0f );
 			const bool dragged = one_step( rig, before );
 
-			drag( editor, box.m_x + box.m_width, box.m_y + box.m_height, box.m_x + box.m_width * 1.5f, box.m_y + 10.0f );
+			drag( rig, box.m_x + box.m_width, box.m_y + box.m_height, box.m_x + box.m_width * 1.5f, box.m_y + 10.0f );
 			const bool resized = registry.values( chip )[ hud::option_size ] == 150 && one_step( rig, before );
 
 			for( int press = 0; press < 5; ++press )
@@ -499,9 +529,9 @@ namespace p2sr::tests {
 			editor.remove_selected( );
 			const std::string removed = layouts_text( registry );
 			const hud::box_t  box     = rig.box( static_cast< std::size_t >( chip ) );
-			drag( editor, box.m_x + 10.0f, box.m_y + 10.0f, 300.0f, 400.0f );
-			const bool moved = editor.undo( ) && layouts_text( registry ) == removed && editor.selected( ) == chip &&
-			                   one_step( rig, opened ) && editor.selected( ) == timer;
+			drag( rig, box.m_x + 10.0f, box.m_y + 10.0f, 300.0f, 400.0f );
+			const bool moved = editor.undo( ) && layouts_text( registry ) == removed && rig.selected( ) == chip &&
+			                   one_step( rig, opened ) && rig.selected( ) == timer;
 
 			// two options, then two elements.
 			editor.step_option( hud::option_opacity, -1.0 );
@@ -539,8 +569,8 @@ namespace p2sr::tests {
 		bool click_copies_nothing( editor_rig_t& rig, const hud::box_t& box, const std::string& before ) {
 			hud::HudEditor& editor = rig.m_editor;
 			editor.set_all_layouts( true );
-			drag( editor, box.m_x + 10.0f, box.m_y + 10.0f, box.m_x + 10.0f, box.m_y + 10.0f );
-			drag( editor, box.m_x + box.m_width, box.m_y + box.m_height, box.m_x + box.m_width, box.m_y + box.m_height );
+			drag( rig, box.m_x + 10.0f, box.m_y + 10.0f, box.m_x + 10.0f, box.m_y + 10.0f );
+			drag( rig, box.m_x + box.m_width, box.m_y + box.m_height, box.m_x + box.m_width, box.m_y + box.m_height );
 			editor.set_all_layouts( false );
 
 			return no_step( rig, before );
@@ -583,7 +613,7 @@ namespace p2sr::tests {
 			const float       y      = box.m_y + 10.0f;
 			editor.press( x, y );
 			editor.release( x, y, false );
-			const bool clicked = editor.selected( ) == static_cast< std::int32_t >( chip ) && no_step( rig, before ) &&
+			const bool clicked = rig.selected( ) == static_cast< std::int32_t >( chip ) && no_step( rig, before ) &&
 			                     same_box( rig.box( chip ), box );
 
 			// away and back, without Alt; and the same with the handle.
@@ -631,7 +661,7 @@ namespace p2sr::tests {
 
 			// the drag into the corner is one step, and the nudges against it are none.
 			const hud::box_t box = rig.box( chip );
-			drag( editor, box.m_x + 10.0f, box.m_y + 10.0f, 10.0f, 10.0f );
+			drag( rig, box.m_x + 10.0f, box.m_y + 10.0f, 10.0f, 10.0f );
 			editor.key( ui_key::left, true );
 			editor.key( ui_key::up, false );
 			const bool edge = near_to( rig.box( chip ).m_x, 0.0f ) && near_to( rig.box( chip ).m_y, 0.0f ) &&
@@ -667,7 +697,7 @@ namespace p2sr::tests {
 
 			// free: half as big again.
 			editor.press( box.m_x + box.m_width, box.m_y + box.m_height );
-			const bool resizing = editor.resizing( ) && editor.dragging( );
+			const bool resizing = rig.resizing( ) && rig.dragging( );
 			editor.move( box.m_x + box.m_width * 1.5f, box.m_y + box.m_height * 1.2f, true );
 			const hud::box_t held  = rig.box( chip );
 			const bool       grown = near_to( held.m_x, box.m_x ) && near_to( held.m_y, box.m_y ) &&
@@ -676,7 +706,7 @@ namespace p2sr::tests {
 			editor.release( box.m_x + box.m_width * 1.5f, box.m_y + box.m_height * 1.2f, true );
 			rig.settle( );
 			const hud::box_t drawn = rig.measured( chip );
-			const bool       saved = !editor.resizing( ) && registry.values( chip )[ hud::option_size ] == 150 &&
+			const bool       saved = !rig.resizing( ) && registry.values( chip )[ hud::option_size ] == 150 &&
 			                   near_to( drawn.m_x, box.m_x, 1.0f ) && near_to( drawn.m_y, box.m_y, 1.0f );
 
 			// snapped: the right edge 4 px past the screen's centre line goes onto it.
@@ -685,9 +715,9 @@ namespace p2sr::tests {
 			editor.move( 804.0f, now.m_y + 10.0f, false );
 			bool guide = false;
 
-			for( std::size_t index = 0; index < editor.guide_count( ); ++index )
-				guide = guide || ( editor.guides( )[ index ].m_vertical &&
-				                   near_to( editor.guides( )[ index ].m_position, 800.0f ) );
+			for( std::size_t index = 0; index < rig.guides( ).count( ); ++index )
+				guide = guide || ( rig.guides( )[ index ].m_vertical &&
+				                   near_to( rig.guides( )[ index ].m_position, 800.0f ) );
 
 			editor.release( 804.0f, now.m_y + 10.0f, false );
 			const std::int32_t size    = registry.values( chip )[ hud::option_size ];
@@ -717,37 +747,37 @@ namespace p2sr::tests {
 
 			// it starts at the bottom.
 			hud::HudEditor& editor = rig.m_editor;
-			const bool      opened = !editor.bar_hidden( ) && editor.bar_bottom( ) && !editor.bar_passive( );
+			const bool      opened = !rig.editor_shows( "bar_hidden" ) && rig.editor_shows( "bar_bottom" ) && !rig.editor_shows( "bar_passive" );
 
 			// dragging the chip mid-screen: out of the way, still at the bottom.
 			const std::size_t chip  = rig.find( "hud_value_chip" );
 			const hud::box_t  start = rig.box( chip );
 			editor.press( start.m_x + 120.0f, start.m_y + 50.0f );
 			editor.move( 800.0f, 400.0f, true );
-			const bool dragged = editor.bar_passive( ) && editor.bar_bottom( );
+			const bool dragged = rig.editor_shows( "bar_passive" ) && rig.editor_shows( "bar_bottom" );
 
 			// down to the bottom edge: the bar goes to the top, and stays there
 			// after the drop while the chip is selected; after it the bar is
 			// back at the bottom, since the elements cover more of the top.
 			editor.move( 800.0f, 850.0f, true );
-			const bool moved = !editor.bar_bottom( );
+			const bool moved = !rig.editor_shows( "bar_bottom" );
 			editor.release( 800.0f, 850.0f, true );
-			const bool dropped = near_to( rig.box( chip ).m_y + start.m_height, 900.0f ) && !editor.bar_bottom( ) &&
-			                     !editor.bar_passive( );
+			const bool dropped = near_to( rig.box( chip ).m_y + start.m_height, 900.0f ) && !rig.editor_shows( "bar_bottom" ) &&
+			                     !rig.editor_shows( "bar_passive" );
 			editor.press( 800.0f, 450.0f );
-			const bool back = editor.bar_bottom( ) && !editor.bar_passive( ) && editor.selected( ) == -1;
+			const bool back = rig.editor_shows( "bar_bottom" ) && !rig.editor_shows( "bar_passive" ) && rig.selected( ) == -1;
 
 			// H hides it and lets clicks through; H again brings it back.
 			const std::int32_t h = ui_key::a + ( 'h' - 'a' );
 			editor.key( h, false );
-			const bool hidden = editor.bar_hidden( ) && editor.bar_passive( ) && editor.showing( );
+			const bool hidden = rig.editor_shows( "bar_hidden" ) && rig.editor_shows( "bar_passive" ) && editor.showing( );
 			editor.key( h, false );
-			const bool shown = !editor.bar_hidden( ) && !editor.bar_passive( );
+			const bool shown = !rig.editor_shows( "bar_hidden" ) && !rig.editor_shows( "bar_passive" );
 
 			// it opens shown again after being hidden.
 			editor.key( h, false );
 			editor.done( );
-			const bool reopened = rig.open( ) && !editor.bar_hidden( ) && !editor.bar_passive( );
+			const bool reopened = rig.open( ) && !rig.editor_shows( "bar_hidden" ) && !rig.editor_shows( "bar_passive" );
 
 			return opened && dragged && moved && dropped && back && hidden && shown && reopened;
 		}
@@ -777,9 +807,9 @@ namespace p2sr::tests {
 
 			// dragged away, on, and back by hand, three steps.
 			rig.open( );
-			drag( editor, box.m_x + 10.0f, box.m_y + 10.0f, 300.0f, 700.0f );
-			drag( editor, 300.0f, 700.0f, 900.0f, 300.0f );
-			drag( editor, 910.0f, 310.0f, box.m_x + 20.0f, box.m_y + 20.0f );
+			drag( rig, box.m_x + 10.0f, box.m_y + 10.0f, 300.0f, 700.0f );
+			drag( rig, 300.0f, 700.0f, 900.0f, 300.0f );
+			drag( rig, 910.0f, 310.0f, box.m_x + 20.0f, box.m_y + 20.0f );
 			const bool steps = editor.can_undo( );
 			editor.key( ui_key::escape, false );
 			const bool returned = steps && rig.m_closed == 3 && !editor.asking( ) &&
@@ -807,7 +837,7 @@ namespace p2sr::tests {
 			// dragging.
 			editor.press( box.m_x + 10.0f, box.m_y + 10.0f );
 			editor.key( ui_key::escape, false );
-			const bool held = editor.dragging( ) && editor.showing( ) && !editor.asking( );
+			const bool held = rig.dragging( ) && editor.showing( ) && !editor.asking( );
 			editor.release( box.m_x + 10.0f, box.m_y + 10.0f, true );
 
 			// a nudge.
@@ -825,7 +855,7 @@ namespace p2sr::tests {
 			const std::int32_t h = ui_key::a + ( 'h' - 'a' );
 			editor.key( h, false );
 			editor.request_cancel( );
-			const bool on_bar = editor.asking( ) && !editor.bar_hidden( );
+			const bool on_bar = editor.asking( ) && !rig.editor_shows( "bar_hidden" );
 			editor.key( h, false );
 			const bool hidden = !editor.asking( ) && editor.showing( );
 
@@ -868,10 +898,11 @@ namespace p2sr::tests {
 
 			// with Alt: by its middle, that is 5 px short of the screen's centre line, where it would snap.
 			editor.move( x + 35.0f, y + 90.0f, true );
+			rig.measure( );
 			const hud::box_t held = rig.box( element );
 			editor.key( key, false );
 
-			return !same_box( held, box ) && same_box( rig.measured( element ), held ) && !editor.dragging( );
+			return !same_box( held, box ) && same_box( rig.measured( element ), held ) && !rig.dragging( );
 		}
 
 		// Tab, Enter and Reset layout in the middle of a drag leave the element where it is held first, by its middle or
@@ -891,7 +922,7 @@ namespace p2sr::tests {
 			for( const float part : { 0.5f, 1.0f } ) {
 				// Tab goes on to another element, and the drag is one step for Undo.
 				const bool tab = key_lets_go( rig, chip, part, ui_key::tab ) &&
-				                 editor.selected( ) != static_cast< std::int32_t >( chip ) && one_step( rig, before );
+				                 rig.selected( ) != static_cast< std::int32_t >( chip ) && one_step( rig, before );
 
 				// Enter saves it.
 				const bool enter = key_lets_go( rig, chip, part, ui_key::enter ) && !editor.showing( ) && rig.m_saved;
@@ -952,6 +983,38 @@ namespace p2sr::tests {
 			return hidden && opened && pressed && switched && closed;
 		}
 
+		bool pause::PauseScreen::* g_pause_open{ };
+		sdk::IEngineVGui* PauseTakeover::* g_pause_vgui{ };
+
+		// the client's pause menu stands over the level while this is there.
+		class PauseMenuUp {
+		public:
+			~PauseMenuUp( ) {
+				m_screen.*g_pause_open   = false;
+				m_takeover.*g_pause_vgui = nullptr;
+			}
+
+			explicit PauseMenuUp( const Client& client )
+			    : m_screen{ client.get< pause::PauseScreen >( ) }, m_takeover{ client.get< PauseTakeover >( ) } {
+				auto* const vgui                   = reinterpret_cast< sdk::IEngineVGui* >( &m_vgui );
+				*( &vgui->IsGameUIVisible ).m_slot = reinterpret_cast< void* >( &game_ui_visible );
+				m_screen.*g_pause_open             = true;
+				m_takeover.*g_pause_vgui           = vgui;
+			}
+
+			PauseMenuUp( const PauseMenuUp& )            = delete;
+			PauseMenuUp& operator=( const PauseMenuUp& ) = delete;
+
+		private:
+			static bool __fastcall game_ui_visible( void*, __edx ) {
+				return true;
+			}
+
+			pause::PauseScreen& m_screen;
+			PauseTakeover&      m_takeover;
+			fake_object_t       m_vgui;
+		};
+
 		// only the layout hides an element in the editor, not the game, which has nothing to show there, nor the player,
 		// who hid a demo's UI.
 		bool test_editor_shows_held( ) {
@@ -970,10 +1033,12 @@ namespace p2sr::tests {
 			const bool away = shown_while_open( rig, chip ) && registry.away( );
 			registry.set_away( false );
 
-			rig.m_hud.m_covers = true;
-			rig.frame( );
-			const bool covered = shown_while_open( rig, chip ) && !registry.drawn( chip );
-			rig.m_hud.m_covers = false;
+			bool covered{ };
+			{
+				PauseMenuUp menu{ rig.m_client };
+				rig.frame( );
+				covered = shown_while_open( rig, chip ) && !registry.drawn( chip );
+			}
 			rig.frame( );
 
 			if( !( held && away && covered ) )
@@ -1000,6 +1065,9 @@ namespace p2sr::tests {
 		    { "editor_bar", test_editor_bar },
 		};
 	}
+
+	template struct private_member_t< g_pause_open, &pause::PauseScreen::m_open >;
+	template struct private_member_t< g_pause_vgui, &PauseTakeover::m_engine_vgui >;
 
 	const add_tests_t add{ tests };
 }

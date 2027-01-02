@@ -1,21 +1,30 @@
 #include "tests.h"
 
-#include "events.h"
-#include "game_state.h"
 #include "elements/graph_element.h"
+#include "events.h"
+#include "frame_metrics.h"
+#include "frame_trace.h"
+#include "game_state.h"
 #include "hud/hud_layout.h"
 #include "hud/hud_performance.h"
 #include "hud_test_support.h"
+#include "private_member.h"
+#include "vulkan_layer.h"
 
+#include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
+#include <memory>
 #include <string>
 
 namespace p2sr::tests {
 	namespace {
+		std::uint64_t hud::Performance::* g_formats{ };
+
 		// what falls in the five seconds and in the half second the average covers.
 		bool frame_windows_work( ) {
 			hud::frame_ring_t frames;
@@ -220,9 +229,9 @@ namespace p2sr::tests {
 			rig.settle( );
 			// off: a second of frames formats and pushes nothing.
 			std::uint64_t       pushes  = rig.pushes( );
-			const std::uint64_t formats = performance.formats( );
+			const std::uint64_t formats = performance.*g_formats;
 			run_frames( rig, 100, 0.01f );
-			const bool off = rig.pushes( ) == pushes && performance.formats( ) == formats;
+			const bool off = rig.pushes( ) == pushes && performance.*g_formats == formats;
 
 			// on: a second at 100 FPS formats the frame rate once on, then at
 			// each refresh it reads differently (once here: "100" from then);
@@ -232,15 +241,15 @@ namespace p2sr::tests {
 			const bool              shown = registry.set_visible( index, true );
 			pushes                        = rig.pushes( );
 			run_frames( rig, 100, 0.01f );
-			const std::uint64_t first = performance.formats( ) - formats;
+			const std::uint64_t first = performance.*g_formats - formats;
 
 			const bool on = shown && std::strcmp( performance.text( hud::perf_value_t::fps ), "100" ) == 0 &&
 			                first >= 1 && first <= 3 && rig.pushes( ) - pushes >= first &&
 			                rig.pushes( ) - pushes <= ( 2 + room_pushes ) * first;
-			const std::uint64_t steady = performance.formats( );
+			const std::uint64_t steady = performance.*g_formats;
 			pushes                     = rig.pushes( );
 			run_frames( rig, 100, 0.01f );
-			const bool still = performance.formats( ) == steady && rig.pushes( ) == pushes &&
+			const bool still = performance.*g_formats == steady && rig.pushes( ) == pushes &&
 			                   performance.text( hud::perf_value_t::frame_time )[ 0 ] == '\0';
 
 			// the frame time turned on: formatted at the next frame, "10.00".
@@ -261,10 +270,10 @@ namespace p2sr::tests {
 
 			// off again: nothing.
 			const bool          hide   = registry.set_visible( index, false );
-			const std::uint64_t before = performance.formats( );
+			const std::uint64_t before = performance.*g_formats;
 			pushes                     = rig.pushes( );
 			run_frames( rig, 100, 0.005f );
-			const bool quiet = hide && rig.pushes( ) == pushes && performance.formats( ) == before;
+			const bool quiet = hide && rig.pushes( ) == pushes && performance.*g_formats == before;
 
 			if( !( off && on && still && part && drawn && quiet ) )
 				std::printf( "off=%d on=%d (%s, %u formats) still=%d part=%d drawn=%d (%u pushes) quiet=%d\n", off, on,
@@ -366,56 +375,97 @@ namespace p2sr::tests {
 			return present && screen && render && fell;
 		}
 
-		// nothing is timed unless a latency shows: the source isn't
-		// asked while every latency option is off or the overlay hidden, is
-		// told once when they stop, and is asked for only what shows.
+		// where the latencies come from: the client's frame trace, and the Vulkan layer for the render time.
+		std::unique_ptr< FrameMetrics > FrameTrace::* g_metrics{ };
+		std::atomic_bool FrameMetrics::*                             g_live{ };
+		std::array< latency_reading_t, FrameMetrics::live_readings > FrameMetrics::* g_readings{ };
+		std::size_t FrameMetrics::* g_reading_count{ };
+		bool VulkanLayer::* g_render_live{ };
+
+		// whether the input delay and the render time are timed.
+		bool times( const FrameMetrics& metrics, bool delay, bool render ) {
+			return metrics.*g_live == delay && vulkan_layer( ).*g_render_live == render;
+		}
+
+		// frames whose pictures each reach the screen 16 ms after their input, as long as that is timed.
+		void run_timed_frames( editor_rig_t& rig, FrameMetrics& metrics, int count ) {
+			for( int frame = 0; frame < count; ++frame ) {
+				if( metrics.*g_live ) {
+					( metrics.*g_readings )[ 0 ] = { 16.0f, latency_kind_t::to_screen };
+					metrics.*g_reading_count     = 1;
+				}
+
+				rig.frame( 0.01f );
+			}
+		}
+
+		// the overlay stopped timing, and says so only once: what somebody else times from then on goes on.
+		bool stays_out( editor_rig_t& rig, FrameMetrics& metrics ) {
+			run_timed_frames( rig, metrics, 1 );
+			const bool stopped = times( metrics, false, false );
+
+			metrics.set_live( true );
+			vulkan_layer( ).set_live_timings( true );
+			run_timed_frames( rig, metrics, 50 );
+			const bool alone = times( metrics, true, true ) && metrics.*g_reading_count == 1;
+
+			metrics.set_live( false );
+			vulkan_layer( ).set_live_timings( false );
+
+			return stopped && alone;
+		}
+
+		// nothing is timed unless a latency shows: the sources aren't
+		// asked while every latency option is off or the overlay hidden, are
+		// told once when they stop, and are asked for only what shows.
 		bool test_perf_latency_source( ) {
 			editor_rig_t rig;
 
 			if( !rig.start( ) )
 				return false;
 
-			auto&                     element  = static_cast< FedPerformance& >( rig.get< hud::PerformanceElement >( ) );
+			auto& kept = rig.get< FrameTrace >( ).*g_metrics;
+			kept       = std::make_unique< FrameMetrics >( );
+
+			FrameMetrics&             metrics  = *kept;
 			hud::HudRegistry&         registry = rig.m_hud.registry( );
 			const std::size_t         index    = rig.find( "performance" );
 			const hud::option_table_t table    = registry.options( index );
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
 			rig.settle( );
+
 			// shown, with the frame rate alone: never asked.
 			const bool shown = registry.set_visible( index, true );
-			run_frames( rig, 50, 0.01f );
-			const bool idle = shown && element.m_calls == 0;
+			run_timed_frames( rig, metrics, 50 );
+			const bool idle = shown && times( metrics, false, false );
 
-			// the input delay: asked each frame for it alone.
+			// the input delay: each frame's is taken, and nothing else is timed.
 			const bool delay_on = registry.set_value( index, table.find( "input_delay" ), 1 );
-			run_frames( rig, 50, 0.01f );
-			const hud::Performance& performance = element.values( );
+			run_timed_frames( rig, metrics, 50 );
+			const hud::Performance& performance = rig.get< hud::PerformanceElement >( ).values( );
 
-			const bool delay = delay_on && element.m_calls == 50 && element.m_delay && !element.m_render &&
+			const bool delay = delay_on && times( metrics, true, false ) && metrics.*g_reading_count == 0 &&
 			                   std::strcmp( performance.text( hud::perf_value_t::delay ), "16.0" ) == 0 &&
 			                   performance.row( ).m_to_screen;
 
-			// the render time too, then both off: told once, then left alone.
-			const bool render = registry.set_value( index, table.find( "render_time" ), 1 ) &&
-			                    ( run_frames( rig, 1, 0.01f ), element.m_render );
+			// the render time too, then both off.
+			const bool render_on = registry.set_value( index, table.find( "render_time" ), 1 );
+			run_timed_frames( rig, metrics, 1 );
+			const bool render = render_on && times( metrics, true, true );
 			registry.set_value( index, table.find( "input_delay" ), 0 );
 			registry.set_value( index, table.find( "render_time" ), 0 );
-			const std::uint32_t before = element.m_calls;
-			run_frames( rig, 50, 0.01f );
-			const bool stopped = element.m_calls == before + 1 && !element.m_delay && !element.m_render;
+			const bool stopped = stays_out( rig, metrics );
 
 			// the graph alone times the input delay; hiding the overlay stops it.
 			registry.set_value( index, table.find( "delay_graph" ), 1 );
-			run_frames( rig, 5, 0.01f );
-			const bool          graph  = element.m_delay;
-			const bool          hidden = registry.set_visible( index, false );
-			const std::uint32_t asked  = element.m_calls;
-			run_frames( rig, 50, 0.01f );
-			const bool quiet = hidden && element.m_calls == asked + 1 && !element.m_delay;
+			run_timed_frames( rig, metrics, 5 );
+			const bool graph  = times( metrics, true, false );
+			const bool hidden = registry.set_visible( index, false );
+			const bool quiet  = hidden && stays_out( rig, metrics );
 
 			if( !( idle && delay && render && stopped && graph && quiet ) )
-				std::printf( "idle=%d delay=%d render=%d stopped=%d graph=%d quiet=%d (%u calls)\n", idle, delay,
-				             render, stopped, graph, quiet, static_cast< unsigned >( element.m_calls ) );
+				std::printf( "idle=%d delay=%d render=%d stopped=%d graph=%d quiet=%d\n", idle, delay, render, stopped,
+				             graph, quiet );
 
 			return idle && delay && render && stopped && graph && quiet;
 		}
@@ -454,6 +504,13 @@ namespace p2sr::tests {
 		    { "perf_latency_source", test_perf_latency_source },
 		};
 	}
+
+	template struct private_member_t< g_formats, &hud::Performance::m_formats >;
+	template struct private_member_t< g_metrics, &FrameTrace::m_metrics >;
+	template struct private_member_t< g_live, &FrameMetrics::m_live >;
+	template struct private_member_t< g_readings, &FrameMetrics::m_live_readings >;
+	template struct private_member_t< g_reading_count, &FrameMetrics::m_live_count >;
+	template struct private_member_t< g_render_live, &VulkanLayer::m_live_timings >;
 
 	const add_tests_t add{ tests };
 }

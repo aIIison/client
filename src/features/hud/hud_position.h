@@ -10,10 +10,6 @@ namespace p2sr::hud {
 	public:
 		PositionElement( );
 
-	protected:
-		// the eye less the origin; false while it isn't known. read only while the element shows the eye.
-		virtual bool eye_offset( vector_t& offset ) const;
-
 	private:
 		bool read( const player_state_t& player, vector_t& value ) override;
 

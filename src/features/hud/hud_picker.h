@@ -8,7 +8,7 @@
 
 // the HUD editor's element picker: every element, the client's and mods', grouped by who adds it, with a search and a
 // toggle each. It lists hundreds as a window of shown_rows rows that scrolls, so the document only ever holds those.
-// Plain data and no UI, so the tests cover it; it changes only on input, never per frame.
+// It changes only on input, never per frame.
 namespace p2sr::hud {
 	// the group of the client's own elements; a mod's are under its name.
 	inline constexpr const char* client_source{ "P2SR client" };
@@ -74,13 +74,9 @@ namespace p2sr::hud {
 			return m_lines.empty( );
 		}
 
-		// elements listed, and those on, whatever the search.
+		// elements listed, whatever the search.
 		std::size_t count( ) const noexcept {
 			return m_entries.size( );
-		}
-
-		std::size_t on_count( ) const noexcept {
-			return m_on_count;
 		}
 
 		// the rows in view, from first( ).
@@ -130,7 +126,6 @@ namespace p2sr::hud {
 		std::vector< line_t >         m_lines;
 		std::string                   m_query;
 		std::size_t                   m_first{ };
-		std::size_t                   m_on_count{ };
 
 		std::array< picker_row_t, shown_rows > m_rows{ };
 		std::size_t                            m_row_count{ };

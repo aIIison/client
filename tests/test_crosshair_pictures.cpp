@@ -7,6 +7,7 @@
 
 #include "blake3.h"
 #include "config.h"
+#include "demos/demo_stamps.h"
 #include "events.h"
 #include "hud/crosshair.h"
 #include "hud/crosshair_pictures.h"
@@ -438,8 +439,8 @@ namespace p2sr::tests {
 		}
 
 		// the styles list the pictures after their shapes.
-		bool styles_list_pictures( crosshair_rig_t& rig, const TempFolder& folder ) {
-			Config& config = rig.m_config;
+		bool styles_list_pictures( const crosshair_rig_t& rig ) {
+			const Config& config = rig.m_config;
 
 			const setting_info_t* picture = config.info( config.find( style_setting ) );
 			const setting_info_t* set     = config.info( config.find( quickhud_style_setting ) );
@@ -453,14 +454,11 @@ namespace p2sr::tests {
 			       !set->m_choices[ 4 ].m_id ) )
 				return false;
 
-			if( rig.m_crosshair.folder( ) != folder.file( "crosshairs" ) )
-				return false;
-
 			return true;
 		}
 
 		std::string row_colour( crosshair_rig_t& rig, std::size_t index ) {
-			return rig.m_crosshair.picture_rows( )[ index ].m_colour;
+			return rig.picture_rows( )[ index ].m_colour;
 		}
 
 		// the rows carry the crosshair's colour (the outline's eight black copies, then the picture tinted) and follow
@@ -468,7 +466,7 @@ namespace p2sr::tests {
 		bool picture_rows_follow_settings( crosshair_rig_t& rig ) {
 			Config& config = rig.m_config;
 
-			if( !( rig.m_crosshair.picture_row_count( ) == max_picture_layers &&
+			if( !( rig.picture_rows( ).size( ) == max_picture_layers &&
 			       row_colour( rig, 0 ) == "#000000FF" && row_colour( rig, 8 ) == "#FFFFFFFF" ) )
 				return false;
 
@@ -477,7 +475,7 @@ namespace p2sr::tests {
 				return false;
 
 			rig.frame( );
-			if( !( rig.m_crosshair.picture_row_count( ) == max_picture_layers &&
+			if( !( rig.picture_rows( ).size( ) == max_picture_layers &&
 			       row_colour( rig, 0 ) == "#00000080" && row_colour( rig, 8 ) == "#00FF0080" ) )
 				return false;
 
@@ -485,20 +483,20 @@ namespace p2sr::tests {
 				return false;
 
 			rig.frame( );
-			if( !( rig.m_crosshair.picture_row_count( ) == 1 && row_colour( rig, 0 ) == "#00FF0080" &&
+			if( !( rig.picture_rows( ).size( ) == 1 && row_colour( rig, 0 ) == "#00FF0080" &&
 			       config.set_decimal( config.find( outline_setting ), 1.0 ) ) )
 				return false;
 
 			// Point scaling loads it again, drawn nearest pixel.
-			const std::string smooth = rig.m_crosshair.picture_rows( )[ 0 ].m_source;
+			const std::string smooth = rig.picture_rows( )[ 0 ].m_source;
 			image_t           image{ };
 			bool              nearest{ };
 			if( !config.set_text( config.find( scaling_setting ), point_choice ) )
 				return false;
 
 			rig.frame( );
-			if( !( rig.m_crosshair.picture_rows( )[ 0 ].m_source != smooth &&
-			       find_ui_image( rig.m_crosshair.picture_rows( )[ 0 ].m_source, image, &nearest ) && nearest ) )
+			if( !( rig.picture_rows( )[ 0 ].m_source != smooth &&
+			       find_ui_image( rig.picture_rows( )[ 0 ].m_source, image, &nearest ) && nearest ) )
 				return false;
 
 			return true;
@@ -517,15 +515,12 @@ namespace p2sr::tests {
 			              write_file( folder.file( "crosshairs/dot (1).png" ), png ) &&
 			              std::filesystem::create_directory( std::filesystem::u8path( folder.file( "crosshairs/half" ) ) );
 
-			// install with a UI, so pictures load.
-			Ui   ui;  // no backend: its commands wait in the queue
-			auto rig         = std::make_unique< crosshair_rig_t >( );
-			rig->m_ui        = &ui;
-			rig->m_user_data = folder.path( );
-			passed           = passed && rig->install( );
-			Config& config   = rig->m_config;
+			auto rig = std::make_unique< crosshair_rig_t >( );
+			rig->m_client.set_user_data( folder.path( ) );
+			passed         = passed && rig->install( );
+			Config& config = rig->m_config;
 
-			passed = passed && styles_list_pictures( *rig, folder );
+			passed = passed && styles_list_pictures( *rig );
 
 			// what the styles leave out is there for the lines under their rows.
 			passed = passed && std::strstr( rig->m_crosshair.left_out_pictures( ), "dot (1).png (a name" ) &&
@@ -540,20 +535,20 @@ namespace p2sr::tests {
 			         ui_image_count( ) == images + 2;
 
 			// turn it on: the shapes aren't drawn.
-			rig->m_crosshair.set_enabled( true, false );
+			rig->switch_rows( true, false );
 			copy_text( rig->m_state.m_map, "sp_a1_intro3" );
 			rig->frame( );
-			passed = passed && rig->m_draw->count( ) == 0;
+			passed = passed && rig->m_draw.count( ) == 0;
 
 			passed = passed && picture_rows_follow_settings( *rig );
 
 			// a broken picture.
 			passed = passed && config.set_text( config.find( style_setting ), "picture:broken" );
 			rig->frame( );
-			passed = passed && rig->m_draw->count( ) == 8;
+			passed = passed && rig->m_draw.count( ) == 8;
 
 			// removing frees the pictures.
-			rig->m_crosshair.remove( );
+			rig->m_client.stop( );
 
 			return passed && ui_image_count( ) <= images;
 		}
@@ -561,7 +556,7 @@ namespace p2sr::tests {
 		// whether the preview has a pixel like this, x from its centre pixel on the centre pixel's row.
 		bool previews( const crosshair_rig_t& rig, std::int32_t x, const std::vector< std::uint8_t >& pixel ) {
 			image_t image{ };
-			if( !find_ui_image( rig.m_preview.c_str( ), image ) )
+			if( !find_ui_image( rig.preview( ).c_str( ), image ) )
 				return false;
 
 			const std::size_t at = crosshair::pixel_offset( image.m_width / 2 + x, image.m_height / 2, image.m_width );
@@ -574,10 +569,8 @@ namespace p2sr::tests {
 			// a crosshair half red and half blue, drawn four times as large, and a green portal indicator.
 			const TempFolder  folder( "crosshair_preview" );
 			const std::string halves = make_png( 2, 1, { 255, 0, 0, 255, 0, 0, 255, 255 } );
-			Ui                ui;  // no backend: its commands wait in the queue
-			auto              rig = std::make_unique< crosshair_rig_t >( );
-			rig->m_ui             = &ui;
-			rig->m_user_data      = folder.path( );
+			auto              rig    = std::make_unique< crosshair_rig_t >( );
+			rig->m_client.set_user_data( folder.path( ) );
 			rig->m_config.add( { crosshair::pixels_row, "client", crosshair::section, "Size", "", setting_type_t::integer, 8.0,
 			                     0.0, 256.0, nullptr } );
 
@@ -597,7 +590,7 @@ namespace p2sr::tests {
 			check( config.set_text( config.find( scaling_setting ), point_choice ) );
 			check( previews( *rig, -1, { 255, 0, 0, 255 } ) && previews( *rig, 0, { 0, 0, 255, 255 } ) );
 
-			rig->m_crosshair.remove( );
+			rig->m_client.stop( );
 
 			return check.m_passed;
 		}
@@ -617,8 +610,8 @@ namespace p2sr::tests {
 		// then only what the demo says from there on counts.
 		std::string recorded_pictures( crosshair_rig_t& rig, const TempFolder& folder, void ( *change )( Config& ) = nullptr ) {
 			FakeSink                sink;
-			demos::DemoStamps       stamps;
-			demos::stamps_sources_t sources = stamp_sources( rig.m_events, sink );
+			demos::DemoStamps&      stamps  = rig.m_client.get< demos::DemoStamps >( );
+			demos::stamps_sources_t sources = stamp_sources( rig.m_client.events( ), sink );
 
 			sources.m_settings.m_config  = &rig.m_config;
 			sources.m_settings.m_names   = { style_setting, scaling_setting, quickhud_style_setting };
@@ -628,8 +621,7 @@ namespace p2sr::tests {
 			if( !stamps.install( sources ) )
 				return "not installed";
 
-			rig.m_stamps = &stamps;
-			sink.m_tick  = 2;
+			sink.m_tick = 2;
 			sink.open( );
 			sink.m_tick = 20;
 
@@ -641,7 +633,6 @@ namespace p2sr::tests {
 			sink.close( path, false );
 			stamps.flush_hashes( );
 			stamps.remove( );
-			rig.m_stamps = nullptr;
 
 			demos::stamp::report_t report;
 			if( !demos::stamp::read_file( path, report ) || !demos::stamp::valid( report ) )
@@ -677,10 +668,8 @@ namespace p2sr::tests {
 			const std::string a      = hash_of( first );
 			const std::string b      = hash_of( second );
 
-			Ui   ui;  // no backend: its commands wait in the queue
-			auto rig         = std::make_unique< crosshair_rig_t >( );
-			rig->m_ui        = &ui;
-			rig->m_user_data = folder.path( );
+			auto rig = std::make_unique< crosshair_rig_t >( );
+			rig->m_client.set_user_data( folder.path( ) );
 
 			if( !( write_set( folder, "crosshairs/set1", first ) && write_file( folder.file( "crosshairs/Dot.PNG" ), first ) &&
 			       rig->install( ) ) )
@@ -708,7 +697,8 @@ namespace p2sr::tests {
 			// Point loads them again, here while a demo records.
 			const auto        point    = []( Config& changed ) { changed.set_text( changed.find( scaling_setting ), point_choice ); };
 			const std::string second_b = "Dot.PNG " + b + ";" + set_text( b, a );
-			passed                     = passed && recorded_pictures( *rig, folder, point ) == second_b && recorded_pictures( *rig, folder ) == second_b;
+			passed                     = passed && recorded_pictures( *rig, folder, point ) == second_b &&
+			         recorded_pictures( *rig, folder ) == second_b;
 
 			// pictures that can't be used, for which shapes are drawn: named, without a hash. one spoils its set.
 			const auto smooth = []( Config& changed ) { changed.set_text( changed.find( scaling_setting ), "smooth" ); };
@@ -716,32 +706,65 @@ namespace p2sr::tests {
 			         write_file( folder.file( "crosshairs/set1/orange_placed.png" ), "not a picture" ) &&
 			         recorded_pictures( *rig, folder, smooth ) == "Dot.PNG unreadable;" + set_text( "unreadable", "unreadable" );
 
-			rig->m_crosshair.remove( );
+			rig->m_client.stop( );
 
 			return passed;
+		}
+
+		// when the folder was listed last.
+		double Crosshair::* g_last_scan{ };
+
+		// how many pictures are listed after a frame in which the folder's next look is due.
+		std::size_t listed( crosshair_rig_t& rig ) {
+			rig.m_crosshair.*g_last_scan = 0.0;
+			rig.frame( );
+
+			const setting_info_t& style = *rig.m_config.info( rig.m_config.find( style_setting ) );
+			std::size_t           count{ };
+
+			for( std::size_t index = 0; index < style.m_choice_count && style.m_choices[ index ].m_id; ++index )
+				count += starts_with( style.m_choices[ index ].m_id, crosshair::picture_prefix );
+
+			return count;
 		}
 
 		// the folder is watched at the main menu while Settings is open, with both switched off too, as they are by
 		// default: a picture put in it is listed, or named with the reason. never in a map.
 		bool test_folder_watched( ) {
-			auto       rig       = std::make_unique< crosshair_rig_t >( );
-			const bool installed = rig->install( );
-			rig->frame( );
-			const bool menu = rig->m_settings_asked == 1;
+			const TempFolder folder( "crosshair_watched" );
+			const auto       rig = std::make_unique< crosshair_rig_t >( );
+			rig->m_client.set_user_data( folder.path( ) );
 
-			rig->m_crosshair.set_enabled( true, true );
-			rig->m_events.dispatch( level_start_event_t{ "sp_a1_intro3", 0 } );
-			rig->frame( );
-			const bool map = rig->m_settings_asked == 1;
-			rig->m_crosshair.remove( );
+			if( !rig->install( ) )
+				return false;
 
-			return installed && menu && map;
+			// Settings is closed, then open.
+			const std::string png = solid_png( 4, 4, 0xFFFFFFFFu );
+			Ui&               ui  = rig->m_client.ui( );
+			checks_t          check;
+			check( write_file( folder.file( "crosshairs/one.png" ), png ) && listed( *rig ) == 0 );
+			check( ui.add_screen( settings::SettingsScreen::screen_id, settings::SettingsScreen::document ) );
+			check( ui.open( settings::SettingsScreen::screen_id ) && listed( *rig ) == 1 );
+
+			// one that can't be used is named.
+			check( write_file( folder.file( "crosshairs/two (2).png" ), png ) && listed( *rig ) == 1 );
+			check( std::strstr( rig->m_crosshair.left_out_pictures( ), "two (2).png (a name" ) != nullptr );
+
+			// a map is loaded.
+			rig->switch_rows( true, true );
+			rig->m_client.events( ).dispatch( level_start_event_t{ "sp_a1_intro3", 0 } );
+			check( write_file( folder.file( "crosshairs/three.png" ), png ) && listed( *rig ) == 1 );
+
+			rig->m_client.events( ).dispatch( level_end_event_t{ } );
+			check( listed( *rig ) == 2 );
+
+			return check.m_passed;
 		}
 
 		// is this row the single player's row `from` moved by x, y?
-		bool moved( crosshair_rig_t& rig, const std::vector< Crosshair::picture_row_view_t >& single, std::size_t index,
+		bool moved( const crosshair_rig_t& rig, const std::vector< picture_row_t >& single, std::size_t index,
 		            std::size_t from, std::int32_t x, std::int32_t y ) {
-			const Crosshair::picture_row_view_t& row = rig.m_crosshair.picture_rows( )[ index ];
+			const picture_row_t row = rig.picture_rows( )[ index ];
 
 			return std::strcmp( row.m_source, single[ from ].m_source ) == 0 &&
 			       row.m_left == single[ from ].m_left + x && row.m_top == single[ from ].m_top + y &&
@@ -749,46 +772,46 @@ namespace p2sr::tests {
 		}
 
 		// split screen: each view's rows from its own robot's gun, then one set as views and guns go.
-		bool draws_each_view( crosshair_rig_t& rig, const std::vector< Crosshair::picture_row_view_t >& single ) {
+		bool draws_each_view( crosshair_rig_t& rig, const std::vector< picture_row_t >& single ) {
 			const std::size_t one = max_picture_layers + 2;
 
 			// both views: a set in each, round its own centre.
-			rig.m_state.m_splitscreen = true;
-			rig.m_views[ 0 ] = rig.m_views[ 1 ] = true;
-			rig.m_centres[ 0 ][ 1 ]             = -180;
-			rig.m_centres[ 1 ][ 1 ]             = 180;
+			rig.m_state.m_splitscreen    = true;
+			rig.m_game.m_view_shown[ 0 ] = rig.m_game.m_view_shown[ 1 ] = true;
+			rig.m_game.m_view_centre[ 0 ][ 1 ]                          = -180;
+			rig.m_game.m_view_centre[ 1 ][ 1 ]                          = 180;
 			rig.frame( );
-			if( !( rig.m_crosshair.picture_row_count( ) == one * 2 && moved( rig, single, 0, 0, 0, -180 ) &&
+			if( !( rig.picture_rows( ).size( ) == one * 2 && moved( rig, single, 0, 0, 0, -180 ) &&
 			       moved( rig, single, one - 1, one - 1, 0, -180 ) && moved( rig, single, one, 0, 0, 180 ) &&
 			       moved( rig, single, one * 2 - 1, one - 1, 0, 180 ) ) )
 				return false;
 
 			// orange's gun goes: its view keeps the crosshair, loses its sides;
 			// blue's is untouched.
-			rig.m_second_gun = { };
+			rig.m_game.m_portal_gun[ 1 ] = { };
 			rig.frame( );
-			if( !( rig.m_crosshair.picture_row_count( ) == one * 2 - 2 &&
+			if( !( rig.picture_rows( ).size( ) == one * 2 - 2 &&
 			       moved( rig, single, one - 1, one - 1, 0, -180 ) && moved( rig, single, one, 0, 0, 180 ) &&
 			       moved( rig, single, one * 2 - 3, max_picture_layers - 1, 0, 180 ) ) )
 				return false;
 
 			// orange held full screen: orange's view alone, at the centre.
-			rig.m_views[ 0 ]        = false;
-			rig.m_centres[ 1 ][ 1 ] = 0;
+			rig.m_game.m_view_shown[ 0 ]       = false;
+			rig.m_game.m_view_centre[ 1 ][ 1 ] = 0;
 			rig.frame( );
-			if( !( rig.m_crosshair.picture_row_count( ) == max_picture_layers && moved( rig, single, 0, 0, 0, 0 ) ) )
+			if( !( rig.picture_rows( ).size( ) == max_picture_layers && moved( rig, single, 0, 0, 0, 0 ) ) )
 				return false;
 
 			// no view known: the controlled robot's (blue's), at the centre.
-			rig.m_views[ 1 ] = false;
+			rig.m_game.m_view_shown[ 1 ] = false;
 			rig.frame( );
-			if( !( rig.m_crosshair.picture_row_count( ) == one && moved( rig, single, 0, 0, 0, 0 ) &&
+			if( !( rig.picture_rows( ).size( ) == one && moved( rig, single, 0, 0, 0, 0 ) &&
 			       moved( rig, single, one - 1, one - 1, 0, 0 ) ) )
 				return false;
 
-			rig.m_controlled = 1;
+			rig.m_game.m_controlled = 1;
 			rig.frame( );
-			if( rig.m_crosshair.picture_row_count( ) != max_picture_layers )
+			if( rig.picture_rows( ).size( ) != max_picture_layers )
 				return false;
 
 			return true;
@@ -804,34 +827,30 @@ namespace p2sr::tests {
 			              write_file( folder.file( "crosshairs/dot.png" ), png );
 
 			// both chosen, both robots holding a gun.
-			Ui   ui;  // no backend: its commands wait in the queue
-			auto rig         = std::make_unique< crosshair_rig_t >( );
-			rig->m_ui        = &ui;
-			rig->m_user_data = folder.path( );
-			passed           = passed && rig->install( );
-			Config& config   = rig->m_config;
-			passed           = passed && config.set_text( config.find( style_setting ), "picture:dot" ) &&
+			auto rig = std::make_unique< crosshair_rig_t >( );
+			rig->m_client.set_user_data( folder.path( ) );
+			passed         = passed && rig->install( );
+			Config& config = rig->m_config;
+			passed         = passed && config.set_text( config.find( style_setting ), "picture:dot" ) &&
 			         config.set_text( config.find( quickhud_style_setting ), "pictures:set1" );
-			rig->m_crosshair.set_enabled( true, true );
+			rig->switch_rows( true, true );
 			copy_text( rig->m_state.m_map, "mp_coop_doors" );
-			rig->m_gun = rig->m_second_gun = { true, { true, true }, { true, false } };
+			rig->m_game.m_portal_gun[ 0 ] = rig->m_game.m_portal_gun[ 1 ] = { true, { true, true }, { true, false } };
 
 			// one player first: the crosshair's nine layers and both sides.
 			rig->frame( );
-			const std::size_t                            one = max_picture_layers + 2;
-			std::vector< Crosshair::picture_row_view_t > single( rig->m_crosshair.picture_rows( ),
-			                                                     rig->m_crosshair.picture_rows( ) +
-			                                                         rig->m_crosshair.picture_row_count( ) );
-			passed = passed && single.size( ) == one;
+			const std::size_t                  one    = max_picture_layers + 2;
+			const std::vector< picture_row_t > single = rig->picture_rows( );
+			passed                                    = passed && single.size( ) == one;
 
 			passed = passed && draws_each_view( *rig, single );
 
 			// one player again: the rows as at first.
 			rig->m_state.m_splitscreen = false;
 			rig->frame( );
-			passed = passed && rig->m_crosshair.picture_row_count( ) == one && moved( *rig, single, 0, 0, 0, 0 ) &&
+			passed = passed && rig->picture_rows( ).size( ) == one && moved( *rig, single, 0, 0, 0, 0 ) &&
 			         moved( *rig, single, one - 1, one - 1, 0, 0 );
-			rig->m_crosshair.remove( );
+			rig->m_client.stop( );
 
 			return passed;
 		}
@@ -853,4 +872,6 @@ namespace p2sr::tests {
 	}
 
 	const add_tests_t add{ tests };
+
+	template struct private_member_t< g_last_scan, &Crosshair::m_last_scan >;
 }

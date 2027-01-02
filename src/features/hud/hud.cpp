@@ -38,39 +38,28 @@ namespace p2sr::hud {
 		row( "HUD", "HUD", "Timer, splits, speed, inputs and status while you play." );
 	}
 
-	Hud::~Hud( ) {
-		remove( );
-	}
-
 	void Hud::install( ) {
 		// until its row says so.
 		set_enabled( false );
 
-		std::string problem = get< GameDisplay >( ).ui_problem( element_style );
+		const std::string problem = get< GameDisplay >( ).ui_problem( element_style );
 
-		if( problem.empty( ) && !install( services_of( client( ) ), client( ).user_data( ).c_str( ) ) )
-			problem = "the UI refused its document or data";
-
-		if( !problem.empty( ) )
+		if( !problem.empty( ) ) {
 			fail( problem );
-	}
+			return;
+		}
 
-	bool Hud::install( const services_t& services, const char* user_data ) {
-		// start over when it was installed before.
-		remove( );
-		m_services = services;
+		// the game tells the HUD about frames, levels and modes, also while its row is off.
+		Events&    heard    = events( );
+		const bool listens  = heard.add_listener< frame_event_t >( member_callback< &Hud::on_frame >, this );
+		const bool levels   = heard.add_listener< level_start_event_t >( member_callback< &Hud::on_level_start >, this );
+		const bool switches = heard.add_listener< mode_changed_event_t >( member_callback< &Hud::on_mode >, this );
 
-		// the game tells the HUD about frames, levels and modes.
-		Events&    events   = *m_services.m_events;
-		const bool listens  = events.add_listener< frame_event_t >( member_callback< &Hud::on_frame >, this );
-		const bool levels   = events.add_listener< level_start_event_t >( member_callback< &Hud::on_level_start >, this );
-		const bool switches = events.add_listener< mode_changed_event_t >( member_callback< &Hud::on_mode >, this );
-
-		m_registry.install( *m_services.m_ui, m_services.m_config, user_data );
+		m_registry.install( ui( ), &config( ), client( ).user_data( ).c_str( ) );
 
 		// the player's scale for all of it.
-		m_scale = find_or_add( *m_services.m_config, scale_setting );
-		m_services.m_config->add_listener( member_callback< &Hud::on_setting >, this );
+		m_scale = find_or_add( config( ), scale_setting );
+		config( ).add_listener( member_callback< &Hud::on_setting >, this );
 		on_setting( m_scale );
 
 		// the mode's layout: the elements take their place in it as they come.
@@ -78,23 +67,20 @@ namespace p2sr::hud {
 		m_registry.select( m_layout, m_clock, false );
 
 		// hidden until a map runs.
-		m_services.m_ui->set_hud_visible( false );
+		ui( ).set_hud_visible( false );
 
-		return listens && levels && switches;
+		if( !listens || !levels || !switches )
+			fail( "the UI refused its document or data" );
 	}
 
 	void Hud::remove( ) {
-		if( !m_services.m_ui )
-			return;
-
 		// stop listening before anything goes.
-		m_services.m_events->remove_listeners( this );
-		m_services.m_config->remove_listener( member_callback< &Hud::on_setting >, this );
+		events( ).remove_listeners( this );
+		config( ).remove_listener( member_callback< &Hud::on_setting >, this );
 
 		m_registry.remove( );
 		m_elements.clear( );
 
-		m_services      = { };
 		m_player        = { };
 		m_visible       = false;
 		m_preview       = false;
@@ -117,13 +103,13 @@ namespace p2sr::hud {
 
 	void Hud::on_setting( setting_id_t setting ) {
 		if( setting == m_scale )
-			m_registry.set_scale( static_cast< float >( m_services.m_config->integer( m_scale ) ) / 100.0f );
+			m_registry.set_scale( static_cast< float >( config( ).integer( m_scale ) ) / 100.0f );
 	}
 
 	// -- the elements --
 
 	bool Hud::join( HudElementBase& element, const hud_element_t& info, const layout_t& placed_before ) {
-		if( !m_services.m_ui || !m_registry.add( info, &placed_before ) )
+		if( !m_registry.add( info, &placed_before ) )
 			return false;
 
 		m_elements.push_back( &element );
@@ -155,7 +141,7 @@ namespace p2sr::hud {
 	}
 
 	void Hud::set_preview( bool preview ) {
-		if( preview == m_preview || !m_services.m_ui )
+		if( preview == m_preview )
 			return;
 
 		m_preview = preview;
@@ -165,7 +151,7 @@ namespace p2sr::hud {
 		if( !preview )
 			m_registry.select( m_layout, m_clock, false );
 
-		m_services.m_ui->set_hud_visible( preview || m_visible );
+		ui( ).set_hud_visible( preview || m_visible );
 	}
 
 	// -- a frame --
@@ -195,10 +181,13 @@ namespace p2sr::hud {
 		// whose values show, unless the player hid the HUD in a demo.
 		const bool shown = m_preview || ( m_visible && !m_registry.away( ) );
 
+		// a demo's values come from its file, when the client started it.
 		if( !shown )
 			m_player = { };
+		else if( state.m_demo_playback )
+			m_player = get< boards::PlaybackControls >( ).player( );
 		else
-			m_player = state.m_demo_playback ? demo_player( ) : state.m_player;
+			m_player = state.m_player;
 
 		const hud_frame_t frame{ state, m_player, m_clock, seconds, shown,
 		                         m_preview, m_practice, m_challenge_mode };
@@ -210,7 +199,7 @@ namespace p2sr::hud {
 	// a watched challenge mode demo shows the challenge mode HUD as the live run did. during playback only the watched
 	// run says so: the game's challenge mode flag is the player's own session's, and a fullgame run's demo isn't one.
 	void Hud::follow_challenge_mode( const game_state_t& state ) {
-		const bool watched = m_services.m_client->get< timer::Timer >( ).watching( );
+		const bool watched = get< timer::Timer >( ).watching( );
 
 		m_challenge_mode = state.m_demo_playback ? watched : state.m_challenge_mode;
 		pick_layout( );
@@ -224,7 +213,15 @@ namespace p2sr::hud {
 			return;
 
 		m_visible = visible;
-		m_services.m_ui->set_hud_visible( visible );
+		ui( ).set_hud_visible( visible );
+	}
+
+	// from the pause menu's opening until the game goes on, so the HUD doesn't come back for a screen opened from it.
+	bool Hud::covered( ) {
+		const bool paused = get< PauseTakeover >( ).game_ui_visible( );
+
+		m_pause_menu_up = paused && ( m_pause_menu_up || get< pause::PauseScreen >( ).showing( ) );
+		return m_pause_menu_up;
 	}
 
 	void Hud::update_warning( const game_state_t& state ) {
@@ -240,7 +237,7 @@ namespace p2sr::hud {
 
 		m_warning_check = m_clock + warning_check_seconds;
 
-		if( warning_shows( ) )
+		if( game( ).connection_warning( ) )
 			m_warning_until = m_clock + warning_hold_seconds;
 
 		m_registry.set_lowered( m_clock < m_warning_until );
@@ -263,25 +260,5 @@ namespace p2sr::hud {
 	void Hud::on_mode( const mode_changed_event_t& event ) {
 		m_practice = event.m_mode == run_mode_t::practice;
 		pick_layout( );
-	}
-
-	// -- what it asks the client --
-
-	// a demo's values come from its file, when the client started it.
-	player_state_t Hud::demo_player( ) const {
-		return m_services.m_client->get< boards::PlaybackControls >( ).player( );
-	}
-
-	// from the pause menu's opening until the game goes on, so the HUD doesn't come back for a screen opened from it.
-	bool Hud::covered( ) {
-		Client&    client = *m_services.m_client;
-		const bool paused = client.get< PauseTakeover >( ).game_ui_visible( );
-
-		m_pause_menu_up = paused && ( m_pause_menu_up || client.get< pause::PauseScreen >( ).showing( ) );
-		return m_pause_menu_up;
-	}
-
-	bool Hud::warning_shows( ) {
-		return m_services.m_game->connection_warning( );
 	}
 }

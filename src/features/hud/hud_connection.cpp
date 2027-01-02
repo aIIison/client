@@ -84,10 +84,6 @@ namespace p2sr::hud {
 		value( "choke_high", view.m_choke_high );
 	}
 
-	coop_connection_t ConnectionElement::connection( ) const {
-		return game( ).coop_connection( );
-	}
-
 	bool ConnectionElement::held( const hud_frame_t& frame ) const {
 		const game_state_t& state = frame.m_state;
 
@@ -108,7 +104,7 @@ namespace p2sr::hud {
 		if( !m_monitor.due( frame.m_clock ) )
 			return;
 
-		m_monitor.show( sample ? sample_connection : connection( ), frame.m_clock );
+		m_monitor.show( sample ? sample_connection : game( ).coop_connection( ), frame.m_clock );
 
 		if( sample )
 			copy_text( m_monitor.view( ).m_status, "Coop only" );
