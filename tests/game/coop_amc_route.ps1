@@ -20,6 +20,7 @@ param(
     [double]$Loss = 0,
     # more lines of settings.ini for both sides.
     [string[]]$Settings = @(),
+    [int]$Port = 27215,
     [string]$Build = '',
     [string]$Game = '',
     [switch]$KeepData
@@ -166,7 +167,8 @@ function Get-FinishSteps($Level, [bool]$IsHost) {
 }
 
 # after the finish the guest asks for a new run. that resets the progress first, which the game refuses without a match
-# session, so on an account with finished maps the run doesn't start again: what counts is that the host heard it.
+# session, so on an account with finished maps the run doesn't start again: what counts is that the host heard it. on any
+# other the first level loads, and a game knows its partner again only once both are in it.
 function Get-RestartSteps([bool]$IsHost) {
     # the key asks about cheats first.
     if ($IsHost) { 'sv_cheats 0' }
@@ -174,9 +176,12 @@ function Get-RestartSteps([bool]$IsHost) {
     'p2sr_expect_state match_session 0'
 
     if (-not $IsHost) { 'p2sr_restart' }
-    "p2sr_wait_seconds $(if ($IsHost) { 10 } else { 5 })"
+    "p2sr_wait_seconds $(if ($IsHost) { 25 } else { 20 })"
     'echo [route] asked'
     'p2sr_status'
+
+    # the host still looks.
+    if (-not $IsHost) { 'p2sr_wait_seconds 8' }
 }
 
 function Get-Script([bool]$IsHost) {
@@ -193,7 +198,7 @@ function Get-Script([bool]$IsHost) {
         'p2sr_wait_event map_loaded 120'
         'echo p2sr_coop_host_ready'
     } else {
-        'connect 127.0.0.1:27215'
+        "connect 127.0.0.1:$Port"
         'p2sr_wait_event map_loaded 120'
     }
 
@@ -219,6 +224,7 @@ $arguments = @{
     KeepData       = $true
     Lag            = $Lag
     Loss           = $Loss
+    Port           = $Port
 }
 if ($Build) { $arguments.Build = $Build }
 if ($Game) { $arguments.Game = $Game }
@@ -234,6 +240,22 @@ foreach ($line in $output) {
 
 $failed = $false
 $ticksASecond = 60
+
+# what a side was told in its run, and behind which mark.
+function Get-Messages([string]$Side) {
+    $mark = 'the start'
+    foreach ($line in Get-Content -LiteralPath (Join-Path $data[$Side] 'logs/console.log') -Encoding UTF8) {
+        if ($line -match '^\[route\] (.+?)\s*$') { $mark = $Matches[1] }
+        if ($line -match '^\[p2sr\] message: (.+)$') { @{ Mark = $mark; Text = $Matches[1] } }
+    }
+}
+
+# when a side's levels resumed, one after the other.
+function Get-Resumes([string]$Side) {
+    foreach ($line in Get-Content -LiteralPath (Join-Path $data[$Side] 'logs/p2sr.log') -Encoding UTF8) {
+        if ($line -match '^(\S+) \[p2sr\] test: saw coop_level_resume') { [timespan]$Matches[1] }
+    }
+}
 
 # a side's run at each mark of its script, as "playing 3" or "ended 3", and when that was.
 function Get-Marks([string]$Side) {
@@ -307,6 +329,26 @@ for ($number = 1; $number -le $levels.Count; ++$number) {
     if ($level.Seen -eq 'coop_level_transition') {
         Test-SameRun "ended $number" $level.Map ($finishes -and $number -eq $levels.Count)
     }
+}
+
+# both get the level at the same moment, but for what the line takes.
+$resumesOnHost = @(Get-Resumes 'host')
+$resumesOnGuest = @(Get-Resumes 'guest')
+for ($number = 1; $number -le [math]::Min($resumesOnHost.Count, $resumesOnGuest.Count); ++$number) {
+    $late = ($resumesOnGuest[$number - 1] - $resumesOnHost[$number - 1]).TotalSeconds
+    Test-Reading "resume $number is at the same moment for both" ([math]::Abs($late) -le 1 + 2 * $Lag / 1000) "the guest $($late.ToString('0.000', [cultureinfo]::InvariantCulture)) s later"
+}
+
+# nothing goes wrong in this run, so nobody is told that something did. ent_fire needs the cheats, and the last Restart's
+# reset is told to the guest, or the host when the game refuses it.
+$expectedMessages = @(
+    "This run doesn't count: cheats were on"
+    'Coop progress reset for both of you'
+    "Run didn't restart. Progress still shows completed maps. Reset progress and try again"
+)
+foreach ($side in 'host', 'guest') {
+    $told = @(Get-Messages $side | Where-Object { $expectedMessages -notcontains $_.Text } | ForEach-Object { "$($_.Mark): $($_.Text)" })
+    Test-Reading "the $side is told nothing" (-not $told.Count) "$($told.Count) messages$(if ($told.Count) { ': ' })$($told -join '; ')"
 }
 
 if ($finishes) {

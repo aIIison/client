@@ -45,10 +45,6 @@ namespace p2sr::restart {
 		host_run,  // the host's client resets the run for both, asked over the coop link (a stock host can't be)
 	};
 
-	// how long a guest waits for its restart to show before it says the
-	// host didn't: the level ending, or the host's answer.
-	inline constexpr float host_answer_seconds{ 1.5f };
-
 	struct reset_plan_t {
 		reset_kind_t m_kind;
 		const char*  m_target;  // the command, save or map; null when unavailable
@@ -111,8 +107,8 @@ namespace p2sr::restart {
 		void* m_mode_context{ };
 
 		// a coop guest's run reset: asks the host's client over the
-		// coop link; false when the host doesn't run P2SR Client or the
-		// request couldn't go out. null: the guest can't ask.
+		// coop link; false when the host doesn't run P2SR Client, or isn't
+		// known to yet. null: the guest can't ask.
 		bool ( *m_ask_host )( void* context ){ };
 		void* m_ask_context{ };
 
@@ -185,15 +181,18 @@ namespace p2sr::restart {
 		// a coop guest's run reset: the host's answer, from the coop link.
 		void host_answered( coop::restart_answer_t answer );
 
-		// a guest's restart still waits to show.
+		// a guest's Restart that the host hasn't answered yet.
 		bool waiting( ) const noexcept {
-			return m_waiting;
+			return m_asking;
 		}
 
 		// a coop run's progress reset is on its way; the course starts after it.
 		bool resetting( ) const noexcept {
 			return m_reset_map != nullptr;
 		}
+
+		// the player goes to another level instead: a Restart that is still on its way is over.
+		void drop( ) noexcept;
 
 	private:
 		// what the pre-run check runs once nothing holds the run.
@@ -225,10 +224,12 @@ namespace p2sr::restart {
 		// who the partner is now (lobby_state_t::m_partner_id).
 		std::uint64_t partner_now( ) const;
 
-		// a guest's restart: sent, then waited for; the toast when it doesn't show.
+		// a guest's restart.
 		bool ask_host( const reset_plan_t& plan );
+		bool ask_for_run( );
 		void tell( const char* text );
-		void wait( float frame_time );
+
+		coop_partner_t partner( ) const;
 
 		restart_sources_t m_sources{ };
 		setting_id_t      m_margin_setting{ invalid_setting };
@@ -243,10 +244,9 @@ namespace p2sr::restart {
 		std::size_t   m_seen_splits{ };  // splits already checked
 		std::uint32_t m_auto_restarts{ };
 
-		// a guest's restart waiting to show: its kind and the time it waited.
-		bool         m_waiting{ };
-		reset_kind_t m_wait_kind{ reset_kind_t::host_level };
-		float        m_waited{ };
+		// a guest's Restart: the host hasn't answered it yet, and whether it was asked.
+		bool m_asking{ };
+		bool m_asked{ };
 
 		// a coop run's reset under way: the map that starts after it, else null. the run may start in this level instead.
 		const char*           m_reset_map{ };

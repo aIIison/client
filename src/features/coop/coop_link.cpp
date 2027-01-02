@@ -89,13 +89,12 @@ namespace p2sr::coop {
 
 		// the host's reset line, and the guest.
 		m_reset_answer[ 0 ] = '\0';
+		m_guest_here        = false;
 		m_guest_known       = false;
 		m_between_levels    = false;
 		m_guest_id          = 0;
 
 		// the restart request.
-		m_restart_ready        = false;
-		m_restart_known        = false;
 		m_restart_wait         = 0;
 		m_restarts             = 0;
 		m_restart_seen[ 0 ]    = '\0';

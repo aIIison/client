@@ -20,8 +20,9 @@ namespace p2sr::coop_lobby {
 	public:
 		TestSession( );
 
-		// from now on the lobby and the progress are these. false outside test mode.
-		bool pair( const char* folder );
+		// from now on the lobby and the progress are these, and the guest joins the host's server on that port. false
+		// outside test mode.
+		bool pair( const char* folder, int port );
 
 		bool on( ) const noexcept {
 			return !m_folder.empty( );
@@ -68,6 +69,7 @@ namespace p2sr::coop_lobby {
 		std::string file_of( bool host ) const;
 
 		std::string          m_folder;
+		int                  m_port{ };
 		lobby_state_t        m_state{ };
 		host_stage_t         m_stage{ };
 		std::vector< map_t > m_maps;

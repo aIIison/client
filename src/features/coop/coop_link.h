@@ -643,14 +643,12 @@ namespace p2sr::coop {
 		void*               m_restart_answer_context{ };
 
 		// the host: it has a guest, which a level change may hide for a moment.
+		bool          m_guest_here{ };
 		bool          m_guest_known{ };
 		bool          m_between_levels{ };
 		std::uint64_t m_guest_id{ };
 
-		// the host: it set the setting itself for this guest, noted the value the guest
-		// came with, the value last seen, and the frames to the next look.
-		bool          m_restart_ready{ };
-		bool          m_restart_known{ };
+		// the host: the value last seen, and the frames to the next look.
 		char          m_restart_seen[ 32 ]{ };
 		std::uint32_t m_restart_wait{ };
 

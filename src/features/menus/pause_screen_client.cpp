@@ -143,6 +143,7 @@ namespace p2sr::pause {
 
 		// a takeover's run is the old map's.
 		get< takeover::Takeover >( ).stop( );
+		get< restart::Restart >( ).drop( );
 
 		return client( ).run_command( "go_to_hub" );
 	}

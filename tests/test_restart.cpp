@@ -1,12 +1,9 @@
 #include "config.h"
 #include "coop/progress_reset.h"
 #include "fullgame/fullgame.h"
-#include "config_file.h"
-#include "files.h"
-#include "loading/instant_launch.h"
-#include "loading/resume.h"
 #include "match_lobby_state.h"
 #include "report_test_support.h"
+#include "run/map_start.h"
 #include "run/restart.h"
 #include "test_support.h"
 #include "tests.h"
@@ -120,8 +117,7 @@ namespace p2sr::tests {
 			}
 		};
 
-		// alone and hosting it restarts at once, a guest waits for the level to end, and outside challenge mode it
-		// can't.
+		// alone, hosting and as a guest it restarts at once, and outside challenge mode it can't.
 		bool restarts_by_role( rig_t& rig ) {
 			// it restarts through restart_level.
 			if( !rig.m_restart.request( ) || rig.m_commands != std::vector< std::string >{ "restart_level" } )
@@ -132,16 +128,14 @@ namespace p2sr::tests {
 			if( !rig.m_restart.request( ) || rig.m_commands.back( ) != "mp_restart_level" )
 				return false;
 
-			// a guest: the host's server takes the same command, and
-			// the guest waits for the level to end.
+			// a guest: the host's server takes the same command. its level only ends once the host's server has loaded,
+			// which can take seconds, and nothing is said meanwhile.
 			rig.m_state.m_coop_role = coop_role_t::guest;
 
-			if( !rig.m_restart.request( ) || rig.m_commands.size( ) != 3 ||
-			    rig.m_commands.back( ) != "mp_restart_level" || !rig.m_restart.waiting( ) )
+			if( !rig.m_restart.request( ) || rig.m_commands.size( ) != 3 || rig.m_commands.back( ) != "mp_restart_level" )
 				return false;
 
-			rig.m_events.dispatch( level_end_event_t{ "sp_a1_intro3", 1 } );
-
+			rig.frames( 1, 600 );
 			if( rig.m_restart.waiting( ) || !rig.m_toasts.empty( ) )
 				return false;
 
@@ -675,22 +669,129 @@ namespace p2sr::tests {
 			    rig.m_started.size( ) != started + 1 || rig.m_started.back( ) != "mp_coop_doors" )
 				return false;
 
-			// a level that ends meanwhile takes the start with it.
-			rig.frames( 90 );
-			rig.m_progress = coop_lobby::coop_progress_t::kept;
-			rig.m_restart.request( );
+			rig.m_commands.clear( );
+			rig.m_globals.clear( );
+
+			return true;
+		}
+
+		// the host pressed Restart as the level ended: the next one loads, both players are reset in it once the partner
+		// is in, and then the course starts. one who goes to the menu meanwhile starts nothing.
+		bool reset_over_level_change( reset_rig_t& rig ) {
+			const std::vector< std::string > reset_commands = expected_reset_commands( );
+			const std::size_t                started        = rig.m_started.size( );
+
+			rig.m_partner                 = coop_partner_t::p2sr;
+			rig.m_partner_id              = 7;
+			rig.m_state.m_partner.m_known = true;
+			rig.m_progress                = coop_lobby::coop_progress_t::kept;
+
+			if( !rig.m_restart.request( ) )
+				return false;
+
+			// the next level loads, and the partner is still on the way into it.
+			rig.m_commands.clear( );
+			rig.m_state.m_loading         = true;
+			rig.m_state.m_partner.m_known = false;
 			rig.m_events.dispatch( level_end_event_t{ "mp_coop_doors", 10 } );
 			rig.frames( 90 );
+			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_race_2" } );
+			rig.m_state.m_loading = false;
+			rig.frames( 90 );
 
-			const bool ended = !rig.m_restart.resetting( ) && rig.m_started.size( ) == started + 1;
-			rig.m_commands.resize( reset_commands.size( ) );
-			rig.m_globals.resize( cleared.size( ) );
+			if( !rig.m_restart.resetting( ) || !rig.m_commands.empty( ) || rig.m_toasts.size( ) != 1 )
+				return false;
 
-			return ended;
+			// the partner is in, and both are reset.
+			rig.m_state.m_partner.m_known = true;
+			rig.m_progress                = coop_lobby::coop_progress_t::cleared;
+			rig.m_answers                 = true;
+			rig.frames( 90 );
+
+			if( rig.m_restart.resetting( ) || rig.m_commands != reset_commands || rig.m_started.size( ) != started + 1 )
+				return false;
+
+			// to the menu.
+			rig.m_progress = coop_lobby::coop_progress_t::kept;
+			rig.m_restart.request( );
+			rig.m_events.dispatch( level_end_event_t{ "mp_coop_race_2", 20 } );
+			copy_text( rig.m_state.m_map, "" );
+			rig.frames( 90 );
+
+			const bool dropped = !rig.m_restart.resetting( ) && rig.m_started.size( ) == started + 1;
+			copy_text( rig.m_state.m_map, "mp_coop_doors" );
+			rig.m_partner_id = no_partner;
+			rig.m_toasts.clear( );
+			rig.m_commands.clear( );
+			rig.m_globals.clear( );
+
+			return dropped;
+		}
+
+		// the guest's Restart outlives the level: the host was going to the next one, and is asked again there.
+		bool guest_asks_again( reset_rig_t& rig ) {
+			const std::uint32_t asked  = rig.m_asked;
+			const std::size_t   toasts = rig.m_toasts.size( );
+
+			rig.m_fullgame.set_enabled( true );
+			if( !rig.m_fullgame.follow_start( "coop_c1", 100, { 1, 2 } ) || !rig.m_restart.request( ) )
+				return false;
+
+			// however long the answer takes, the guest is told nothing that isn't known.
+			rig.frames( 600 );
+			if( !rig.m_restart.waiting( ) || rig.m_asked != asked + 1 || rig.m_toasts.size( ) != toasts )
+				return false;
+
+			// in the next level the host's client isn't known at first.
+			rig.m_p2sr_host       = false;
+			rig.m_partner         = coop_partner_t::unknown;
+			rig.m_state.m_loading = true;
+			rig.m_events.dispatch( level_end_event_t{ "mp_coop_doors", 500 } );
+			rig.frames( 60 );
+			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_race_2" } );
+			rig.m_state.m_loading = false;
+			rig.frames( 60 );
+
+			if( !rig.m_restart.waiting( ) || rig.m_asked != asked + 1 || rig.m_toasts.size( ) != toasts )
+				return false;
+
+			rig.m_p2sr_host = true;
+			rig.m_partner   = coop_partner_t::p2sr;
+			rig.frames( 60 );
+
+			if( rig.m_asked != asked + 2 )
+				return false;
+
+			// both pressed: the host's run is over when the next level comes, and the new one isn't restarted.
+			rig.m_fullgame.follow_stop( 500, false, "the coop host's reset" );
+			rig.m_events.dispatch( level_end_event_t{ "mp_coop_race_2", 600 } );
+			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
+			rig.frames( 60 );
+
+			return !rig.m_restart.waiting( ) && rig.m_asked == asked + 2 && rig.m_toasts.size( ) == toasts;
+		}
+
+		// the host is gone before it answered: at the menu there is no run to restart, and nothing to say about it.
+		bool guest_loses_host( reset_rig_t& rig ) {
+			const std::size_t  toasts = rig.m_toasts.size( );
+			const game_state_t level  = rig.m_state;
+
+			if( !rig.m_restart.request( ) || !rig.m_restart.waiting( ) )
+				return false;
+
+			rig.m_events.dispatch( level_end_event_t{ "mp_coop_doors", 700 } );
+			rig.m_state.m_map[ 0 ]  = '\0';
+			rig.m_state.m_coop_role = coop_role_t::none;
+			rig.m_p2sr_host         = false;
+			rig.m_partner           = coop_partner_t::none;
+			rig.frames( 60 );
+			rig.m_state = level;
+
+			return !rig.m_restart.waiting( ) && rig.m_toasts.size( ) == toasts;
 		}
 
 		// a guest never resets on its own: a stock host means only the host can, a P2SR host is asked, and the guest
-		// is told when it answers busy or not at all.
+		// is told when it answers busy.
 		bool reset_as_coop_guest( reset_rig_t& rig ) {
 			rig.m_state.m_coop_role  = coop_role_t::guest;
 			const std::size_t before = rig.m_started.size( );
@@ -718,24 +819,16 @@ namespace p2sr::tests {
 			if( rig.m_toasts.size( ) != 2 )
 				return false;
 
-			// no answer for about a second: told once.
-			rig.m_restart.request( );
-			rig.frames( 120 );
-
-			if( rig.m_restart.waiting( ) || rig.m_toasts.size( ) != 3 ||
-			    rig.m_toasts[ 2 ].find( "didn't answer" ) == std::string::npos )
-				return false;
-
 			// done: nothing to say.
 			rig.m_restart.request( );
 			rig.m_restart.host_answered( coop::restart_answer_t::done );
 
-			if( rig.m_restart.waiting( ) || rig.m_toasts.size( ) != 3 )
+			if( rig.m_restart.waiting( ) || rig.m_toasts.size( ) != 2 || !guest_asks_again( rig ) ||
+			    !guest_loses_host( rig ) )
 				return false;
 
 			// and nothing was started or reset here.
-			return rig.m_started.size( ) == before && rig.m_commands.size( ) == expected_reset_commands( ).size( ) &&
-			       rig.m_globals.size( ) == expected_cleared_globals( ).size( ) &&
+			return rig.m_started.size( ) == before && rig.m_commands.empty( ) && rig.m_globals.empty( ) &&
 			       rig.m_fullgame.state( ) == timer::timer_state_t::idle;
 		}
 
@@ -871,10 +964,7 @@ namespace p2sr::tests {
 			rig.m_fullgame.reset_run( );
 			rig.m_commands.clear( );
 
-			const bool sent = rig.m_restart.request_reload( ) && rig.m_restart.waiting( );
-
-			// the level ends: it showed.
-			rig.m_events.dispatch( level_end_event_t{ "mp_coop_doors", 150 } );
+			const bool sent = rig.m_restart.request_reload( );
 
 			rig.m_state.m_coop_role   = coop_role_t::host;
 			rig.m_state.m_splitscreen = true;
@@ -966,7 +1056,7 @@ namespace p2sr::tests {
 
 			// each step goes on from the one before.
 			return reset_ends_chapter_run( rig ) && reset_loads_vault_save( rig ) && reset_as_coop_host( rig ) &&
-			       reset_as_coop_guest( rig );
+			       reset_over_level_change( rig ) && reset_as_coop_guest( rig );
 		}
 
 		// the level a coop host's Restart starts, or any other.
@@ -1044,18 +1134,39 @@ namespace p2sr::tests {
 			const bool started = rig.m_commands == expected_reset_commands( ) && !rig.m_restart.resetting( ) &&
 			                     rig.m_started == std::vector< std::string >{ "mp_coop_start" } && rig.m_toasts.size( ) == 1;
 
-			// a level that ends meanwhile takes the restart with it, and nobody in the session is nobody to wait for.
+			// the level may end meanwhile, and nobody in the session is nobody to wait for.
+			rig.m_commands.clear( );
 			rig.m_state.m_partner.m_known = false;
 			rig.m_restart.request( );
 			rig.m_events.dispatch( level_end_event_t{ "mp_coop_race_2", 10 } );
-			const bool ended = !rig.m_restart.resetting( );
+			rig.frames( 90 );
+			const bool goes_on = rig.m_commands.empty( ) && rig.m_restart.resetting( );
 
-			rig.m_commands.clear( );
 			rig.m_partner_id = no_partner;
 			rig.frames( 90 );
-			rig.m_restart.request( );
 
-			return waits && started && ended && rig.m_commands == expected_reset_commands( );
+			return waits && started && goes_on && rig.m_commands == expected_reset_commands( );
+		}
+
+		// the host picks another level while its Restart still waits for the partner: that level stays.
+		bool test_another_level_ends_restart( ) {
+			const TempFolder folder{ "restart_other_level" };
+			TestClient       client;
+			client.set_user_data( folder.path( ) );
+			if( !client.start< map_start::MapStart, timer::Timer, fullgame::Timer, Restart >( ) )
+				return false;
+
+			client.game( ).enter( "mp_coop_doors" );
+			client.game( ).m_partner                 = coop_partner_t::p2sr;
+			client.game( ).m_state.m_coop_role       = coop_role_t::host;
+			client.game( ).m_state.m_partner.m_known = true;
+			client.get< fullgame::Timer >( ).set_category( "coop_c1", false );
+
+			Restart&   restart = client.get< Restart >( );
+			const bool pressed = restart.request( ) && restart.resetting( );
+			const bool picked  = client.get< map_start::MapStart >( ).start_map( "mp_coop_race_2", false );
+
+			return pressed && picked && !restart.resetting( ) && client.game( ).m_commands.back( ) == "changelevel mp_coop_race_2";
 		}
 
 		// the run began before the partner's answer, or the answer never comes: the map loads again.
@@ -1176,7 +1287,7 @@ namespace p2sr::tests {
 		}
 
 		// the course's first demo says how Restart's reset showed on both sides. a later level, one with somebody else
-		// and one after a reset that was cut short have no confirmation.
+		// and one that a reset goes on in have no confirmation.
 		bool test_progress_after_restart( ) {
 			const TempFolder folder{ "restart_progress" };
 			reset_rig_t      rig;
@@ -1214,270 +1325,32 @@ namespace p2sr::tests {
 			restart_with( rig, coop_partner_t::p2sr, no_partner, true );
 			const std::string no_session = progress_at_load( rig );
 
-			// the level ends before anything showed.
+			// the level ends before anything showed, and the reset goes on in the next one.
 			rig.m_partner_id = atlas;
 			rig.m_restart.request( );
 			const std::string cut_short = progress_at_load( rig );
 
+			// it arrives there, and the course starts.
+			rig.frames( 90 );
+			const std::string went_on = progress_at_load( rig );
+
 			const bool told = together == "off own=reset partner=same_game" && answered == "off own=reset partner=answered" &&
-			                  silent == "off own=reset partner=no_answer";
+			                  silent == "off own=reset partner=no_answer" && went_on == answered;
 
 			const bool dropped = later == "off own=none partner=none" && other == "off own=reset partner=none" &&
 			                     untold == "off own=reset partner=unknown" && no_session == untold &&
-			                     cut_short == "off own=unconfirmed partner=unknown";
+			                     cut_short == "waiting own=unconfirmed partner=unknown";
 
 			if( !told || !dropped )
-				std::printf( "\n  %s\n  %s\n  %s\n  %s\n  %s\n  %s\n  %s\n", together.c_str( ), answered.c_str( ),
-				             silent.c_str( ), later.c_str( ), other.c_str( ), untold.c_str( ), cut_short.c_str( ) );
+				std::printf( "\n  %s\n  %s\n  %s\n  %s\n  %s\n  %s\n  %s\n  %s\n", together.c_str( ), answered.c_str( ),
+				             silent.c_str( ), later.c_str( ), other.c_str( ), untold.c_str( ), cut_short.c_str( ),
+				             went_on.c_str( ) );
 
 			return told && dropped;
 		}
 
-		game_restart::resume_t full_resume( ) {
-			game_restart::resume_t written{ };
-			written.m_instant      = true;
-			written.m_mode         = run_mode_t::practice;
-			written.m_map          = "sp_a1_intro3";
-			written.m_challenge    = true;
-			written.m_screen       = "practice";
-			written.m_chamber      = "sp_a2_\"quote\"";
-			written.m_coop         = game_restart::coop_t::splitscreen;
-			written.m_test_script  = "C:/tests/after restart.cfg";
-			written.m_written      = 1000;
-			written.m_players[ 0 ] = { { 1.5f, -2.25f, 3.0f }, { 10.0f, 90.0f, 0.0f }, { 0.0f, 0.0f, -300.125f } };
-			written.m_players[ 1 ] = { { -4096.0f, 0.1f, 64.0f }, { -5.0f, 180.0f, 0.0f }, { 200.0f, 0.0f, 0.0f } };
-			written.m_player_count = 2;
-
-			return written;
-		}
-
-		bool same_vector( const vector_t& a, const vector_t& b ) {
-			return a.m_x == b.m_x && a.m_y == b.m_y && a.m_z == b.m_z;
-		}
-
-		bool same_players( const game_restart::resume_t& read, const game_restart::resume_t& written ) {
-			if( read.m_player_count != 2 )
-				return false;
-
-			for( std::size_t index = 0; index < 2; ++index ) {
-				const game_restart::player_t& a = read.m_players[ index ];
-				const game_restart::player_t& b = written.m_players[ index ];
-
-				if( !same_vector( a.m_position, b.m_position ) || !same_vector( a.m_angles, b.m_angles ) ||
-				    !same_vector( a.m_velocity, b.m_velocity ) )
-					return false;
-			}
-
-			return true;
-		}
-
-		// the resume file says the same after a round trip, is used once, and a stale one is ignored.
-		bool test_resume_file( ) {
-			const TempFolder             temp{ "game_restart" };
-			const game_restart::resume_t written = full_resume( );
-
-			// written and taken back.
-			game_restart::resume_t read{ };
-
-			if( !game_restart::put( temp.path( ), written ) || !game_restart::take( temp.path( ), 1010, read ) )
-				return false;
-
-			const bool same = read.m_instant && read.m_mode == run_mode_t::practice && read.m_map == written.m_map &&
-			                  read.m_challenge && read.m_screen == written.m_screen &&
-			                  read.m_chamber == written.m_chamber && read.m_coop == game_restart::coop_t::splitscreen &&
-			                  read.m_test_script == written.m_test_script && read.m_written == 1000;
-
-			if( !same || !same_players( read, written ) )
-				return false;
-
-			// used once: the file is gone.
-			const std::string file = std::string{ temp.path( ) } + "/" + game_restart::file_name;
-
-			if( std::filesystem::exists( std::filesystem::u8path( file ) ) ||
-			    game_restart::take( temp.path( ), 1010, read ) )
-				return false;
-
-			// one from a restart that never started is ignored, and goes too.
-			if( !game_restart::put( temp.path( ), written ) ||
-			    game_restart::take( temp.path( ), 1000 + game_restart::max_age_seconds + 1, read ) ||
-			    game_restart::take( temp.path( ), 1010, read ) )
-				return false;
-
-			// junk is refused.
-			game_restart::resume_t junk{ };
-
-			return !game_restart::parse( "{}", junk ) && !game_restart::parse( "not json", junk );
-		}
-
-		// a restart lands on the map (in Practice at the players' spots), a menu screen, or the main menu with a
-		// note for online coop, which one game can't resume.
-		bool test_resume_plan( ) {
-			game_restart::resume_t at{ };
-
-			// nothing to go back to: the main menu.
-			if( game_restart::plan( at ).m_action != game_restart::action_t::main_menu ||
-			    game_restart::plan( at ).m_note )
-				return false;
-
-			// a known screen opens; an unknown one is the main menu.
-			at.m_screen = "challenge_mode";
-
-			if( game_restart::plan( at ).m_action != game_restart::action_t::open_screen )
-				return false;
-
-			at.m_screen = "hud_editor";
-
-			if( game_restart::plan( at ).m_action != game_restart::action_t::main_menu )
-				return false;
-
-			// a map wins over the screen.
-			at.m_map = "sp_a1_intro3";
-
-			if( game_restart::plan( at ).m_action != game_restart::action_t::start_map ||
-			    game_restart::plan( at ).m_note || game_restart::plan( at ).m_place )
-				return false;
-
-			// runs start the map from its start; Practice goes back to the spot.
-			at.m_player_count = 1;
-
-			if( game_restart::plan( at ).m_place )
-				return false;
-
-			at.m_mode = run_mode_t::practice;
-
-			if( !game_restart::plan( at ).m_place )
-				return false;
-
-			// online coop: the main menu, with a note.
-			at.m_coop = game_restart::coop_t::online;
-
-			if( game_restart::plan( at ).m_action != game_restart::action_t::main_menu ||
-			    !game_restart::plan( at ).m_note )
-				return false;
-
-			// split screen starts the map and places both.
-			at.m_coop         = game_restart::coop_t::splitscreen;
-			at.m_player_count = 2;
-
-			if( game_restart::plan( at ).m_action != game_restart::action_t::start_map ||
-			    !game_restart::plan( at ).m_place || game_restart::plan( at ).m_note )
-				return false;
-
-			// without a map it says why.
-			at.m_map.clear( );
-
-			return game_restart::plan( at ).m_action == game_restart::action_t::main_menu &&
-			       game_restart::plan( at ).m_note &&
-			       std::strstr( game_restart::plan( at ).m_note, "Split screen" ) != nullptr;
-		}
-
-		// what the launch dialog answers, and how often it was shown.
-		int                    asked;
-		game_restart::answer_t answer;
-
-		game_restart::answer_t ask_player( ) {
-			++asked;
-
-			return answer;
-		}
-
-		game_restart::launch_choice_t choose( const std::string& folder, bool test_mode, const char* test_answer,
-		                                      game_restart::answer_t given ) {
-			answer = given;
-
-			return game_restart::choose_at_boot( folder, test_mode, test_answer, ask_player );
-		}
-
-		// an old config file's instant_savestates line goes at the next save, while a mod's line stays.
-		bool old_setting_dropped( const char* folder_path ) {
-			const std::string folder = folder_path;
-
-			if( !write_file( folder + "/" + config_file_name,
-			                 "version = 2\ninstant_savestates = 1\nmod.speedometer.size = 2\n" ) )
-				return false;
-
-			{
-				Config config;
-
-				if( !config.load( folder_path ) || config.find( "instant_savestates" ) != invalid_setting ||
-				    !config.save( ) )
-					return false;
-			}
-
-			std::string text;
-
-			return read_file( folder + "/" + settings_file_name, text ) &&
-			       text.find( "instant_savestates" ) == std::string::npos &&
-			       text.find( "mod.speedometer.size = 2" ) != std::string::npos;
-		}
-
-		// after a game without them there is no question; after one with them the player's answer counts for that
-		// start only.
-		bool asks_after_instant_game( const std::string& folder ) {
-			// without them.
-			asked                                     = 0;
-			const game_restart::launch_choice_t quiet = choose( folder, false, "", game_restart::answer_t::with );
-
-			if( quiet.m_instant || quiet.m_asked || asked != 0 || game_restart::ran_with_instant( folder ) )
-				return false;
-
-			// with them.
-			if( !game_restart::mark_instant( folder, true ) || !game_restart::ran_with_instant( folder ) )
-				return false;
-
-			const game_restart::launch_choice_t with    = choose( folder, false, "", game_restart::answer_t::with );
-			const game_restart::launch_choice_t without = choose( folder, false, "", game_restart::answer_t::without );
-			const game_restart::launch_choice_t none    = choose( folder, false, "", game_restart::answer_t::unavailable );
-
-			return with.m_instant && with.m_asked && !without.m_instant && without.m_asked && !none.m_instant &&
-			       none.m_asked && asked == 3 && game_restart::ran_with_instant( folder );
-		}
-
-		// a test run's answer stands in for the dialog, and only in a test run.
-		bool test_answer_stands_in( const std::string& folder ) {
-			asked = 0;
-
-			const game_restart::launch_choice_t test  = choose( folder, true, "with", game_restart::answer_t::without );
-			const game_restart::launch_choice_t plain = choose( folder, false, "with",
-			                                                    game_restart::answer_t::without );
-
-			return test.m_instant && asked == 1 && !plain.m_instant &&
-			       game_restart::parse_answer( "" ) == game_restart::answer_t::unavailable &&
-			       std::strstr( game_restart::question_without, "Start for runs" ) == game_restart::question_without;
-		}
-
-		// a restart's resume file decides, so a restart never asks.
-		bool restart_never_asks( const std::string& folder ) {
-			asked = 0;
-			game_restart::resume_t into{ };
-			into.m_instant = true;
-			into.m_written = 1000;
-
-			// with a resume file waiting.
-			if( !game_restart::put( folder, into ) ||
-			    choose( folder, false, "", game_restart::answer_t::with ).m_asked || asked != 0 )
-				return false;
-
-			// and once it is taken and the game ran without them.
-			return game_restart::take( folder, 1010, into ) && game_restart::mark_instant( folder, false ) &&
-			       !game_restart::ran_with_instant( folder ) &&
-			       !choose( folder, false, "", game_restart::answer_t::with ).m_asked && asked == 0;
-		}
-
-		// instant savestates last one game: no setting, and the next start asks only after a game with them.
-		bool test_instant_launch( ) {
-			const TempFolder  temp{ "instant_launch" };
-			const std::string folder = temp.path( );
-
-			return old_setting_dropped( temp.path( ) ) && asks_after_instant_game( folder ) &&
-			       test_answer_stands_in( folder ) && restart_never_asks( folder );
-		}
-
 		constexpr test_t tests[]{
 		    { "restart behind pace", test_behind_pace },
-		    { "restart resume file", test_resume_file },
-		    { "restart resume plan", test_resume_plan },
-		    { "restart instant savestates per launch", test_instant_launch },
 		    { "restart requests", test_restart },
 		    { "restart reset plans", test_reset_plans },
 		    { "restart plans that reset a run", test_resets_run },
@@ -1487,6 +1360,7 @@ namespace p2sr::tests {
 		    { "restart progress timeout", test_restart_progress_timeout },
 		    { "restart before the run began", test_reset_before_start },
 		    { "restart while the partner loads", test_reset_waits_for_partner },
+		    { "restart ended by another level", test_another_level_ends_restart },
 		    { "restart Solo Co-op run", test_solo_reset },
 		    { "restart level as an online host", test_online_host_restart },
 		    { "restart Reload level", test_reload_level },

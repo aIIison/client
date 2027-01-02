@@ -9,6 +9,7 @@
 #include "menus/game_menu.h"
 #include "preflight_screen.h"
 #include "recorded_partner/recorded_partner.h"
+#include "restart.h"
 #include "text.h"
 #include "workshop/local_maps.h"
 
@@ -61,6 +62,8 @@ namespace p2sr::map_start {
 		if( coop && !partner_ready( ) )
 			return false;
 
+		get< restart::Restart >( ).drop( );
+
 		// the game's own challenge mode session keeps challenge mode on by itself.
 		if( !coop && challenge && engine.start_challenge_mode( map ) ) {
 			forget_start_map( );
@@ -112,6 +115,8 @@ namespace p2sr::map_start {
 		// a Solo Co-op session changes its level: leaving it first loads the map and never joins it.
 		if( state.m_map[ 0 ] && state.m_splitscreen )
 			return get< menu::GameMenu >( ).resume_game( ) && start_map( map, challenge );
+
+		get< restart::Restart >( ).drop( );
 
 		// any other session is left first, as in start_map.
 		char command[ 96 ];

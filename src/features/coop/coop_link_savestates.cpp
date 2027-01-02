@@ -181,7 +181,7 @@ namespace p2sr::coop {
 			return false;
 
 		// the host's copy of the guest's settings went back too.
-		if( load && m_restart_ready )
+		if( load )
 			note_restart( );
 
 		// the guest does the same when it hears of it.

@@ -36,7 +36,7 @@ namespace p2sr::coop_lobby {
 			return "Couldn't confirm your progress reset. Check it before starting a run";
 
 		if( you == reset_mark_t::reset && partner == reset_mark_t::reset )
-			return guest ? "Reset by the host, for both of you" : "Reset for both of you";
+			return "Reset for both of you";
 
 		if( you == reset_mark_t::reset && partner == reset_mark_t::unconfirmed )
 			return "Yours is reset. Ask your partner to check their progress before starting";

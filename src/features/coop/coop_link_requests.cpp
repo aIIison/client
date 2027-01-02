@@ -292,7 +292,7 @@ namespace p2sr::coop {
 	void Link::host_poll_restart( const game_state_t* state ) {
 		// a guest that left is set up again when one comes back.
 		if( !connected( coop_role_t::host ) ) {
-			m_restart_ready = false;
+			m_guest_here = false;
 
 			if( m_guest_known )
 				follow_missing_guest( state );
@@ -300,7 +300,7 @@ namespace p2sr::coop {
 			return;
 		}
 
-		if( !m_restart_ready )
+		if( !m_guest_here )
 			follow_new_guest( );
 
 		if( m_in_level )
@@ -313,18 +313,6 @@ namespace p2sr::coop {
 		}
 
 		m_restart_wait = restart_poll_frames;
-
-		// the engine only reads a guest's setting of a name the host has set itself, so set it first.
-		if( !m_restart_ready ) {
-			m_restart_ready = set_setting( restart_setting, "0" );
-			return;
-		}
-
-		// a new guest's first value belongs to an older connection: note it, never act on it.
-		if( !m_restart_known ) {
-			note_restart( );
-			return;
-		}
 
 		// is there a new request?
 		const char* value = m_sources.m_partner_setting( m_sources.m_context, restart_setting );
@@ -354,13 +342,17 @@ namespace p2sr::coop {
 		if( m_guest_known && id != m_guest_id )
 			forget_guest( );
 
+		// a new guest asks only once it has the hello, which left just now: what its setting says yet is from before.
+		if( !m_guest_known )
+			note_restart( );
+
+		m_guest_here  = true;
 		m_guest_known = true;
 		m_guest_id    = id;
 	}
 
 	void Link::forget_guest( ) {
 		m_guest_known                   = false;
-		m_restart_known                 = false;
 		m_host_fullgame.m_guest_follows = false;
 		m_host_fullgame.m_end           = { };
 	}
@@ -369,7 +361,6 @@ namespace p2sr::coop {
 	void Link::note_restart( ) {
 		const char* value = m_sources.m_partner_setting( m_sources.m_context, restart_setting );
 		copy_text( m_restart_seen, value ? value : "" );
-		m_restart_known = true;
 	}
 
 	// restarts as the guest asked, and tells it how that went.
