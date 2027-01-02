@@ -21,8 +21,8 @@
 
 namespace p2sr::update_check {
 	namespace {
-		// a row of the Updates section, on by default.
-		setting_info_t setting_row( const char* name, const char* label, const char* description ) {
+		// a row of the Updates section.
+		setting_info_t setting_row( const char* name, const char* label, const char* description, bool on ) {
 			setting_info_t row{ };
 
 			// the row's texts.
@@ -33,8 +33,8 @@ namespace p2sr::update_check {
 			row.m_description = description;
 			row.m_type        = setting_type_t::toggle;
 
-			// on; a toggle goes from 0 to 1.
-			row.m_default = 1.0;
+			// a toggle goes from 0 to 1.
+			row.m_default = on ? 1.0 : 0.0;
 			row.m_maximum = 1.0;
 
 			return row;
@@ -42,9 +42,8 @@ namespace p2sr::update_check {
 
 		// a scripted test's setting: a text, empty by default.
 		setting_info_t test_row( const char* name, const char* label, const char* description ) {
-			setting_info_t row = setting_row( name, label, description );
+			setting_info_t row = setting_row( name, label, description, false );
 			row.m_type         = setting_type_t::text;
-			row.m_default      = 0.0;
 			row.m_maximum      = 0.0;
 			row.m_default_text = "";
 
@@ -124,12 +123,12 @@ namespace p2sr::update_check {
 	}
 
 	bool UpdateCheck::read_settings( ) {
-		// the three Updates rows. pre-releases count unless the player turns them off.
+		// the three Updates rows. pre-releases only count for a player who turns them on.
 		const setting_info_t rows[]{
-		    setting_row( check_setting, "Check for updates", "Each time the client starts." ),
-		    setting_row( prereleases_setting, "Test versions too", "Releases that come out before a full one." ),
+		    setting_row( check_setting, "Check for updates", "Each time the client starts.", true ),
+		    setting_row( prereleases_setting, "Test versions too", "Releases that come out before a full one.", false ),
 		    setting_row( install_setting, "Install by itself",
-		                 "As the game starts. A slow download goes on while you play." ),
+		                 "As the game starts. A slow download goes on while you play.", true ),
 		};
 
 		// add them, or find them from an earlier install.

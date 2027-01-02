@@ -6,9 +6,15 @@ tests, docs) isn't listed. A PR that a player would notice adds its line under *
 cutting a release gives that section its version (docs/releasing.md, "Cutting a release"); the
 release notes have it after the install steps, and a tag without a section fails the release.
 
-## Unreleased
+## 1.0.0
+
+**This is the first full release. The verifiers approved the client, so you can use it for your runs.** What follows is new
+since 0.1.0-beta.19.
 
 **New**
+- **The client can submit your runs to the boards**, with their demos: single player challenge mode, when a run beats your
+  time there. Link your account and turn on *Submit runs to the boards* in *Settings > Demos & boards*. Set it up in the
+  checklist before? Then it's on as soon as your account is linked. Unverified runs go too, with a modpack for example.
 - **Practise the full co-op run from any chamber.** With *Challenge mode* off, the Practice screen's recorded partner plays
   that route with you, on to the end of the course.
 - In practice, *Select chamber* opens the Practice screen in single player and without a recorded partner too.
@@ -30,6 +36,7 @@ release notes have it after the install steps, and a tag without a section fails
 - A run's demo that lacks some of its verification data says so, and its card in *Demos* has a *Data* row.
 
 **Changed**
+- **The client updates to full releases only.** For betas too, turn on *Test versions too* in *Settings > General*.
 - **Linux: far more frames per second**, 57% more in our test. Systems with an older C library gain less.
 - **Low latency does far more.** With vsync at 60 Hz the input delay goes from 51 to 5 ms, and it also helps when the
   graphics card is the limit.

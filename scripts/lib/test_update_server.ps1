@@ -1,8 +1,8 @@
 # The release list and optional package for the two update game tests. Only the files in
 # the test's release folder are offered. The request log includes the headers.
-function Start-TestReleaseServer([string]$Folder, [string]$Version, [switch]$Prerelease) {
-    $job = Start-Job -ArgumentList $Folder, $Version, $Prerelease.IsPresent -ScriptBlock {
-        param($folder, $version, $prerelease)
+function Start-TestReleaseServer([string]$Folder, [string]$Version) {
+    $job = Start-Job -ArgumentList $Folder, $Version -ScriptBlock {
+        param($folder, $version)
         $ErrorActionPreference = 'Stop'
         $requests = Join-Path $folder 'requests.txt'
         $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
@@ -23,7 +23,7 @@ function Start-TestReleaseServer([string]$Folder, [string]$Version, [switch]$Pre
             $entry = @{
                 tag_name = "v$version"
                 draft = $false
-                prerelease = $prerelease
+                prerelease = $false
                 html_url = "https://github.com/aIIison/client/releases/tag/v$version"
                 assets = $assets
             }

@@ -146,7 +146,7 @@ namespace p2sr::update_check {
 	// what those have in settings.ini: the boot step runs before there is a Config.
 	struct choices_t {
 		bool        m_check{ true };
-		bool        m_prereleases{ true };
+		bool        m_prereleases{ };
 		bool        m_install{ true };
 		std::string m_test_url;
 		std::string m_test_key;

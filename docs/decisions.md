@@ -246,6 +246,35 @@ taking what lands on `main`. This replaces the date in "1.0.0 comes out at 0:00 
 publishing stays.
 [#2350](https://github.com/aIIison/client/pull/2350).
 
+### 2026-12-31 · maintainer · A release candidate goes out before 1.0.0
+**Decision:** testers get everything of 1.0.0 at once, but nothing in it says that the client is approved for runs.
+**Means:** `v1.0.0-rc.1` is `main` with a changelog section of its own, so its README and pre-run check still wait for the
+approval, and it submits no runs. The tagged commit isn't merged: the section of 1.0.0 has the same changes.
+[releasing.md](releasing.md).
+
+### 2026-12-31 · maintainer · 1.0.0 submits runs, also unverified ones
+**Decision:** submitting runs to the boards is part of 1.0.0. A run is kept back only when it surely isn't legal, with
+`sv_cheats` for example. One that is only unverified, such as with a modpack nobody approved yet, goes to the boards.
+**Means:** `submitting_approved` is `true`; it stays off until the player turns it on. A run that counts is submitted, the
+same rule as for the game's own upload, and its demo says what was on. Development builds submit nothing. The maintainer
+submitted a real run to board.portal2.sr with 1.0.0-rc.1317 the same day, and it worked.
+[board_submit.md](board_submit.md).
+
+### 2026-12-31 · maintainer · Linux and the shadow fix's stamp hold nothing back
+**Decision:** the checks on Linux are done (#2247), and `vgui_shadow_skip` may stay "active" in the stamps of every map.
+**Means:** neither is an open point for 1.0.0 any more. The approved modpacks come as a list from the maintainer.
+[verification.md](verification.md).
+
+### 2026-12-31 · maintainer · The first full release is 1.0.0, planned for New Year's Day
+**Decision:** the next release isn't another beta but the first full one, 1.0.0. It is planned for 2027-01-01, once the
+client is verified for runs, and goes out when the maintainer says so.
+**Approved for runs:** by the boards' moderators, betsruner being the main one, as the maintainer said on 2026-12-31. No
+conditions were named.
+**Means:** the README and the docs no longer call the client a beta or unapproved. *Test versions too* is off by default,
+so players move from the betas to full releases, and the Linux one-step install takes the newest full release.
+Submitting runs to the boards is in it (the entry above).
+[releasing.md](releasing.md), [verification.md](verification.md), [board_submit.md](board_submit.md).
+
 ### 2026-12-31 · maintainer · The coop reset before a run keeps the session
 **Decision:** the maintainer's coop run ended in the menu on every start, as the lobby's progress reset left the session and
 invited the partner again. That mustn't happen.
@@ -4118,7 +4147,7 @@ replaced decision appears only in its current form.
 
 ### Release, install and update
 - Releases are drafts from `v*` tags; the release key is the `P2SR_DEMO_SIGNING_KEY` secret. [12-01](decisions-archive.md#2026-12-01--maintainer--release-packages-come-from-a-version-tag-as-a-draft) (also 12-10)
-- The client updates itself from signed releases, pre-releases included for now; the check sends nothing about the player. [12-11](decisions-archive.md#2026-12-11--maintainer--the-client-updates-itself-pre-releases-included-until-the-first-full-release) (also 12-02)
+- The client updates itself from signed releases, pre-releases only for a player who turns them on; the check sends nothing about the player. [12-11](decisions-archive.md#2026-12-11--maintainer--the-client-updates-itself-pre-releases-included-until-the-first-full-release) (also 12-02)
 - Own shortcuts start the client; Steam's entry is untouched; players never add `-vulkan`. [12-02](decisions-archive.md#2026-12-02--maintainer--the-client-starts-from-its-own-shortcut-not-portal-2s-launch-option)
 - Dev builds report `0.0.0-dev.<count>+<hash>`; desktop icons on a dark tile, menu logo bare. [12-07](decisions-archive.md#2026-12-07--maintainer--dev-builds-say-which-commit-they-are) (also 12-02, 12-01)
 - The Vault and Container Ride saves ship, pinned by hash; no custom saves. [12-01](decisions-archive.md#2026-12-01--maintainer--the-approved-run-saves-ship-with-the-client)

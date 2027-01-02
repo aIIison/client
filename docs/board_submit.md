@@ -1,20 +1,13 @@
 # Submitting runs to the boards
 
 The client can link the player's account on the Portal 2 boards, and submit a finished challenge mode run with its demo
-under it, the way SourceAutoRecord's auto-submit does. **Linking works. Submitting is held back** until the boards'
-verifiers approve the client: `submitting_approved` in `src/features/board_submit/submit_rules.h` is `false`, and while
-it is, nothing goes to `auto-submit`, no run is put into the queue and the queue's file isn't even read, whatever a
-settings file says. Only a scripted test with a fake board on this computer gets past it. The hold is in two places that
-don't depend on each other: the queue never opens, and `BoardSubmit::post` lets nothing about a run out to a real board,
-whoever asks for it. There is no setting, command or start option for it: only a new build can change it.
+under it, the way SourceAutoRecord's auto-submit does. The player turns submitting on, in Settings or with the first
+start's checklist; it is off by default.
 
-## Switching it on
-
-1. Set `submitting_approved` to `true`. The row in Settings then works for every linked account; it starts off.
-2. Take the sentences about the hold out of this page and `docs/plan.md`.
-
-`test_hold` in `tests/test_board_submit.cpp` proves the hold and has nothing left to prove then: delete it, with
-`approval_note` and its use in `BoardSubmit`.
+**The switch for a build** is `submitting_approved` in `src/features/board_submit/submit_rules.h`. With `false` nothing
+goes to `auto-submit`, no run is put into the queue and the queue's file isn't even read, whatever a settings file says.
+Two places see to that and don't depend on each other: the queue never opens, and `BoardSubmit::post` lets nothing about
+a run out to a real board.
 
 ## What the boards offer (checked 2026-12-29)
 
@@ -75,12 +68,14 @@ When they don't answer, or something in front of them does, the key is kept and 
 goes only to the board it was made for, over https, and only to portal2.sr. It is in no log, status, toast or settings
 file, so neither in an export nor in a demo; mods can't ask for it. `p2sr_status` says only how the account stands.
 
-## Submitting, once it is approved
+## Submitting
 
 **Which runs.** Only a run that counts (`submit_rules.cpp`, and any doubt is a refusal): the row is on and the account
-linked; the player's own finished single player attempt, in Run mode, legal and saved, with nothing on that isn't
-verified; on a chamber the boards know, with its demo; and faster than the player's time there, as far as the client
-knows it.
+linked; the player's own finished single player attempt, in Run mode and saved; on a chamber the boards know, with its
+demo; and faster than the player's time there, as far as the client knows it. A run that is only **unverified** goes too,
+one with an unapproved modpack or content mod for example: its demo says what was on. What makes a run not count keeps it
+back ([verification.md](verification.md), "What each reason on the badge means for the run"), and so does a development
+build, whose demos prove nothing.
 
 **Its demo.** A finished run waits until its own demo is in the demos folder, and takes the name it got there: the one it
 was meant to get may be another demo's. One whose demo couldn't be saved isn't sent. `Demos` numbers the attempts for this
@@ -97,7 +92,7 @@ never goes under another account.
 
 ## Tests
 
-- `tests/test_board_submit.cpp`: the parts, every way to link, the hold, sending, retries, the queue across a restart,
+- `tests/test_board_submit.cpp`: the parts, every way to link, sending, retries, the queue across a restart,
   refusals and that no key leaks, against a fake `/api-v2` in memory and a fake clock. Every key is made up.
 - `tests/game/board_submit.ps1`: one hidden game run against a fake board on 127.0.0.1. It links with SAR's key, unlinks,
   links with a downloaded one, and submits a finished Portal Gun attempt with its demo.
