@@ -32,7 +32,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <cstring>
 #include <filesystem>
 #include <string>
 #include <system_error>
@@ -114,21 +113,6 @@ namespace p2sr::game_restart {
 					resume.m_chamber = cm_maps[ browser.selected( ) ].m_file;
 			}
 		}
-
-		// p2sr_test_restart <runs|instant> [script]: the badge's restart, with the script the next start runs in
-		// place of this one's (tests/game/game_restart.ps1).
-		void test_restart_command( const sdk::CCommand& command ) {
-			const bool instant = std::strcmp( command.Arg( 1 ), "instant" ) == 0;
-
-			if( !instant && std::strcmp( command.Arg( 1 ), "runs" ) != 0 ) {
-				console_print( "[p2sr] usage: p2sr_test_restart <runs|instant> [next script]\n" );
-				return;
-			}
-
-			GameRestart& restart = g_client.get< GameRestart >( );
-			restart.set_test_script( command.ArgC( ) >= 3 ? command.Arg( 2 ) : "" );
-			restart.restart( instant );
-		}
 	}
 
 	GameRestart::GameRestart( ) : SelfAdding{ "game_restart", stage_t::menus } {
@@ -138,14 +122,6 @@ namespace p2sr::game_restart {
 	void GameRestart::install( ) {
 		if( m_waiting && !events( ).add_listener< frame_event_t >( member_callback< &GameRestart::resume_frame >, this ) )
 			fail( "it can't go back where you were: no room for its frame listener" );
-	}
-
-	void GameRestart::first_frame( ) {
-		if( client( ).test_mode( ) )
-			game( ).add_command( "p2sr_test_restart",
-			                     "Restart the game for runs or with instant savestates (test mode only): "
-			                     "p2sr_test_restart <runs|instant> [next script].",
-			                     &test_restart_command );
 	}
 
 	void GameRestart::came_from( const resume_t& resume ) {
@@ -197,8 +173,7 @@ namespace p2sr::game_restart {
 		}
 
 		// keep it for the next start.
-		resume.m_test_script = client( ).test_mode( ) ? m_test_script : std::string{ };
-		resume.m_written     = unix_time( );
+		resume.m_written = unix_time( );
 
 		if( !put( client( ).user_data( ), resume ) ) {
 			ui( ).toast( "The game couldn't restart: where you are couldn't be saved in the user data folder",

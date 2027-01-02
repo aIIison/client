@@ -131,10 +131,7 @@ namespace p2sr {
 		// slot holds a savestate of the map that runs.
 		bool savestate_saved( std::size_t slot ) const noexcept;
 
-		bool instant_savestates( ) const noexcept {
-			return m_savestates.available( );
-		}
-
+		bool        instant_savestates( ) const noexcept;
 		const char* instant_savestates_problem( ) const noexcept;
 
 		// a console command line, run at the engine's own point in the frame as if

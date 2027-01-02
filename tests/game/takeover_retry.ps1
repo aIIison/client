@@ -37,7 +37,7 @@ $lines += $frameTicksLines + 'p2sr_debug_events 1'
 $lines += 'p2sr_wait_seconds 5', 'gameui_activate', 'p2sr_wait_seconds 20', 'gameui_hide', 'p2sr_wait 30'
 
 # the first one plays from the chamber's start.
-$lines += "p2sr_takeover $Point", 'p2sr_takeover', 'p2sr_wait_event level_start 60', 'p2sr_wait_seconds 12'
+$lines += "p2sr_test_takeover $Point", 'p2sr_takeover', 'p2sr_wait_event level_start 60', 'p2sr_wait_seconds 12'
 
 # a retry from memory gives the controls at once, with no lead-in. W isn't held for long after a handover: where the
 # player walks into something deadly, the chamber would load for that.
@@ -50,7 +50,7 @@ for ($retry = 1; $retry -le $Retries; ++$retry) {
 $lines += 'p2sr_test_key w up'
 
 # another point: the chamber loads once more, and its own lead-in is kept.
-$lines += "p2sr_takeover $OtherPoint", 'echo OTHER first', 'p2sr_takeover', 'p2sr_wait_event level_start 60'
+$lines += "p2sr_test_takeover $OtherPoint", 'echo OTHER first', 'p2sr_takeover', 'p2sr_wait_event level_start 60'
 $lines += @('p2sr_wait_seconds 12', 'echo OTHER again', 'p2sr_takeover') + $wait
 $lines += 'echo DONE', 'p2sr_status', 'p2sr_pass'
 

@@ -2,11 +2,16 @@
 
 #include "callback.h"
 #include "events.h"
+#include "fake_game/fake_display.h"
+#include "fake_game/test_client.h"
 #include "http.h"
+#include "load_hooks.h"
 #include "loading/loading_screen.h"
+#include "menus/chamber_backdrop.h"
 #include "menus/game_pictures.h"
 #include "render/ui_image.h"
 #include "render/ui_images.h"
+#include "shown.h"
 #include "test_support.h"
 #include "text.h"
 #include "ui.h"
@@ -382,54 +387,57 @@ namespace p2sr::tests {
 			return check.m_passed && !read_picture_behind( game, own, nullptr, behind );
 		}
 
-		// the loads' picture, and how often it was read.
-		struct load_rig_t {
-			int m_reads{ };
-
-			bool picture( const char* level, image_t& behind ) {
-				++m_reads;
-				behind = { 1, 1, { 1, 2, 3, 255 } };
-
-				return map_number( level ) != 9;
-			}
-		};
+		// how the loading screen draws the picture in front.
+		std::string picture_in_front( ) {
+			const bool first = shown( loading::LoadingScreen::model_name, "backdrop_front" ) == "0";
+			return shown( loading::LoadingScreen::model_name, first ? "backdrop_a" : "backdrop_b" );
+		}
 
 		// a workshop map shows its own picture. a restart reads nothing, and another map frees it.
 		bool test_loading_picture( ) {
-			Ui                     ui;
-			Events                 events;
-			load_rig_t             rig;
-			loading::LoadingScreen screen;
+			TestClient        client;
+			const FakeDisplay display{ client.client( ) };
+			const TempFolder  folder{ "loading_picture" };
+			client.set_user_data( folder.path( ) );
 
-			loading::LoadingScreen::sources_t sources{ };
-			sources.m_ui      = &ui;
-			sources.m_events  = &events;
-			sources.m_picture = member_callback< &load_rig_t::picture >;
-			sources.m_context = &rig;
+			const std::string picture = folder.file( "workshop/maps/workshop/8/thumb1.jpg" );
+			put_file( picture, plain_picture( 32, 18, 20 ) );
 
-			if( !screen.install( sources ) )
+			auto& screen = client.get< loading::LoadingScreen >( );
+			if( !client.start< LoadHooks, loading::LoadingScreen >( ) )
 				return false;
 
 			checks_t          check;
 			const std::size_t before = ui_image_count( );
 
-			// a chamber has one of its own.
-			screen.begin( "sp_a1_intro3", true );
-			check( text_is( screen.backdrop( ).shown( ), "sp_a1_intro3" ) && rig.m_reads == 0 );
+			// the game's own, for a map without one.
+			screen.begin( "workshop/9/map", true );
+			const std::string plain = picture_in_front( );
 
+			// a chamber's comes with the client.
+			char chamber[ 48 ];
+			check( chamber_picture( "sp_a1_intro3", chamber, sizeof( chamber ) ) );
+			screen.begin( "sp_a1_intro3", true );
+			check( picture_in_front( ).find( chamber ) != std::string::npos && ui_image_count( ) == before );
+
+			// the workshop map's is made from its file, of which a restart needs nothing.
 			screen.begin( "workshop/8/sp_a1_intro3", true );
-			const std::string shown = screen.backdrop( ).shown( );
-			check( run_time_source( shown.c_str( ) ) && ui_image_count( ) == before + 1 );
+			const std::string made = picture_in_front( );
+			check( made.find( "workshop-" ) != std::string::npos && ui_image_count( ) == before + 1 );
+
+			std::filesystem::remove( std::filesystem::u8path( picture ) );
 			screen.begin( "workshop/8/sp_a1_intro3", true );
-			check( shown == screen.backdrop( ).shown( ) && rig.m_reads == 1 );
+			check( picture_in_front( ) == made && ui_image_count( ) == before + 1 );
 
 			// one without a picture.
 			screen.begin( "workshop/9/map", true );
-			check( text_is( screen.backdrop( ).shown( ), game_picture( ) ) && ui_image_count( ) == before && rig.m_reads == 2 );
+			check( picture_in_front( ) == plain && ui_image_count( ) == before );
 
 			// removed, nothing is left.
+			put_file( picture, plain_picture( 32, 18, 20 ) );
 			screen.begin( "workshop/8/sp_a1_intro3", true );
-			screen.remove( );
+			check( ui_image_count( ) == before + 1 );
+			client.stop( );
 			check( ui_image_count( ) == before );
 
 			return check.m_passed;

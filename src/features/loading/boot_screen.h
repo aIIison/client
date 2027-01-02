@@ -43,51 +43,15 @@ namespace p2sr::loading {
 		static constexpr const char* model_name = "boot";
 		static constexpr const char* document   = "screens/boot/boot.rml";
 
-		struct sources_t {
-			Ui*     m_ui;
-			Events* m_events;
-
-			// draw and present the UI now, if a frame is due (the render
-			// hook's present_ui); called from start-up stages on the main
-			// thread. may be null: the screen then shows from the first frame.
-			bool ( *m_present )( void* context );
-
-			// the render hook's own presents on or off (set_load_presents);
-			// may be null.
-			void ( *m_presents )( void* context, bool enabled );
-
-			// whether what the start leads to is on screen: the main menu, or
-			// the screen a restart went back to. a map's load takes over
-			// instead (hand_over). may be null: ready at the first frame.
-			bool ( *m_ready )( void* context );
-
-			// the boot screen closed, with how long it showed. may be null.
-			void ( *m_closed )( void* context, std::int64_t shown_us );
-
-			// a restart's cover window: its bar in percent, which stops moving from then on, or negative when there is
-			// none; and closing it, once this screen's first frame is surely on screen (its second present). may be
-			// null: never a cover.
-			float ( *m_cover_percent )( void* context );
-			void ( *m_close_cover )( void* context );
-
-			// how many presents the screen has had: the bar steps again
-			// only once its last step was presented (progress_bar.h). may
-			// be null: it steps without waiting.
-			std::uint32_t ( *m_presents_seen )( void* context );
-
-			void* m_context;
-		};
-
 		BootScreen( );
-		~BootScreen( ) override;
 
 		// over the real game's start, while the loading screen's row is on: that is its row too.
 		void install( ) override;
-
-		// opens the screen at once: the UI shows it at its first frame. a
-		// caption (a restart's) shows above the mark; null for none.
-		bool install( const sources_t& sources, const char* caption = nullptr );
 		void remove( ) override;
+
+		// it shows from the UI's first frame on. caption: what a restart says above the mark, null for none. false when the
+		// UI refuses it.
+		bool open( const char* caption );
 
 		// an engine start-up stage on the main thread.
 		void stage( const char* stage );
@@ -100,36 +64,13 @@ namespace p2sr::loading {
 			return m_open;
 		}
 
-		std::int32_t percent( ) const noexcept {
-			return m_progress;
-		}
-
-		// the bar as shown: a restart's cover's and on from there.
-		float bar( ) const noexcept {
-			return m_bar;
-		}
-
-		// the bar and its steps, for the log.
-		const ProgressBar& progress_bar( ) const noexcept {
-			return m_motion;
-		}
-
-		// main thread stages that presented the screen.
-		std::uint32_t presents( ) const noexcept {
-			return m_presents;
-		}
-
 	private:
-		// -- in the client (boot_screen_client.cpp) --
+		// -- the start --
 
 		void follow_start( );
 		void show_startup_picture( );
 		void start_reached( const char* stage );
-
-		// the sources' calls.
-		float cover_bar( ) const;
-		bool  menu_ready( ) const;
-		void  boot_closed( std::int64_t shown_us );
+		bool menu_ready( ) const;
 
 		// -- the screen --
 
@@ -141,13 +82,14 @@ namespace p2sr::loading {
 		void reach_progress( std::int64_t now_us );
 		void advance( std::int64_t now_us, std::uint32_t presents );
 
-		// a restart's cover window.
+		// a restart's cover window: percent is where its bar is.
 		void take_cover( );
+		void carry_on_from( float percent );
 		void close_cover( );
 
 		void close( );
+		void log_boot( ) const;
 
-		sources_t  m_sources{ };
 		ui_model_t m_model{ invalid_model };
 
 		// how far the start is.
@@ -187,10 +129,8 @@ namespace p2sr::loading {
 		static constexpr float settle_seconds{ 0.15f };
 
 		SwitchingScreen( );
-		~SwitchingScreen( ) override;
 
 		void install( ) override;
-		bool install( Ui& ui, Events& events );
 		void remove( ) override;
 
 		bool open( const char* caption );
@@ -206,10 +146,9 @@ namespace p2sr::loading {
 		}
 
 	private:
+		bool add_to_ui( );
 		void on_frame( const frame_event_t& event );
 
-		Ui*        m_ui{ };
-		Events*    m_events{ };
 		ui_model_t m_model{ invalid_model };
 		bool       m_open{ };
 		float      m_seconds{ };

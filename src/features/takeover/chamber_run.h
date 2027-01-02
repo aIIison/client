@@ -7,23 +7,20 @@
 #include <cstdint>
 #include <string>
 
+namespace p2sr {
+	class Client;
+}
+
 // the run a chamber is taken over from: which one it is, how far its demo got, and its timeline. the demo is read on a
 // thread of its own. game thread only.
 namespace p2sr::takeover {
-	struct takeover_sources_t;
-
 	inline constexpr const char* not_a_chamber{ "Takeover is for challenge mode chambers, alone or in Solo Co-op." };
 
 	class ChamberRun {
 	public:
-		// what says which demo it is; it outlives this.
-		void set_sources( const takeover_sources_t* sources ) noexcept {
-			m_sources = sources;
-		}
-
 		// once a frame while it is wanted: the run on that map (empty for none) with those robots. it is asked for when
 		// it is another one or may have changed, and read. true when there is another run now, or none any more.
-		bool follow( const std::string& map, const robots_t& robots );
+		bool follow( const Client& client, const std::string& map, const robots_t& robots );
 
 		void clear( );
 
@@ -62,12 +59,11 @@ namespace p2sr::takeover {
 		}
 
 	private:
-		bool ask( );
+		bool ask( const Client& client );
 		bool none( const char* why );
 
-		const takeover_sources_t* m_sources{ };
-		RunLoader                 m_loader;
-		loaded_run_t              m_run;
+		RunLoader    m_loader;
+		loaded_run_t m_run;
 
 		// what it is for, and what the last answer about it was.
 		std::string         m_map;

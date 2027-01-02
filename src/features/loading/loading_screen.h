@@ -7,9 +7,7 @@
 #include "menus/screen_shared.h"
 #include "ui.h"
 #include "workshop/map_names.h"
-#include "workshop/map_picture.h"
 
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -90,65 +88,13 @@ namespace p2sr::loading {
 		static constexpr const char* model_name = "loading";
 		static constexpr const char* document   = "screens/loading/loading.rml";
 
-		struct sources_t {
-			Ui*     m_ui;
-			Events* m_events;
-
-			// the screen closed after a load; may be null.
-			void ( *m_closed )( void* context );
-			void* m_context;
-
-			// draw and present the UI now, if a frame is due (the render hook's present_ui); called on the game thread
-			// from the engine's progress calls during a load. may be null: the engine's own repaints are all it gets
-			// then.
-			bool ( *m_present )( void* context );
-
-			// the running fullgame run's time as the timer shows it, into text; false when no fullgame run is going.
-			// read as a load starts: under load removal it stands still until the load is over. may be null.
-			bool ( *m_run_time )( void* context, char* text, std::size_t size );
-
-			// after a close, the bar is full and the screen stopped
-			// listening: its steps (progress_bar( )) are all in. may be null.
-			void ( *m_settled )( void* context );
-
-			// how many presents (the engine's and the client's) the screen has had during this load: the bar steps
-			// again only once its last step was presented (progress_bar.h). may be null: it steps without waiting.
-			std::uint32_t ( *m_presents_seen )( void* context );
-
-			// the names of workshop maps, and one's picture made for the backdrop, read as its load starts; false for a
-			// map without one. may be null.
-			workshop::map_names_t m_names{ };
-			bool ( *m_picture )( void* context, const char* level, image_t& behind ){ };
-
-			// ends the session for the main menu: the Leave button of a coop load that hangs. null: there is none.
-			void ( *m_leave )( void* context ){ };
-
-			// the pictures shown so far, and whether one has shown since there were so many (RenderHook). null together:
-			// the first frame after a close counts as one.
-			std::uint32_t ( *m_pictures )( void* context ){ };
-			bool ( *m_shown_since )( void* context, std::uint32_t before ){ };
-		};
-
 		LoadingScreen( );
-		~LoadingScreen( ) override;
 
 		void install( ) override;
-		bool install( const sources_t& sources );
 		void remove( ) override;
-
 		void report( Report& report ) const override;
 
-		// off: the next load keeps the stock loading screen.
-		void set_enabled( bool enabled ) noexcept override {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
-
-		bool enabled( ) const noexcept {
-			return m_enabled.load( std::memory_order_relaxed );
-		}
-
-		// a load started: true when the screen shows for it (installed and
-		// on), false when the stock loading screen should.
+		// a load started: true when the screen shows for it, false when the stock loading screen should (it is off).
 		bool begin( const char* level, bool local_server );
 
 		// the screen is up for a map that the engine loads only later (a host swap), and no frame closes it. the bar
@@ -187,63 +133,25 @@ namespace p2sr::loading {
 			return m_open || m_closing;
 		}
 
-		const load_timing_t& timing( ) const noexcept {
-			return m_timing;
-		}
-
-		std::int32_t percent( ) const noexcept {
-			return m_progress;
-		}
-
-		// the bar as shown, and its steps for the load's log.
-		const ProgressBar& progress_bar( ) const noexcept {
-			return m_motion;
-		}
-
-		const char* map_name( ) const noexcept {
-			return m_text.m_name;
-		}
-
-		const char* where( ) const noexcept {
-			return m_text.m_where;
-		}
-
-		const char* author( ) const noexcept {
-			return m_text.m_author;
-		}
-
-		const char* file( ) const noexcept {
-			return m_file;
-		}
-
-		const char* run_time( ) const noexcept {
-			return m_run_time;
-		}
-
-		const ChamberBackdrop& backdrop( ) const noexcept {
-			return m_backdrop;
-		}
-
 	private:
-		// -- in the client (loading_screen_client.cpp) --
+		// -- what the load hooks say, on the game thread (loading_screen_loads.cpp) --
 
-		// what the load hooks say, on the game thread. level may be null.
+		// level may be null.
 		void load_started( const char* level, bool local_server );
 		void load_progress( std::int32_t stage );
 		void load_finished( );
 		void tell_coop_map( const char* level );
 
-		// the sources' calls.
-		bool run_time_text( char* text, std::size_t size ) const;
-		void leave_load( );
+		// the screen closed after a load.
 		void load_closed( );
-		void bar_settled( );
 
 		const char* load_name( ) const noexcept {
 			return m_file[ 0 ] ? m_file : "load";
 		}
 
 		// -- the screen --
+
+		bool add_to_ui( );
 
 		void on_frame( const frame_event_t& event );
 		void on_level_start( const level_start_event_t& event );
@@ -256,21 +164,17 @@ namespace p2sr::loading {
 		void start_listening( );
 
 		void close( );
-		bool close_shown( ) const;
 		void advance( std::int64_t now_us, std::uint32_t presents );
 		void offer_leave( bool offered );
 		void end_wait( );
 		void stop_listening( );
 
-		std::atomic_bool m_enabled{ true };
-		bool             m_told_coop{ };         // the game was told that its workshop map is for two
-		const char*      m_last_load{ "none" };  // whose screen the last load had
+		bool        m_told_coop{ };         // the game was told that its workshop map is for two
+		const char* m_last_load{ "none" };  // whose screen the last load had
 
-		sources_t  m_sources{ };
 		ui_model_t m_model{ invalid_model };
 
 		// where the screen is.
-		bool          m_installed{ };
 		bool          m_open{ };
 		bool          m_held{ };             // up for a map that doesn't load yet
 		bool          m_listening{ };        // to frames and level starts

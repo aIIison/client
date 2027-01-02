@@ -37,10 +37,10 @@ function Get-Script([string]$Map, [string]$With) {
     if ($With -eq 'none' -and $Player -eq 'orange') { $lines += 'p2sr_switch_robot', 'p2sr_wait 30' }
 
     # the pause menu fetches the run's demos and reads its points.
-    $lines += 'gameui_activate', 'p2sr_wait_seconds 20', 'gameui_hide', 'p2sr_wait 30', 'p2sr_takeover points'
+    $lines += 'gameui_activate', 'p2sr_wait_seconds 20', 'gameui_hide', 'p2sr_wait 30', 'p2sr_test_takeover points'
 
     # the first one plays from the chamber's start.
-    $lines += "p2sr_takeover $Point", 'echo FIRST', 'p2sr_takeover', 'p2sr_wait_event level_start 60'
+    $lines += "p2sr_test_takeover $Point", 'echo FIRST', 'p2sr_takeover', 'p2sr_wait_event level_start 60'
     $lines += 'p2sr_wait_seconds 20', 'p2sr_status'
 
     # each retry starts with the other robot at the controls, and W held; neither is there after it. while the run
@@ -53,7 +53,7 @@ function Get-Script([string]$Map, [string]$With) {
     }
 
     $lines += 'echo FULL', 'p2sr_restart full', 'p2sr_wait_event level_start 60', 'p2sr_wait_seconds 20'
-    $lines += 'p2sr_status', 'echo DONE', 'p2sr_takeover points', 'p2sr_pass'
+    $lines += 'p2sr_status', 'echo DONE', 'p2sr_test_takeover points', 'p2sr_pass'
     return $lines
 }
 

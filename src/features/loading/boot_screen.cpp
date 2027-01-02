@@ -1,16 +1,32 @@
 #include "boot_screen.h"
 
 #include "callback.h"
+#include "client.h"
+#include "client_callbacks.h"
+#include "core_start.h"
+#include "game_display.h"
+#include "game_restart.h"
+#include "load_log.h"
 #include "loading_screen.h"
-#include "startup_picture.h"
-#include "ui_bind.h"
+#include "menus/menu_screen.h"
 #include "render/present_trace.h"
+#include "restart_cover.h"
+#include "startup_files.h"
+#include "startup_film_client.h"
+#include "startup_picture.h"
+#include "ui_backend.h"
+#include "ui_bind.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 namespace p2sr::loading {
 	namespace {
+		// a second or two before the menu is there: what the start has reached by then.
+		constexpr std::int32_t nearly_started_percent{ 92 };
+
 		// one start-up stage and the bar's percentage from it: about the share of a start's time from launcher.dll to
 		// the first frame that has passed when the engine logs it (docs/re/boot.md, measured on Windows). only stages
 		// each start logs once, in this order.
@@ -63,45 +79,53 @@ namespace p2sr::loading {
 		after< LoadingScreen >( );
 	}
 
-	BootScreen::~BootScreen( ) {
-		remove( );
+	void BootScreen::install( ) {
+		// only the real game boots.
+		if( &client( ) != &g_client || !get< LoadingScreen >( ).value( ) )
+			return;
+
+		if( const std::string problem = get< GameDisplay >( ).ui_problem( document ); !problem.empty( ) ) {
+			fail( problem );
+			return;
+		}
+
+		// every present the boot screen is on, for the frame-by-frame log.
+		UiBackend::instance( ).trace_presents( screen_id );
+
+		if( !open( get< game_restart::GameRestart >( ).start_caption( ) ) ) {
+			fail( "the UI refused its document or data" );
+			return;
+		}
+
+		follow_start( );
 	}
 
-	bool BootScreen::install( const sources_t& sources, const char* caption ) {
-		// there is nothing to show the screen with.
-		if( !sources.m_ui || !sources.m_events )
-			return false;
-
-		remove( );
-		m_sources = sources;
-		Ui& ui    = *m_sources.m_ui;
-
+	bool BootScreen::open( const char* caption ) {
 		// the values the document shows.
-		m_model = ui.create_model( model_name );
+		m_model = ui( ).create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 
 		std::snprintf( m_caption, sizeof( m_caption ), "%s", caption ? caption : "" );
 
-		model_binder_t bind{ ui, m_model, this };
+		model_binder_t bind{ ui( ), m_model, this };
 		bind.value( "bar", m_bar );
 		bind.value( "caption", m_caption );
 
-		const bool installed =
-		    bind.m_bound && ui.add_screen( screen_id, document ) &&
-		    m_sources.m_events->add_listener< frame_event_t >( member_callback< &BootScreen::on_frame >, this );
-		if( !installed )
+		const bool added = bind.m_bound && ui( ).add_screen( screen_id, document ) &&
+		                   events( ).add_listener< frame_event_t >( member_callback< &BootScreen::on_frame >, this );
+		if( !added )
 			return false;
 
 		// open it, with the bar heading for the first stage.
-		m_open     = ui.open( screen_id );
+		m_open     = ui( ).open( screen_id );
 		m_start_us = steady_us( );
 		m_motion.start( 0.0f, m_start_us );
 		m_motion.reach( 0.0f, static_cast< float >( next_boot_percent( 0 ) ), m_start_us );
 
 		// until the engine runs frames, the screen presents itself.
-		if( m_open && m_sources.m_presents )
-			m_sources.m_presents( m_sources.m_context, true );
+		if( m_open )
+			get< GameDisplay >( ).render( ).set_load_presents( true );
 
 		return true;
 	}
@@ -111,19 +135,79 @@ namespace p2sr::loading {
 		m_picture.remove( );
 		close_cover( );
 
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
+		events( ).remove_listeners( this );
 
-		if( m_sources.m_ui && m_model != invalid_model ) {
-			m_sources.m_ui->close( screen_id );
-			m_sources.m_ui->destroy_model( m_model );
+		if( m_model != invalid_model ) {
+			ui( ).close( screen_id );
+			ui( ).destroy_model( m_model );
 		}
 
 		m_model         = invalid_model;
 		m_open          = false;
 		m_cover_checked = false;
-		m_sources       = { };
 	}
+
+	// -- the start --
+
+	// without the stages the startup picture's redirect has nothing to run from.
+	void BootScreen::follow_start( ) {
+		if( !m_stages.install( ) ) {
+			const std::string problem = m_stages.problem( ) ? m_stages.problem( ) : "couldn't be watched";
+
+			client( ).require(
+			    false,
+			    ( "the boot screen's bar moves only from the first frame: the engine's start-up stages " + problem )
+			        .c_str( ) );
+
+			return;
+		}
+
+		m_stages.set_listener( component_callback< &BootScreen::start_reached >, &client( ) );
+
+		show_startup_picture( );
+	}
+
+	// the game's startup picture, drawn before the UI's first frame, shows the boot screen's background and mark.
+	void BootScreen::show_startup_picture( ) {
+		const std::string title  = client( ).ui_folder( ) + "/screens/boot/startup_title.png";
+		const std::string folder = client( ).user_data( ) + "/cache/startup";
+		startup_files_t   files;
+
+		if( !prepare_startup_files( title, folder, files ) ) {
+			client( ).require( false, "the game's startup picture stays: the client's couldn't be written to its "
+			                          "cache folder, or its path isn't plain ASCII" );
+			return;
+		}
+
+		if( m_picture.install( files.m_background.c_str( ), files.m_title.c_str( ) ) )
+			return;
+
+		client( ).require(
+		    false, ( std::string{ "the game's startup picture stays: " } + m_picture.problem( ) ).c_str( ) );
+	}
+
+	// an engine start-up stage on the main thread: the startup picture's redirect, the boot screen's bar and the startup
+	// film.
+	void BootScreen::start_reached( const char* stage ) {
+		m_picture.stage( stage );
+		this->stage( stage );
+
+		// the menu is next, unless a restart goes back to a map.
+		if( boot_stage_percent( stage, 0 ) >= nearly_started_percent && !get< game_restart::GameRestart >( ).goes_to_map( ) )
+			get< startup_film::StartupFilm >( ).nearly_ready( );
+
+		// the picture is drawn: say how it went.
+		if( std::strcmp( stage, startup_picture_end ) != 0 )
+			return;
+
+		const char* problem = m_picture.problem( );
+
+		early_log( "[p2sr] boot: startup picture: %u files the client's%s%s",
+		           static_cast< unsigned >( m_picture.redirected( ) ), problem ? "; " : "",
+		           problem ? problem : "" );
+	}
+
+	// -- a restart's cover --
 
 	// before the first present: this screen's first frame shows the bar where a
 	// restart's cover left it.
@@ -133,19 +217,23 @@ namespace p2sr::loading {
 
 		m_cover_checked = true;
 
-		// is there a cover, and where is its bar?
-		const float percent = m_sources.m_cover_percent ? m_sources.m_cover_percent( m_sources.m_context ) : -1.0f;
-		if( percent < 0.0f )
-			return;
+		// below 0 there is no cover. when it never showed, p2sr's log has the reason.
+		const float percent = os::restart_cover_percent( );
 
-		// carry its bar on from there.
+		if( percent >= 0.0f )
+			carry_on_from( percent );
+		else if( get< game_restart::GameRestart >( ).waiting( ) )
+			early_log( "[p2sr] restart: no cover window answers" );
+	}
+
+	void BootScreen::carry_on_from( float percent ) {
 		const std::int64_t now = steady_us( );
 		m_cover_open           = true;
 		m_base                 = percent > 100.0f ? 100.0f : percent;
 		m_bar                  = m_base;
 		m_motion.start( m_base, now );
 		reach_progress( now );
-		m_sources.m_ui->dirty( m_model, "bar" );
+		ui( ).dirty( m_model, "bar" );
 	}
 
 	void BootScreen::close_cover( ) {
@@ -153,10 +241,11 @@ namespace p2sr::loading {
 			return;
 
 		m_cover_open = false;
-
-		if( m_sources.m_close_cover )
-			m_sources.m_close_cover( m_sources.m_context );
+		os::close_restart_cover( );
+		early_log( "[p2sr] restart: the boot screen is on screen; the cover window closed" );
 	}
+
+	// -- the bar --
 
 	// on the engine's main thread, before its first frame: nothing else presents
 	// then, so the screen moves and presents itself.
@@ -170,12 +259,11 @@ namespace p2sr::loading {
 		const std::int64_t now = steady_us( );
 		set_progress( boot_stage_percent( stage, m_progress ), now );
 
-		const bool counted = m_motion.due( now ) && m_sources.m_presents_seen;
-		advance( now, counted ? m_sources.m_presents_seen( m_sources.m_context ) : uncounted_presents );
+		advance( now, m_motion.due( now ) ? presents_seen( ) : uncounted_presents );
 
 		// the cover goes after the second present: by then the first is
 		// on screen, whatever the swap chain still had queued.
-		if( m_sources.m_present && m_sources.m_present( m_sources.m_context ) && ++m_presents >= 2 )
+		if( present_screen( client( ) ) && ++m_presents >= 2 )
 			close_cover( );
 	}
 
@@ -202,8 +290,10 @@ namespace p2sr::loading {
 
 		m_motion.sample( now_us, -1 );
 		m_bar = m_motion.value( );
-		m_sources.m_ui->dirty( m_model, "bar" );
+		ui( ).dirty( m_model, "bar" );
 	}
+
+	// -- the end --
 
 	void BootScreen::hand_over( ) {
 		if( m_open )
@@ -213,13 +303,32 @@ namespace p2sr::loading {
 	void BootScreen::close( ) {
 		// take everything off the screen.
 		close_cover( );
-		m_sources.m_ui->close( screen_id );
+		ui( ).close( screen_id );
 		m_open = false;
-		m_sources.m_events->remove_listener< frame_event_t >( member_callback< &BootScreen::on_frame >, this );
+		events( ).remove_listener< frame_event_t >( member_callback< &BootScreen::on_frame >, this );
 
-		// say how long it showed.
-		if( m_sources.m_closed )
-			m_sources.m_closed( m_sources.m_context, steady_us( ) - m_start_us );
+		UiBackend::instance( ).trace_presents( nullptr );
+		log_boot( );
+	}
+
+	void BootScreen::log_boot( ) const {
+		const std::int64_t shown_us = steady_us( ) - m_start_us;
+
+		log_frames( client( ), "boot" );
+		log_bar( client( ), "boot", m_motion, -1 );
+
+		early_log( "[p2sr] boot: the boot screen showed %.3f s, %u start-up stages, %u presented, the bar at %d%%",
+		           static_cast< double >( shown_us ) / 1000000.0, static_cast< unsigned >( m_stages.stages( ) ),
+		           static_cast< unsigned >( m_presents ), m_progress );
+	}
+
+	// the menu, or the screen a restart went back to; a map a restart goes back to takes over with its load.
+	bool BootScreen::menu_ready( ) const {
+		if( get< game_restart::GameRestart >( ).waiting( ) )
+			return false;
+
+		const menu::MenuScreen& menu = get< menu::MenuScreen >( );
+		return menu.showing( ) || !menu.on( );
 	}
 
 	// only while open: the screen fades once what the start leads to is ready and
@@ -239,7 +348,7 @@ namespace p2sr::loading {
 
 		// is what the start leads to ready, and for how many frames?
 		m_frame_seconds += event.m_frame_time;
-		const bool ready = !m_sources.m_ready || m_sources.m_ready( m_sources.m_context );
+		const bool ready = menu_ready( );
 		m_ready_frames   = ready ? m_ready_frames + 1 : 0;
 
 		if( ready ) {
@@ -259,9 +368,7 @@ namespace p2sr::loading {
 	void BootScreen::engine_runs( std::int64_t now_us ) {
 		take_cover( );
 		m_framed = true;
-
-		if( m_sources.m_presents )
-			m_sources.m_presents( m_sources.m_context, false );
+		get< GameDisplay >( ).render( ).set_load_presents( false );
 
 		set_progress( first_frame_percent, now_us );
 		advance( now_us, uncounted_presents );
@@ -272,51 +379,48 @@ namespace p2sr::loading {
 	SwitchingScreen::SwitchingScreen( ) : SelfAdding{ "switching_screen", stage_t::loading } {
 	}
 
-	SwitchingScreen::~SwitchingScreen( ) {
-		remove( );
+	void SwitchingScreen::install( ) {
+		if( const std::string problem = get< GameDisplay >( ).ui_problem( document ); !problem.empty( ) )
+			fail( problem );
+		else if( !add_to_ui( ) )
+			fail( "the UI refused its document or data" );
 	}
 
-	bool SwitchingScreen::install( Ui& ui, Events& events ) {
-		remove( );
-		m_ui     = &ui;
-		m_events = &events;
-		m_model  = ui.create_model( model_name );
-
+	bool SwitchingScreen::add_to_ui( ) {
+		m_model = ui( ).create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 
-		model_binder_t bind{ ui, m_model, this };
+		model_binder_t bind{ ui( ), m_model, this };
 		bind.value( "bar", m_bar );
 		bind.value( "caption", m_caption );
 
-		return bind.m_bound && ui.add_screen( screen_id, document );
+		return bind.m_bound && ui( ).add_screen( screen_id, document );
 	}
 
 	void SwitchingScreen::remove( ) {
 		close( );
 
-		if( m_ui && m_model != invalid_model )
-			m_ui->destroy_model( m_model );
+		if( m_model != invalid_model )
+			ui( ).destroy_model( m_model );
 
-		m_model  = invalid_model;
-		m_ui     = nullptr;
-		m_events = nullptr;
+		m_model = invalid_model;
 	}
 
 	bool SwitchingScreen::open( const char* caption ) {
-		if( !m_ui || m_model == invalid_model || m_open )
+		if( m_model == invalid_model || m_open )
 			return m_open;
 
 		// start over with this caption.
 		std::snprintf( m_caption, sizeof( m_caption ), "%s", caption ? caption : "" );
 		m_seconds = 0.0f;
-		m_ui->dirty_all( m_model );
+		ui( ).dirty_all( m_model );
 
 		// only an open screen listens.
-		m_open = m_ui->open( screen_id ) &&
-		         m_events->add_listener< frame_event_t >( member_callback< &SwitchingScreen::on_frame >, this );
+		m_open = ui( ).open( screen_id ) &&
+		         events( ).add_listener< frame_event_t >( member_callback< &SwitchingScreen::on_frame >, this );
 		if( !m_open )
-			m_ui->close( screen_id );
+			ui( ).close( screen_id );
 
 		return m_open;
 	}
@@ -326,8 +430,8 @@ namespace p2sr::loading {
 			return;
 
 		m_open = false;
-		m_events->remove_listener< frame_event_t >( member_callback< &SwitchingScreen::on_frame >, this );
-		m_ui->close( screen_id );
+		events( ).remove_listener< frame_event_t >( member_callback< &SwitchingScreen::on_frame >, this );
+		ui( ).close( screen_id );
 	}
 
 	void SwitchingScreen::on_frame( const frame_event_t& event ) {

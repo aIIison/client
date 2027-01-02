@@ -24,9 +24,9 @@ namespace p2sr::takeover {
 	// how long the run shows before it, in seconds.
 	inline constexpr const char* lead_in_setting{ "takeover_lead_in" };
 
-	// -- what it needs --
+	// -- on the HUD --
 
-	// what the HUD shows of it.
+	// what it shows of the takeover.
 	struct takeover_view_t {
 		bool m_line;     // the line with the point and the countdown
 		bool m_covered;  // the picture is covered, while the run hurries to the lead-in
@@ -40,65 +40,11 @@ namespace p2sr::takeover {
 		std::int32_t m_best_gap;
 	};
 
-	struct takeover_sources_t {
-		Events*             m_events;
-		Config*             m_config;
-		const game_state_t* m_state;
-
-		// the engine's side of the player it plays; its context is every callback's here.
-		recorded_partner::replay_sources_t m_replay;
-
-		// a player as the server has them, and the ticks the challenge mode timer has counted (-1: not running).
-		player_state_t ( *m_player )( void* context, std::int32_t slot );
-		std::int32_t ( *m_timer_ticks )( void* context );
-
-		// the challenge mode run of the level is still to start; and starts a coop run at that server tick, -1 at its
-		// own. with a recorded partner that is the partner's to say.
-		bool ( *m_run_start_waits )( void* context );
-		void ( *m_set_run_start )( void* context, std::int32_t tick );
-
-		// the game goes many times as fast, without its sound, until the hurry ends (rush_t::takeover).
-		void ( *m_rush )( void* context, bool rushes );
-
-		// what a hurry needs: sv_cheats on, which leaving Practice puts back, and a HUD that shows the cover.
-		bool ( *m_cheats_on )( void* context );
-		bool ( *m_can_cover )( void* context );
-
-		// the robots it plays on the map, the demos of their run there and its time, and a number that changes when
-		// the answer may.
-		robots_t ( *m_robots )( void* context );
-		ghost::demo_state_t ( *m_run_demo )( void* context, const char* map, const robots_t& robots,
-		                                     recorded_partner::run_files_t& files );
-		std::uint32_t ( *m_run_revision )( void* context );
-
-		// where the trigger sets and the game are.
-		const char* m_user_data;
-		std::string ( *m_game_root )( );
-
-		// lets the game run on and restarts the chamber; false when it can't.
-		bool ( *m_restart )( void* context );
-
-		// a savestate at the lead-in for the retries: whether this game has savestates, asking for one to be made or
-		// loaded (false when it can't be asked for now), and letting go of it. kept( ) or loaded( ) hears how it went.
-		bool ( *m_can_keep )( void* context );
-		bool ( *m_keep )( void* context );
-		bool ( *m_load )( void* context );
-		void ( *m_drop )( void* context );
-
-		// what the player sees: the picture's fade after a load, the HUD, the row and button in Session settings, and a
-		// short message. m_changed also tells when the takeover starts and ends (started( )).
-		void ( *m_fade_in )( void* context );
-		void ( *m_show )( void* context, const takeover_view_t& view );
-		void ( *m_changed )( void* context );
-		void ( *m_toast )( void* context, const char* text );
-	};
-
 	// -- the feature --
 
 	class Takeover : public Feature< Takeover > {
 	public:
 		Takeover( );
-		~Takeover( ) override;
 
 		void        install( ) override;
 		void        remove( ) override;
@@ -106,10 +52,7 @@ namespace p2sr::takeover {
 		std::string status( ) const override;
 		void        report( Report& report ) const override;
 
-		// adds its settings and listens to the events. false when any of that failed.
-		bool install( const takeover_sources_t& sources );
-
-		// off (the row, or Run mode) ends it and costs a branch a frame.
+		// off (the row, or Run mode) ends it.
 		void set_enabled( bool enabled ) override;
 
 		// the Take over key: starts it, takes the controls while the run plays, and after that plays up to the point
@@ -131,10 +74,6 @@ namespace p2sr::takeover {
 
 		// the Restart key while it is on: the lead-in again. false when the level has to load for that.
 		bool retry( );
-
-		// how the savestate asked for went; why is the reason it didn't work.
-		void kept( bool worked, const char* why );
-		void loaded( bool worked, const char* why );
 
 		// one goes on, from its start to its end.
 		bool running( ) const noexcept {
@@ -204,18 +143,13 @@ namespace p2sr::takeover {
 			kept,
 		};
 
+		// in Run mode the Practice screen may still set one up.
+		bool hears( ) const noexcept override {
+			return on( ) || !m_ahead_map.empty( );
+		}
+
 		bool add_settings( );
-		bool listen( );
-
 		void report_phase( Report& report ) const;
-
-		// takeover_client.cpp: what it asks of the client.
-		takeover_sources_t client_sources( );
-		bool               request_lead_in( bool load );
-		bool               ask_to_keep( );
-		bool               ask_to_load( );
-		void               lead_in_done( const savestate_done_t& result );
-		void               show_state( );
 
 		void on_frame( const frame_event_t& event );
 		void on_level_start( const level_start_event_t& event );
@@ -250,8 +184,11 @@ namespace p2sr::takeover {
 		// from the lead-in where that is kept, else from the chamber's start.
 		void play_again( );
 		void restart_chamber( );
+		bool load_chamber( );
 		void wait_for_level( );
+		void start_run_at( std::int32_t tick );
 
+		robots_t                   robots_here( ) const;
 		bool                       robots_changed( ) const;
 		void                       begin( std::int32_t level_tick );
 		bool                       start_run( std::int32_t tick );
@@ -260,6 +197,7 @@ namespace p2sr::takeover {
 		void                       hurry( );
 		void                       speed_up( );
 		void                       end_hurry( );
+		bool                       can_cover( ) const;
 		void                       show_run( );
 		bool                       lead_in_within( std::int32_t ticks ) const;
 		void                       come_into_view( std::int32_t ran );
@@ -273,19 +211,23 @@ namespace p2sr::takeover {
 		void                       show( );
 		void                       hide( );
 		void                       end( const char* why );
-		void                       run( const char* command );
 
 		// -- the retries (takeover_retry.cpp) --
 
 		void keep_lead_in( );
+		bool can_keep_lead_in( ) const;
+		bool request_lead_in( savestate_op_t operation );
+		void lead_in_done( const savestate_done_t& result );
+
+		// how the savestate asked for went; why is the reason it didn't work.
+		void kept( bool worked, const char* why );
+		void loaded( bool worked, const char* why );
+
 		bool resume_run( );
 		void forget_lead_in( );
 		void count_try( );
 
-		takeover_sources_t m_sources{ };
-		bool               m_installed{ };
-		bool               m_enabled{ };
-		phase_t            m_phase{ phase_t::off };
+		phase_t m_phase{ phase_t::off };
 
 		setting_id_t m_point_setting{ invalid_setting };
 		setting_id_t m_point_map_setting{ invalid_setting };

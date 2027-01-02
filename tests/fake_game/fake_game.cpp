@@ -117,6 +117,17 @@ namespace p2sr::tests {
 namespace p2sr {
 	using tests::FakeGame;
 
+	namespace {
+		// the player in that slot, null while nobody is there.
+		player_state_t* fake_player( const EngineBridge& bridge, std::int32_t slot ) noexcept {
+			FakeGame* const game = FakeGame::of( bridge );
+			if( !game || slot < 0 || slot > 1 || !game->m_players[ slot ].m_known )
+				return nullptr;
+
+			return &game->m_players[ slot ];
+		}
+	}
+
 	// -- its start and end: engine_bridge.cpp, bridge_install.cpp, bridge_report.cpp --
 
 	EngineBridge* EngineBridge::m_instance{ };
@@ -377,8 +388,19 @@ namespace p2sr {
 		return game ? game->m_asset_mounts : nullptr;
 	}
 
-	bool EngineBridge::request_savestate( savestate_op_t, std::size_t, savestate_done_fn_t, void* ) {
-		return false;
+	bool EngineBridge::instant_savestates( ) const noexcept {
+		const FakeGame* const game = FakeGame::of( *this );
+		return game && game->m_has_savestates;
+	}
+
+	bool EngineBridge::request_savestate( savestate_op_t operation, std::size_t slot, savestate_done_fn_t done,
+	                                      void* context ) {
+		FakeGame* const game = FakeGame::of( *this );
+		if( !game || !game->m_has_savestates || game->m_savestate )
+			return false;
+
+		game->m_savestate = { operation, slot, done, context };
+		return true;
 	}
 
 	void EngineBridge::drop_savestate( const char* ) {
@@ -487,7 +509,8 @@ namespace p2sr {
 		return false;
 	}
 
-	void EngineBridge::set_run_start( std::int32_t ) noexcept {
+	void EngineBridge::set_run_start( std::int32_t tick ) noexcept {
+		m_run_start.want( tick );
 	}
 
 	std::int32_t EngineBridge::run_start( ) const noexcept {
@@ -495,7 +518,8 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::run_start_waits( ) const noexcept {
-		return false;
+		const FakeGame* const game = FakeGame::of( *this );
+		return game && game->m_run_waits;
 	}
 
 	void EngineBridge::challenge_at_level_init( const char*, bool ) noexcept {
@@ -514,16 +538,21 @@ namespace p2sr {
 
 	// -- the server's players and entities: bridge_server.cpp, bridge_entities.cpp --
 
-	player_state_t EngineBridge::server_player( std::int32_t ) const noexcept {
-		return { };
+	player_state_t EngineBridge::server_player( std::int32_t slot ) const noexcept {
+		const player_state_t* const player = fake_player( *this, slot );
+		return player ? *player : player_state_t{ };
 	}
 
-	bool EngineBridge::teleport( std::int32_t, const vector_t*, const vector_t*, const vector_t* ) {
-		return false;
+	bool EngineBridge::teleport( std::int32_t slot, const vector_t* position, const vector_t*, const vector_t* ) {
+		player_state_t* const player = fake_player( *this, slot );
+		if( player && position )
+			player->m_position = *position;
+
+		return player != nullptr;
 	}
 
-	bool EngineBridge::place_player( std::int32_t, const vector_t&, const vector_t& ) {
-		return false;
+	bool EngineBridge::place_player( std::int32_t slot, const vector_t& position, const vector_t& ) {
+		return teleport( slot, &position, nullptr, nullptr );
 	}
 
 	bool EngineBridge::player_held( std::int32_t ) const noexcept {
@@ -534,12 +563,20 @@ namespace p2sr {
 		return true;
 	}
 
-	bool EngineBridge::set_command_source( std::int32_t, command_source_fn_t, void* ) noexcept {
-		return false;
+	bool EngineBridge::set_command_source( std::int32_t slot, command_source_fn_t, void* context ) noexcept {
+		if( !fake_player( *this, slot ) )
+			return false;
+
+		FakeGame::of( *this )->m_drivers[ slot ] = context;
+		return true;
 	}
 
-	bool EngineBridge::set_player_damage( std::int32_t, std::uint8_t ) {
-		return false;
+	bool EngineBridge::set_player_damage( std::int32_t slot, std::uint8_t damage ) {
+		if( !fake_player( *this, slot ) )
+			return false;
+
+		FakeGame::of( *this )->m_fields[ { slot + 1, "m_takedamage" } ] = damage;
+		return true;
 	}
 
 	bool EngineBridge::set_player_jumped( std::int32_t ) {
@@ -578,8 +615,17 @@ namespace p2sr {
 		return game && game->m_classes.count( class_name ) != 0;
 	}
 
-	bool EngineBridge::server_entity_field( std::int32_t, const char*, std::int64_t& ) const noexcept {
-		return false;
+	bool EngineBridge::server_entity_field( std::int32_t entity, const char* name, std::int64_t& value ) const noexcept {
+		const FakeGame* const game = FakeGame::of( *this );
+		if( !game )
+			return false;
+
+		const auto field = game->m_fields.find( { entity, name } );
+		if( field == game->m_fields.end( ) )
+			return false;
+
+		value = field->second;
+		return true;
 	}
 
 	bool EngineBridge::move_entity( std::int32_t, const vector_t*, const vector_t*, const vector_t* ) {
@@ -636,8 +682,8 @@ namespace p2sr {
 		return true;
 	}
 
-	bool EngineBridge::set_view_angles( std::int32_t, const vector_t& ) noexcept {
-		return false;
+	bool EngineBridge::set_view_angles( std::int32_t slot, const vector_t& ) noexcept {
+		return fake_player( *this, slot ) != nullptr;
 	}
 
 	bool EngineBridge::client_view( std::int32_t, vector_t& ) noexcept {

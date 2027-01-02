@@ -1,4 +1,7 @@
 #include "events.h"
+#include "fake_game/fake_display.h"
+#include "fake_game/test_client.h"
+#include "fullgame/fullgame.h"
 #include "game_state.h"
 #include "load_hooks.h"
 #include "loading/boot_screen.h"
@@ -7,17 +10,21 @@
 #include "loading/startup_files.h"
 #include "render/present_trace.h"
 #include "screen_input.h"
+#include "shown.h"
 #include "test_support.h"
 #include "tests.h"
-#include "ui.h"
 #include "vtf/vtf.h"
+#include "workshop/local_maps.h"
+#include "workshop/map_index.h"
 
 #include <chrono>
 #include <cmath>
-#include <cstdio>
+#include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace p2sr::tests {
 	namespace {
@@ -254,7 +261,7 @@ namespace p2sr::tests {
 			std::int64_t         now = 1000000;
 			bar.start( 0.0f, now );
 			bar.reach( 20.0f, 50.0f, now );
-			bool  forward = true, bounded = true, small = true;
+			bool  forward = true, bounded = true, small_steps = true;
 			float last   = bar.value( );
 			float at_two = 0.0f;
 
@@ -262,10 +269,10 @@ namespace p2sr::tests {
 			for( int step = 0; step < 300; ++step ) {
 				now += frame;
 				bar.advance( now );
-				forward = forward && bar.value( ) >= last;
-				bounded = bounded && bar.value( ) < 50.0f;
-				small   = small && bar.value( ) - last <= loading::max_step;
-				last    = bar.value( );
+				forward     = forward && bar.value( ) >= last;
+				bounded     = bounded && bar.value( ) < 50.0f;
+				small_steps = small_steps && bar.value( ) - last <= loading::max_step;
+				last        = bar.value( );
 
 				if( step == 120 )
 					at_two = last;
@@ -301,7 +308,7 @@ namespace p2sr::tests {
 			const bool presents = bar_waits_for_presents( bar, now );
 			const bool finishes = bar_finishes( bar, now );
 
-			return forward && bounded && small && moving && paced && ignored && stalled && caught_up && presents &&
+			return forward && bounded && small_steps && moving && paced && ignored && stalled && caught_up && presents &&
 			       finishes;
 		}
 
@@ -328,189 +335,210 @@ namespace p2sr::tests {
 			       none.m_max_still_us == 0 && one.m_max_step == 2.0f && one.m_max_still_us == 10000;
 		}
 
-		void count_close( void* context ) {
-			++*static_cast< int* >( context );
+		// what the screens keep to themselves.
+		load_listener_t ( LoadHooks::*g_load_listeners )[ LoadHooks::max_listeners ]{ };
+		std::int32_t loading::LoadingScreen::* g_stage_reached{ };
+		void ( loading::BootScreen::*g_carry_on_from )( float ){ };
+		bool loading::BootScreen::* g_cover_open{ };
+	}
+
+	template struct private_member_t< g_load_listeners, &LoadHooks::m_listeners >;
+	template struct private_member_t< g_stage_reached, &loading::LoadingScreen::m_progress >;
+	template struct private_member_t< g_carry_on_from, &loading::BootScreen::carry_on_from >;
+	template struct private_member_t< g_cover_open, &loading::BootScreen::m_cover_open >;
+
+	namespace {
+		// what the loading screen says there.
+		bool says( const char* name, const char* expected ) {
+			return text_is( shown( loading::LoadingScreen::model_name, name ).c_str( ), expected );
 		}
 
-		int g_presents{ };
+		// a client with the loading screen, in a game that loads when the test says so.
+		struct load_rig_t {
+			TestClient              m_client;
+			FakeDisplay             m_display{ m_client.client( ) };
+			RenderHook&             m_render{ m_client.get< GameDisplay >( ).render( ) };
+			Events&                 m_events{ m_client.events( ) };
+			loading::LoadingScreen& m_screen{ m_client.get< loading::LoadingScreen >( ) };
 
-		bool count_present( void* ) {
-			++g_presents;
-			return true;
-		}
+			bool start( ) {
+				m_display.add_device( );
+				return m_client.start< LoadHooks, loading::LoadingScreen >( );
+			}
 
-		int g_settled{ };
+			// what the load hooks tell the client as the engine loads.
+			const load_listener_t& hooks( ) const {
+				return ( m_client.get< LoadHooks >( ).*g_load_listeners )[ 0 ];
+			}
 
-		// the pictures the game has shown.
-		std::uint32_t g_pictures{ };
+			// true when the screen covers the load.
+			bool load( const char* level, bool local_server ) {
+				hooks( ).m_started( hooks( ).m_context, level, local_server );
+				return m_screen.showing( );
+			}
 
-		std::uint32_t count_pictures( void* ) {
-			return g_pictures;
-		}
+			void progress( std::int32_t stage ) {
+				hooks( ).m_progress( hooks( ).m_context, stage );
+			}
 
-		bool shown_since( void*, std::uint32_t before ) {
-			return g_pictures != before;
-		}
+			void finish( ) {
+				hooks( ).m_finished( hooks( ).m_context );
+			}
 
-		void count_settled( void* ) {
-			++g_settled;
-		}
+			void frame( float seconds, bool loading ) {
+				m_client.game( ).m_state.m_loading = loading;
+				m_events.dispatch( frame_event_t{ 1, seconds, &m_client.game( ).m_state } );
+			}
 
-		bool run_time( void*, char* text, std::size_t size ) {
-			std::snprintf( text, size, "%s", "1:02:03.45" );
-			return true;
-		}
+			// seconds of frames at 60 a second while the game loads.
+			void load_for( float seconds ) {
+				for( float passed = 0.0f; passed < seconds; passed += 0.016f )
+					frame( 0.016f, true );
+			}
+
+			// the percentage of the stage the engine reached, which the bar eases to.
+			std::int32_t percent( ) const {
+				return m_screen.*g_stage_reached;
+			}
+		};
 
 		// later loads on the same screen: a remote one that is abandoned, and one right after it.
-		bool later_loads( loading::LoadingScreen& screen, Events& events, const int& closed ) {
-			game_state_t state{ };
+		bool later_loads( load_rig_t& rig ) {
+			checks_t all;
 
 			// a remote load starts again from 0; a map that isn't official
 			// shows its file.
-			const bool again = screen.begin( "maps/workshop_bridge.bsp", false ) &&
-			                   text_is( screen.map_name( ), "workshop_bridge" ) && screen.percent( ) == 0;
-			screen.progress( 3 );
-			const bool remote = screen.percent( ) == 20;
-			events.dispatch( frame_event_t{ 4, 3.0f, &state } );
-			const bool abandoned = !screen.showing( ) && closed == 2;
+			all( rig.load( "maps/workshop_bridge.bsp", false ) && says( "name", "workshop_bridge" ) && rig.percent( ) == 0 );
+			rig.progress( 3 );
+			all( rig.percent( ) == 20 && rig.m_render.present_ui( 0 ) );
+
+			// with the screen gone, the UI presents by itself no longer.
+			rig.frame( 3.0f, false );
+			all( !rig.m_screen.showing( ) && !rig.m_render.present_ui( 0 ) );
 
 			// a load right after keeps the one listener.
-			const bool settling = screen.begin( "sp_a1_intro5", true ) && screen.covering( ) &&
-			                      events.listener_count( event_t::frame ) == 1;
+			all( rig.load( "sp_a1_intro5", true ) && rig.m_screen.covering( ) &&
+			     rig.m_events.listener_count( event_t::frame ) == 1 );
 
 			// this load stays open while it is loading.
-			state.m_loading = true;
+			rig.load_for( 0.6f );
+			all( rig.m_screen.showing( ) && rig.m_events.listener_count( event_t::frame ) == 1 );
 
-			for( std::uint32_t frame = 0; frame < 40; ++frame )
-				events.dispatch( frame_event_t{ 20 + frame, 0.016f, &state } );
-
-			const bool stays = screen.showing( ) && events.listener_count( event_t::frame ) == 1;
-
-			return again && remote && abandoned && settling && stays;
+			return all.m_passed;
 		}
 
 		// the finish, the level start and the frames after it close a load that is open.
-		bool load_closes( Ui& ui, loading::LoadingScreen& screen, Events& events, const int& closed ) {
+		bool load_closes( load_rig_t& rig ) {
+			checks_t all;
+
 			// frames while loading keep it; the finish fills the bar.
-			game_state_t state{ };
-			state.m_loading = true;
-			events.dispatch( frame_event_t{ 1, 5.0f, &state } );
-			screen.finish( );
-			const bool kept = screen.showing( ) && screen.percent( ) == 100 && closed == 0;
-			events.dispatch( frame_event_t{ 2, 0.016f, &state } );
-			state.m_loading = false;
-			events.dispatch( frame_event_t{ 3, 0.016f, &state } );
-			const bool spawning = screen.showing( ) && closed == 0;
+			rig.frame( 5.0f, true );
+			rig.finish( );
+			all( rig.m_screen.showing( ) && rig.percent( ) == 100 );
+			rig.frame( 0.016f, true );
+			rig.frame( 0.016f, false );
+			all( rig.m_screen.showing( ) );
 
 			// the level start closes it.
-			events.dispatch( level_start_event_t{ } );
-			const bool closing = !screen.showing( ) && screen.covering( ) &&
-			                     !ui.showing( loading::LoadingScreen::screen_id ) && closed == 1;
+			rig.m_events.dispatch( level_start_event_t{ } );
+			all( !rig.m_screen.showing( ) && rig.m_screen.covering( ) &&
+			     !rig.m_client.ui( ).showing( loading::LoadingScreen::screen_id ) );
 
 			// it covers however many frames run until a picture shows, in which the UI applies the close.
-			for( std::uint32_t frame = 0; frame < 40; ++frame )
-				events.dispatch( frame_event_t{ 10 + frame, 0.001f, &state } );
+			for( int frame = 0; frame < 40; ++frame )
+				rig.frame( 0.001f, false );
 
-			const bool covers = screen.covering( );
-			++g_pictures;
+			all( rig.m_screen.covering( ) );
+			rig.m_display.show_pictures( 2 );
 
 			// then it listens until the bar has glided to 100 as it fades.
-
-			for( std::uint32_t frame = 0; frame < 40 && events.listener_count( event_t::frame ) != 0; ++frame ) {
+			for( int frame = 0; frame < 40 && rig.m_events.listener_count( event_t::frame ) != 0; ++frame ) {
 				std::this_thread::sleep_for( std::chrono::milliseconds( 20 ) );
-				events.dispatch( frame_event_t{ 50 + frame, 0.02f, &state } );
+				rig.frame( 0.02f, false );
 			}
 
-			const bool done = covers && !screen.covering( ) && screen.progress_bar( ).full( ) && g_settled == 1 &&
-			                  events.listener_count( event_t::frame ) == 0 &&
-			                  events.listener_count( event_t::level_start ) == 0;
+			all( !rig.m_screen.covering( ) && says( "bar", "100" ) && says( "progress", "100" ) );
+			all( rig.m_events.listener_count( event_t::frame ) == 0 &&
+			     rig.m_events.listener_count( event_t::level_start ) == 0 );
 
-			return kept && spawning && closing && done;
+			return all.m_passed;
 		}
 
-		// a load opens it with the map and a fullgame run's time, moves the bar, and the first playable frame after the
-		// finish closes it; no frame listener outside a load, and off keeps the stock screen.
+		// a load opens it with the map, moves the bar, and the first playable frame after the finish closes it; no frame
+		// listener outside a load, and off keeps the stock screen.
 		bool test_loading_screen( ) {
-			Ui     ui;
-			Events events;
-			int    closed = 0;
-
-			// a screen with counting stand-ins.
-			loading::LoadingScreen            screen;
-			loading::LoadingScreen::sources_t sources{ &ui, &events, &count_close, &closed, &count_present,
-			                                           &run_time, &count_settled, nullptr };
-			sources.m_pictures    = &count_pictures;
-			sources.m_shown_since = &shown_since;
-
-			g_presents = 0;
-			g_settled  = 0;
-
-			if( !screen.install( sources ) || events.listener_count( event_t::frame ) != 0 )
+			load_rig_t rig;
+			if( !rig.start( ) || rig.m_events.listener_count( event_t::frame ) != 0 )
 				return false;
 
 			// a load of an official map opens it.
-			screen.set_badge( { run_mode::badge_level_t::legal, "Run is legal", 0, 0 } );
-			const bool opened = screen.begin( "sp_a1_intro4", true ) &&
-			                    ui.showing( loading::LoadingScreen::screen_id ) &&
-			                    events.listener_count( event_t::frame ) == 1 &&
-			                    text_is( screen.map_name( ), "Smooth Jazz" ) && text_is( screen.file( ), "sp_a1_intro4" ) &&
-			                    screen.percent( ) == 0 && text_is( screen.run_time( ), "1:02:03.45" ) &&
-			                    events.listener_count( event_t::level_start ) == 1;
+			checks_t all;
+			rig.m_screen.set_badge( { run_mode::badge_level_t::legal, "Run is legal", 0, 0 } );
+			all( rig.load( "sp_a1_intro4", true ) && rig.m_client.ui( ).showing( loading::LoadingScreen::screen_id ) );
+			all( rig.m_events.listener_count( event_t::frame ) == 1 &&
+			     rig.m_events.listener_count( event_t::level_start ) == 1 );
+			all( says( "name", "Smooth Jazz" ) && says( "file", "sp_a1_intro4" ) && says( "badge", "Run is legal" ) );
+			all( says( "run_time", "" ) && says( "progress", "0" ) && rig.percent( ) == 0 );
 
-			// an earlier stage leaves the bar.
-			screen.progress( 9 );
-			screen.progress( 2 );
+			// every progress call presents the UI, if a frame is due. an earlier stage leaves the bar.
+			for( const std::int32_t stage : { 9, 2 } ) {
+				std::this_thread::sleep_for( std::chrono::milliseconds( 20 ) );
+				rig.progress( stage );
+			}
 
-			// every progress call offers the UI a present.
-			const bool moved = screen.percent( ) == 20 && g_presents == 2;
+			all( rig.percent( ) == 20 && rig.m_render.load_presents( ) == 2 );
 
-			const bool ended = load_closes( ui, screen, events, closed );
-			const bool later = later_loads( screen, events, closed );
-			screen.remove( );
+			all( load_closes( rig ) && later_loads( rig ) );
 
 			// switched off, it never opens.
-			if( !screen.install( { &ui, &events, &count_close, &closed, nullptr, nullptr, nullptr, nullptr } ) )
-				return false;
+			rig.m_client.stop( );
+			all( rig.m_client.client( ).set_feature( loading::LoadingScreen::which( ), 0 ) && rig.start( ) );
+			all( !rig.load( "sp_a1_intro4", true ) && !rig.m_screen.covering( ) &&
+			     rig.m_events.listener_count( event_t::frame ) == 0 );
 
-			screen.set_enabled( false );
-			const bool off = !screen.begin( "sp_a1_intro4", true ) && !screen.showing( ) && !screen.covering( ) &&
-			                 events.listener_count( event_t::frame ) == 0;
-			screen.remove( );
+			return all.m_passed;
+		}
 
-			return opened && moved && ended && later && off;
+		// the running fullgame run's time stands under the map.
+		bool test_loading_run_time( ) {
+			load_rig_t       rig;
+			fullgame::Timer& run = rig.m_client.get< fullgame::Timer >( );
+
+			checks_t all;
+			all( rig.start( ) && rig.m_client.start< fullgame::Timer >( ) );
+			all( run.follow_start( "sp", 0 ) && run.follow_split( "Smooth Jazz", 223407 ) );
+			all( rig.load( "sp_a1_intro4", true ) && says( "run_time", "1:02:03.45" ) );
+
+			return all.m_passed;
 		}
 
 		// a held screen stays through frames that load nothing. the map's own load takes it over: the bar goes on, and a
 		// load without a name keeps the map's. without a load it closes when it is let go.
 		bool test_held_screen( ) {
-			checks_t     all;
-			Ui           ui;
-			Events       events;
-			int          closed = 0;
-			game_state_t menu{ };
-
-			loading::LoadingScreen screen;
-			all( screen.install( { &ui, &events, &count_close, &closed, nullptr, nullptr, nullptr, nullptr } ) );
+			load_rig_t rig;
+			checks_t   all;
+			all( rig.start( ) );
 
 			// held for a while.
-			all( screen.hold( "mp_coop_doors", 0, 8 ) && screen.showing( ) );
-			for( std::uint64_t frame = 1; frame < 20; ++frame )
-				events.dispatch( frame_event_t{ frame, 1.0f, &menu } );
+			all( rig.m_screen.hold( "mp_coop_doors", 0, 8 ) && rig.m_screen.showing( ) );
 
-			all( screen.showing( ) && screen.hold( "mp_coop_doors", 8, 16 ) && closed == 0 );
+			for( int frame = 1; frame < 20; ++frame )
+				rig.frame( 1.0f, false );
+
+			all( rig.m_screen.showing( ) && rig.m_screen.hold( "mp_coop_doors", 8, 16 ) );
 
 			// the map loads.
-			all( screen.begin( nullptr, false ) && text_is( screen.map_name( ), "Doors" ) );
-			screen.release( );
-			all( screen.showing( ) );
-			screen.finish( );
-			events.dispatch( level_start_event_t{ } );
-			all( !screen.showing( ) && closed == 1 );
+			all( rig.load( nullptr, false ) && says( "name", "Doors" ) );
+			rig.m_screen.release( );
+			all( rig.m_screen.showing( ) );
+			rig.finish( );
+			rig.m_events.dispatch( level_start_event_t{ } );
+			all( !rig.m_screen.showing( ) );
 
 			// it never does.
-			all( screen.hold( "mp_coop_doors", 0, 8 ) );
-			screen.release( );
-			all( !screen.showing( ) && closed == 2 );
+			all( rig.m_screen.hold( "mp_coop_doors", 0, 8 ) );
+			rig.m_screen.release( );
+			all( !rig.m_screen.showing( ) );
 
 			return all.m_passed;
 		}
@@ -518,87 +546,68 @@ namespace p2sr::tests {
 		// a load that ends at the menu: the screen stays for a level that follows within a few frames, and is gone soon when
 		// none does.
 		bool test_load_ends_at_menu( ) {
-			checks_t     all;
-			Ui           ui;
-			Events       events;
-			int          closed = 0;
-			game_state_t menu{ };
-
-			loading::LoadingScreen screen;
-			all( screen.install( { &ui, &events, &count_close, &closed, nullptr, nullptr, nullptr, nullptr } ) );
+			load_rig_t rig;
+			checks_t   all;
+			all( rig.start( ) );
 
 			// the next level begins to load a few frames after the menu came.
-			all( screen.begin( "sp_a1_intro4", true ) );
-			screen.finish( );
-			for( std::uint64_t frame = 1; frame < 6; ++frame )
-				events.dispatch( frame_event_t{ frame, 0.016f, &menu } );
+			all( rig.load( "sp_a1_intro4", true ) );
+			rig.finish( );
 
-			all( screen.showing( ) && screen.begin( "sp_a1_intro5", true ) && closed == 0 );
+			for( int frame = 1; frame < 6; ++frame )
+				rig.frame( 0.016f, false );
+
+			all( rig.m_screen.showing( ) && rig.load( "sp_a1_intro5", true ) );
 
 			// nothing follows that one.
-			screen.finish( );
+			rig.finish( );
+
 			for( std::int32_t frame = 0; frame < loading::menu_frames; ++frame ) {
-				all( screen.showing( ) );
-				events.dispatch( frame_event_t{ 10, 0.016f, &menu } );
+				all( rig.m_screen.showing( ) );
+				rig.frame( 0.016f, false );
 			}
 
-			all( !screen.showing( ) && closed == 1 );
+			all( !rig.m_screen.showing( ) );
 
 			return all.m_passed;
-		}
-
-		// seconds of frames at 60 a second while the game loads.
-		void dispatch_loading( Events& events, float seconds ) {
-			game_state_t state{ };
-			state.m_loading = true;
-
-			for( float passed = 0.0f; passed < seconds; passed += 0.016f )
-				events.dispatch( frame_event_t{ 1, 0.016f, &state } );
 		}
 
 		// a coop load that stands still for a while offers the way out, by its button and its key, and starts the wait
 		// over once it moves on.
 		bool test_leave_hung_load( ) {
-			checks_t all;
-			Ui       ui;
-			Events   events;
-			int      left = 0;
+			load_rig_t                        rig;
+			loading::LoadingScreen&           screen = rig.m_screen;
+			const std::vector< std::string >& ran    = rig.m_client.game( ).m_commands;
 
-			loading::LoadingScreen            screen;
-			loading::LoadingScreen::sources_t sources{ };
-			sources.m_ui      = &ui;
-			sources.m_events  = &events;
-			sources.m_leave   = &count_close;
-			sources.m_context = &left;
-			all( screen.install( sources ) );
+			checks_t all;
+			all( rig.start( ) );
 
 			// a guest waits for the server. before the button shows, neither it nor its key does anything.
-			all( screen.begin( nullptr, false ) );
-			dispatch_loading( events, loading::leave_seconds - 1.0f );
+			all( rig.load( nullptr, false ) );
+			rig.load_for( loading::leave_seconds - 1.0f );
 			screen.key( ui_key::escape );
 			screen.leave( );
-			all( !screen.can_leave( ) && left == 0 );
-			dispatch_loading( events, 1.5f );
-			all( screen.can_leave( ) );
+			all( !screen.can_leave( ) && ran.empty( ) );
+			rig.load_for( 1.5f );
+			all( screen.can_leave( ) && says( "can_leave", "1" ) );
 
 			// it moves on: the button goes, and comes back only after another wait.
-			screen.progress( 12 );
+			rig.progress( 12 );
 			screen.key( ui_key::escape );
-			all( !screen.can_leave( ) && left == 0 );
-			dispatch_loading( events, loading::leave_seconds - 1.0f );
+			all( !screen.can_leave( ) && ran.empty( ) );
+			rig.load_for( loading::leave_seconds - 1.0f );
 			all( !screen.can_leave( ) );
-			dispatch_loading( events, 1.5f );
+			rig.load_for( 1.5f );
 
 			// another key leaves it; Escape ends the session once.
 			screen.key( ui_key::enter );
-			all( screen.can_leave( ) && left == 0 );
+			all( screen.can_leave( ) && ran.empty( ) );
 			screen.key( ui_key::escape );
 			screen.key( ui_key::escape );
-			all( !screen.can_leave( ) && left == 1 );
+			all( !screen.can_leave( ) && ran == std::vector< std::string >{ "disconnect" } );
 
 			// the screen goes with the load.
-			game_state_t menu{ };
-			events.dispatch( frame_event_t{ 1, loading::spawn_seconds, &menu } );
+			rig.frame( loading::spawn_seconds, false );
 			all( !screen.showing( ) );
 
 			return all.m_passed;
@@ -607,137 +616,118 @@ namespace p2sr::tests {
 		// loads that may take as long as they like: single player, a host swap's wait, and a slow computer's, whose frames
 		// load a part of the map each.
 		bool test_no_way_out( ) {
-			checks_t all;
-			Ui       ui;
-			Events   events;
-			int      left = 0;
-
-			loading::LoadingScreen            screen;
-			loading::LoadingScreen::sources_t sources{ };
-			sources.m_ui      = &ui;
-			sources.m_events  = &events;
-			sources.m_leave   = &count_close;
-			sources.m_context = &left;
-			all( screen.install( sources ) );
+			load_rig_t rig;
+			checks_t   all;
+			all( rig.start( ) );
 
 			const float long_wait = 2.0f * loading::leave_seconds;
 
 			// a host swap, before its map loads.
-			all( screen.hold( "mp_coop_doors", 0, 8 ) );
-			dispatch_loading( events, long_wait );
-			all( !screen.can_leave( ) );
+			all( rig.m_screen.hold( "mp_coop_doors", 0, 8 ) );
+			rig.load_for( long_wait );
+			all( !rig.m_screen.can_leave( ) );
 
 			// that map's load: the wait counts from its start.
-			all( screen.begin( "mp_coop_doors", true ) );
-			dispatch_loading( events, loading::leave_seconds - 1.0f );
-			all( !screen.can_leave( ) );
+			all( rig.load( "mp_coop_doors", true ) );
+			rig.load_for( loading::leave_seconds - 1.0f );
+			all( !rig.m_screen.can_leave( ) );
 
 			// single player.
-			all( screen.begin( "sp_a1_intro4", true ) );
-			dispatch_loading( events, long_wait );
-			all( !screen.can_leave( ) );
+			all( rig.load( "sp_a1_intro4", true ) );
+			rig.load_for( long_wait );
+			all( !rig.m_screen.can_leave( ) );
 
 			// a slow computer.
 			float waiting = 0.0f;
 			for( int frame = 0; frame < 100; ++frame )
 				all( !loading::load_hangs( loading::busy_frame_seconds, waiting ) );
 
-			screen.key( ui_key::escape );
-			all( left == 0 );
+			rig.m_screen.key( ui_key::escape );
+			all( rig.m_client.game( ).m_commands.empty( ) );
 
 			return all.m_passed;
 		}
 
-		std::string relay_author( void*, const char* map ) {
-			return text_is( map, "workshop/11/relay" ) ? "Chell" : "";
-		}
-
 		// a workshop map by the name Steam gave it, with its author under it.
 		bool test_workshop_name( ) {
-			Ui                                ui;
-			Events                            events;
-			loading::LoadingScreen            screen;
-			loading::LoadingScreen::sources_t sources{ };
-			sources.m_ui                  = &ui;
-			sources.m_events              = &events;
-			sources.m_names.m_find        = relay_name;
-			sources.m_names.m_find_author = relay_author;
+			load_rig_t       rig;
+			const TempFolder folder{ "loading_name" };
 
-			const bool named = screen.install( sources ) && screen.begin( "workshop/11/relay", true ) &&
-			                   text_is( screen.map_name( ), "Laser Relay" ) && text_is( screen.author( ), "Chell" ) &&
-			                   text_is( screen.file( ), "relay" );
+			workshop::index_t known;
+			known[ 11 ].m_name   = "Laser Relay";
+			known[ 11 ].m_author = "Chell";
+			put_file( folder.file( "workshop/index.json" ), workshop::write_index( known ) );
+
+			// the client's list of maps knows them without the maps.
+			rig.m_client.get< workshop::LocalMaps >( ).connect( "", folder.path( ) );
+
+			const bool named = rig.start( ) && rig.load( "workshop/11/relay", true ) && says( "name", "Laser Relay" ) &&
+			                   says( "author", "Chell" ) && says( "file", "" );
 
 			// nothing of it stays for a map Steam gave no name.
-			return named && screen.begin( "workshop/12/other", true ) && text_is( screen.map_name( ), "other" ) &&
-			       text_is( screen.author( ), "" );
+			return named && rig.load( "workshop/12/other", true ) && says( "name", "other" ) && says( "author", "" );
 		}
 
-		float g_cover_percent{ -1.0f };
-		int   g_cover_closed{ };
+		// a restart's switching screen: ready only after its fade, gone once closed.
+		bool test_switching_screen( ) {
+			TestClient                client;
+			const FakeDisplay         display{ client.client( ) };
+			loading::SwitchingScreen& switching = client.get< loading::SwitchingScreen >( );
+			const game_state_t&       state     = client.client( ).game_state( );
 
-		float cover_percent( void* ) {
-			return g_cover_percent;
-		}
+			checks_t all;
+			all( client.start< loading::SwitchingScreen >( ) && switching.open( "Switching to runs" ) );
+			all( client.ui( ).showing( loading::SwitchingScreen::screen_id ) && !switching.ready( ) );
+			all( text_is( shown( loading::SwitchingScreen::model_name, "caption" ).c_str( ), "Switching to runs" ) );
+			all( client.events( ).listener_count( event_t::frame ) == 1 );
 
-		void close_cover( void* ) {
-			++g_cover_closed;
-		}
+			client.events( ).dispatch( frame_event_t{ 1, 0.1f, &state } );
+			all( !switching.ready( ) );
+			client.events( ).dispatch( frame_event_t{ 2, 0.1f, &state } );
+			all( switching.ready( ) );
 
-		bool present_always( void* ) {
-			return true;
-		}
-
-		// a restart is one screen: ready once faded in, its bar at switching_percent; the next game's boot screen
-		// carries the caption and bar on and closes the cover after its first present. without a cover nothing is
-		// closed.
-		bool test_restart_screens( ) {
-			Ui     ui;
-			Events events;
-
-			// the switching screen: ready only after its fade, gone once closed.
-			loading::SwitchingScreen switching;
-			game_state_t             state{ };
-
-			const bool opened = switching.install( ui, events ) && switching.open( "Switching to runs" ) &&
-			                    ui.showing( loading::SwitchingScreen::screen_id ) && !switching.ready( ) &&
-			                    events.listener_count( event_t::frame ) == 1;
-			events.dispatch( frame_event_t{ 1, 0.1f, &state } );
-			const bool waiting = !switching.ready( );
-			events.dispatch( frame_event_t{ 2, 0.1f, &state } );
-			const bool ready = switching.ready( );
 			switching.close( );
-			const bool closed = !ui.showing( loading::SwitchingScreen::screen_id ) &&
-			                    events.listener_count( event_t::frame ) == 0;
-			switching.remove( );
+			all( !client.ui( ).showing( loading::SwitchingScreen::screen_id ) );
+			all( client.events( ).listener_count( event_t::frame ) == 0 );
 
-			// the boot screen takes over from a cover at 30 %.
-			loading::BootScreen            boot;
-			loading::BootScreen::sources_t sources{ };
-			sources.m_ui            = &ui;
-			sources.m_events        = &events;
-			sources.m_present       = &present_always;
-			sources.m_cover_percent = &cover_percent;
-			sources.m_close_cover   = &close_cover;
-			g_cover_percent         = 30.0f;
-			g_cover_closed          = 0;
-			const bool installed    = boot.install( sources, "Switching to runs" ) && boot.showing( );
+			return all.m_passed;
+		}
+
+		// the boot screen of the next game: one stage after another, each with a present. a restart's cover is over it with
+		// its bar at 30 %, or there is none.
+		bool boots( bool covered ) {
+			TestClient           client;
+			FakeDisplay          display{ client.client( ) };
+			loading::BootScreen& boot   = client.get< loading::BootScreen >( );
+			const RenderHook&    render = client.get< GameDisplay >( ).render( );
+			display.add_device( );
+
+			checks_t all;
+			all( client.start< loading::BootScreen >( ) && boot.open( "Switching to runs" ) && boot.showing( ) );
+			all( text_is( shown( loading::BootScreen::model_name, "caption" ).c_str( ), "Switching to runs" ) );
+
+			if( covered )
+				( boot.*g_carry_on_from )( 30.0f );
+
+			// the cover's 30 % holds, the stage's 2 % is 2 % of the rest. the cover stays until the second present.
+			std::this_thread::sleep_for( std::chrono::milliseconds( 20 ) );
 			boot.stage( "CSourceAppSystemGroup::Create()" );
 
-			// the cover's 30 % holds, the stage's 2 % is 2 % of the rest; the
-			// cover stays until the second present.
-			const bool handed = g_cover_closed == 0 && boot.presents( ) == 1 && boot.bar( ) >= 30.0f;
+			const float bar = std::strtof( shown( loading::BootScreen::model_name, "bar" ).c_str( ), nullptr );
+			all( render.load_presents( ) == 1 && boot.*g_cover_open == covered );
+			all( covered ? bar >= 30.0f : bar < 2.0f );
+
+			std::this_thread::sleep_for( std::chrono::milliseconds( 20 ) );
 			boot.stage( "game->Init" );
-			boot.stage( "SetMode - Finish" );
-			const bool once = g_cover_closed == 1;
-			boot.remove( );
+			all( render.load_presents( ) == 2 && !( boot.*g_cover_open ) );
 
-			// without a cover.
-			g_cover_percent = -1.0f;
-			const bool none = boot.install( sources ) &&
-			                  ( boot.stage( "game->Init" ), boot.stage( "SetMode - Finish" ), g_cover_closed == 1 );
-			boot.remove( );
+			return all.m_passed;
+		}
 
-			return opened && waiting && ready && closed && installed && handed && once && none;
+		// a restart is one screen: the next game's boot screen carries the caption and bar on, and lets the cover go after
+		// its second present. without a cover it starts at 0.
+		bool test_boot_screen( ) {
+			return boots( true ) && boots( false );
 		}
 
 		void listener_started( void*, const char*, bool ) {
@@ -829,7 +819,9 @@ namespace p2sr::tests {
 		    { "loading_no_way_out", &test_no_way_out },
 		    { "loading_held", &test_held_screen },
 		    { "loading_ends_at_menu", &test_load_ends_at_menu },
-		    { "restart_screens", &test_restart_screens },
+		    { "loading_run_time", &test_loading_run_time },
+		    { "switching_screen", &test_switching_screen },
+		    { "boot_screen", &test_boot_screen },
 		    { "load_hooks_listeners", &test_load_hooks_listeners },
 		    { "present_trace", &test_present_trace },
 		};

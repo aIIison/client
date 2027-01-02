@@ -39,11 +39,11 @@ $lines += 'p2sr_wait_seconds 1'
 $lines += "p2sr_practice_start $Map cm", 'p2sr_wait_event level_start 180', 'p2sr_wait_seconds 3'
 
 # the pause menu fetches the WR's demo and reads its points.
-$lines += 'gameui_activate', 'p2sr_wait_seconds 20', 'gameui_hide', 'p2sr_wait 30', "p2sr_takeover $Point"
+$lines += 'gameui_activate', 'p2sr_wait_seconds 20', 'gameui_hide', 'p2sr_wait 30', "p2sr_test_takeover $Point"
 $lines += 'echo PART takeover', 'p2sr_takeover', 'p2sr_wait_event level_start 60', 'p2sr_wait_seconds 20'
 
 # another point, as the first one's lead-in is kept; leaving Practice on the way there cancels it.
-$lines += "p2sr_takeover $OtherPoint", 'echo PART cancel', 'p2sr_takeover', 'p2sr_wait_event level_start 60'
+$lines += "p2sr_test_takeover $OtherPoint", 'echo PART cancel', 'p2sr_takeover', 'p2sr_wait_event level_start 60'
 $lines += 'p2sr_wait 8', 'p2sr_mode run', 'p2sr_wait_seconds 4'
 
 # a short demo in place of the client's own, then ahead and back in it.

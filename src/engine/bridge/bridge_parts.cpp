@@ -50,6 +50,10 @@ namespace p2sr {
 		return savestates::saved( slot, m_level.map( ) );
 	}
 
+	bool EngineBridge::instant_savestates( ) const noexcept {
+		return m_savestates.available( );
+	}
+
 	const char* EngineBridge::instant_savestates_problem( ) const noexcept {
 		return m_savestates.problem( );
 	}

@@ -1,29 +1,24 @@
 #include "loading_screen.h"
 
 #include "boot_screen.h"
+#include "bridge/engine_bridge.h"
 #include "challenge_mode/cm_model.h"
 #include "client.h"
-#include "client_callbacks.h"
 #include "console.h"
-#include "display_format.h"
-#include "fullgame/fullgame.h"
 #include "game_display.h"
 #include "hide_stock_menu.h"
 #include "load_hooks.h"
 #include "load_log.h"
 #include "match_lobby.h"
-#include "menus/game_menu.h"
 #include "report.h"
 #include "startup_film_client.h"
 #include "ui_backend.h"
 #include "workshop/local_maps.h"
 
-#include <cstddef>
 #include <cstdint>
-#include <string>
 
-// the loading screen over every load of the game: what the load hooks tell it, and what it asks of the client. frames
-// don't run meanwhile.
+// what the loading screen does as the load hooks tell it that a load starts, moves on and ends. frames don't run
+// meanwhile.
 namespace p2sr::loading {
 	namespace {
 		// a second or two before a resumed map is there: what its load has reached by then.
@@ -33,70 +28,6 @@ namespace p2sr::loading {
 			return static_cast< double >( microseconds ) / 1000.0;
 		}
 	}
-
-	void LoadingScreen::install( ) {
-		// its row switches it on.
-		set_enabled( false );
-
-		// a load tells the game its map and the stock front end what shows, without this screen too.
-		load_listener_t listener{ };
-		listener.m_started  = component_callback< &LoadingScreen::load_started >;
-		listener.m_progress = component_callback< &LoadingScreen::load_progress >;
-		listener.m_finished = component_callback< &LoadingScreen::load_finished >;
-		listener.m_context  = &client( );
-
-		if( !get< LoadHooks >( ).add_listener( listener ) ) {
-			fail( "there is no room for its load listener" );
-			return;
-		}
-
-		if( const std::string problem = get< GameDisplay >( ).ui_problem( document ); !problem.empty( ) ) {
-			fail( problem );
-			return;
-		}
-
-		// what the screen works with.
-		sources_t sources{ };
-		sources.m_ui      = &ui( );
-		sources.m_events  = &events( );
-		sources.m_context = &client( );
-
-		// drawing it while the engine runs no frames.
-		sources.m_present       = &present_screen;
-		sources.m_presents_seen = &presents_seen;
-
-		// when the level's first picture shows.
-		sources.m_pictures    = component_callback< &GameDisplay::render, &RenderHook::pictures >;
-		sources.m_shown_since = component_callback< &GameDisplay::render, &RenderHook::shown_since >;
-
-		// the fullgame run's time it shows, and what happens when it closes.
-		sources.m_run_time = component_callback< &LoadingScreen::run_time_text >;
-		sources.m_closed   = component_callback< &LoadingScreen::load_closed >;
-		sources.m_settled  = component_callback< &LoadingScreen::bar_settled >;
-
-		// the way out of a coop load that hangs.
-		sources.m_leave = component_callback< &LoadingScreen::leave_load >;
-
-		// a workshop map's name and picture.
-		sources.m_names   = get< workshop::LocalMaps >( ).names( );
-		sources.m_picture = component_callback< &workshop::LocalMaps::picture >;
-
-		if( !install( sources ) )
-			fail( "the UI refused its document or data" );
-	}
-
-	// a fullgame run's time, standing still under load removal.
-	bool LoadingScreen::run_time_text( char* text, std::size_t size ) const {
-		const fullgame::Timer& run = get< fullgame::Timer >( );
-
-		if( run.state( ) != timer::timer_state_t::running )
-			return false;
-
-		display::format_time( run.ticks( ), text, size, run.interval_per_tick( ) );
-		return true;
-	}
-
-	// -- a load --
 
 	// the loading screen covers the load, or the stock one draws.
 	void LoadingScreen::load_started( const char* level, bool local_server ) {
@@ -170,13 +101,6 @@ namespace p2sr::loading {
 		console_detail( "[p2sr] loading: finished\n" );
 	}
 
-	// off the server, and out of the session too: the game may still be in it, and a new invite needs it gone.
-	void LoadingScreen::leave_load( ) {
-		console_detail( "[p2sr] loading: the player left a load that hangs\n" );
-		get< menu::GameMenu >( ).leave_map( );
-		get< MatchLobby >( ).leave( );
-	}
-
 	void LoadingScreen::load_closed( ) {
 		get< HideStockMenu >( ).release_load( );
 
@@ -206,10 +130,5 @@ namespace p2sr::loading {
 		                render.load_presents( ), milliseconds( render.load_present_us( ) ), timing.m_updates,
 		                milliseconds( timing.m_max_update_gap_us ), milliseconds( timing.m_finished_us ),
 		                milliseconds( timing.m_closed_us ), stats.m_stilled, milliseconds( backend.still_us( ) ) );
-	}
-
-	// the bar is full and its steps are all in.
-	void LoadingScreen::bar_settled( ) {
-		log_bar( client( ), load_name( ), progress_bar( ), timing( ).m_max_update_gap_us );
 	}
 }
