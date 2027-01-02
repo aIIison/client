@@ -1,23 +1,31 @@
 <!--
 	Template for the crosshair over pictures of the game (p2sr-crosshair-preview),
-	beside the rows of each page of the Settings list that has its switch. The
-	model is the list's: preview is the crosshair as the game would draw it now
-	(features/hud/crosshair_preview.cpp), preview_side its width and height in
-	pixels, preview_shown says whether the page has the switch. Inject it into
-	the settings-page element, before the rows, so that what floats over them is
-	over this too. The document links this file and crosshair_preview.rcss. Keep
-	markup out of this comment: RmlUi finds the template's head and body by
-	searching for their tags.
+	beside the rows of each page of the Settings list that shows one of the
+	crosshair's or the portal indicator's. The model is the list's: preview is the
+	crosshair as the game would draw it now (features/hud/crosshair_preview.cpp),
+	preview_width how many pixels wide that is, preview_shown says whether the
+	page has such a row. Inject it into the settings-page element, before the
+	rows, so that what floats over them is over this too. The document links this
+	file and crosshair_preview.rcss. Keep markup out of this comment: RmlUi finds
+	the template's head and body by searching for their tags.
 -->
 <template name="p2sr-crosshair-preview">
 <head>
 </head>
 <body>
+	<!-- the places' pictures are loaded with the document, ahead of its first opening: where they only show as
+	     decorators, the first frame that draws them would wait for all three. -->
+	<div class="scenes-ahead">
+		<img src="../../theme/crosshair/bright.jpg"/>
+		<img src="../../theme/crosshair/metal.jpg"/>
+		<img src="../../theme/crosshair/dark.jpg"/>
+	</div>
+
 	<div class="crosshair-preview reveal" data-class-hidden="searching || !preview_shown">
-		<div class="preview-scene bright"><img data-attr-src="preview" data-style-width="preview_side + 'px'"/></div>
+		<div class="preview-scene bright"><img data-attr-src="preview" data-style-width="preview_width + 'px'"/></div>
 		<div class="small-scenes">
-			<div class="preview-scene metal"><img data-attr-src="preview" data-style-width="preview_side + 'px'"/></div>
-			<div class="preview-scene dark"><img data-attr-src="preview" data-style-width="preview_side + 'px'"/></div>
+			<div class="preview-scene metal"><img data-attr-src="preview" data-style-width="preview_width + 'px'"/></div>
+			<div class="preview-scene dark"><img data-attr-src="preview" data-style-width="preview_width + 'px'"/></div>
 		</div>
 	</div>
 </body>

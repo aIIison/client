@@ -423,13 +423,8 @@ namespace p2sr::crosshair {
 		m_resolution       = resolution_mode( *m_sources.m_config );
 		m_own_crosshair    = own_crosshair_style( *m_sources.m_config );
 		m_own_quickhud     = own_indicator_style( *m_sources.m_config );
-		m_scale            = current_scale( );
-	}
-
-	// the sizes as they are, or with Scale with resolution with the window.
-	float Crosshair::current_scale( ) const {
-		const float height = m_resolution ? m_sources.m_window_height( m_sources.m_context ) : 0.0f;
-		return resolution_scale( m_resolution, height );
+		m_window_height    = m_sources.m_window_height( m_sources.m_context );
+		m_scale            = resolution_scale( m_resolution, m_window_height );
 	}
 
 	// the HUD document draws the first count rows; with none it is hidden.
@@ -479,17 +474,21 @@ namespace p2sr::crosshair {
 	}
 
 	void Crosshair::on_frame( const frame_event_t& event ) {
-		follow_scale( );
+		// with both off nothing has a size.
+		if( m_crosshair || m_quickhud )
+			follow_window( );
+
 		follow_level( *event.m_state );
 	}
 
-	void Crosshair::follow_scale( ) {
-		const float scale = current_scale( );
-		if( scale == m_scale )
+	void Crosshair::follow_window( ) {
+		const float height = m_sources.m_window_height( m_sources.m_context );
+		if( height == m_window_height )
 			return;
 
-		m_scale = scale;
-		m_dirty = true;
+		m_window_height = height;
+		m_scale         = resolution_scale( m_resolution, height );
+		m_dirty         = true;
 		build_preview( );
 	}
 
@@ -498,8 +497,8 @@ namespace p2sr::crosshair {
 		// off too. in a map this is one branch.
 		rescan( );
 
-		// nothing to draw, as with the game's own: this branch is the whole cost,
-		// after one frame that takes the shapes away.
+		// nothing to draw, as with the game's own: it ends here, after one frame
+		// that takes the shapes away.
 		const bool quickhud = drawing_quickhud( );
 		const bool drawing  = drawing_crosshair( ) || quickhud;
 		if( !drawing && !m_shown )

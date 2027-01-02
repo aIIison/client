@@ -78,7 +78,7 @@ namespace p2sr::settings {
 	};
 
 	struct layout_section_t {
-		const char*         m_id;  // unique: heading buttons, notes and pictures go by it
+		const char*         m_id;  // unique: heading buttons and notes go by it
 		std::size_t         m_page;
 		const char*         m_label;
 		const char*         m_advanced;  // what its Advanced row says is in it; null for none
@@ -95,7 +95,7 @@ namespace p2sr::settings {
 		}
 	};
 
-	// the sections something else sets a heading button, a note or a picture on.
+	// the sections something else sets a heading button or a note on.
 	inline constexpr const char* hud_section{ "HUD" };
 	inline constexpr const char* indicator_section{ "Portal indicator" };
 	inline constexpr const char* savestates_section{ "Savestates" };

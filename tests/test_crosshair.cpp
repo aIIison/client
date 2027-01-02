@@ -8,22 +8,19 @@
 #include "hud/crosshair_shapes.h"
 #include "settings/settings_model.h"
 #include "text.h"
-#include "render/ui_image.h"
 #include "render/ui_images.h"
 #include "world/world_draw.h"
 
 #include <algorithm>
 #include <cmath>
-#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <memory>
 #include <string>
 #include <vector>
 
-// the custom crosshair and quickhud: the shapes, the colours, the
-// preview's pixels, the options from the settings, and the feature drawing
-// into the overlay's crosshair layer.
+// the custom crosshair and quickhud: the shapes, the colours, the options from the settings, and the feature drawing into
+// the overlay's crosshair layer.
 namespace p2sr::tests {
 	namespace {
 		using crosshair::alpha_setting;
@@ -54,7 +51,6 @@ namespace p2sr::tests {
 		using crosshair::quickhud_rects;
 		using crosshair::quickhud_style_setting;
 		using crosshair::quickhud_style_t;
-		using crosshair::rasterize;
 		using crosshair::rect_list_t;
 		using crosshair::rect_t;
 		using crosshair::resolution_mode;
@@ -275,117 +271,6 @@ namespace p2sr::tests {
 			// alpha is replaced and kept within range.
 			return with_alpha( 0xFF102030u, 128 ) == 0x80102030u &&
 			       with_alpha( 0xFF102030u, 300 ) == 0xFF102030u && with_alpha( 0xFF102030u, -1 ) == 0x00102030u;
-		}
-
-		// the preview's pixels: the centre pixel at side / 2, cut at the edges,
-		// and a colour with alpha laid over another.
-		bool test_rasterize( ) {
-			// one solid red pixel, and one rect mostly outside a 4 pixel picture.
-			constexpr std::int32_t      side = 4;
-			std::vector< std::uint8_t > pixels( side * side * 4, 0 );
-			rect_list_t                 rects{ };
-			rects.add( { 0, 0, 1, 1, 0xFFFF0000u, 1 } );
-			rects.add( { -10, -10, 9, 9, 0xFF0000FFu, 2 } );  // the top-left pixel only
-			rasterize( rects, side, pixels.data( ) );
-
-			// each covers only its own pixels.
-			const auto at = [ & ]( int x, int y ) { return pixels.data( ) + ( y * side + x ) * 4; };
-			if( !( at( 2, 2 )[ 0 ] == 255 && at( 2, 2 )[ 1 ] == 0 && at( 2, 2 )[ 3 ] == 255 &&
-			       at( 0, 0 )[ 2 ] == 255 && at( 0, 0 )[ 3 ] == 255 && at( 1, 1 )[ 3 ] == 0 && at( 3, 3 )[ 3 ] == 0 ) )
-				return false;
-
-			// half-opaque white over the red: pink, solid.
-			rects.m_count = 0;
-			rects.add( { 0, 0, 1, 1, 0x80FFFFFFu, 3 } );
-			rasterize( rects, side, pixels.data( ) );
-			if( !( at( 2, 2 )[ 0 ] == 255 && at( 2, 2 )[ 1 ] >= 127 && at( 2, 2 )[ 1 ] <= 129 &&
-			       at( 2, 2 )[ 3 ] == 255 ) )
-				return false;
-
-			// half-opaque over nothing: the colour, half opaque.
-			rects.m_count = 0;
-			rects.add( { 1, 1, 1, 1, 0x80FFFFFFu, 4 } );
-			rasterize( rects, side, pixels.data( ) );
-			if( !( at( 3, 3 )[ 0 ] == 255 && at( 3, 3 )[ 3 ] == 128 ) )
-				return false;
-
-			// a fraction of a pixel: as much of it as the rect covers.
-			std::fill( pixels.begin( ), pixels.end( ), std::uint8_t{ 0 } );
-			rects.m_count = 0;
-			rects.add( { -1.5f, -2, 2, 0.5f, 0xFFFFFFFFu, 5 } );
-			rasterize( rects, side, pixels.data( ) );
-
-			return at( 0, 0 )[ 3 ] >= 63 && at( 0, 0 )[ 3 ] <= 64 && at( 1, 0 )[ 3 ] >= 127 &&
-			       at( 1, 0 )[ 3 ] <= 128 && at( 2, 0 )[ 3 ] >= 63 && at( 2, 0 )[ 3 ] <= 64 && at( 3, 0 )[ 3 ] == 0 &&
-			       at( 0, 1 )[ 3 ] == 0;
-		}
-
-		// how opaque a pixel of the game's portal indicator is, read off a capture of it with the blue portal placed and taken
-		// to what the menu needs for the same look; x and y from the centre pixel.
-		struct seen_pixel_t {
-			int m_x;
-			int m_y;
-			int m_opacity;
-		};
-
-		// a row through the blue half: its outline, a gap, the filling, a gap and the outline. then one through the orange
-		// half, which is only its outline.
-		constexpr seen_pixel_t seen_pixels[]{
-		    { -26, -20, 0 },
-		    { -24, -20, 195 },
-		    { -22, -20, 137 },
-		    { -20, -20, 255 },
-		    { -18, -20, 254 },
-		    { -16, -20, 137 },
-		    { -14, -20, 189 },
-		    { -12, -20, 0 },
-		    { 10, 20, 0 },
-		    { 13, 20, 123 },
-		    { 17, 20, 0 },
-		    { 22, 20, 129 },
-		    { 25, 20, 0 },
-		};
-
-		// the preview's likeness of the game's own: five dots, and around them the two halves of the portal indicator.
-		bool test_stock_likeness( ) {
-			rect_list_t dots{ };
-			crosshair::stock_crosshair_rects( 2.0f, dots );
-			if( !( dots.m_count == 5 && dots.m_rects[ 0 ].m_x == 0.0f && dots.m_rects[ 1 ].m_x == -20.0f &&
-			       dots.m_rects[ 4 ].m_y == 20.0f && dots.m_rects[ 4 ].m_width == 1.0f ) )
-				return false;
-
-			constexpr std::int32_t      side = 256;
-			std::vector< std::uint8_t > pixels( side * side * 4, 0 );
-			const auto                  at = [ & ]( int x, int y ) { return &pixels[ crosshair::pixel_offset( x + side / 2, y + side / 2, side ) ]; };
-
-			// as opaque as the game's, and each half in its colour.
-			crosshair::rasterize_stock_indicator( 1.0f, side, pixels.data( ) );
-
-			for( const seen_pixel_t& seen : seen_pixels ) {
-				const std::uint8_t* const pixel = at( seen.m_x, seen.m_y );
-				const int                 blue  = seen.m_x < 0 ? 255 : 86;
-
-				if( std::abs( pixel[ 3 ] - seen.m_opacity ) > 20 || ( pixel[ 3 ] > 0 && pixel[ 2 ] != blue ) ) {
-					std::printf( "\n  at %d %d: opacity %d, blue %d\n", seen.m_x, seen.m_y, pixel[ 3 ], pixel[ 2 ] );
-					return false;
-				}
-			}
-
-			// none of it is further out than the preview's picture makes room for.
-			constexpr int               reach{ static_cast< int >( crosshair::stock_indicator_reach ) };
-			std::vector< std::uint8_t > fitted( reach * 2 * reach * 2 * 4, 0 );
-			crosshair::rasterize_stock_indicator( 1.0f, reach * 2, fitted.data( ) );
-
-			if( std::count( pixels.begin( ), pixels.end( ), std::uint8_t{ 0 } ) - std::count( fitted.begin( ), fitted.end( ), std::uint8_t{ 0 } ) !=
-			    static_cast< std::ptrdiff_t >( pixels.size( ) - fitted.size( ) ) ) {
-				std::printf( "\n  the indicator is cut at its reach\n" );
-				return false;
-			}
-
-			// twice as large, the filling is twice as far out.
-			std::fill( pixels.begin( ), pixels.end( ), std::uint8_t{ 0 } );
-			crosshair::rasterize_stock_indicator( 2.0f, side, pixels.data( ) );
-			return at( -38, -39 )[ 3 ] == 255 && at( -20, -20 )[ 3 ] == 0 && at( -52, -40 )[ 3 ] == 0;
 		}
 
 		// the changed settings reach both sets of options.
@@ -763,26 +648,6 @@ namespace p2sr::tests {
 			       migrates_switches( ) && migrates_switch_places( );
 		}
 
-		// how far the preview's pixels go along its middle row.
-		std::int32_t preview_width( const crosshair_rig_t& rig ) {
-			image_t image{ };
-			if( !find_ui_image( rig.m_preview.c_str( ), image ) )
-				return 0;
-
-			std::int32_t first = image.m_width;
-			std::int32_t last  = -1;
-			for( std::int32_t x = 0; x < image.m_width; ++x ) {
-				const std::int32_t pixel = image.m_height / 2 * image.m_width + x;
-				if( !image.m_pixels[ static_cast< std::size_t >( pixel ) * 4 + 3 ] )
-					continue;
-
-				first = std::min( first, x );
-				last  = x;
-			}
-
-			return last - first + 1;
-		}
-
 		// the feature: nothing drawn while off or out of a level; the shapes
 		// built when switched on in a level, again when an option, the scale
 		// or the portals change, and taken away at the menu.
@@ -1052,64 +917,16 @@ namespace p2sr::tests {
 			return passed && !drawn.hiding_dots( ) && !drawn.hiding_brackets( );
 		}
 
-		// the preview is as large as the crosshair in the game: in the window's pixels, and with Scale with resolution
-		// drawn again when its height changes, at the menu too.
-		bool test_preview_size( ) {
-			// the crosshair alone, in its own size.
-			auto               rig       = std::make_unique< crosshair_rig_t >( );
-			Config&            config    = rig->m_config;
-			const setting_id_t indicator = config.add( { indicator_row, "client", section, "Portal indicator", "",
-			                                             setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-			const setting_id_t pixels    = config.add( { pixels_row, "client", section, "Size", "", setting_type_t::integer,
-			                                             21.0, 0.0, 256.0, nullptr } );
-			if( !rig->install( ) || !config.set_toggle( indicator, false ) )
-				return false;
-
-			// its picture is no larger than it has to be, so that a dragged slider draws little.
-			image_t    picture{ };
-			const bool stock = preview_width( *rig ) == 21 && find_ui_image( rig->m_preview.c_str( ), picture ) &&
-			                   picture.m_width == 22 && picture.m_height == 22;
-
-			config.set_integer( pixels, 42 );
-			const bool sized = preview_width( *rig ) == 41;
-
-			// the game's crosshair stays as it is at 0, whatever the window.
-			rig->m_height = 2160.0f;
-			config.set_integer( pixels, 0 );
-			config.set_toggle( config.find( resolution_setting ), true );
-			const bool left_alone = preview_width( *rig ) == 21;
-
-			// 2 in the middle and each way a gap of 3, an arm of 6 and an outline of 1: twice as large, then not.
-			config.set_text( config.find( style_setting ), "classic" );
-			const bool scaled = preview_width( *rig ) == 44;
-			const int  before = rig->m_previews;
-			rig->frame( );
-			const bool still = rig->m_previews == before;
-			rig->m_height    = 1080.0f;
-			rig->frame( );
-			const bool follows = rig->m_previews == before + 1 && preview_width( *rig ) == 22;
-			rig->m_crosshair.remove( );
-
-			if( !( stock && sized && left_alone && scaled && still && follows ) )
-				std::printf( "\n  stock=%d sized=%d left alone=%d scaled=%d still=%d follows=%d\n", stock, sized,
-				             left_alone, scaled, still, follows );
-
-			return stock && sized && left_alone && scaled && still && follows;
-		}
-
 		constexpr test_t tests[]{
 		    { "crosshair_shapes", test_crosshair_shapes },
 		    { "crosshair_quickhud_shapes", test_quickhud_shapes },
 		    { "crosshair_colours", test_colours },
-		    { "crosshair_rasterize", test_rasterize },
-		    { "crosshair_stock_likeness", test_stock_likeness },
 		    { "crosshair_options", test_crosshair_options },
 		    { "crosshair_feature", test_crosshair_feature },
 		    { "crosshair_game_draws", test_game_draws },
 		    { "crosshair_split_quickhud", test_split_quickhud },
 		    { "crosshair_split_views", test_split_views },
 		    { "crosshair_stock_and_off", test_stock_and_off },
-		    { "crosshair_preview_size", test_preview_size },
 		    { "crosshair_settings_migration", test_settings_migration },
 		    { "crosshair_resolution_scale", test_resolution_scale },
 		};

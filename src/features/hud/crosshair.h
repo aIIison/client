@@ -124,12 +124,11 @@ namespace p2sr::crosshair {
 		// null, or no view known: the controlled slot's, at the centre.
 		bool ( *m_view_centre )( void* context, std::int32_t slot, std::int32_t& x, std::int32_t& y );
 
-		// the window's height in pixels now; 0 when it isn't known. Read only
-		// with Scale with resolution on.
+		// the window's height in pixels now; 0 when it isn't known.
 		float ( *m_window_height )( void* context );
 
-		// the preview's source, "" for none, and how many pixels a side it has; null: no preview.
-		void ( *m_set_preview )( void* context, const char* source, std::int32_t side );
+		// the preview's source, "" for none, and how many pixels wide it is; null: no preview.
+		void ( *m_set_preview )( void* context, const char* source, std::int32_t width );
 
 		// whether the game draws its own crosshair now: both draw only then, as the stock one would. slot: in split
 		// screen that robot's HUD's answer; otherwise the one answer. null: they draw whenever a map is shown.
@@ -334,9 +333,8 @@ namespace p2sr::crosshair {
 		// migrate_settings' picture_width_fn_t.
 		std::int32_t picture_width( const char* name ) const;
 
-		// the scale the sizes are drawn at now, and a change of the window's height.
-		float current_scale( ) const;
-		void  follow_scale( );
+		// what goes by the window's height is drawn again when that changes.
+		void follow_window( );
 
 		// the steps of a frame while a row is on or shapes are shown.
 		void follow_level( const game_state_t& state );
@@ -423,6 +421,7 @@ namespace p2sr::crosshair {
 		bool        m_dirty{ };            // the shapes need building at the next frame
 		bool        m_in_map{ };           // a map is loaded: the folder isn't listed
 		bool        m_game_draws{ true };  // as last asked (any slot's), for its log line
+		float       m_window_height{ };    // as last read
 		float       m_scale{ 1.0f };
 		rect_list_t m_rects{ };
 		int         m_preview{ -1 };  // which of the two preview names is shown; -1 none

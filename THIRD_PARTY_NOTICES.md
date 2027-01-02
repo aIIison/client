@@ -27,6 +27,7 @@ in the files named in each section.
 | srconfigs viewsnap routes (data) | commit `e27e63b` | `src/features/viewsnaps/base/` | Unlicense (public domain) |
 | srconfigs console filter (data) | commit `e27e63b` | `src/features/console/known_messages.h` | Unlicense (public domain) |
 | Chamber pictures (images) | P2SR wiki, 2026-12-28 | `src/ui/theme/chambers/` | Portal 2 screenshots: content by Valve, not under the GPL |
+| Crosshair places (images) | our own screenshots, 2027-01 | `src/ui/theme/crosshair/` | Portal 2 screenshots: content by Valve, not under the GPL |
 | Run saves (data) | Vault Save (Mlugg), Container Ride Save (Canteven) | fetched by `scripts/lib/run_saves.ps1`, never committed; ships as `saves/` | save files from speedrun.com's Portal 2 resources, approved for runs |
 | Menu pictures (images) | Portal 2's own, made larger 2026-12-31 | fetched by `scripts/lib/menu_pictures.ps1`, never committed; ships as `ui/theme/game/` | content by Valve, not under the GPL |
 | Startup film (video, sound) | made for the client, 2026-12 | fetched by `scripts/lib/startup_film.ps1`, never committed; ships as `splash/` | shows models and plays sounds of Portal 2: content by Valve, not under the GPL |
@@ -317,6 +318,17 @@ GPL-3.0 license.
 - **Content:** Portal 2 and everything shown in it are by Valve Corporation.
 - **Bundled:** `src/ui/theme/chambers/<board id>.jpg`, each at 1920x1080, colour graded and with a lens's
   blur, by `scripts/chamber_images.py`; the script is the only way they are made.
+
+## Crosshair places (images)
+
+The places behind the crosshair's preview in Settings (#2512). These aren't code and aren't covered by the client's GPL-3.0
+license.
+
+- **Source:** our own screenshots of Portal 2 at 2560x1440, without HUD, weapon or crosshair: `bright.jpg` of
+  `sp_a4_laser_platform`, `metal.jpg` of `mp_coop_tbeam_maze` and `dark.jpg` of `sp_a4_finale2`.
+- **Content:** Portal 2 and everything shown in it are by Valve Corporation.
+- **Changed:** cut so that a plain piece of wall is in the middle, and made smaller: `bright.jpg` to 1104x744, the others to 552x360.
+- **Bundled:** `src/ui/theme/crosshair/`.
 
 ## Menu pictures (images)
 

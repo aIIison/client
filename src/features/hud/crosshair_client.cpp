@@ -68,8 +68,8 @@ namespace p2sr::crosshair {
 
 		// -- Settings --
 
-		void set_preview( void* context, const char* picture, std::int32_t side ) {
-			client_of( context ).get< settings::OpenSettings >( ).screen( ).set_preview( crosshair_row, picture, side );
+		void set_preview( void* context, const char* picture, std::int32_t width ) {
+			client_of( context ).get< settings::OpenSettings >( ).screen( ).set_preview( picture, width );
 		}
 
 		bool settings_open( void* context ) {

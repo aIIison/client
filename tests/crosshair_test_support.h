@@ -37,6 +37,7 @@ namespace p2sr::tests {
 		int                          m_settings_asked{ };  // how often Settings was asked whether it is open
 		float                        m_height{ 1080.0f };
 		std::string                  m_preview;
+		std::int32_t                 m_preview_width{ };
 		int                          m_previews{ };
 		Ui*                          m_ui{ };
 		const char*                  m_user_data{ };
@@ -122,9 +123,10 @@ namespace p2sr::tests {
 			return static_cast< crosshair_rig_t* >( context )->m_height;
 		}
 
-		static void set_preview( void* context, const char* source, std::int32_t ) {
-			auto* rig      = static_cast< crosshair_rig_t* >( context );
-			rig->m_preview = source;
+		static void set_preview( void* context, const char* source, std::int32_t width ) {
+			auto* rig            = static_cast< crosshair_rig_t* >( context );
+			rig->m_preview       = source;
+			rig->m_preview_width = width;
 			++rig->m_previews;
 		}
 

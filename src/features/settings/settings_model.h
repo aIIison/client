@@ -402,10 +402,8 @@ namespace p2sr::settings {
 			return m_focus_shown;
 		}
 
-		// whether the page shown has this setting's row.
-		bool lists( setting_id_t setting ) const noexcept {
-			return row_of_setting( setting ) >= 0;
-		}
+		// whether the page shown has a row of a setting that was added with this section, and it isn't folded away.
+		bool shows_any( const char* section ) const noexcept;
 
 		// the focused row; null while the list has none.
 		const row_t* focused_row( ) const noexcept {

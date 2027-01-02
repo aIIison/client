@@ -2,6 +2,7 @@
 
 #include "elements/number_steps.h"
 #include "find_or_add.h"
+#include "hud/crosshair.h"
 #include "screen_input.h"
 #include "settings_keys.h"
 #include "text.h"
@@ -266,17 +267,16 @@ namespace p2sr::settings {
 			m_ui.dirty_all( m_frame );
 	}
 
-	void SettingsScreen::set_preview( const char* setting, const char* source, std::int32_t side ) {
-		m_preview_setting = setting;
-		m_preview_side    = side;
+	void SettingsScreen::set_preview( const char* source, std::int32_t width ) {
+		m_preview_width = width;
 		copy_text( m_preview, source );
 		dirty( "preview" );
-		dirty( "preview_side" );
+		dirty( "preview_width" );
 		publish_preview( );
 	}
 
 	void SettingsScreen::publish_preview( ) {
-		m_preview_shown = m_preview[ 0 ] && m_model.lists( m_config.find( m_preview_setting.c_str( ) ) );
+		m_preview_shown = m_preview[ 0 ] && m_model.shows_any( crosshair::section );
 		dirty( "preview_shown" );
 	}
 
@@ -624,7 +624,7 @@ namespace p2sr::settings {
 		bind.value( "capturing", m_capturing );
 		bind.value( "page_settling", m_page_settling );
 		bind.value( "preview", m_preview );
-		bind.value( "preview_side", m_preview_side );
+		bind.value( "preview_width", m_preview_width );
 		bind.value( "preview_shown", m_preview_shown );
 
 		bind_popups( bind );

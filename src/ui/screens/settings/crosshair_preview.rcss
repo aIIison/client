@@ -1,6 +1,7 @@
 /* The crosshair over three places in the game, in the free room beside the
    rows: one large, the other two small beside it. Its top is the first row's
-   and its right edge the page's. It isn't tilted, so its pixels stay sharp. */
+   and its right edge the page's. It isn't tilted, so its pixels stay sharp.
+   Its colour is what shows between the three. */
 .crosshair-preview {
 	position: absolute;
 	top: 74dp;
@@ -8,6 +9,7 @@
 	right: 96dp;
 	height: 372dp;
 	display: flex;
+	background-color: #070A0C;
 }
 
 /* between all three, in whole pixels: otherwise one gap could be a pixel
@@ -59,13 +61,22 @@
 	decorator: image( ../../theme/crosshair/dark.jpg none cover );
 }
 
-/* the crosshair, a pixel of the screen for each of its own, as in the game. one
-   larger than the place has to be centred too: RmlUi only does it where there
-   is room, which the margins make. they also hide from it that there is
-   anything to cut, hence clip above. */
+/* the crosshair, a pixel of the screen for each of its own. the margins, over half
+   of max_preview_side (crosshair_preview.cpp), centre one that is larger than its
+   place. they also hide from RmlUi that there is anything to cut, hence clip above. */
 .preview-scene img {
 	flex-shrink: 0;
 	margin: -600px;
+}
+
+.scenes-ahead {
+	position: absolute;
+	visibility: hidden;
+}
+
+.scenes-ahead img {
+	width: 0px;
+	height: 0px;
 }
 
 /* the small ones under the large one. */

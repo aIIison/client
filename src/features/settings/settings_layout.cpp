@@ -98,7 +98,7 @@ namespace p2sr::settings {
 		    { "crosshair_gap", slider, nullptr, &crosshair::crosshair_has_arms },
 		    { "crosshair_line_thickness", slider, nullptr, &crosshair::crosshair_has_shape },
 		    { "crosshair_outline", slider, nullptr, &crosshair::crosshair_drawn },
-		    { "crosshair_resolution_scale", { }, nullptr, &crosshair::any_shown },
+		    { "crosshair_resolution_scale", { }, "Scaling", &crosshair::any_shown },
 		    { "crosshair_scaling", { }, nullptr, &crosshair::any_drawn },
 		};
 

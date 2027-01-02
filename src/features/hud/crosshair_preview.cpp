@@ -3,6 +3,7 @@
 #include "crosshair_styles.h"
 
 #include "render/ui_images.h"
+#include "ui_scale.h"
 
 #include <algorithm>
 #include <cmath>
@@ -17,9 +18,12 @@ namespace p2sr::crosshair {
 		// a texture per source, so a changed picture gets the name not shown.
 		constexpr const char* preview_names[]{ "crosshair_preview_a", "crosshair_preview_b" };
 
-		// its picture is only as large as what it shows, and at most this: more than the largest of the places it is shown over
-		// has on a 3840x2160 screen (crosshair_preview.rcss).
+		// its picture is only as large as what it shows, and at most this each way: more than the largest of the places it is
+		// shown over has on a 3840x2160 screen (crosshair_preview.rcss, whose margins have to be over half of it).
 		constexpr std::int32_t max_preview_side{ 1120 };
+
+		// and no higher than that place can be: 372 of the dp a window has, which are never fewer than ui_layout_height.
+		constexpr float max_window_part{ 372.0f / ui_layout_height };
 
 		// how far something goes from the centre, whichever way is the furthest.
 		float reach_of( const rect_t& rect ) noexcept {
@@ -29,6 +33,14 @@ namespace p2sr::crosshair {
 		float reach_of( const picture_place_t& place ) noexcept {
 			return static_cast< float >(
 			    std::max( { -place.m_left, -place.m_top, place.m_left + place.m_width, place.m_top + place.m_height } ) );
+		}
+
+		// how far up and down from the centre can be seen in a window this high; its height is 0 when it isn't known.
+		std::int32_t highest_reach( float window_height ) noexcept {
+			if( window_height <= 0.0f )
+				return max_preview_side / 2;
+
+			return static_cast< std::int32_t >( std::ceil( window_height * max_window_part * 0.5f ) );
 		}
 	}
 
@@ -62,26 +74,26 @@ namespace p2sr::crosshair {
 	}
 
 	void Crosshair::preview_part_t::draw( image_t& image ) const noexcept {
-		const std::int32_t  side   = image.m_width;
-		std::uint8_t* const pixels = image.m_pixels.data( );
-
-		rasterize_stock_indicator( m_stock_indicator, side, pixels );
-		rasterize( m_rects, side, pixels );
+		rasterize_stock_indicator( m_stock_indicator, image );
+		rasterize( m_rects, image );
 
 		for( const picture_part_t& picture : m_pictures ) {
 			const picture_pixels_t source{ picture.m_image.m_pixels.data( ), picture.m_image.m_width, picture.m_image.m_height };
 
 			for( const picture_layer_t& layer : picture.m_layers )
-				draw_picture( source, layer.m_place, side, pixels, layer.m_tint );
+				draw_picture( source, layer.m_place, image, layer.m_tint );
 		}
 	}
 
-	// how large the game draws its own, 1 at its stock size (CrosshairScale): the size row's 0 leaves it alone.
+	// how large the game draws its own, 1 at its stock size (CrosshairScale).
 	float Crosshair::stock_scale( ) const {
-		if( !crosshair_has_width( *m_sources.m_config ) )
-			return m_scale;
+		// the size row's 0 leaves it alone.
+		if( m_options.m_pixels <= 0.0f )
+			return 1.0f;
 
-		return m_options.m_pixels > 0.0f ? m_scale * m_options.m_pixels / stock_crosshair_pixels : 1.0f;
+		// beside a shape, which that row isn't for, the portal indicator keeps its stock size.
+		const bool sized = crosshair_has_width( *m_sources.m_config );
+		return sized ? m_scale * m_options.m_pixels / stock_crosshair_pixels : m_scale;
 	}
 
 	// the crosshair and an example quickhud, as they look with the options now, or
@@ -93,14 +105,16 @@ namespace p2sr::crosshair {
 		const preview_part_t quickhud  = preview_quickhud( );
 		const preview_part_t crosshair = preview_crosshair( );
 
-		// as large as they are: a slider that is dragged draws it again on every step.
-		const auto         reach = static_cast< std::int32_t >( std::ceil( std::max( quickhud.reach( ), crosshair.reach( ) ) ) );
-		const std::int32_t side  = 2 * std::clamp( reach, 1, max_preview_side / 2 );
+		// as large as they are, as far as that can be seen: a slider that is dragged draws it again on every step.
+		const float        furthest = std::ceil( std::max( quickhud.reach( ), crosshair.reach( ) ) );
+		const std::int32_t reach    = std::clamp( static_cast< std::int32_t >( furthest ), 1, max_preview_side / 2 );
+		const std::int32_t width    = 2 * reach;
+		const std::int32_t height   = 2 * std::min( reach, highest_reach( m_window_height ) );
 
-		image_t image{ side, side, std::vector< std::uint8_t >( pixel_offset( 0, side, side ), 0 ) };
+		image_t image = clear_image( width, height );
 		quickhud.draw( image );
 		crosshair.draw( image );
-		premultiply_alpha( image.m_pixels.data( ), static_cast< std::size_t >( side ) * side );
+		premultiply_alpha( image.m_pixels.data( ), static_cast< std::size_t >( width ) * height );
 
 		// the name not shown: its old texture goes with it.
 		const int   next = m_preview == 0 ? 1 : 0;
@@ -114,12 +128,12 @@ namespace p2sr::crosshair {
 		if( !ui_image_source( name, source, sizeof( source ) ) )
 			return;
 
-		m_sources.m_set_preview( m_sources.m_context, source, side );
+		m_sources.m_set_preview( m_sources.m_context, source, width );
 		m_preview = next;
 	}
 
 	Crosshair::preview_part_t Crosshair::preview_quickhud( ) const {
-		preview_part_t part;
+		preview_part_t part{ };
 		if( !indicator_shown( *m_sources.m_config ) )
 			return part;
 
@@ -150,7 +164,7 @@ namespace p2sr::crosshair {
 	}
 
 	Crosshair::preview_part_t Crosshair::preview_crosshair( ) const {
-		preview_part_t part;
+		preview_part_t part{ };
 		if( !crosshair_shown( *m_sources.m_config ) )
 			return part;
 

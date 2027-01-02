@@ -368,7 +368,7 @@ namespace p2sr::crosshair {
 	}
 
 	image_t filtered_picture( const picture_pixels_t& picture, std::int32_t width, std::int32_t height ) {
-		image_t image{ width, height, std::vector< std::uint8_t >( pixel_offset( 0, height, width ), 0 ) };
+		image_t image = clear_image( width, height );
 
 		// how much of the picture each of its new pixels has.
 		const float step_x = static_cast< float >( picture.m_width ) / static_cast< float >( width );
@@ -383,12 +383,9 @@ namespace p2sr::crosshair {
 		return image;
 	}
 
-	void draw_picture( const picture_pixels_t& picture, const picture_place_t& place, std::int32_t side,
-	                   std::uint8_t* rgba, std::uint32_t tint ) noexcept {
-		if( !picture.m_pixels || !rgba )
-			return;
-
-		if( picture.m_width <= 0 || picture.m_height <= 0 || side <= 0 )
+	void draw_picture( const picture_pixels_t& picture, const picture_place_t& place, image_t& image,
+	                   std::uint32_t tint ) noexcept {
+		if( !picture.m_pixels || picture.m_width <= 0 || picture.m_height <= 0 )
 			return;
 
 		if( place.m_width <= 0 || place.m_height <= 0 )
@@ -403,12 +400,12 @@ namespace p2sr::crosshair {
 		};
 
 		// the part of its place that is inside the image.
-		const std::int32_t place_left = place.m_left + side / 2;
-		const std::int32_t place_top  = place.m_top + side / 2;
+		const std::int32_t place_left = place.m_left + image.m_width / 2;
+		const std::int32_t place_top  = place.m_top + image.m_height / 2;
 		const std::int32_t left       = std::max( place_left, 0 );
 		const std::int32_t top        = std::max( place_top, 0 );
-		const std::int32_t right      = std::min( place_left + place.m_width, side );
-		const std::int32_t bottom     = std::min( place_top + place.m_height, side );
+		const std::int32_t right      = std::min( place_left + place.m_width, image.m_width );
+		const std::int32_t bottom     = std::min( place_top + place.m_height, image.m_height );
 
 		// each pixel there takes the nearest one of the picture.
 		for( std::int32_t y = top; y < bottom; ++y ) {
@@ -417,7 +414,7 @@ namespace p2sr::crosshair {
 			for( std::int32_t x = left; x < right; ++x ) {
 				const std::int32_t source_x = ( x - place_left ) * picture.m_width / place.m_width;
 				const std::size_t  source   = pixel_offset( source_x, source_y, picture.m_width );
-				blend_pixel( rgba + pixel_offset( x, y, side ), picture.m_pixels + source, times );
+				blend_pixel( &image.m_pixels[ pixel_offset( x, y, image.m_width ) ], picture.m_pixels + source, times );
 			}
 		}
 	}

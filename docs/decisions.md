@@ -33,8 +33,9 @@ keep theirs. The preview is one large picture of a bright room with the crosshai
 small one of a metal wall and one of a dark place (`screens/settings/crosshair_preview.rml`, `theme/crosshair/`). They are only
 there to look at: a click does nothing. The crosshair and the portal indicator are as large as the game draws them, a pixel for
 each of the window's, also with *Scale with resolution* on. What is switched off is gone from the pictures too. The preview
-stands beside the rows of every list with the crosshair's switch, which is Favourites too once it is one, and not beside a
-search's results, which is the agent's choice.
+stands beside every list that shows one of the crosshair's or the portal indicator's rows, so beside Favourites too once one is
+there, and for the whole page, so that it doesn't come and go while scrolling. It isn't beside a search's results. That part is
+the agent's choice.
 
 ### 2027-01-02 · maintainer · Builds get faster wherever the code needn't change for it
 **Decision:** builds take too long, in CI and on a contributor's PC. Whatever makes them faster without touching the client's

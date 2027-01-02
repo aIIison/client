@@ -1,5 +1,7 @@
 #pragma once
 
+#include "render/ui_image.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -105,13 +107,6 @@ namespace p2sr::crosshair {
 	// first, then the part.
 	void crosshair_rects( const crosshair_options_t& options, float scale, rect_list_t& out ) noexcept;
 
-	// the game's own crosshair across: 10 pixels each way of the centre dot (docs/re/crosshair.md).
-	inline constexpr float stock_crosshair_pixels{ 21.0f };
-
-	// the game's own crosshair at scale into out (emptied first), for the preview: a white dot in the centre and one each
-	// way, a pixel each at every scale.
-	void stock_crosshair_rects( float scale, rect_list_t& out ) noexcept;
-
 	// the quickhud at scale into out (emptied first): nothing while no portal gun is held; a side for
 	// each portal the gun can fire, filled while that portal is placed and an outline while it isn't. brackets show an
 	// unplaced portal at a third of its alpha.
@@ -130,15 +125,29 @@ namespace p2sr::crosshair {
 		       4;
 	}
 
-	// rects drawn over rgba (side by side pixels, straight alpha, rows top
-	// first), the centre pixel at side / 2 each way, a pixel a rect covers
-	// in part at that part of its alpha; what falls outside is cut.
-	void rasterize( const rect_list_t& rects, std::int32_t side, std::uint8_t* rgba ) noexcept;
+	// -- drawn into an image, for the preview: straight alpha, rows top first, the centre pixel at half its width and height --
 
-	// the game's portal indicator as it looks at scale, over what the image has: its two halves around the centre, the blue
-	// one filled as if its portal were placed.
-	void rasterize_stock_indicator( float scale, std::int32_t side, std::uint8_t* rgba ) noexcept;
+	// an image with nothing in it yet.
+	image_t clear_image( std::int32_t width, std::int32_t height );
 
-	// how far it goes from the centre at its stock size, in pixels.
+	// a colour over one pixel of an image.
+	void blend_colour( std::uint8_t* pixel, const float ( &colour )[ 3 ], float alpha ) noexcept;
+
+	// rects over what the image has: a pixel a rect covers in part at that part of its alpha; what falls outside is cut.
+	void rasterize( const rect_list_t& rects, image_t& image ) noexcept;
+
+	// -- the game's own (crosshair_stock.cpp) --
+
+	// its crosshair across: 10 pixels each way of the centre dot (docs/re/crosshair.md).
+	inline constexpr float stock_crosshair_pixels{ 21.0f };
+
+	// its crosshair at scale into out (emptied first): a white dot in the centre and one each way, a pixel each at every scale.
+	void stock_crosshair_rects( float scale, rect_list_t& out ) noexcept;
+
+	// its portal indicator as it looks at scale, over what the image has: a bracket each side of the centre, the blue one
+	// filled as if its portal were placed. nothing at scale 0.
+	void rasterize_stock_indicator( float scale, image_t& image ) noexcept;
+
+	// how far that goes from the centre at its stock size, in pixels.
 	inline constexpr float stock_indicator_reach{ 43.0f };
 }

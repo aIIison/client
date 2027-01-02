@@ -1,6 +1,7 @@
 // what ui_sandbox opens at the start: the screen the options ask for, over the sample data, and its callbacks.
 #include "sandbox_common.h"
 
+#include "config_file.h"
 #include "hud/crosshair.h"
 #include "os.h"
 #include "sample_settings.h"
@@ -11,7 +12,6 @@
 #include "version.h"
 
 #include <cstdio>
-#include <cstdlib>
 #include <filesystem>
 #include <iterator>
 #include <system_error>
@@ -20,6 +20,29 @@ namespace p2sr::sandbox {
 	namespace {
 		// the release a development build offers in the sample.
 		constexpr const char* sample_offer{ "0.5.0-beta.2" };
+
+		// false for no such setting, or one that can't have this value.
+		bool set_from_text( Config& config, const std::string& name, const std::string& value ) {
+			const setting_id_t    setting = config.find( name.c_str( ) );
+			const setting_info_t* info    = config.info( setting );
+			if( !info )
+				return false;
+
+			if( config.set_text( setting, value.c_str( ) ) )
+				return true;
+
+			double number{ };
+			if( !parse_config_number( info->m_type, value, number ) )
+				return false;
+
+			if( info->m_type == setting_type_t::toggle )
+				return config.set_toggle( setting, number != 0.0 );
+
+			if( info->m_type == setting_type_t::decimal )
+				return config.set_decimal( setting, static_cast< float >( number ) );
+
+			return config.set_integer( setting, static_cast< std::int32_t >( number ) );
+		}
 	}
 
 	bool Sandbox::start( IDirect3DDevice9* device, void* window ) {
@@ -380,11 +403,7 @@ namespace p2sr::sandbox {
 
 		// --set: what the player chose; the crosshair's own settings are folded in by now.
 		for( const auto& [ name, value ] : m_options.m_set ) {
-			const setting_id_t setting = m_config.find( name.c_str( ) );
-			const bool         taken   = m_config.set_text( setting, value.c_str( ) ) || m_config.set_toggle( setting, value == "1" ) ||
-			                   m_config.set_integer( setting, std::atoi( value.c_str( ) ) ) ||
-			                   m_config.set_decimal( setting, static_cast< float >( std::atof( value.c_str( ) ) ) );
-			if( !taken )
+			if( !set_from_text( m_config, name, value ) )
 				std::printf( "--set: %s takes no %s\n", name.c_str( ), value.c_str( ) );
 		}
 
@@ -602,8 +621,8 @@ namespace p2sr::sandbox {
 		return static_cast< float >( m_options.m_height );
 	}
 
-	void Sandbox::set_crosshair_preview( const char* source, std::int32_t side ) {
-		m_settings.set_preview( crosshair::crosshair_row, source, side );
+	void Sandbox::set_crosshair_preview( const char* source, std::int32_t width ) {
+		m_settings.set_preview( source, width );
 	}
 
 	// -- row menus and values by place --
