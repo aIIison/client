@@ -319,8 +319,33 @@ namespace p2sr::tests {
 			       at( 0, 1 )[ 3 ] == 0;
 		}
 
-		// the preview's likeness of the game's own: five dots, and around them the blue blade filled and the orange one, its
-		// mirror, only an edge.
+		// how opaque a pixel of the game's portal indicator is, read off a capture of it with the blue portal placed and taken
+		// to what the menu needs for the same look; x and y from the centre pixel.
+		struct seen_pixel_t {
+			int m_x;
+			int m_y;
+			int m_opacity;
+		};
+
+		// a row through the blue half: its outline, a gap, the filling, a gap and the outline. then one through the orange
+		// half, which is only its outline.
+		constexpr seen_pixel_t seen_pixels[]{
+		    { -26, -20, 0 },
+		    { -24, -20, 195 },
+		    { -22, -20, 137 },
+		    { -20, -20, 255 },
+		    { -18, -20, 254 },
+		    { -16, -20, 137 },
+		    { -14, -20, 189 },
+		    { -12, -20, 0 },
+		    { 10, 20, 0 },
+		    { 13, 20, 123 },
+		    { 17, 20, 0 },
+		    { 22, 20, 129 },
+		    { 25, 20, 0 },
+		};
+
+		// the preview's likeness of the game's own: five dots, and around them the two halves of the portal indicator.
 		bool test_stock_likeness( ) {
 			rect_list_t dots{ };
 			crosshair::stock_crosshair_rects( 2.0f, dots );
@@ -328,13 +353,27 @@ namespace p2sr::tests {
 			       dots.m_rects[ 4 ].m_y == 20.0f && dots.m_rects[ 4 ].m_width == 1.0f ) )
 				return false;
 
-			constexpr std::int32_t      side = 128;
+			constexpr std::int32_t      side = 256;
 			std::vector< std::uint8_t > pixels( side * side * 4, 0 );
-			crosshair::rasterize_stock_indicator( 1.0f, side, pixels.data( ) );
-			const auto at = [ & ]( int x, int y ) { return pixels.data( ) + ( ( y + 64 ) * side + x + 64 ) * 4; };
+			const auto                  at = [ & ]( int x, int y ) { return &pixels[ crosshair::pixel_offset( x + side / 2, y + side / 2, side ) ]; };
 
-			return at( -25, 0 )[ 3 ] == 255 && at( -25, 0 )[ 2 ] > at( -25, 0 )[ 0 ] && at( 24, 0 )[ 3 ] == 0 &&
-			       at( 27, 0 )[ 3 ] > 127 && at( 27, 0 )[ 0 ] > at( 27, 0 )[ 2 ] && at( 0, 0 )[ 3 ] == 0;
+			// as opaque as the game's, and each half in its colour.
+			crosshair::rasterize_stock_indicator( 1.0f, side, pixels.data( ) );
+
+			for( const seen_pixel_t& seen : seen_pixels ) {
+				const std::uint8_t* const pixel = at( seen.m_x, seen.m_y );
+				const int                 blue  = seen.m_x < 0 ? 255 : 86;
+
+				if( std::abs( pixel[ 3 ] - seen.m_opacity ) > 20 || ( pixel[ 3 ] > 0 && pixel[ 2 ] != blue ) ) {
+					std::printf( "\n  at %d %d: opacity %d, blue %d\n", seen.m_x, seen.m_y, pixel[ 3 ], pixel[ 2 ] );
+					return false;
+				}
+			}
+
+			// twice as large, the filling is twice as far out.
+			std::fill( pixels.begin( ), pixels.end( ), std::uint8_t{ 0 } );
+			crosshair::rasterize_stock_indicator( 2.0f, side, pixels.data( ) );
+			return at( -38, -39 )[ 3 ] == 255 && at( -20, -20 )[ 3 ] == 0 && at( -52, -40 )[ 3 ] == 0;
 		}
 
 		// the changed settings reach both sets of options.

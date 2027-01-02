@@ -29,6 +29,11 @@ binaries.
     drawn at its width and height times the bracket scale (`CHudTexture` Width `0x1012d230`,
     Height `0x1012d290`, DrawSelf `0x1012cd80`), centred on the bracket x and y offsets from
     the screen centre.
+- **How the brackets look** (measured from captures over pure black and white fog, the same pixels at 1080p and 1440p): the
+  outline (`invalid`) is always drawn at alpha 150 of 255, and once its portal is placed the filled one (`valid`) over it at
+  255, both tinted 111, 184, 255 (blue) or 255, 184, 86 (orange) and blended in linear light. Each takes a little less than its
+  44 by 64 pixels (42.8 by 62.0, filtered), which is why the lines look soft. The sampling and the two layers give the captures back
+  with an error of 0.001 in alpha. The preview in Settings draws its likeness that way (`rasterize_stock_indicator`).
 - **The textures' size:** `scripts/mod_textures.txt` gives the brackets as 44 by 64 pixels of
   `sprites/hud/portal_crosshairs`. The hud texture loader (Windows `0x10130b20`) keeps them as
   source pixels (`rc` at `+0xa0`), not scaled to the screen.

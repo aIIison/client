@@ -292,48 +292,88 @@ namespace p2sr::crosshair {
 			float m_y;
 		};
 
-		// the blue blade's edge in the game, read off a picture of it: up its outer side and back down the inner one. the
-		// orange one is the same, turned by half a circle.
-		constexpr corner_t blade[]{
-		    { -28.0f, 21.0f },
-		    { -28.5f, 5.0f },
-		    { -27.0f, -10.0f },
-		    { -24.0f, -20.0f },
-		    { -20.0f, -29.0f },
-		    { -15.0f, -36.0f },
-		    { -9.0f, -40.5f },
-		    { -1.0f, -42.5f },
-		    { 7.0f, -41.0f },
-		    { 12.0f, -38.0f },
-		    { 15.0f, -34.0f },
-		    { 14.0f, -32.5f },
-		    { 9.0f, -34.0f },
-		    { 4.0f, -35.5f },
-		    { -1.0f, -35.0f },
-		    { -6.0f, -31.5f },
-		    { -11.0f, -26.0f },
-		    { -16.0f, -18.0f },
-		    { -20.0f, -9.0f },
-		    { -22.5f, 0.0f },
-		    { -23.5f, 10.0f },
-		    { -24.0f, 21.0f },
+		// the game draws each half of its portal indicator from two pictures this large: one of its outline, and over that,
+		// once its portal is placed, one that is filled too. ours are drawn here, and taken to the screen as the game does.
+		constexpr std::int32_t half_width{ 44 };
+		constexpr std::int32_t half_height{ 64 };
+
+		// how opaque each pixel is, rows top first.
+		using half_picture_t = std::array< float, half_width * half_height >;
+
+		struct half_pictures_t {
+			half_picture_t m_outline;
+			half_picture_t m_filled;
 		};
 
-		// how far the blades reach from the centre, in pixels at their stock size.
-		constexpr float stock_indicator_reach{ 42.5f };
+		// the middle of the blue half's outline in them. the orange half is the same, turned by half a circle.
+		constexpr corner_t outline_corners[]{
+		    { 3.1f, 62.7f },
+		    { 1.5f, 52.9f },
+		    { 1.3f, 43.1f },
+		    { 2.4f, 33.7f },
+		    { 4.5f, 25.2f },
+		    { 8.0f, 16.6f },
+		    { 12.2f, 9.8f },
+		    { 16.8f, 5.3f },
+		    { 21.3f, 2.6f },
+		    { 25.1f, 1.4f },
+		    { 30.8f, 1.4f },
+		    { 36.3f, 3.4f },
+		    { 41.6f, 7.6f },
+		    { 42.9f, 9.9f },
+		    { 41.6f, 11.2f },
+		    { 36.0f, 8.5f },
+		    { 30.4f, 8.5f },
+		    { 25.7f, 10.4f },
+		    { 20.6f, 14.3f },
+		    { 16.3f, 19.5f },
+		    { 12.5f, 26.0f },
+		    { 9.1f, 34.0f },
+		    { 6.9f, 42.0f },
+		    { 5.6f, 50.2f },
+		    { 5.6f, 62.2f },
+		};
 
-		// how far a point is inside the blade, or outside it below 0. further away than margin it is just outside: most of
-		// the pixels of a large crosshair.
-		float depth_in_blade( float x, float y, float margin ) noexcept {
-			if( x < -28.5f - margin || x > 15.0f + margin || y < -42.5f - margin || y > 21.0f + margin )
-				return -margin;
+		// the outline's width, and how far inside of its middle the filling starts.
+		constexpr float line_width{ 0.75f };
+		constexpr float fill_depth{ 1.2f };
 
+		// how many of its columns and rows the game shows: a little less than the whole picture.
+		constexpr float shown_columns{ 42.83f };
+		constexpr float shown_rows{ 62.0f };
+
+		// where the halves' middles are from the centre pixel at the stock size, blue up and left, orange down and right.
+		constexpr float half_x{ 6.0f };
+		constexpr float half_y{ 10.0f };
+
+		// how opaque the game draws the outline.
+		constexpr float outline_opacity{ 150.0f / 255.0f };
+
+		// the game mixes colours in linear light and the menu doesn't: an opacity to this power comes closest to the same look,
+		// over bright and dark pictures together.
+		constexpr float menu_opacity_power{ 0.6f };
+
+		// one half as it is drawn: 1 as in the pictures or -1 turned round, the column of each picture that its middle shows,
+		// which differ by a part of a pixel in the game, and whether its portal is placed.
+		struct half_t {
+			float m_colour[ 3 ];
+			float m_turn;
+			float m_outline_column;
+			float m_filled_column;
+			bool  m_placed;
+		};
+
+		constexpr half_t blue_half{ { 111.0f, 184.0f, 255.0f }, 1.0f, 22.4f, 22.0f, true };
+		constexpr half_t orange_half{ { 255.0f, 184.0f, 86.0f }, -1.0f, 21.8f, 22.2f, false };
+
+		// how far a point is inside the outline's middle, or outside it below 0.
+		float depth_in_half( float x, float y ) noexcept {
 			float nearest = 1e9f;  // squared
 			bool  inside  = false;
 
-			for( std::size_t index = 0; index < std::size( blade ); ++index ) {
-				const corner_t& from = blade[ index ];
-				const corner_t& to   = blade[ ( index + 1 ) % std::size( blade ) ];
+			for( std::size_t index = 0; index < std::size( outline_corners ); ++index ) {
+				const corner_t& from = outline_corners[ index ];
+				const corner_t& to   = outline_corners[ ( index + 1 ) % std::size( outline_corners ) ];
 				const float     dx   = to.m_x - from.m_x;
 				const float     dy   = to.m_y - from.m_y;
 
@@ -352,42 +392,88 @@ namespace p2sr::crosshair {
 			const float depth = std::sqrt( nearest );
 			return inside ? depth : -depth;
 		}
+
+		// both pictures of the blue half.
+		half_pictures_t draw_half_pictures( ) noexcept {
+			half_pictures_t pictures;
+
+			for( std::size_t index = 0; index < pictures.m_outline.size( ); ++index ) {
+				const float x     = static_cast< float >( index % half_width ) + 0.5f;
+				const float y     = static_cast< float >( index / half_width ) + 0.5f;
+				const float depth = depth_in_half( x, y );
+
+				// a pixel either covers in part shows that part of it.
+				const float line = std::clamp( ( line_width + 1.0f ) * 0.5f - std::fabs( depth ), 0.0f, line_width );
+				const float fill = std::clamp( depth - fill_depth, 0.0f, 1.0f );
+
+				pictures.m_outline[ index ] = line;
+				pictures.m_filled[ index ]  = std::max( line, fill );
+			}
+
+			return pictures;
+		}
+
+		// how opaque a picture is at a point of it: the four pixels around the point, each by how near it is.
+		float opacity_at( const half_picture_t& picture, float x, float y ) noexcept {
+			// past the edge there is nothing.
+			if( x < 0.5f || y < 0.5f || x >= half_width - 0.5f || y >= half_height - 0.5f )
+				return 0.0f;
+
+			const auto  left   = static_cast< std::int32_t >( x - 0.5f );
+			const auto  top    = static_cast< std::int32_t >( y - 0.5f );
+			const float across = x - 0.5f - static_cast< float >( left );
+			const float down   = y - 0.5f - static_cast< float >( top );
+
+			const float* const upper = picture.data( ) + top * half_width + left;
+			const float* const lower = upper + half_width;
+			const float        above = upper[ 0 ] + ( upper[ 1 ] - upper[ 0 ] ) * across;
+			const float        below = lower[ 0 ] + ( lower[ 1 ] - lower[ 0 ] ) * across;
+
+			return above + ( below - above ) * down;
+		}
+
+		// one half over the image, its pictures stretched to the scale as the game stretches its own.
+		void rasterize_half( const half_t& half, const half_pictures_t& pictures, float scale, std::int32_t side,
+		                     std::uint8_t* rgba ) noexcept {
+			// its size and its place in the image, whole pixels as in the game.
+			const auto         width  = static_cast< std::int32_t >( half_width * scale );
+			const auto         height = static_cast< std::int32_t >( half_height * scale );
+			const float        turn   = half.m_turn;
+			const std::int32_t left   = side / 2 - static_cast< std::int32_t >( turn * std::round( half_x * scale ) ) - width / 2;
+			const std::int32_t top    = side / 2 - static_cast< std::int32_t >( turn * std::round( half_y * scale ) ) - height / 2;
+
+			// how far a pixel of the image goes in the pictures, and where they are at the image's first one.
+			const float step_x       = turn * shown_columns / static_cast< float >( width );
+			const float step_y       = turn * shown_rows / static_cast< float >( height );
+			const float first_column = ( 0.5f - static_cast< float >( left ) - static_cast< float >( width ) * 0.5f ) * step_x;
+			const float first_row    = ( 0.5f - static_cast< float >( top ) - static_cast< float >( height ) * 0.5f ) * step_y;
+
+			for( std::int32_t y = std::max( top, 0 ); y < std::min( top + height, side ); ++y ) {
+				const float row = half_height * 0.5f + first_row + static_cast< float >( y ) * step_y;
+
+				for( std::int32_t x = std::max( left, 0 ); x < std::min( left + width, side ); ++x ) {
+					const float column = first_column + static_cast< float >( x ) * step_x;
+
+					// its outline, and the filled picture over it.
+					float shown = outline_opacity * opacity_at( pictures.m_outline, half.m_outline_column + column, row );
+
+					if( half.m_placed )
+						shown += ( 1.0f - shown ) * opacity_at( pictures.m_filled, half.m_filled_column + column, row );
+
+					if( shown > 0.0f )
+						blend_colour( rgba + pixel_offset( x, y, side ), half.m_colour, std::pow( shown, menu_opacity_power ) );
+				}
+			}
+		}
 	}
 
 	void rasterize_stock_indicator( float scale, std::int32_t side, std::uint8_t* rgba ) noexcept {
 		if( !rgba || side <= 0 || !( scale > 0.0f ) )
 			return;
 
-		constexpr float blue[ 3 ]{ 106.0f, 155.0f, 216.0f };
-		constexpr float orange[ 3 ]{ 212.0f, 146.0f, 84.0f };
-		const float     centre = static_cast< float >( side / 2 );
-		const float     margin = 1.0f / scale;
-
-		// the pixels they reach, inside the image.
-		const auto         reach = static_cast< std::int32_t >( std::ceil( stock_indicator_reach * scale ) ) + 1;
-		const std::int32_t from  = std::max( side / 2 - reach, 0 );
-		const std::int32_t to    = std::min( side / 2 + reach, side );
-
-		for( std::int32_t y = from; y < to; ++y ) {
-			for( std::int32_t x = from; x < to; ++x ) {
-				const float at_x = ( static_cast< float >( x ) + 0.5f - centre ) / scale;
-				const float at_y = ( static_cast< float >( y ) + 0.5f - centre ) / scale;
-
-				// the blue one's whole face; of the orange one the edge, a pixel wide.
-				const float blue_depth   = depth_in_blade( at_x, at_y, margin ) * scale;
-				const float orange_depth = depth_in_blade( -at_x, -at_y, margin ) * scale;
-				const float filled       = std::clamp( blue_depth + 0.5f, 0.0f, 1.0f );
-				const float outline      = std::clamp( orange_depth + 0.5f, 0.0f, 1.0f ) -
-				                      std::clamp( orange_depth + 0.5f - scale, 0.0f, 1.0f );
-
-				std::uint8_t* const pixel = rgba + pixel_offset( x, y, side );
-
-				if( filled > 0.0f )
-					blend_colour( pixel, blue, filled );
-				if( outline > 0.0f )
-					blend_colour( pixel, orange, outline );
-			}
-		}
+		const half_pictures_t pictures = draw_half_pictures( );
+		rasterize_half( blue_half, pictures, scale, side, rgba );
+		rasterize_half( orange_half, pictures, scale, side, rgba );
 	}
 
 	void rasterize( const rect_list_t& rects, std::int32_t side, std::uint8_t* rgba ) noexcept {

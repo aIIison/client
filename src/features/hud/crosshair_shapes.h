@@ -135,7 +135,7 @@ namespace p2sr::crosshair {
 	// in part at that part of its alpha; what falls outside is cut.
 	void rasterize( const rect_list_t& rects, std::int32_t side, std::uint8_t* rgba ) noexcept;
 
-	// the preview's likeness of the game's portal indicator at scale, over what the image has: two curved blades around
-	// the centre, the blue one filled as if its portal were placed.
+	// the game's portal indicator as it looks at scale, over what the image has: its two halves around the centre, the blue
+	// one filled as if its portal were placed.
 	void rasterize_stock_indicator( float scale, std::int32_t side, std::uint8_t* rgba ) noexcept;
 }
