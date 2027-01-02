@@ -126,6 +126,16 @@ namespace p2sr {
 
 			return &game->m_players[ slot ];
 		}
+
+		// a coop line that reached the partner's client.
+		bool send_coop_line( const EngineBridge& bridge, coop_role_t sender, const char* line ) {
+			FakeGame* const game = FakeGame::of( bridge );
+			if( !game || game->m_state.m_coop_role != sender || game->m_partner != coop_partner_t::p2sr || !coop_line_safe( line ) )
+				return false;
+
+			game->m_coop_lines.emplace_back( line );
+			return true;
+		}
 	}
 
 	// -- its start and end: engine_bridge.cpp, bridge_install.cpp, bridge_report.cpp --
@@ -408,7 +418,14 @@ namespace p2sr {
 		return true;
 	}
 
-	void EngineBridge::drop_savestate( const char* ) {
+	void EngineBridge::drop_savestate( const char* why ) {
+		FakeGame* const game = FakeGame::of( *this );
+		if( !game || !game->m_savestate )
+			return;
+
+		const FakeGame::savestate_request_t dropped = *game->m_savestate;
+		game->m_savestate.reset( );
+		dropped.m_done( dropped.m_context, { dropped.m_op, dropped.m_slot, false, 0.0, 0, why } );
 	}
 
 	bool EngineBridge::request_restart( std::size_t, savestate_done_fn_t, void* ) {
@@ -533,6 +550,11 @@ namespace p2sr {
 	void EngineBridge::set_community_coop( bool ) noexcept {
 	}
 
+	bool EngineBridge::marks_unsaved( ) const noexcept {
+		const FakeGame* const game = FakeGame::of( *this );
+		return game && game->m_marks_unsaved;
+	}
+
 	bool EngineBridge::set_finished_courses( std::int32_t ) {
 		return false;
 	}
@@ -548,12 +570,22 @@ namespace p2sr {
 		return player ? *player : player_state_t{ };
 	}
 
-	bool EngineBridge::teleport( std::int32_t slot, const vector_t* position, const vector_t*, const vector_t* ) {
+	bool EngineBridge::teleport( std::int32_t slot, const vector_t* position, const vector_t* angles,
+	                             const vector_t* velocity ) {
 		player_state_t* const player = fake_player( *this, slot );
-		if( player && position )
+		if( !player )
+			return false;
+
+		if( position )
 			player->m_position = *position;
 
-		return player != nullptr;
+		if( angles )
+			player->m_angles = *angles;
+
+		if( velocity )
+			player->m_velocity = *velocity;
+
+		return true;
 	}
 
 	bool EngineBridge::place_player( std::int32_t slot, const vector_t& position, const vector_t& ) {
@@ -651,12 +683,28 @@ namespace p2sr {
 		return true;
 	}
 
-	bool EngineBridge::floor_button( std::int32_t, floor_button_t& ) {
-		return false;
+	bool EngineBridge::floor_button( std::int32_t entity, floor_button_t& button ) {
+		FakeGame* const game = FakeGame::of( *this );
+		if( !game )
+			return false;
+
+		++game->m_button_reads;
+
+		const auto found = game->m_buttons.find( entity );
+		if( found == game->m_buttons.end( ) )
+			return false;
+
+		button = found->second;
+		return true;
 	}
 
-	bool EngineBridge::tap_floor_button( std::int32_t, std::int32_t ) {
-		return false;
+	bool EngineBridge::tap_floor_button( std::int32_t entity, std::int32_t player ) {
+		FakeGame* const game = FakeGame::of( *this );
+		if( !game || game->m_buttons.count( entity ) == 0 )
+			return false;
+
+		game->m_taps.push_back( { entity, player } );
+		return true;
 	}
 
 	bool EngineBridge::paint_at( const vector_t&, std::int32_t& ) const noexcept {
@@ -753,6 +801,11 @@ namespace p2sr {
 		return game->m_partner;
 	}
 
+	std::int32_t EngineBridge::coop_partner_protocol( ) const noexcept {
+		const FakeGame* const game = FakeGame::of( *this );
+		return game ? game->m_partner_protocol : 0;
+	}
+
 	std::int32_t EngineBridge::controlled_slot( ) const noexcept {
 		const FakeGame* const game = FakeGame::of( *this );
 		return game ? game->m_controlled : 0;
@@ -804,12 +857,12 @@ namespace p2sr {
 		return game->m_connection_warning;
 	}
 
-	bool EngineBridge::send_coop_sync( const char* ) {
-		return false;
+	bool EngineBridge::send_coop_sync( const char* line ) {
+		return send_coop_line( *this, coop_role_t::host, line );
 	}
 
-	bool EngineBridge::send_coop_ask( const char* ) {
-		return false;
+	bool EngineBridge::send_coop_ask( const char* line ) {
+		return send_coop_line( *this, coop_role_t::guest, line );
 	}
 
 	bool EngineBridge::set_coop_setting( const char*, const char* ) {

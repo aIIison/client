@@ -1,4 +1,6 @@
 #include "practice/button_stick.h"
+
+#include "fake_game/test_client.h"
 #include "tests.h"
 
 #include <cstdint>
@@ -14,56 +16,55 @@ namespace p2sr::tests {
 		constexpr std::int32_t cube{ 60 };
 		constexpr std::int32_t button{ 90 };
 
-		// Team Retrieval's floor button and who plays there.
-		struct fake_level_t : ButtonStick {
-			bool m_plays_orange{ true };
-
-			// what is on the button, and the taps it got: always as the orange player.
-			std::vector< std::int32_t > m_on;
-			std::int32_t                m_reads{ };
-			std::int32_t                m_taps{ };
-
+		// Team Retrieval's floor button, in a game where the player has both robots.
+		struct level_t {
+			TestClient   m_client;
+			FakeGame&    m_game{ m_client.game( ) };
+			ButtonStick& m_sticks{ m_client.get< ButtonStick >( ) };
+			bool         m_started{ };
 			std::int32_t m_tick{ 100 };
 
-			bool plays_orange( ) const override {
-				return m_plays_orange;
-			}
+			level_t( ) {
+				m_game.enter( "mp_coop_come_along" );
+				m_game.m_partner           = coop_partner_t::splitscreen;
+				m_game.m_buttons[ button ] = { 0, -1 };
 
-			bool read_button( std::int32_t index, floor_button_t& found ) override {
-				++m_reads;
-				if( index != button )
-					return false;
-
-				found = { static_cast< std::int32_t >( m_on.size( ) ), m_on.empty( ) ? -1 : m_on.front( ) };
-				return true;
-			}
-
-			bool press_and_release( std::int32_t index ) override {
-				m_taps += index == button ? 1 : 100;
-				return true;
+				m_started = m_client.start< ButtonStick >( );
+				m_client.client( ).apply_mode( run_mode_t::practice );
 			}
 
 			// the next ticks, with that on the button.
 			void ticks( std::int32_t count, const std::vector< std::int32_t >& on ) {
-				m_on = on;
+				m_game.m_buttons[ button ] = { static_cast< std::int32_t >( on.size( ) ), on.empty( ) ? -1 : on.front( ) };
+
 				for( std::int32_t tick = 0; tick < count; ++tick )
-					on_tick( { m_tick++ } );
+					m_client.events( ).dispatch( server_tick_event_t{ m_tick++ } );
+			}
+
+			// how often the button was pressed and released, which only orange may do.
+			std::size_t taps( ) const {
+				for( const auto& [ tapped, player ] : m_game.m_taps ) {
+					if( tapped != button || player != 1 )
+						return 100;
+				}
+
+				return m_game.m_taps.size( );
 			}
 
 			// a hop onto the free button and off it again: the taps it gave.
-			std::int32_t hop( std::int32_t length, const std::vector< std::int32_t >& on ) {
-				const std::int32_t before = m_taps;
+			std::size_t hop( std::int32_t length, const std::vector< std::int32_t >& on ) {
+				const std::size_t before = taps( );
 				ticks( 3, { } );
 				ticks( length, on );
 				ticks( 3, { } );
 
-				return m_taps - before;
+				return taps( ) - before;
 			}
 		};
 
 		// one tick on it gives one press and release, each time anew; a longer stand gives none.
 		bool test_one_tick( ) {
-			fake_level_t level;
+			level_t level;
 			if( level.hop( 1, { orange } ) != 1 || level.hop( 1, { orange } ) != 1 )
 				return false;
 
@@ -72,8 +73,8 @@ namespace p2sr::tests {
 
 		// only orange's own hop, alone on the button from its first tick to its last.
 		bool test_not_alone( ) {
-			fake_level_t level;
-			const bool   others = level.hop( 1, { blue } ) == 0 && level.hop( 1, { cube } ) == 0 &&
+			level_t    level;
+			const bool others = level.hop( 1, { blue } ) == 0 && level.hop( 1, { cube } ) == 0 &&
 			                    level.hop( 1, { orange, blue } ) == 0 && level.hop( 1, { blue, orange } ) == 0 &&
 			                    level.hop( 1, { orange, cube } ) == 0;
 
@@ -87,26 +88,26 @@ namespace p2sr::tests {
 			level.ticks( 3, { cube } );
 			level.ticks( 3, { } );
 
-			return others && level.m_taps == 0;
+			return others && level.taps( ) == 0 && level.hop( 1, { orange } ) == 1;
 		}
 
 		// a restart or a loaded savestate sets the server's tick: what was on the button before doesn't count.
 		bool test_starts_afresh( ) {
-			fake_level_t level;
+			level_t level;
 			level.ticks( 3, { } );
 
 			// down in the savestate, and let go of a tick after its load.
 			level.m_tick = 40;
 			level.ticks( 1, { orange } );
 			level.ticks( 3, { } );
-			if( level.m_taps != 0 )
+			if( level.taps( ) != 0 )
 				return false;
 
 			// left a tick after it went down, but in the savestate it is free.
 			level.ticks( 1, { orange } );
 			level.m_tick = 40;
 			level.ticks( 3, { } );
-			if( level.m_taps != 0 )
+			if( level.taps( ) != 0 )
 				return false;
 
 			// after it the hops count again.
@@ -115,43 +116,41 @@ namespace p2sr::tests {
 
 		// nothing is even read while somebody else plays orange.
 		bool test_only_orange( ) {
-			fake_level_t level;
+			level_t level;
 
-			level.m_plays_orange = false;
-			if( level.hop( 1, { orange } ) != 0 || level.m_reads != 0 )
+			level.m_game.m_partner = coop_partner_t::p2sr;
+			if( level.hop( 1, { orange } ) != 0 || level.m_game.m_button_reads != 0 )
 				return false;
 
-			level.m_plays_orange = true;
+			level.m_game.m_partner = coop_partner_t::splitscreen;
 			return level.hop( 1, { orange } ) == 1;
 		}
 
-		// off, a feature hears nothing.
+		// it hears nothing in Run mode.
 		bool test_hears_when_on( ) {
-			Events       events;
-			fake_level_t level;
+			level_t level;
+			if( !level.m_started )
+				return false;
 
-			level.use( { &events } );
-			level.install( );
+			level.m_client.client( ).apply_mode( run_mode_t::run );
+			level.ticks( 1, { } );
+			const bool off = level.m_game.m_button_reads == 0;
 
-			events.dispatch( server_tick_event_t{ 1 } );
-			const bool off = level.m_reads == 0;
+			level.m_client.client( ).apply_mode( run_mode_t::practice );
+			level.ticks( 1, { } );
 
-			level.switch_to( true );
-			events.dispatch( server_tick_event_t{ 2 } );
-
-			return off && level.m_reads > 0;
+			return off && level.m_game.m_button_reads > 0;
 		}
 
 		bool test_status( ) {
-			fake_level_t level;
+			level_t level;
 
-			level.switch_to( true );
 			level.hop( 1, { orange } );
-			if( level.status( ) != "button sticks: watches 1 floor buttons, 1 sticks" )
+			if( level.m_sticks.status( ) != "button sticks: watches 1 floor buttons, 1 sticks" )
 				return false;
 
-			level.switch_to( false );
-			return level.status( ) == "button sticks: nothing watched, 1 sticks";
+			level.m_client.client( ).apply_mode( run_mode_t::run );
+			return level.m_sticks.status( ) == "button sticks: nothing watched, 1 sticks";
 		}
 
 		constexpr test_t tests[]{

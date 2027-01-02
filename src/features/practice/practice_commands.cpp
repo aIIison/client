@@ -4,9 +4,12 @@
 #include "client.h"
 #include "command_arguments.h"
 #include "console.h"
-#include "savestates/savestates.h"
+#include "practice_screen.h"
 
-// the practice tools' console commands, which the player's binds run. each says why when it can't act.
+#include <string_view>
+
+// the console commands of the practice tools, which the player's binds run, and of the Practice screen. each says why when
+// it can't act.
 namespace p2sr::practice {
 	namespace {
 		void run_action( const char* action, const sdk::CCommand& command ) {
@@ -61,10 +64,33 @@ namespace p2sr::practice {
 				console_print( "[p2sr] p2sr_practice: no action %s\n", action );
 		}
 
-		// p2sr_test_no_memory: no new savestate from now on, as on a computer without the memory for it
-		// (tests/game/instant_restart.ps1).
-		void test_no_memory_command( const sdk::CCommand& ) {
-			savestates::test_without_memory( );
+		// -- the Practice screen's --
+
+		// p2sr_practice_start <map> [cm|nocm]: the screen's Start.
+		void start_command( const sdk::CCommand& command ) {
+			auto&                  screen = g_client.get< PracticeScreen >( );
+			const char*            map    = command.Arg( 1 );
+			const std::string_view choice = command.Arg( 2 );
+
+			// cm or nocm sets the screen's Challenge mode switch first.
+			if( choice == "cm" || choice == "nocm" )
+				screen.set_challenge( choice == "cm" );
+
+			const bool started = screen.start_map( map );
+
+			console_print( started ? "[p2sr] practice screen: starting %s\n"
+			                       : "[p2sr] practice screen: %s couldn't start\n",
+			               map );
+		}
+
+		// p2sr_practice_partner <map>: its Start with a recorded partner.
+		void partner_command( const sdk::CCommand& command ) {
+			const char* map     = command.Arg( 1 );
+			const bool  started = g_client.get< PracticeScreen >( ).start_map( map, true );
+
+			console_print( started ? "[p2sr] practice screen: starting %s with a recorded partner\n"
+			                       : "[p2sr] practice screen: %s couldn't start with a recorded partner\n",
+			               map );
 		}
 	}
 
@@ -93,9 +119,16 @@ namespace p2sr::practice {
 		game( ).add_old_command( "p2sr_noclip", "Now the game's own noclip.", &noclip_command );
 		game( ).add_old_command( "p2sr_practice", "Now a command for each action, such as p2sr_save.",
 		                         &practice_command );
+	}
 
-		if( client( ).test_mode( ) )
-			game( ).add_command( "p2sr_test_no_memory", "No memory for new savestates from now on (test mode only).",
-			                     &test_no_memory_command );
+	void PracticeScreen::first_frame( ) {
+		game( ).add_command( "p2sr_practice_start",
+		                     "Start a map in practice through the Practice screen: p2sr_practice_start <map> [cm|nocm].",
+		                     &start_command );
+
+		game( ).add_command( "p2sr_practice_partner",
+		                     "Start a coop map in practice with a recorded partner through the Practice screen: "
+		                     "p2sr_practice_partner <map>.",
+		                     &partner_command );
 	}
 }

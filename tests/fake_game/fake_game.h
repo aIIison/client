@@ -1,5 +1,6 @@
 #pragma once
 
+#include "bridge/bridge_logic.h"
 #include "bridge/command_watch.h"
 #include "bridge/coop_guest.h"
 #include "bridge/coop_logic.h"
@@ -143,6 +144,13 @@ namespace p2sr::tests {
 
 		// -- the server and its entities --
 
+		// the floor buttons by their entity's number, with who is on them, and the taps they got.
+		std::map< std::int32_t, floor_button_t >               m_buttons;
+		std::int32_t                                           m_button_reads{ };
+		std::vector< std::pair< std::int32_t, std::int32_t > > m_taps;  // the button, and the player
+
+		bool m_marks_unsaved{ };  // what a level's start finishes stays out of the player's progress
+
 		bool                            m_server_plugins{ };  // one is loaded
 		std::optional< map_entities_t > m_map_entities;       // none: no map runs on the server
 		bool                            m_from_save{ true };  // the level goes on from a save; also when nobody knows
@@ -182,6 +190,7 @@ namespace p2sr::tests {
 		robot_t               m_robot{ };  // the one the player controls
 		coop_partner_t        m_partner{ };
 		mutable std::uint32_t m_partner_asks{ };
+		std::int32_t          m_partner_protocol{ };
 		std::int32_t          m_controlled{ };  // the split-screen player the keys are for
 
 		// the portal gun in each split-screen slot, and how often it was asked for.
@@ -193,6 +202,9 @@ namespace p2sr::tests {
 		bool              m_connection_warning{ };
 		std::int32_t      m_connection_reads{ };
 		std::int32_t      m_warning_reads{ };
+
+		// the lines for a partner with the client, in order: a host's sync lines, a guest's asks.
+		std::vector< std::string > m_coop_lines;
 
 	private:
 		const EngineBridge&                  m_bridge;

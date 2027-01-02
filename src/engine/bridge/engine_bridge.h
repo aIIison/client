@@ -427,9 +427,7 @@ namespace p2sr {
 		bool run_start_waits( ) const noexcept;
 
 		// what a split-screen level's start marks as finished never reaches the player's saved coop progress.
-		bool marks_unsaved( ) const noexcept {
-			return m_StartRun.installed( ) && m_unsaved_marks.installed( );
-		}
+		bool marks_unsaved( ) const noexcept;
 
 		// Solo Co-op's hub has only courses 1 to count (0 to 4) finished from its next start on, in the running game alone;
 		// FinishedCourses::off ends that. a match session keeps or puts back the game's own. false: it stays off.
@@ -500,9 +498,7 @@ namespace p2sr {
 		// screen, for a view the other one covers, and while the views aren't reached.
 		bool split_view_centre( std::int32_t slot, std::int32_t& x, std::int32_t& y ) const noexcept;
 
-		std::int32_t coop_partner_protocol( ) const noexcept {
-			return m_coop.protocol( );
-		}
+		std::int32_t coop_partner_protocol( ) const noexcept;
 
 		// the connection to the coop partner (read_coop_connection): a few virtual
 		// calls on the engine's own net channel, nothing sent. none outside coop.

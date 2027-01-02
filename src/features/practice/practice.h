@@ -47,118 +47,18 @@ namespace p2sr::practice {
 	inline constexpr const char* timescale_row_setting{ "tool_timescale" };
 
 	// how long a coop host holds sv_cheats on after leaving practice,
-	// for its P2SR guest's noclip 0 to arrive (practice_sources_t::m_guest_follows).
+	// for its P2SR guest's noclip 0 to arrive.
 	inline constexpr float cheats_hold_seconds{ 2.0f };
-
-	// -- what the tools need --
-
-	// how an instant savestate's save or load went.
-	struct instant_done_t {
-		bool        m_load;
-		std::size_t m_slot;  // 1 to 9
-		bool        m_worked;
-		double      m_ms;     // how long it took
-		std::size_t m_bytes;  // the memory the savestate takes
-		const char* m_error;  // why it failed; empty on success
-	};
-
-	struct practice_sources_t {
-		Events*             m_events;
-		Config*             m_config;
-		const game_state_t* m_state;
-
-		// the engine, through the client.
-		bool ( *m_run )( void* context, const char* command );
-
-		// moves the local player; null arguments keep that part. null: no teleports.
-		bool ( *m_teleport )( void* context, const vector_t* position, const vector_t* angles,
-		                      const vector_t* velocity );
-
-		// whether the player flies (its m_MoveType): false, with on left alone, when the game doesn't
-		// say. null: never.
-		bool ( *m_noclips )( void* context, bool& on );
-
-		// an engine console variable as a number; false when it isn't there.
-		bool ( *m_cvar )( void* context, const char* name, float& value );
-		void ( *m_toast )( void* context, const char* text );  // may be null
-		run_mode_t ( *m_mode )( void* context );
-
-		// whether the run's category keeps sv_cheats on (Solo Co-op), so leaving
-		// practice leaves it on. null: never.
-		bool ( *m_keep_cheats )( void* context );
-
-		// a coop host whose P2SR guest follows its mode: sv_cheats then stays on for
-		// cheats_hold_seconds after practice, as the server's noclip needs it for the
-		// guest's own noclip 0. null: never.
-		bool ( *m_guest_follows )( void* context );
-
-		// both coop players are on this computer (split screen), so an instant
-		// savestate holds both. null: never.
-		bool ( *m_splitscreen )( void* context );
-
-		// the row is switched on and its feature available, whatever the mode.
-		bool ( *m_row )( void* context, feature_t row );
-
-		// a takeover's run plays the player: nothing of them may be saved or changed until they have the controls.
-		// null: never.
-		bool ( *m_run_plays )( void* context );
-
-		// instant savestates: a save or load of slot (1 to 9) at the start of a later
-		// frame; Practice::instant_done hears how it went. false when one waits
-		// already. null: no savestates.
-		bool ( *m_instant )( void* context, bool load, std::size_t slot );
-
-		// the save or load that still waits doesn't run; instant_done hears why. null where m_instant is.
-		void ( *m_drop_instant )( void* context, const char* why );
-
-		// why instant savestates don't work in this session, or what they need, for
-		// the player; null when they work.
-		const char* ( *m_instant_problem )( void* context );
-
-		// what comes back with an instant savestate besides the game; null leaves
-		// that part as it is.
-		timer::Timer*          m_timer;
-		triggers::Matcher*     m_triggers;
-		route_line::RouteLine* m_route_line;
-
-		void* m_context;
-
-		// a coop guest's own half: why its host can't load a bookmark now, for the
-		// player (null when it can), and sending one load, whose answer comes to
-		// host_answered. null: a guest's bookmarks are unavailable.
-		const char* ( *m_host_problem )(void* context){ };
-		bool ( *m_ask_host )( void* context, const bookmark_t& bookmark ){ };
-
-		// the host's half: moves the guest's player; null arguments keep that part.
-		// null: its guest's bookmarks are refused.
-		bool ( *m_teleport_guest )( void* context, const vector_t* position, const vector_t* angles,
-		                            const vector_t* velocity ){ };
-
-		// savestates in online coop. either player: why they can't be used with this partner, for the player;
-		// null when they can. null: they can't.
-		const char* ( *m_partner_problem )(void* context){ };
-
-		// a guest's: asks the host for one; its answer comes to savestate_answered.
-		bool ( *m_ask_savestate )( void* context, bool load, std::size_t slot ){ };
-
-		// the host's: tells its guest what became of one. false when the guest can't be told.
-		bool ( *m_tell_guest )( void* context, coop_savestate_news_t news, std::size_t slot, const char* why ){ };
-	};
 
 	class Practice : public SelfAdding< Practice, Component > {
 	public:
 		Practice( );
-		~Practice( ) override;
 
 		void        install( ) override;
 		void        remove( ) override;
 		void        first_frame( ) override;
 		std::string status( ) const override;
 		void        report( Report& report ) const override;
-
-		// adds the settings and listens to mode changes and map loads. false when
-		// any of that failed.
-		bool install( const practice_sources_t& sources );
 
 		// what is kept with each instant savestate: its map, timer, split triggers and place on the route line.
 		struct instant_slot_t {
@@ -231,26 +131,17 @@ namespace p2sr::practice {
 		// back from. asks the game, so only while the rows show.
 		bool timescaled( ) const;
 
-		// an instant savestate's save or load ran (m_instant): the timer and
-		// the split triggers are kept with it, or put back.
-		void instant_done( const instant_done_t& done );
-
 	private:
 		// practice_actions.cpp: the settings and the key actions; practice_commands.cpp: the console commands.
 		// practice_savestates.cpp: savestates, a coop guest's too.
-		// practice_client.cpp: what the tools ask of the client.
-
-		practice_sources_t client_sources( );
-		bool               request_savestate( bool load, std::size_t slot );
-		void               savestate_done( const savestate_done_t& result );
 
 		// says a line where the command or action wants it; print may be null.
 		static void say( print_fn_t print, void* context, const char* line );
 
 		// install( )'s settings; false when one couldn't be added.
-		bool add_settings( Config& config );
-		void add_tool_settings( Config& config );
-		void add_server_settings( Config& config );
+		bool add_settings( );
+		void add_tool_settings( );
+		void add_server_settings( );
 
 		void on_mode( const mode_changed_event_t& event );
 		void on_map( const map_loaded_event_t& event );
@@ -277,6 +168,16 @@ namespace p2sr::practice {
 		// the tool works on a coop guest too.
 		bool allowed( feature_t row, const char* tool, print_fn_t print, void* context, bool on_guest = false ) const;
 
+		// the row is switched on and its feature available, whatever the mode.
+		bool row_on( feature_t row ) const;
+
+		// this is a coop guest's game, whose host runs the server.
+		bool guest( ) const;
+
+		// a coop host whose P2SR guest follows its mode: the server's noclip needs sv_cheats for the guest's own
+		// noclip 0, so it then stays on for cheats_hold_seconds after practice.
+		bool guest_follows( ) const;
+
 		// whether the player flies, or could in a guest's game, which doesn't know.
 		bool may_noclip( ) const;
 
@@ -297,6 +198,13 @@ namespace p2sr::practice {
 		// why said, when they can't now.
 		bool host_takes_bookmarks( print_fn_t print, void* context ) const;
 
+		// has the game save or load slot (1 to 9) at the start of a later frame, where savestate_done hears how it went.
+		// false when one waits already.
+		bool request_savestate( bool load, std::size_t slot );
+
+		// one ran: the timer and the split triggers are kept with it, or put back, and the player hears.
+		void savestate_done( const savestate_done_t& done );
+
 		// saves or loads a savestate, or asks the host to; says why not.
 		bool use_savestate( bool load, std::size_t slot, print_fn_t print, void* context );
 		bool ask_host_for( bool load, std::size_t slot, print_fn_t print, void* context );
@@ -310,14 +218,14 @@ namespace p2sr::practice {
 		// why savestates don't work in this session, for the player; null when they do.
 		const char* savestates_problem( ) const;
 
+		// why this partner's game couldn't follow one, for the player; null when it can.
+		const char* partner_problem( ) const;
+
 		// one ran, here for this player or its guest.
-		void tell_guest( const instant_done_t& done );
+		void tell_guest( const savestate_done_t& done );
 
 		// the one the guest asked for didn't happen. host_says: the host's own words, when there is no reason.
 		void asked_failed( const char* reason, const char* host_says );
-
-		practice_sources_t m_sources{ };
-		bool               m_installed{ };
 
 		// the tools' own state.
 		Bookmarks   m_bookmarks;

@@ -7,49 +7,18 @@
 #include "ui.h"
 #include "ui_bind.h"
 
-#include <cstddef>
 #include <cstdint>
 
 // the Takeover block of the Practice screen's card (features/takeover): whether the picked chamber starts with a run
 // that plays up to a point, and which point and lead-in. it binds itself into the screen's data model, and changes
 // the same point and lead-in as the rows elsewhere. game thread only.
+namespace p2sr {
+	class Client;
+}
+
 namespace p2sr::practice {
-	// the run a takeover plays on a map, its WR, as the card shows it.
-	struct takeover_run_t {
-		ghost::demo_state_t m_demo;            // how far its demo got
-		const char*         m_problem;         // why it can't be taken over yet; null when it can
-		std::int32_t        m_ticks;           // its time; no_time while unknown
-		char                m_runners[ 160 ];  // "a & b (WR)"; empty while unknown
-
-		// the run from start to end, and the moment the player takes over at; only without a problem.
-		const takeover::run_timeline_t* m_timeline;
-		std::int32_t                    m_point;
-	};
-
-	// what the block asks of the client. all of it or, with m_offered null or false, nothing.
-	struct takeover_actions_t {
-		bool ( *m_offered )( void* context );
-
-		// the run on a map, for the player's robot there, beside a recorded partner or not. asking has it read, until
-		// another is asked for or the block looks away.
-		void ( *m_run )( void* context, const char* map, robot_t player, bool partner, takeover_run_t& run );
-		void ( *m_look_away )( void* context );
-
-		// the player takes over at this moment of it, in ticks; 0 for the one they press the key at.
-		void ( *m_pick )( void* context, std::int32_t ticks );
-
-		// moves when the run, its demo or its points may have changed.
-		std::uint32_t ( *m_revision )( void* context );
-
-		// the map that was just started is taken over; false when it can't be.
-		bool ( *m_start )( void* context );
-
-		// downloads the demo again after a failed download.
-		void ( *m_retry )( void* context );
-	};
-
-	// how the block says a run's demo is doing.
-	const char* takeover_demo_text( const takeover_run_t& run ) noexcept;
+	// how the block says a run's demo is doing. problem is why it can't be taken over; null when it can.
+	const char* takeover_demo_text( ghost::demo_state_t demo, const char* problem ) noexcept;
 
 	class TakeoverCard {
 	public:
@@ -59,19 +28,12 @@ namespace p2sr::practice {
 		// the lead-in's row in the document's events, which the screen passes on.
 		static constexpr std::int32_t lead_in_row{ 0 };
 
-		struct sources_t {
-			Ui*                m_ui;
-			Config*            m_config;  // may be null: the choices aren't remembered
-			takeover_actions_t m_actions;
-			void*              m_context;
-		};
-
 		TakeoverCard( )                                = default;
 		TakeoverCard( const TakeoverCard& )            = delete;
 		TakeoverCard& operator=( const TakeoverCard& ) = delete;
 
-		void install( const sources_t& sources );
-		bool bind( ui_model_t model );
+		void install( Client& client );
+		bool bind( Ui& ui, ui_model_t model );
 
 		// the card shows this map, started so; null for none. refusal is why it can't start with a takeover; null when
 		// it can.
@@ -98,12 +60,9 @@ namespace p2sr::practice {
 		// starts it, once the map was; false, with the reason shown, when it can't.
 		bool start( );
 
-		const takeover_run_t& run( ) const noexcept {
-			return m_run;
-		}
-
-		const TakeoverTimeline& timeline( ) const noexcept {
-			return m_timeline;
+		// why the run can't be taken over yet; null when it can.
+		const char* problem( ) const noexcept {
+			return m_problem;
 		}
 
 		NumberRow& lead_in( ) noexcept {
@@ -118,6 +77,7 @@ namespace p2sr::practice {
 
 	private:
 		void bind_events( model_binder_t& bind );
+		bool offered( ) const;
 		void build_run( );
 		void build_rows( );
 		void publish( );
@@ -132,7 +92,8 @@ namespace p2sr::practice {
 		void longer_lead_in( );
 		void retry( );
 
-		sources_t  m_sources{ };
+		Client*    m_client{ };
+		Ui*        m_ui{ };
 		ui_model_t m_model{ invalid_model };
 
 		setting_id_t m_start_setting{ invalid_setting };
@@ -143,18 +104,21 @@ namespace p2sr::practice {
 		robot_t     m_player{ robot_t::none };
 		bool        m_partner{ };
 
+		// its run.
+		const char*   m_problem{ };
+		std::uint32_t m_revision{ };
+
 		// bound values.
 		bool             m_offered{ };
 		bool             m_chosen{ };
-		bool             m_ready{ };  // the run can be taken over
-		bool             m_known{ };  // its runners are known
+		bool             m_ready{ };           // the run can be taken over
+		bool             m_known{ };           // its runners are known
+		char             m_runners[ 160 ]{ };  // "a & b (WR)"
 		bool             m_timed{ };
-		std::int32_t     m_state{ };  // m_run.m_demo
-		takeover_run_t   m_run{ };
 		char             m_time[ 16 ]{ };
+		std::int32_t     m_state{ };  // how far its demo got: a ghost::demo_state_t
 		char             m_demo[ 64 ]{ };
 		TakeoverTimeline m_timeline;
 		NumberRow        m_lead_in;
-		std::uint32_t    m_revision{ };
 	};
 }

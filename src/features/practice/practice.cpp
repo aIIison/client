@@ -1,13 +1,21 @@
 #include "practice.h"
 
+#include "bridge/engine_bridge.h"
+#include "client.h"
 #include "console.h"
+#include "coop/coop_link.h"
+#include "fullgame/fullgame.h"
 #include "practice_rows.h"
+#include "report.h"
+#include "run/instant_restart.h"
 #include "run/run_mode.h"
-#include "run/timer.h"
+#include "server/entities.h"
+#include "takeover/takeover.h"
 #include "text.h"
 
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 // the practice tools' life: starting and stopping, bookmarks, noclip and timescale. their settings and keys
 // are in practice_actions.cpp and savestates in practice_savestates.cpp.
@@ -20,52 +28,67 @@ namespace p2sr::practice {
 	Practice::Practice( ) : SelfAdding{ "practice_tools", stage_t::run } {
 	}
 
-	Practice::~Practice( ) {
-		remove( );
-	}
-
-	bool Practice::install( const practice_sources_t& sources ) {
-		// start over when the tools were installed already.
-		remove( );
-
-		const bool engine_there = sources.m_run && sources.m_cvar && sources.m_mode && sources.m_row;
-		if( !sources.m_events || !sources.m_config || !sources.m_state || !engine_there )
-			return false;
-
-		m_sources = sources;
-
+	// each tool checks its row and the mode when it is used, so nothing here depends on the mode at start.
+	void Practice::install( ) {
 		// follow the run mode and the map.
-		Events&    events    = *m_sources.m_events;
-		const bool listening = events.add_listener< mode_changed_event_t >( member_callback< &Practice::on_mode >,
-		                                                                    this ) &&
-		                       events.add_listener< map_loaded_event_t >( member_callback< &Practice::on_map >, this );
+		listen< &Practice::on_mode >( );
+		listen< &Practice::on_map >( );
 
-		const bool added = add_settings( *m_sources.m_config );
-		m_installed      = true;
-
-		return listening && added;
+		if( !add_settings( ) )
+			fail( "their key settings couldn't be added" );
 	}
 
 	void Practice::remove( ) {
-		if( !m_installed )
-			return;
-
 		// an sv_cheats that still waits runs now.
 		release_cheats( );
-		m_sources.m_events->remove_listeners( this );
 
 		// forget what the player saved.
 		m_bookmarks.clear( );
 		m_host_load_slot = 0;
 		m_asked          = { };
-		m_installed      = false;
+	}
+
+	// -- what it says of itself --
+
+	// practice's cheats, when they couldn't be turned on.
+	std::string Practice::status( ) const {
+		const char* const problem = cheats_problem( );
+
+		return problem ? std::string{ "practice cheats: not turned on: " } + problem : std::string{ };
+	}
+
+	void Practice::report( Report& report ) const {
+		// a tool that is on can be used now. whether a coop guest may use it too is the host's say.
+		report.state( "savestates", get< Savestates >( ).state_word( ) );
+		report.value( "ready", works( ) && game( ).instant_savestates( ) );
+		report.value( "guest_allowed", works( ) && config( ).toggle( m_guest_savestates_setting ) );
+		report.value( "asked_host", m_host_load_slot != 0 );
+
+		report.state( "teleports", get< Teleports >( ).state_word( ) );
+		report.value( "guest_allowed", works( ) && config( ).toggle( m_guest_bookmarks_setting ) );
+
+		report.state( "noclip", get< Noclip >( ).state_word( ) );
+		report.value( "flying", works( ) && noclipping( ) );
+
+		// the speed itself is a variable, which the demo has.
+		report.state( "timescale", get< Timescale >( ).state_word( ) );
+	}
+
+	// -- whether a tool may act --
+
+	bool Practice::row_on( feature_t row ) const {
+		return client( ).feature( row ) != 0 && client( ).feature_available( row );
+	}
+
+	bool Practice::guest( ) const {
+		return client( ).game_state( ).m_coop_role == coop_role_t::guest;
 	}
 
 	bool Practice::allowed( feature_t row, const char* tool, print_fn_t print, void* context, bool on_guest ) const {
 		char line[ 160 ];
 
 		// is the tool there at all?
-		if( !m_installed || !m_sources.m_row( m_sources.m_context, row ) ) {
+		if( !works( ) || !row_on( row ) ) {
 			std::snprintf( line, sizeof( line ), "[p2sr] Can't use %s. The tool is switched off or couldn't start in this game session.",
 			               tool );
 			say( print, context, line );
@@ -74,11 +97,11 @@ namespace p2sr::practice {
 		}
 
 		// only in practice mode; require_practice tells the player itself.
-		if( !run_mode::require_practice( m_sources.m_mode( m_sources.m_context ), tool ) )
+		if( !run_mode::require_practice( client( ).mode( ), tool ) )
 			return false;
 
 		// nor while a run plays the player.
-		if( m_sources.m_run_plays && m_sources.m_run_plays( m_sources.m_context ) ) {
+		if( get< takeover::Takeover >( ).plays( ) ) {
 			std::snprintf( line, sizeof( line ), "[p2sr] %s: wait until the takeover gives you the controls", tool );
 			say( print, context, line );
 
@@ -86,7 +109,7 @@ namespace p2sr::practice {
 		}
 
 		// a guest's game doesn't run the server.
-		if( !on_guest && m_sources.m_state->m_coop_role == coop_role_t::guest ) {
+		if( !on_guest && guest( ) ) {
 			std::snprintf( line, sizeof( line ),
 			               "[p2sr] You can't use %s as a coop guest. The host runs the server.", tool );
 			say( print, context, line );
@@ -95,7 +118,9 @@ namespace p2sr::practice {
 		}
 
 		// there has to be a map.
-		if( !m_sources.m_state->m_map[ 0 ] || m_sources.m_state->m_loading ) {
+		const game_state_t& state = client( ).game_state( );
+
+		if( !state.m_map[ 0 ] || state.m_loading ) {
 			std::snprintf( line, sizeof( line ), "[p2sr] Load a map to use %s.", tool );
 			say( print, context, line );
 
@@ -109,8 +134,7 @@ namespace p2sr::practice {
 		float cheats    = 0.0f;
 		float timescale = 1.0f;
 
-		if( !m_sources.m_cvar( m_sources.m_context, "sv_cheats", cheats ) ||
-		    !m_sources.m_cvar( m_sources.m_context, "host_timescale", timescale ) ) {
+		if( !client( ).variable_value( "sv_cheats", cheats ) || !client( ).variable_value( "host_timescale", timescale ) ) {
 			say( print, context,
 			     "[p2sr] sv_cheats or host_timescale isn't there, so it couldn't be put back later; nothing changed" );
 
@@ -119,19 +143,21 @@ namespace p2sr::practice {
 
 		// keep the values from before, then turn cheats on.
 		m_restore.remember( static_cast< std::int32_t >( cheats ), timescale );
-		return cheats != 0.0f || m_sources.m_run( m_sources.m_context, "sv_cheats 1" );
+		return cheats != 0.0f || game( ).run_command( "sv_cheats 1" );
 	}
 
 	// -- bookmarks --
 
 	bool Practice::host_takes_bookmarks( print_fn_t print, void* context ) const {
-		if( m_sources.m_state->m_coop_role != coop_role_t::guest )
+		if( !guest( ) )
 			return true;
 
 		// can the host load one now?
-		const char* problem = "the coop link isn't running, and only the host's game can move a player";
-		if( m_sources.m_ask_host && m_sources.m_host_problem )
-			problem = m_sources.m_host_problem( m_sources.m_context );
+		const coop::Link& link    = get< coop::Link >( );
+		const char*       problem = "the coop link couldn't start, and only the host's game can move a player";
+
+		if( link.works( ) )
+			problem = link.teleport_problem( );
 
 		if( !problem )
 			return true;
@@ -149,7 +175,9 @@ namespace p2sr::practice {
 		    !host_takes_bookmarks( print, context ) )
 			return false;
 
-		if( !m_bookmarks.save( slot, m_sources.m_state->m_map, m_sources.m_state->m_player ) ) {
+		const game_state_t& state = client( ).game_state( );
+
+		if( !m_bookmarks.save( slot, state.m_map, state.m_player ) ) {
 			say( print, context, "[p2sr] bookmark: that slot doesn't exist (1 to 9)" );
 			return false;
 		}
@@ -167,7 +195,7 @@ namespace p2sr::practice {
 			return false;
 
 		// was that slot saved here?
-		const bookmark_t* bookmark = m_bookmarks.find( slot, m_sources.m_state->m_map );
+		const bookmark_t* bookmark = m_bookmarks.find( slot, client( ).game_state( ).m_map );
 		char              line[ 96 ];
 
 		if( !bookmark ) {
@@ -179,8 +207,10 @@ namespace p2sr::practice {
 		}
 
 		// a guest's goes to its host; the answer says how it went.
-		if( m_sources.m_state->m_coop_role == coop_role_t::guest ) {
-			if( !m_sources.m_ask_host( m_sources.m_context, *bookmark ) ) {
+		if( guest( ) ) {
+			const coop::teleport_request_t request{ bookmark->m_position, bookmark->m_angles, bookmark->m_velocity };
+
+			if( !get< coop::Link >( ).request_teleport( request ) ) {
 				say( print, context, "[p2sr] bookmark: the load couldn't be sent to your host" );
 				return false;
 			}
@@ -189,16 +219,10 @@ namespace p2sr::practice {
 			return true;
 		}
 
-		// anyone else's moves the player right here.
-		if( !m_sources.m_teleport ) {
-			say( print, context,
-			     "[p2sr] bookmarks can't load: the engine's teleport isn't available in this game session" );
+		// anyone else's moves the player right here: the server's player 0.
+		get< instant_restart::InstantRestart >( ).player_placed( );
 
-			return false;
-		}
-
-		if( !m_sources.m_teleport( m_sources.m_context, &bookmark->m_position, &bookmark->m_angles,
-		                           &bookmark->m_velocity ) ) {
+		if( !game( ).teleport( 0, &bookmark->m_position, &bookmark->m_angles, &bookmark->m_velocity ) ) {
 			say( print, context, "[p2sr] bookmark: the teleport failed (no player on the server)" );
 			return false;
 		}
@@ -211,27 +235,25 @@ namespace p2sr::practice {
 
 	coop_teleport_answer_t Practice::guest_load( const vector_t& position, const vector_t& angles,
 	                                             const vector_t& velocity ) {
-		const game_state_t& state = *m_sources.m_state;
+		const game_state_t& state = client( ).game_state( );
 
 		// are bookmarks on here?
-		if( !m_installed || !m_sources.m_teleport_guest ||
-		    !m_sources.m_row( m_sources.m_context, Teleports::which( ) ) )
+		if( !works( ) || !row_on( Teleports::which( ) ) )
 			return coop_teleport_answer_t::off;
 
 		// does this host let its guest load them now?
-		if( m_sources.m_mode( m_sources.m_context ) != run_mode_t::practice )
+		if( client( ).mode( ) != run_mode_t::practice )
 			return coop_teleport_answer_t::run_mode;
 
-		if( !m_sources.m_config->toggle( m_guest_bookmarks_setting ) )
+		if( !config( ).toggle( m_guest_bookmarks_setting ) )
 			return coop_teleport_answer_t::refused;
 
 		// is there a map to move in?
 		if( !state.m_map[ 0 ] || state.m_loading )
 			return coop_teleport_answer_t::busy;
 
-		// move the guest's player.
-		if( state.m_coop_role != coop_role_t::host ||
-		    !m_sources.m_teleport_guest( m_sources.m_context, &position, &angles, &velocity ) )
+		// move the guest's player, which is the server's player 1.
+		if( state.m_coop_role != coop_role_t::host || !game( ).teleport( 1, &position, &angles, &velocity ) )
 			return coop_teleport_answer_t::failed;
 
 		console_detail( "[p2sr] bookmarks: moved your coop guest to its bookmark\n" );
@@ -308,10 +330,10 @@ namespace p2sr::practice {
 		const bool on = count > 1 ? arguments[ 1 ][ 0 ] != '0' : !noclipping( );
 
 		// it needs sv_cheats.
-		if( m_sources.m_state->m_coop_role == coop_role_t::guest ) {
+		if( guest( ) ) {
 			// the host's sv_cheats, which the game copies to its guest.
 			float cheats = 0.0f;
-			if( on && ( !m_sources.m_cvar( m_sources.m_context, "sv_cheats", cheats ) || cheats == 0.0f ) ) {
+			if( on && ( !client( ).variable_value( "sv_cheats", cheats ) || cheats == 0.0f ) ) {
 				say( print, context, "[p2sr] noclip needs sv_cheats on in the host's game" );
 				return;
 			}
@@ -320,7 +342,7 @@ namespace p2sr::practice {
 			return;
 
 		// switch it.
-		if( !m_sources.m_run( m_sources.m_context, on ? "noclip 1" : "noclip 0" ) ) {
+		if( !game( ).run_command( on ? "noclip 1" : "noclip 0" ) ) {
 			say( print, context, "[p2sr] noclip: the console command couldn't run" );
 			return;
 		}
@@ -329,12 +351,14 @@ namespace p2sr::practice {
 	}
 
 	bool Practice::noclipping( ) const {
-		bool on = m_restore.noclip( );
+		constexpr std::int32_t first_player{ 1 };  // the entity after the world
 
-		if( m_sources.m_noclips )
-			m_sources.m_noclips( m_sources.m_context, on );
+		// where the game doesn't say, what the tools did last stands.
+		std::int64_t move_type{ };
+		if( !game( ).server_entity_field( first_player, "m_MoveType", move_type ) )
+			return m_restore.noclip( );
 
-		return on;
+		return move_type == sdk::MOVETYPE_NOCLIP;
 	}
 
 	void Practice::timescale( int count, const char* const* arguments, print_fn_t print, void* context ) {
@@ -353,17 +377,26 @@ namespace p2sr::practice {
 		format_fixed( text, sizeof( text ), value, 3 );
 		std::snprintf( command, sizeof( command ), "host_timescale %s", text );
 
-		if( !m_sources.m_run( m_sources.m_context, command ) )
+		if( !game( ).run_command( command ) )
 			say( print, context, "[p2sr] timescale: the console command couldn't run" );
 	}
 
 	bool Practice::may_noclip( ) const {
-		if( noclipping( ) || m_sources.m_state->m_coop_role != coop_role_t::guest )
+		if( noclipping( ) || !guest( ) )
 			return noclipping( );
 
 		// a guest may by the game's own command, while its host has cheats on.
 		float cheats = 0.0f;
-		return m_sources.m_cvar( m_sources.m_context, "sv_cheats", cheats ) && cheats != 0.0f;
+		return client( ).variable_value( "sv_cheats", cheats ) && cheats != 0.0f;
+	}
+
+	bool Practice::guest_follows( ) const {
+		// is there a link, and is this the host?
+		if( !get< coop::Link >( ).works( ) || client( ).game_state( ).m_coop_role != coop_role_t::host )
+			return false;
+
+		// is the guest on the client too?
+		return game( ).coop_partner( ) == coop_partner_t::p2sr;
 	}
 
 	void Practice::restore( ) {
@@ -372,13 +405,13 @@ namespace p2sr::practice {
 		// the commands that put everything back.
 		char              commands[ Restore::max_commands ][ Restore::command_length ];
 		const std::size_t count = m_restore.take_commands( commands );
-		const bool        keep  = m_sources.m_keep_cheats && m_sources.m_keep_cheats( m_sources.m_context );
-		const bool        hold  = m_sources.m_guest_follows && m_sources.m_guest_follows( m_sources.m_context );
+		const bool        keep  = get< fullgame::Timer >( ).solo_coop_run( );
+		const bool        hold  = guest_follows( );
 
 		for( std::size_t index = 0; index < count; ++index ) {
 			const bool cheats = std::strncmp( commands[ index ], "sv_cheats", 9 ) == 0;
 
-			// the run's category keeps cheats on.
+			// the run's category keeps cheats on: Solo Co-op.
 			if( cheats && keep )
 				continue;
 
@@ -386,12 +419,12 @@ namespace p2sr::practice {
 			if( cheats && hold && hold_cheats( commands[ index ] ) )
 				continue;
 
-			m_sources.m_run( m_sources.m_context, commands[ index ] );
+			game( ).run_command( commands[ index ] );
 		}
 	}
 
 	bool Practice::hold_cheats( const char* command ) {
-		if( !m_sources.m_events->add_listener< frame_event_t >( member_callback< &Practice::on_cheats_hold >, this ) )
+		if( !events( ).add_listener< frame_event_t >( member_callback< &Practice::on_cheats_hold >, this ) )
 			return false;
 
 		copy_text( m_held_cheats, command );
@@ -404,8 +437,8 @@ namespace p2sr::practice {
 		if( !m_held_cheats[ 0 ] )
 			return;
 
-		m_sources.m_events->remove_listener< frame_event_t >( member_callback< &Practice::on_cheats_hold >, this );
-		m_sources.m_run( m_sources.m_context, m_held_cheats );
+		events( ).remove_listener< frame_event_t >( member_callback< &Practice::on_cheats_hold >, this );
+		game( ).run_command( m_held_cheats );
 		m_held_cheats[ 0 ] = '\0';
 	}
 
@@ -417,10 +450,10 @@ namespace p2sr::practice {
 	}
 
 	const char* Practice::cheats_problem( ) const {
-		if( !m_installed || m_sources.m_mode( m_sources.m_context ) != run_mode_t::practice )
+		if( !works( ) || client( ).mode( ) != run_mode_t::practice )
 			return nullptr;
 
-		if( m_sources.m_state->m_coop_role == coop_role_t::guest )
+		if( guest( ) )
 			return "the host's game decides sv_cheats, so a coop guest can't turn it on";
 
 		return m_cheats_failed ? "sv_cheats or host_timescale wasn't found" : nullptr;
@@ -431,9 +464,7 @@ namespace p2sr::practice {
 	void Practice::on_mode( const mode_changed_event_t& event ) {
 		// run mode: nothing of the tools may stay, nor a savestate come after it.
 		if( event.m_mode == run_mode_t::run ) {
-			if( m_sources.m_drop_instant )
-				m_sources.m_drop_instant( m_sources.m_context, "Practice mode ended" );
-
+			game( ).drop_savestate( "Practice mode ended" );
 			restore( );
 			return;
 		}
@@ -444,7 +475,7 @@ namespace p2sr::practice {
 
 		// practice mode has cheats on from the start, not only once a tool is used.
 		// a coop guest's game can't change the host's.
-		if( event.m_mode == run_mode_t::practice && m_sources.m_state->m_coop_role != coop_role_t::guest )
+		if( event.m_mode == run_mode_t::practice && !guest( ) )
 			m_cheats_failed = !cheats_on( nullptr, nullptr );
 	}
 

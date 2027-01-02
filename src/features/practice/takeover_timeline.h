@@ -34,14 +34,6 @@ namespace p2sr::practice {
 		// the next thing that happens in the run, forward or back, and before the first its start.
 		std::int32_t jumped( std::int32_t direction ) const noexcept;
 
-		const card_row_t& row( ) const noexcept {
-			return m_row;
-		}
-
-		const char* since( ) const noexcept {
-			return m_since;
-		}
-
 	private:
 		// a time under the curve, and how far along it is, in percent.
 		struct axis_time_t {

@@ -252,6 +252,10 @@ namespace p2sr {
 		return m_coop.partner( );
 	}
 
+	std::int32_t EngineBridge::coop_partner_protocol( ) const noexcept {
+		return m_coop.protocol( );
+	}
+
 	bool EngineBridge::set_player_fade( std::int32_t player, bool shown ) noexcept {
 		return !m_hooks_removed && m_level.loaded( ) && m_player_fade.set( player, shown );
 	}

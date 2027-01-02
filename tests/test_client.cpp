@@ -41,6 +41,7 @@
 #include "settings/feature_settings.h"
 #include "settings/open_settings.h"
 #include "settings/settings_model.h"
+#include "shown.h"
 #include "stability/entity_serials.h"
 #include "store_schema.h"
 #include "takeover/takeover.h"
@@ -1332,9 +1333,9 @@ namespace p2sr::tests {
 
 			const std::int32_t selected = practice.selected( );
 
-			const bool at = practice.showing( ) && practice.chapter( ) == cm::chapter_of( map ) && selected >= 0 &&
-			                std::strcmp( game_maps( )[ selected ].m_file, map ) == 0;
-			const bool ready = practice.challenge( ) && client.mode( ) == mode;
+			const bool at = practice.showing( ) && shown( practice.screen_id, "chapter" ) == std::to_string( cm::chapter_of( map ) ) &&
+			                selected >= 0 && std::strcmp( game_maps( )[ selected ].m_file, map ) == 0;
+			const bool ready = shown( practice.screen_id, "challenge" ) == "1" && client.mode( ) == mode;
 
 			practice.key( ui_key::escape );
 			const bool back = !practice.showing( ) && browser.showing( ) && browser.selected( ) == cm::map_index( map );

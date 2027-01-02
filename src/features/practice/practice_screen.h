@@ -1,6 +1,5 @@
 #pragma once
 
-#include "callback.h"
 #include "menus/chamber_backdrop.h"
 #include "challenge_mode/cm_model.h"
 #include "config.h"
@@ -12,7 +11,6 @@
 #include "takeover_card.h"
 
 #include <array>
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -58,42 +56,6 @@ namespace p2sr::practice {
 	// how the card says a partner's demo is doing.
 	const char* demo_text( recorded_partner::demo_state_t state, robot_t partner ) noexcept;
 
-	// what the screen asks of the client.
-	struct practice_actions_t {
-		// switch to practice mode, then start the official map, in
-		// challenge mode when challenge is set.
-		bool ( *m_start )( void* context, const char* map, bool challenge );
-		void* m_context;
-
-		// the same for a coop map with a recorded partner: null once it is on its way, else why it can't start. null
-		// itself, or m_partner_offered false: not offered.
-		const char* ( *m_start_partner )(void* context, const char* map, bool challenge){ };
-		bool ( *m_partner_offered )( void* context ){ };
-
-		// the partner's run on a map beside a player with run's robot; null
-		// shows none. asking may start the WR's download.
-		void ( *m_partner_run )( void* context, const char* map, bool challenge, partner_run_t& run ){ };
-
-		// You play, as the client has it: the partner plays the other robot.
-		robot_t ( *m_player_robot )( void* context ){ };
-		void ( *m_set_player_robot )( void* context, robot_t robot ){ };
-
-		// moves when the partner's run or demo may have changed; null never.
-		std::uint32_t ( *m_partner_revision )( void* context ){ };
-
-		// downloads the WR's demo again after a failed download, or what is missing of the full run's; null: neither.
-		void ( *m_download_partner )( void* context, bool challenge ){ };
-
-		// start the map as m_start does, then open its trigger editor; null: no button.
-		bool ( *m_edit_triggers )( void* context, const char* map, bool challenge ){ };
-
-		// a start with a takeover; all null: none is offered.
-		takeover_actions_t m_takeover{ };
-
-		// the map the screen opened over is still paused; null: it opens over none.
-		bool ( *m_paused )( void* context ){ };
-	};
-
 	class PracticeScreen : public Screen< PracticeScreen > {
 	public:
 		static constexpr const char* screen_id = "practice";
@@ -108,19 +70,10 @@ namespace p2sr::practice {
 		// the start choice: with a recorded partner while on.
 		static constexpr const char* with_partner_setting = "practice.with_partner";
 
-		struct sources_t {
-			Config*            m_config;  // may be null: the last map isn't remembered
-			practice_actions_t m_actions;
-		};
-
 		PracticeScreen( );
-		~PracticeScreen( ) override;
 
 		void install( ) override;
 		void first_frame( ) override;
-		void remove( ) override;
-
-		bool install( const sources_t& sources );
 
 		// opens at the last map started here, when there is one.
 		bool open( );
@@ -161,9 +114,6 @@ namespace p2sr::practice {
 		// partner can't be chosen while its demo is missing or failed, or while the
 		// full run can't start there; false then.
 		bool set_start_partner( bool partner );
-		bool start_with_partner( ) const noexcept {
-			return m_with_partner != 0;
-		}
 
 		// Download, or Retry download after the partner's demo failed.
 		void download_partner( );
@@ -175,45 +125,22 @@ namespace p2sr::practice {
 		// partner has the setting. a full run's is always adaptive.
 		void set_partner_exact( bool exact );
 
-		const partner_run_t& partner_run( ) const noexcept {
-			return m_partner_run;
-		}
-
-		// the Takeover block.
-		TakeoverCard& takeover( ) noexcept {
-			return m_takeover;
-		}
-
 		// the Challenge mode switch: maps start in challenge mode while on.
 		// off, a coop map's recorded partner is the full run's.
 		void set_challenge( bool challenge );
-		bool challenge( ) const noexcept {
-			return m_challenge;
-		}
 
 		// selects an official map and starts it, open or not (the game
 		// tests' console commands), with a recorded partner when partner is
 		// set; false for any other map.
 		bool start_map( const char* map, bool partner = false );
 
-		std::size_t chapter( ) const noexcept {
-			return m_chapter;
-		}
-
+		// the selected map, into game_maps( ); -1 for none.
 		std::int32_t selected( ) const noexcept {
 			return m_selected;
 		}
 
-		const map_row_t* rows( ) const noexcept {
-			return m_rows.data( );
-		}
-
-		std::size_t row_count( ) const noexcept {
-			return m_row_count;
-		}
-
 	private:
-		void add_settings( Config& config );
+		void add_settings( );
 		void bind_values( model_binder_t& bind ) override;
 		void bind_events( model_binder_t& bind );
 
@@ -263,29 +190,26 @@ namespace p2sr::practice {
 		void frame( const frame_event_t& event ) override;
 		void closing( ) override;
 
-		// -- what it does with the client (practice_screen_client.cpp) --
+		// practice mode, then the map.
+		bool start_practice( const char* map );
 
-		practice_actions_t client_actions( ) const;
-		takeover_actions_t takeover_actions( ) const;
+		// -- the recorded partner (practice_screen_partner.cpp) --
 
-		// the starts, and what the cards say of the recorded partner and the takeover.
-		bool          start_practice( const char* map, bool challenge );
-		bool          start_with_triggers( const char* map, bool challenge );
-		const char*   practise_with_partner( const char* map, bool challenge );
-		void          read_partner_run( const char* map, bool challenge, partner_run_t& run );
-		void          read_full_run( const char* map, partner_run_t& run );
-		void          download_demos( bool challenge );
-		std::uint32_t partner_revision( ) const;
+		// why one can't start on the map; null once the map is on its way.
+		const char* practise_with_partner( const char* map );
+
 		bool          partner_offered( ) const;
-		bool          takeover_offered( ) const;
-		void          read_takeover_run( const char* map, robot_t player, bool partner, takeover_run_t& run );
+		std::uint32_t partner_revision( ) const;
+
+		// its run on the selected map: the WR, whose download asking may start, or the full run's level.
+		void read_record_run( partner_run_t& run );
+		void read_full_run( partner_run_t& run );
 
 		// the chapters of one kind, or of both.
 		void offer_chapters( bool single_player, bool coop );
 
-		sources_t m_sources{ };
-		bool      m_over_map{ };   // it is over the pause menu, not at the main menu
-		bool      m_searching{ };  // the search field has the focus
+		bool m_over_map{ };   // it is over the pause menu, not at the main menu
+		bool m_searching{ };  // the search field has the focus
 
 		// what it remembers.
 		setting_id_t m_last_map{ invalid_setting };

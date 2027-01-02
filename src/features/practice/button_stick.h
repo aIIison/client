@@ -47,14 +47,10 @@ namespace p2sr::practice {
 		// after each tick the server ran.
 		void on_tick( const server_tick_event_t& event );
 
-	protected:
-		// what it asks of the game; tests answer themselves. whether the player plays orange, with both robots on this
-		// computer and no run playing orange for them.
-		virtual bool plays_orange( ) const;
-		virtual bool read_button( std::int32_t index, floor_button_t& button );
-		virtual bool press_and_release( std::int32_t index );
-
 	private:
+		// the player has both robots on this computer, and no run plays orange for them.
+		bool plays_orange( ) const;
+
 		// the level's floor buttons, none of them seen yet.
 		void find_buttons( );
 
