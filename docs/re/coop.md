@@ -2555,12 +2555,27 @@ Read with REA in `engine.dll` (sha256 `a9c3aa41...`). The issue's finding was re
 - **Signatures (Windows), both found once in this build and in the one before (`49ac3268...`):** the connection's start of
   the count with the settings' pointer after it, `C7 86 A0 00 00 00 00 00 00 00 E8 ...`, and the limit,
   `81 BE A4 00 00 00 E8 03 00 00 7F`. Without both the fix stays off.
+- **Linux, in `engine.so` (sha256 `1825b391...`), all at the same offsets:** the count at `+0xa4`, the settings at `+0xa8`
+  and the mark that they changed at `+0xac`.
+  - **The limit:** `0x3583a0`, slot 41 of `CGameClient`'s first vtable (`0x7b3128`). It returns at once when the count is
+    above 1000. Otherwise it stores each pair and adds 1. `0x3582f0` is the same for a caller that has the object plus 8.
+  - **A new connection starts it at 0:** `CBaseClient::Connect` (`0x359170`, which passes its own name to a call) at
+    `0x3591bd`, right before it makes the settings (`"userinfo"`). It keeps the connection at `+0xe0` of the same object, so
+    the count is where `CGameClient::of` has it. `CGameClient`'s own (`0x54d3d0`, slot 12) calls it.
+  - **The other two places:** the clear (`0x358f90`, at `0x358fe1`, only when there are settings) and the constructor
+    (`0x35a44b`). Nothing else in `CBaseClient` (`0x355000` to `0x35b000`) sets it back, and nothing in `CGameClient`'s
+    own functions (`0x54b7d0` to `0x54ea50`) does. That a level change does none of these was read on Windows only.
+  - **Signatures (Linux), both found once:** the start, `C7 83 A4 00 00 00 00 00 00 00 C7 04 24 24 ...` at `0x3591bd`, and
+    the limit, `81 BB A4 00 00 00 E8 03 00 00 7F ? 8B 45 1C` at `0x3583af`. Two more functions have the same comparison, so
+    its last three bytes, the number of pairs in the message, tell it apart.
 - **Evidence:** `ev_7c8a09da6e89` (the limit), `ev_8fe8ce2a0b27` (its caller), `ev_39f89c526906` (the connection),
   `ev_763d729557de` (the clear), `ev_66872981718f` (the level change), `ev_2ec523589f33` (the clients made inactive),
   `ev_48193d2a97ad` (the guest's state), `ev_f931f5e96687` and `ev_21837668062e` (the searches for writes).
+  Linux: `ev_a5f53bee6278`, the code up to `0x4ea9e2` from REA's `objdump`, as its Windows host has no decompiler for ELF
+  files. The callers, the vtable, the strings and the search in `CGameClient` are from the file's bytes.
 - **Confidence:** observed. **Status:** verified in game on Windows: after 46 levels without it, the host didn't take the
-  guest's Restart (`tests/game/coop_amc_route.ps1`). **Linux:** not read, as there was no `engine.so`
-  on this computer; the fix stays off there, [#2462](https://github.com/aIIison/client/issues/2462).
+  guest's Restart (`tests/game/coop_amc_route.ps1`). On Linux in three levels (`tests/game/coop_many_loads_host.cfg`): the
+  count was 106 at the second and, set back, 34 at the third, as on Windows. More than 1000 weren't tried there.
 
 ### The death of a robot that lives on (#2436)
 

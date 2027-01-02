@@ -146,7 +146,7 @@ own texts from a list are logged, never names, IDs, addresses or what a player t
 ### 2027-01-01 · maintainer · An online host keeps hearing its guest, and a hold is announced by time
 **Decision:** part of building every open issue; the details are the agent's.
 **Means:** [#2449](https://github.com/aIIison/client/issues/2449): at each level start the host sets the server's count of its guest's settings back to 0
-(`keep_guest_settings`, allowed in runs, no row in Settings), as the server drops every one after about 1000. Linux waits for
+(`keep_guest_settings`, allowed in runs, no row in Settings), as the server drops every one after about 1000. On Linux too, with
 [#2462](https://github.com/aIIison/client/issues/2462). [#2456](https://github.com/aIIison/client/issues/2456): with a high ping the host tells its guest 0.1 seconds before it
 holds the game, at every frame rate, and the guest hides the pause picture on its next frame.
 

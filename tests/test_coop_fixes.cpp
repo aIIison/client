@@ -249,6 +249,23 @@ namespace p2sr::tests {
 			       fits_recorded( sdk::received_settings_checks[ 1 ], limit );
 		}
 
+		// the same two in engine.so 1825b391: 0x3591bd and 0x3583af.
+		bool counts_settings_on_linux( ) {
+			// clang-format off
+			static constexpr std::uint8_t starts[]{
+			    0xc7, 0x83, 0xa4, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc7, 0x04, 0x24, 0x24, 0x00, 0x00,
+			    0x00, 0xe8, 0x2d, 0x31, 0x26, 0x00, 0x5a, 0x59, 0x68, 0x82, 0x43, 0x74, 0x00, 0x89, 0xc6, 0x50,
+			    0xe8, 0x2e, 0x13, 0x26, 0x00, 0x83, 0xc4, 0x10, 0x89, 0xb3, 0xa8, 0x00, 0x00, 0x00,
+			};
+			static constexpr std::uint8_t limit[]{
+			    0x81, 0xbb, 0xa4, 0x00, 0x00, 0x00, 0xe8, 0x03, 0x00, 0x00, 0x7f, 0x4f, 0x8b, 0x45, 0x1c,
+			};
+			// clang-format on
+
+			return fits_recorded( sdk::received_settings_checks[ 0 ], starts ) &&
+			       fits_recorded( sdk::received_settings_checks[ 1 ], limit );
+		}
+
 		// an online host's server counts its guest's settings from 0 again at a level; in every other game, and for
 		// what isn't the guest's client, nothing is written.
 		bool test_guest_settings( ) {
@@ -300,8 +317,8 @@ namespace p2sr::tests {
 			if( set_back_guest_settings( state, server ) != 1001 || client.received_settings != 0 )
 				return false;
 
-			// without its place in the engine the fix stays off; Linux has none yet.
-			return os::linux_build ? !sdk::received_settings_checks[ 0 ].ported( ) : counts_settings_on_windows( );
+			// without its place in the engine the fix stays off.
+			return os::linux_build ? counts_settings_on_linux( ) : counts_settings_on_windows( );
 		}
 
 		// ---- coop_spawn_fix ---------------------------------------------------

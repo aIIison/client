@@ -55,18 +55,19 @@ namespace p2sr::sdk {
 
 	// the engine's code that shows where received_settings is (docs/re/coop.md, "The guest's settings after many loads").
 	inline constexpr std::array< Signature, 2 > received_settings_checks{ {
-	    // a new connection starts it at 0, next to the settings themselves. this code counts from message_handler_vmt
+	    // a new connection starts it at 0, next to the settings themselves. on Windows this code counts from
+	    // message_handler_vmt
 	    {
 	        engine,
 	        "C7 86 A0 00 00 00 00 00 00 00 E8 ? ? ? ? 83 C4 04 85 C0 74 ? 68 ? ? ? ? 8B C8 E8 ? ? ? ? EB 02 33 C0 89 86 A4 00 00 00",
-	        nullptr,
+	        "C7 83 A4 00 00 00 00 00 00 00 C7 04 24 24 00 00 00 E8 ? ? ? ? 5A 59 68 ? ? ? ? 89 C6 50 E8 ? ? ? ? 83 C4 10 89 B3 A8 00 00 00",
 	    },
 
 	    // the limit of 1000
 	    {
 	        engine,
 	        "81 BE A4 00 00 00 E8 03 00 00 7F",
-	        nullptr,
+	        "81 BB A4 00 00 00 E8 03 00 00 7F ? 8B 45 1C",
 	    },
 	} };
 
