@@ -70,8 +70,8 @@ powershell -File tests/game/coop_amc_route.ps1 -From mp_coop_laser_2 -To mp_coop
 ## How a run starts
 
 `tests/game/coop_run_start.ps1` plays the start of an online All Main Courses run: the host resets alone in the coop
-lobby, the partner joins, the reset is asked for again and runs for both, and then the host and the guest each restart the
-run from its third level. The last Restart is the host's while the guest still loads that level, and waits for
+lobby, the partner joins, the reset is asked for again and runs for both, and then the host, the guest and both at once
+restart the run from its third level. The last Restart is the host's while the guest still loads that level, and waits for
 it. Both players' resets have to be known within 3 seconds otherwise, the guest has to be told, nobody may leave the
 session, each Restart has to start the run once, and the demo of each start has to say that both were reset. It takes
 about 3 minutes.

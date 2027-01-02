@@ -260,7 +260,8 @@ spaces and `{}()':`. Every line fits `max_coop_line`.
 - **After a level load** the host doesn't know its guest for a moment: its own client is off the server while it
   loads, and its next check finds the guest again. What a full game run has to tell waits until then, its end too,
   and goes out together in the usual order (#2450). The guest's last restart request is kept over the load, so one
-  made in that moment is new. A guest that leaves during a level, a way through the menu or another Steam ID ends
+  made in that moment is new. One that is still unanswered when the guest's own level ends is taken back: the host was
+  loading already, as after a Restart by both, and would restart the new run. A guest that leaves during a level, a way through the menu or another Steam ID ends
   all of that.
 - **The partner's PB:** the host's PB rides in its lines (`start` and each `split`). The
   guest's goes in a second userinfo setting, `p2sr_coop_pb` = `<map>,<pb>,<split 0>,...` (ticks,
