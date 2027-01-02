@@ -86,9 +86,8 @@ the same power with a much easier workflow.
 - Portal 2 mods with their own client, such as Portal Stories: Mel. The client targets Portal 2
   only for now; game profiles stay a struct so a mod profile can be added later.
 
-### Mockups
-The menus are drawn in [menus.html](mockups/menus.html), the HUD and its editor in [hud.html](mockups/hud.html); both open in a
-browser. [design.md](design.md) says what every screen shows. All numbers in the drawings are sample data.
+### Screens
+[design.md](design.md) says what every screen shows.
 
 ---
 
@@ -209,7 +208,7 @@ sdk/           the public mod SDK: p2sr_mod.h (C API), docs, CMake helper for mo
 examples/mods/ example mods that double as API tests (content-only and native)
 tests/         unit tests, one file per area
 tools/ui_sandbox/   standalone UI host with fake data providers
-docs/          plan.md, style.md, contracts.md, re/ (reverse-engineering notes), mockups/
+docs/          plan.md, style.md, contracts.md, re/ (reverse-engineering notes)
 scripts/       PowerShell 7 (pwsh) scripts that run on both OSes: build, format, package, install, bench
 third_party/   RmlUi, FreeType, SQLite (vendored, pinned)
 ```
@@ -383,7 +382,7 @@ Endpoints the client reads (checked 2026-11-27):
 
 ### What the client does
 - **Boards in the CM browser.** The detail panel shows the live top of the board, the places
-  around you, your rank, and your gap to WR. These replace the sample numbers in the mockups.
+  around you, your rank, and your gap to WR.
   "You" is the Steam ID the game is running as; reading boards needs no login.
 - **Watch any run.** Every board entry with a demo has a **Watch** button. The client downloads
   the demo to a cache, plays it in-game with our playback controls (play/pause, seek, speed,

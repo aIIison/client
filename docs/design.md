@@ -3,10 +3,6 @@
 How each screen is laid out and what it shows. The parts they are made of, with their sizes and colours, are in the theme's
 [README](../src/ui/theme/README.md); formats, texts and motion are in [style.md](style.md#ui).
 
-[mockups/menus.html](mockups/menus.html) and [mockups/hud.html](mockups/hud.html) are the drawings the screens were built
-from. They open in a browser: `menus.html?s=menu`, `cm`, `set`, `keys` or `keys2`, and `hud.html?s=run`, `coop`, `all`,
-`states`, `edit` or `add`. Where a drawing and this page differ, this page is right.
-
 `python scripts/screens.py <folder>` photographs the real screens.
 
 ## What holds everywhere
