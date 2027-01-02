@@ -25,8 +25,8 @@ namespace p2sr::board_submit {
 		if( const char* reason = cm::not_counted_reason( check.m_practice, check.m_not_legal ) )
 			return reason;
 
-		if( !check.m_verified )
-			return "something that isn't verified was on";
+		if( !check.m_released )
+			return "this is a development build";
 
 		if( !check.m_saved )
 			return "it wasn't saved";

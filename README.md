@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/status-beta-ff8a1f" alt="Status: beta">
+  <img src="https://img.shields.io/badge/verifiers-approved-ff8a1f" alt="Approved by the verifiers">
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux-0d1117" alt="Windows and Linux">
   <img src="https://img.shields.io/badge/renderer-Vulkan-ff8a1f" alt="Vulkan renderer">
   <img src="https://img.shields.io/badge/game-Portal%202-2ea8ff" alt="Portal 2">
@@ -26,9 +26,9 @@
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
-> [!WARNING]
-> **This is a beta, and it isn't approved for speedrun submissions yet.** Until verifiers approve it, don't use it for
-> runs you may want to submit.
+> [!NOTE]
+> **The verifiers approved the client, so you can use it for your runs.** The wiki says [what counts as a legal
+> run](https://github.com/aIIison/client/wiki/What-counts-as-a-legal-run).
 
 ## Features
 

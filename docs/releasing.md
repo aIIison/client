@@ -1,6 +1,6 @@
 # Releasing
 
-Testers install the client from a package instead of building it (#384). Packages are built by
+Players install the client from a package instead of building it (#384). Packages are built by
 CI from a version tag and attached to a draft GitHub release that a maintainer checks and
 publishes.
 
@@ -40,9 +40,10 @@ closes one. A new folder in the package has to be added to its two delete lists.
 warns about an unknown publisher. `scripts/test_setup.ps1` checks all of it on the last packed client, under another
 name; the release workflow and its dry run do that too.
 
-**The Linux one-step install** is `scripts/get.sh`, run from `main` with `curl … | sh`. It downloads the newest
-published tarball, pre-releases too, checks it against the release's `SHA256SUMS.txt` and runs its `install.sh`. A change
-to it reaches players with the merge, not with a release. `scripts/test_get.sh` checks it (a unit test on Linux).
+**The Linux one-step install** is `scripts/get.sh`, run from `main` with `curl … | sh`. It downloads the newest full
+release's tarball, or the newest pre-release's while there is no full release, checks it against the release's
+`SHA256SUMS.txt` and runs its `install.sh`. A change to it reaches players with the merge, not with a release.
+`scripts/test_get.sh` checks it (a unit test on Linux).
 
 The zip and the tarball are what the client's own updates install, so they always stay in a release. By hand,
 `Install.cmd` runs `install.ps1` from the extracted package: it copies the client into
@@ -79,8 +80,8 @@ So the hidden game tests can't run on the very file that players get. Three thin
 The client updates itself (#385, #1028, `features/update_check/`). At every start it reads
 `update_check::releases_url` (GitHub's list of this
 repository's releases), sending only the `P2SR-Client/<version>` User-Agent, and takes the newest
-release by semver precedence that isn't a draft. Pre-releases count while *Settings > General >
-Updates > Test versions too* is on, which it is by default until there is a full release. The
+release by semver precedence that isn't a draft. Pre-releases only count while *Settings > General >
+Updates > Test versions too* is on. It is off by default since 1.0.0; the betas before it had it on. The
 answer is kept in `<user data>/cache/update_check.json`, so the About line still shows offline, and
 the list itself in `cache/update_releases.json`: the next start asks with its ETag, and GitHub's
 "not modified" doesn't count against the 60 unauthenticated requests an hour a network gets (a

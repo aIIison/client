@@ -1,8 +1,9 @@
 #!/bin/sh
 # Installs the newest P2SR Client on Linux without a download by hand (#1986):
-# it gets the newest published package from GitHub, test versions too, checks
-# it against the release's checksums and runs the install.sh inside it, which
-# says where the client goes. Running it again updates the client.
+# it gets the newest full release's package from GitHub, or the newest test
+# version's while there is no full release, checks it against the release's
+# checksums and runs the install.sh inside it, which says where the client
+# goes. Running it again updates the client.
 #
 #   curl -fsSL https://raw.githubusercontent.com/aIIison/client/main/scripts/get.sh | sh
 #
@@ -10,7 +11,7 @@
 # P2SR_RELEASES sets the address of the list of releases (tests).
 set -eu
 
-releases="${P2SR_RELEASES:-https://api.github.com/repos/aIIison/client/releases?per_page=30}"
+releases="${P2SR_RELEASES:-https://api.github.com/repos/aIIison/client/releases?per_page=100}"
 
 fail() {
 	echo "P2SR Client wasn't installed: $1" >&2
@@ -26,6 +27,12 @@ download() {
 	fi
 }
 
+# the address of the newest package whose version fits; empty for none. GitHub lists the newest release first.
+newest_package() {
+	found="$(grep -o "\"browser_download_url\": *\"[^\"]*/p2sr-client-$1-linux-x86\.tar\.gz" "$folder/releases.json" | head -n 1)"
+	echo "${found##*\"}"
+}
+
 # everything is in here, so a script that was cut off on its way does nothing.
 main() {
 	command -v curl >/dev/null || command -v wget >/dev/null || fail "it needs curl or wget."
@@ -33,10 +40,11 @@ main() {
 	folder="$(mktemp -d)"
 	trap 'rm -rf "$folder"' EXIT
 
-	# GitHub lists the newest release first; one without a Linux package (the run saves) is passed over.
 	download "$releases" "$folder/releases.json" || fail "GitHub didn't send its list of releases. It answers an address only 60 times an hour, so try again later."
-	found="$(grep -o '"browser_download_url": *"[^"]*/p2sr-client-[^"/]*-linux-x86\.tar\.gz' "$folder/releases.json" | head -n 1)"
-	package="${found##*\"}"
+
+	# a full release's version is only numbers, a test version has a suffix.
+	package="$(newest_package '[0-9.]*')"
+	[ -n "$package" ] || package="$(newest_package '[^"/]*')"
 	[ -n "$package" ] || fail "GitHub lists no Linux package."
 	name="${package##*/}"
 

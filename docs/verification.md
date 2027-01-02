@@ -5,11 +5,11 @@ checked against the Portal 2 speedrun rules, with measurements where a row could
 physics, input or what is drawn. Each verdict says what was measured and what came out. Rows with
 nothing to measure (they change no game state) say why.
 
-The client as a whole still needs the verifiers' approval: the rules allow SourceAutoRecord as the
-only external modification and make exceptions case by case (R-ext below). This page is the
-evidence for that request. It is not the approval. What verifiers have approved so far is p2boost's
-performance fixes, under the conditions in [Verifier notes](#verifier-notes-on-p2boosts-fixes),
-which this pass met; the maintainer counts every performance row as allowed since (2026-12-03).
+The rules allow SourceAutoRecord as the only external modification and make exceptions case by case
+(R-ext below). The verifiers approved the client, and this page shows what was checked for it. Before
+that they had approved p2boost's performance fixes, under the conditions in
+[Verifier notes](#verifier-notes-on-p2boosts-fixes), which this pass met; the maintainer counts every
+performance row as allowed since (2026-12-03).
 
 ## Rules used
 
@@ -1029,7 +1029,7 @@ values that change what it does. Asking for 90 of them took 26.5 microseconds a 
 | F21 | `flashlight_flush` | `0x23 flashlight_flush` | `1 active allowed` |
 | F22 | `xinput_throttle` | `0x23 xinput_throttle` | `1 active allowed` |
 | F23 | `occlusion_skip` | `0x37 occlusion_skip` | `held_for_map` |
-| F24 | `vgui_shadow_skip` | `0x23 vgui_shadow_skip` | `1 active allowed` |
+| F24 | `vgui_shadow_skip` | `0x23 vgui_shadow_skip` | `1 active allowed`, on every map, though it acts only in the two hubs: the demo's header names the map (maintainer, 2026-12-31) |
 | F25 | `shadow_depth_reuse` | `0x23 shadow_depth_reuse`, `0x23 shadow_depth_fps` | `1 active allowed`; `60 active allowed` |
 | F26 | `partner_view_fps` | `0x37 partner_view_fps` | `on fps=30 remote_view=on split_view=off` |
 | F28 | `frame_queue_depth` | `0x37 frame_queue_depth` | `queued frames=1 asked=2`: the last frame went the engine's way, though two are asked for |
@@ -1165,9 +1165,6 @@ paced for the 90 ticks after it, and a coop demo's start is held for more than 0
 
 ## Open questions for the maintainer and verifiers
 
-- **`vgui_shadow_skip` in the stamps.** The stamp says "1 active" on every map, but the fix acts
-  only on the two hub maps. The demo header names the map, so a verifier can tell. Showing it as
-  idle off the hub would need a per-map state in the feature table.
 - **`m_run_minimum`.** `feature_info_t` in `core/feature_table.h` gained a field for the Run mode
   minimum. Settings are saved by name, so no saved file changes.
 
@@ -1179,6 +1176,7 @@ its hidden run (software rendering, `fps_max 10`) kept game time within 0.01% of
 the row off and on (docs/re/fixes.md, "The host frame's call"). The other rows' Linux state is
 unchanged by this pass.
 
-No Linux run on a real GPU is planned (maintainer, 2026-12-03). The Linux rows share the
-Windows code paths and rest on the measurements above, plus hidden Linux runs with software
-Vulkan that show each port active (`docs/re/fixes.md`).
+The Linux rows share the Windows code paths and rest on the measurements above, plus hidden Linux runs with software
+Vulkan that show each port active (`docs/re/fixes.md`). On 2026-12-30 the game tests also passed on a real computer with
+an RX 7600 (#2247): no function was missing, and saves, coop, demos, the timers and half an hour of split screen worked.
+The checks by hand are done too (maintainer, 2026-12-31).

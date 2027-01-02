@@ -16,6 +16,8 @@
 #include "settings/open_settings.h"
 #include "text.h"
 #include "ticks.h"
+#include "update_check/semver.h"
+#include "version.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -71,7 +73,7 @@ namespace p2sr::board_submit {
 	void BoardSubmit::install( ) {
 		m_installed = add_settings( );
 
-		// nothing goes anywhere before the boards approve the client, except in a test with its fake board.
+		// nothing goes anywhere without the boards' approval, except in a test with its fake board.
 		m_open = submitting_approved || !m_test_url.empty( );
 
 		// the first frame asks for the files: only then is the game's folder known.
@@ -150,9 +152,6 @@ namespace p2sr::board_submit {
 		if( std::string_view{ setting } != submit_setting )
 			return nullptr;
 
-		if( !m_open )
-			return approval_note;
-
 		// without an account it can only be switched off.
 		return m_row.m_state == link_state_t::linked || enabled( ) ? nullptr : "Link your account first";
 	}
@@ -180,7 +179,7 @@ namespace p2sr::board_submit {
 		check.m_finished  = finished && own;
 		check.m_practice  = timer.practice( );
 		check.m_not_legal = timer.not_legal( );
-		check.m_verified  = client( ).run_status( ) == run_status_t::allowed;
+		check.m_released  = !update_check::dev_build( version( ) ) || client( ).test_mode( );
 		check.m_saved     = timer.saved( );
 		check.m_coop      = cm::coop_map( map );
 
@@ -208,9 +207,6 @@ namespace p2sr::board_submit {
 		// a run it doesn't take leaves nothing on the panel.
 		m_finish_id        = 0;
 		m_finish_line[ 0 ] = '\0';
-
-		if( !m_open )
-			return approval_note;
 
 		// a key the boards didn't answer about is asked about again, for the next run.
 		if( enabled( ) && m_row.m_state == link_state_t::unreached )

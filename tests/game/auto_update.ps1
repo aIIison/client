@@ -18,7 +18,7 @@ param(
 # How it works:
 # auto_update: the whole automatic update, hidden. A fake release server on
 # 127.0.0.1 (honoured only in test mode, through update_check.test_url) offers a newer
-# pre-release whose SHA256SUMS.txt is signed with a key made for this run (update_check.test_key);
+# release whose SHA256SUMS.txt is signed with a key made for this run (update_check.test_key);
 # the package is -NewBuild's files, packed as package.ps1 does (a .zip on Windows, a .tar.gz
 # that keeps the execute bits on Linux). Two game runs through
 # scripts/game_test.ps1 -Installed, sharing one user data folder and one client folder, both in
@@ -137,7 +137,7 @@ Remove-Item -LiteralPath $keyFolder -Recurse -Force
 
 # the fake server: GitHub's releases list at /releases, the assets at /download/<name>.
 $requests = Join-Path $folder 'requests.txt'
-$server = Start-TestReleaseServer $folder $newVersion -Prerelease
+$server = Start-TestReleaseServer $folder $newVersion
 
 $failures = 0
 try {
