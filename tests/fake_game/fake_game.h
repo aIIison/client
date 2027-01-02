@@ -80,8 +80,8 @@ namespace p2sr::tests {
 
 		// -- the server and its entities --
 
-		bool m_server_plugins{ };  // one is loaded
-		std::optional< map_entities_t > m_map_entities;  // none: no map runs on the server
+		bool                            m_server_plugins{ };  // one is loaded
+		std::optional< map_entities_t > m_map_entities;       // none: no map runs on the server
 
 		// -- views --
 

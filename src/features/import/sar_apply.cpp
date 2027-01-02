@@ -357,7 +357,8 @@ namespace p2sr::sar_import {
 
 				if( !known ) {
 					const setting_id_t setting = client.config( ).find( row.c_str( ) );
-					snapshot.m_places.push_back( { row, settings::places_text( { { row, rows.places( setting ) } } ) } );
+					const std::string  before  = settings::places_text( { { row, rows.places( setting ) } } );
+					snapshot.m_places.push_back( { row, before } );
 				}
 
 				if( change.m_normal_off )
@@ -668,13 +669,17 @@ namespace p2sr::sar_import {
 				custom_actions::store_row( client.config( ), row.m_step, value );
 		}
 
-		// values by place.
+		// values by place, none where the row had none.
+		FeatureSettings& rows = client.get< FeatureSettings >( );
+
 		for( const places_before_t& places : snapshot.m_places ) {
-			const std::vector< settings::row_places_t > rows    = settings::parse_places( places.m_before.c_str( ) );
+			const std::vector< settings::row_places_t > before  = settings::parse_places( places.m_before.c_str( ) );
 			const setting_id_t                          setting = client.config( ).find( places.m_setting.c_str( ) );
 
-			client.get< FeatureSettings >( ).set_places(
-			    setting, rows.empty( ) ? std::vector< settings::exception_t >{ } : rows.front( ).m_exceptions );
+			if( before.empty( ) )
+				rows.set_places( setting, { } );
+			else
+				rows.set_places( setting, before.front( ).m_exceptions );
 		}
 
 		// the actions it added.

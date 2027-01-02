@@ -153,18 +153,19 @@ namespace p2sr::sandbox {
 		if( screen == "page" || screen == "make" || screen.empty( ) )
 			return m_page.open( );
 
-		// the editor: practice mode and the chamber loaded.
-		if( screen == "ghosts" )
-			draw_ghosts( );
-		else if( !start_editor( ) )
-			return false;
-
-		// the overlay is drawn through the UI's lines, with the fixed camera.
+		// the picture the editor draws on. the overlay goes through lines of the sample's own, with the fixed camera.
+		m_client.components( ).install( m_client.get< GameDisplay >( ) );
 		m_lines = std::make_unique< ScreenLines >( );
 		UiBackend::instance( ).set_screen_lines( m_lines.get( ) );
 
-		if( screen == "ghosts" )
+		if( screen == "ghosts" ) {
+			draw_ghosts( );
 			return true;
+		}
+
+		// the editor: practice mode and the chamber loaded.
+		if( !start_editor( ) )
+			return false;
 
 		feed_inputs( );
 		show_editor_state( screen );
@@ -238,9 +239,7 @@ namespace p2sr::sandbox {
 	}
 
 	bool SampleTriggers::start_editor( ) {
-		// the chamber's entities, and the picture that the editor draws on.
 		m_game.m_map_entities = sample_entities( );
-		m_client.components( ).install( m_client.get< GameDisplay >( ) );
 
 		// the editor and the view, switched on.
 		m_client.components( ).install( m_tools );

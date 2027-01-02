@@ -55,8 +55,10 @@ namespace p2sr::sar_import {
 	}
 
 	Planner::Planner( const script_t& script, const reader_t& reader, Client& client )
-	    : m_script( script ), m_reader( reader ), m_client( client ),
-	      m_rows( custom_actions::step_rows( client.config( ), client.get< game_options::GameOptionsScreen >( ).model( ) ) ) {
+	    : m_script( script ), m_reader( reader ), m_client( client ) {
+		const game_options::GameOptionsModel& options = client.get< game_options::GameOptionsScreen >( ).model( );
+
+		m_rows = custom_actions::step_rows( client.config( ), options );
 	}
 
 	plan_t Planner::make( bool all_aliases ) {

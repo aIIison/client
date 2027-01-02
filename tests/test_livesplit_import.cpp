@@ -650,8 +650,8 @@ namespace p2sr::tests {
 			if( !read_fixture( "single_player_chapters_real_time.lss", real ) || !import.review( real, "real.lss" ) )
 				return false;
 
-			const bool warned = text_is( ( import.*g_warning ), "LiveSplit starts this run 5:16.33 in; the client starts "
-			                                                    "it at 0.00 (New game). Times are imported unchanged." );
+			const bool warned = text_is( import.*g_warning, "LiveSplit starts this run 5:16.33 in; the client starts "
+			                                                "it at 0.00 (New game). Times are imported unchanged." );
 			import.close( );
 
 			const bool undone = undo_forgets_date( import, config );
@@ -1098,7 +1098,7 @@ namespace p2sr::tests {
 				return false;
 
 			const auto deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 10 };
-			while( ( import.*g_pages ).size( ) == 0 && std::chrono::steady_clock::now( ) < deadline ) {
+			while( ( import.*g_pages ).empty( ) && std::chrono::steady_clock::now( ) < deadline ) {
 				client.frame( );
 				std::this_thread::sleep_for( std::chrono::milliseconds{ 5 } );
 			}

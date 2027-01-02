@@ -95,9 +95,9 @@ namespace p2sr::sar_import {
 		std::string m_value;
 	};
 
-	struct cfg_file_t;
+	struct cfg_file_t;  // sar_files.h
 
-	// the files exec finds (sar_files.cpp): the cfg folder's, and the ones the player picked, wherever they are.
+	// the files exec finds: the cfg folder's, and the ones the player picked, wherever they are.
 	struct reader_t {
 		const std::string&               m_folder;
 		const std::vector< cfg_file_t >& m_files;

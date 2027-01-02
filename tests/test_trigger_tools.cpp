@@ -456,7 +456,7 @@ namespace p2sr::tests {
 
 			fixture.m_game.m_map_entities = test_map( );
 			fixture.m_client.frame( );
-			if( !( ( tools.*g_picks ).empty( ) ) )
+			if( !( tools.*g_picks ).empty( ) )
 				return false;
 
 			fixture.m_game.m_state.m_server_visible = true;
