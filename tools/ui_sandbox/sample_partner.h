@@ -32,7 +32,7 @@ namespace p2sr::sandbox {
 
 		Ui&                           m_ui;
 		Events                        m_events;
-		partner_sets::sources_t       m_sets;
+		partner_sets::list_t          m_list;
 		partner_screen::PartnerScreen m_screen;
 		std::string                   m_stage;
 		robot_t                       m_robot{ robot_t::blue };

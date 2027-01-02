@@ -347,7 +347,7 @@ namespace p2sr::board_submit {
 		request.m_body_size    = form.size( );
 
 		const os::http_response_t response =
-		    m_sources.m_post ? m_sources.m_post( m_sources.m_context, request ) : os::http_post( request );
+		    m_post ? m_post( m_post_context, request ) : os::http_post( request );
 
 		return { outcome( response ), response.m_code, std::move( received.m_text ) };
 	}

@@ -4,12 +4,16 @@
 #include "boards/boards.h"
 #include "callback.h"
 #include "challenge_mode/cm_finish_screen.h"
+#include "client.h"
 #include "clock.h"
 #include "cm_maps.h"
+#include "console.h"
+#include "demos/demos.h"
 #include "display_format.h"
-#include "events.h"
 #include "find_or_add.h"
 #include "leaderboard.h"
+#include "run/timer.h"
+#include "settings/open_settings.h"
 #include "text.h"
 #include "ticks.h"
 
@@ -54,46 +58,59 @@ namespace p2sr::board_submit {
 		after< cm::CmFinishScreen >( );
 	}
 
-	BoardSubmit::~BoardSubmit( ) {
-		remove( );
+	void BoardSubmit::set_transport( post_fn_t post, void* context ) noexcept {
+		m_post         = post;
+		m_post_context = context;
 	}
 
-	bool BoardSubmit::install( const sources_t& sources ) {
-		remove( );
+	void BoardSubmit::set_clock( clock_fn_t clock, void* context ) noexcept {
+		m_clock         = clock;
+		m_clock_context = context;
+	}
 
-		m_sources   = sources;
-		m_user_data = sources.m_user_data ? sources.m_user_data : "";
-		if( !sources.m_config || !sources.m_leaderboard || !sources.m_events || m_user_data.empty( ) )
-			return false;
-
-		if( !add_settings( *sources.m_config ) )
-			return false;
+	void BoardSubmit::install( ) {
+		m_installed = add_settings( );
 
 		// nothing goes anywhere before the boards approve the client, except in a test with its fake board.
 		m_open = submitting_approved || !m_test_url.empty( );
 
 		// the first frame asks for the files: only then is the game's folder known.
-		m_installed = true;
-		hear_frames( true );
+		hear_frames( m_installed );
 
-		return m_listening;
+		if( !m_listening || !add_account_row( ) || !add_submit_row( ) ) {
+			fail( "the boards account's rows couldn't be added" );
+			return;
+		}
+
+		listen< &BoardSubmit::on_finish >( );
 	}
 
-	bool BoardSubmit::add_settings( Config& config ) {
-		m_setting = find_or_add( config, submit_setting_info( ) );
+	bool BoardSubmit::add_settings( ) {
+		m_setting = find_or_add( config( ), submit_setting_info( ) );
 		if( m_setting == invalid_setting )
 			return false;
 
 		// a fake board counts in a scripted test only, and only on this computer.
 		m_test_url.clear( );
-		if( !m_sources.m_test_mode )
+		if( !client( ).test_mode( ) )
 			return true;
 
-		const setting_id_t url = find_or_add( config, test_row( ) );
-		if( url != invalid_setting && fake_board( config.text( url ) ) )
-			m_test_url = config.text( url );
+		const setting_id_t url = find_or_add( config( ), test_row( ) );
+		if( url != invalid_setting && fake_board( config( ).text( url ) ) )
+			m_test_url = config( ).text( url );
 
 		return true;
+	}
+
+	// it shows what is so, not what a settings file says.
+	bool BoardSubmit::add_submit_row( ) {
+		settings::row_tool_t submit{ };
+		submit.m_setting = submit_setting;
+		submit.m_state   = member_callback< &BoardSubmit::enabled >;
+		submit.m_act     = member_callback< &BoardSubmit::toggle >;
+		submit.m_context = this;
+
+		return get< settings::OpenSettings >( ).screen( ).set_row_tool( submit );
 	}
 
 	void BoardSubmit::remove( ) {
@@ -115,14 +132,14 @@ namespace p2sr::board_submit {
 	}
 
 	bool BoardSubmit::enabled( ) const {
-		return m_installed && m_open && m_sources.m_config->toggle( m_setting );
+		return m_installed && m_open && config( ).toggle( m_setting );
 	}
 
-	void BoardSubmit::toggle( ) {
+	void BoardSubmit::toggle( std::int32_t ) {
 		if( !m_installed || !m_open )
 			return;
 
-		m_sources.m_config->set_toggle( m_setting, !enabled( ) );
+		config( ).set_toggle( m_setting, !enabled( ) );
 
 		// runs that waited may go again.
 		ask( 0 );
@@ -143,10 +160,49 @@ namespace p2sr::board_submit {
 	// runs go to the old boards, though the times are read from the new ones, which take none yet. a scripted test never
 	// reaches them, and a key never goes anywhere but there.
 	std::string BoardSubmit::base_url( ) const {
-		return m_sources.m_test_mode ? m_test_url : Leaderboard::old_base_url;
+		return client( ).test_mode( ) ? m_test_url : Leaderboard::old_base_url;
 	}
 
 	// -- a finished run --
+
+	void BoardSubmit::on_finish( const timer_finish_event_t& event ) {
+		if( event.m_timer != timer_kind_t::challenge_mode )
+			return;
+
+		const timer::Timer& timer = get< timer::Timer >( );
+		const char*         map   = timer.map( );
+
+		// a demo's finish isn't the player's, and a coop guest's time is the host's.
+		const bool finished = timer.state( ) == timer::timer_state_t::finished;
+		const bool own      = !client( ).game_state( ).m_demo_playback && !timer.following( );
+
+		run_check_t check{ };
+		check.m_finished  = finished && own;
+		check.m_practice  = timer.practice( );
+		check.m_not_legal = timer.not_legal( );
+		check.m_verified  = client( ).run_status( ) == run_status_t::allowed;
+		check.m_saved     = timer.saved( );
+		check.m_coop      = cm::coop_map( map );
+
+		// is it faster than the time on the boards? they are asked again before it goes.
+		chamber_stats_t stats{ };
+		const bool      known = store( ).chamber( map, timer::cm_category, stats );
+		const auto      board = known ? stats.m_board_pb_ticks : no_time;
+		check.m_faster        = board == no_time || event.m_ticks < board;
+
+		// its demo is on its way into the demos folder, or there.
+		const demos::Demos& demos = get< demos::Demos >( );
+		run_t               run{ map, event.m_ticks, event.m_interval_per_tick, demos.finished_attempt( ), "" };
+		if( demos.finished_filed( ) )
+			run.m_demo = demos.finished_demo( );
+
+		const char* why = submit( check, run );
+
+		if( why && enabled( ) )
+			console_print( "[p2sr] board submit: not submitted: %s\n", why );
+
+		show_state( );
+	}
 
 	const char* BoardSubmit::submit( run_check_t check, const run_t& run ) {
 		// a run it doesn't take leaves nothing on the panel.
@@ -280,22 +336,22 @@ namespace p2sr::board_submit {
 			starts = !m_working.exchange( true );
 		}
 
-		if( starts && !m_sources.m_leaderboard->run_task( &work, this ) )
+		if( starts && !get< Leaderboard >( ).run_task( &work, this ) )
 			m_working = false;
 
 		hear_frames( true );
 	}
 
 	void BoardSubmit::hear_frames( bool on ) {
-		if( on == m_listening || !m_sources.m_events )
+		if( on == m_listening )
 			return;
 
 		constexpr auto listener = member_callback< &BoardSubmit::on_frame >;
 
 		if( !on )
-			m_sources.m_events->remove_listener< frame_event_t >( listener, this );
+			events( ).remove_listener< frame_event_t >( listener, this );
 
-		m_listening = on && m_sources.m_events->add_listener< frame_event_t >( listener, this );
+		m_listening = on && events( ).add_listener< frame_event_t >( listener, this );
 	}
 
 	void BoardSubmit::on_frame( const frame_event_t& event ) {
@@ -313,12 +369,12 @@ namespace p2sr::board_submit {
 		look_at_clock( );
 	}
 
-	// the first frame: now the engine says where the game is.
+	// the first frame: now the engine says where the game is. a scripted test has its own folder for it.
 	void BoardSubmit::start( ) {
 		m_started = true;
 		{
 			const std::lock_guard lock{ m_mutex };
-			m_place.m_game_folder = m_sources.m_game_folder( m_sources.m_context );
+			m_place.m_game_folder = client( ).test_mode( ) ? user_file( "game" ) : Client::game_root( );
 		}
 
 		ask( task_t::read_files );
@@ -442,22 +498,27 @@ namespace p2sr::board_submit {
 
 	void BoardSubmit::say( const char* toast, const char* line ) const {
 		if( toast )
-			m_sources.m_toast( m_sources.m_context, toast );
+			ui( ).toast( toast, toast_t::info );
 
-		if( line )
-			m_sources.m_log( m_sources.m_context, ( std::string{ "[p2sr] board submit: " } + line ).c_str( ) );
+		console_print( "[p2sr] board submit: %s\n", line );
 	}
 
 	void BoardSubmit::changed( ) {
 		++m_revision;
-		m_sources.m_changed( m_sources.m_context );
+		show_state( );
 	}
 
 	std::int64_t BoardSubmit::now( ) const {
-		return m_sources.m_clock ? m_sources.m_clock( m_sources.m_context ) : unix_time( );
+		return m_clock ? m_clock( m_clock_context ) : unix_time( );
 	}
 
 	std::string BoardSubmit::user_file( const char* name ) const {
-		return m_user_data + "/" + name;
+		return client( ).user_data( ) + "/" + name;
+	}
+
+	// the account on the boards, without anything of its key.
+	std::string BoardSubmit::status( ) const {
+		return std::string{ "board submit: " } + ( enabled( ) ? "on, " : "off, " ) + row( ).state_text( ) + ", " +
+		       std::to_string( waiting_runs( ) ) + " waiting";
 	}
 }

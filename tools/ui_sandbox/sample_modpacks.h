@@ -22,10 +22,6 @@ namespace p2sr::sandbox {
 		// one switched off, one approved. written once, so the page names no real path.
 		bool start( );
 
-		modpacks::ModpacksPage& page( ) noexcept {
-			return m_page;
-		}
-
 		// each sandbox frame: the folders' scan comes back on a frame.
 		void frame( );
 

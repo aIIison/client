@@ -2,6 +2,7 @@
 
 #include "components.h"
 #include "events.h"
+#include "leaderboard.h"
 #include "private_member.h"
 #include "settings/keyboard.h"
 #include "settings/open_settings.h"
@@ -10,6 +11,8 @@ namespace p2sr::tests {
 	namespace {
 		// how the client was started, and whether one of its parts works.
 		std::string Client::* g_user_data{ };
+		std::string Client::* g_test_script{ };
+		bool Client::* g_safe_mode{ };
 		bool Component::* g_works{ };
 
 		// adds a toast and a line's end to the text.
@@ -19,6 +22,8 @@ namespace p2sr::tests {
 	}
 
 	template struct private_member_t< g_user_data, &Client::m_user_data >;
+	template struct private_member_t< g_test_script, &Client::m_test_script >;
+	template struct private_member_t< g_safe_mode, &Client::m_safe_mode >;
 	template struct private_member_t< g_works, &Component::m_works >;
 
 	TestClient::~TestClient( ) {
@@ -36,6 +41,14 @@ namespace p2sr::tests {
 
 	void TestClient::set_user_data( const char* folder ) {
 		*m_client.*g_user_data = folder;
+	}
+
+	void TestClient::set_test_mode( ) {
+		*m_client.*g_test_script = "unit tests";
+	}
+
+	void TestClient::set_safe_mode( ) {
+		*m_client.*g_safe_mode = true;
 	}
 
 	bool TestClient::start_settings( ) {
@@ -65,7 +78,9 @@ namespace p2sr::tests {
 		m_client->events( ).dispatch( frame_event_t{ 0, 0.0f, &m_game.m_state } );
 	}
 
+	// as Client::shutdown does it: the boards' worker first, as it still runs what the others gave it.
 	void TestClient::stop( ) {
+		get< Leaderboard >( ).remove( );
 		m_client->components( ).remove( stage_t::start, stage_t::display );
 	}
 }

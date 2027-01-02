@@ -10,7 +10,7 @@ namespace p2sr::sandbox {
 		constexpr const char* missing_run{ "zxq2k9km" };
 	}
 
-	SamplePartner::SamplePartner( Ui& ui ) : m_ui( ui ), m_sets( partner_sets::amc_sources( ) ) {
+	SamplePartner::SamplePartner( Ui& ui ) : m_ui( ui ), m_list( partner_sets::amc_list( ) ) {
 	}
 
 	bool SamplePartner::start( const std::string& stage ) {
@@ -42,10 +42,10 @@ namespace p2sr::sandbox {
 	partner_sets::state_t SamplePartner::state( ) const {
 		partner_sets::state_t state{ };
 		state.m_phase  = m_stage == "downloading" ? partner_sets::phase_t::downloading : partner_sets::phase_t::idle;
-		state.m_levels = m_sets.m_segments.size( );
+		state.m_levels = m_list.m_segments.size( );
 
 		// what is left.
-		for( const auto& download : m_sets.m_downloads ) {
+		for( const auto& download : m_list.m_downloads ) {
 			if( m_stage == "ready" || ( m_stage == "missing" && download.m_run.m_id != missing_run ) )
 				continue;
 
@@ -66,7 +66,7 @@ namespace p2sr::sandbox {
 	partner_sets::level_t SamplePartner::level( const char* map, std::int32_t visit ) const {
 		partner_sets::level_t level{ };
 
-		for( const auto& segment : m_sets.m_segments ) {
+		for( const auto& segment : m_list.m_segments ) {
 			if( segment.m_map == map && segment.m_visit == visit )
 				level.m_segment = &segment;
 		}
@@ -74,13 +74,13 @@ namespace p2sr::sandbox {
 		if( !level.m_segment )
 			return level;
 
-		for( const auto& download : m_sets.m_downloads ) {
+		for( const auto& download : m_list.m_downloads ) {
 			if( download.m_run.m_id == level.m_segment->m_run_id )
 				level.m_run = &download.m_run;
 		}
 
 		// the first run came in, or all of them but one.
-		const bool first   = level.m_segment->m_run_id == m_sets.m_downloads.front( ).m_run.m_id;
+		const bool first   = level.m_segment->m_run_id == m_list.m_downloads.front( ).m_run.m_id;
 		const bool missing = m_stage == "missing" && level.m_segment->m_run_id == missing_run;
 
 		level.m_downloaded = m_stage == "downloading" ? first : m_stage != "needed" && !missing;

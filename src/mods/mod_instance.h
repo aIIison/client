@@ -1,6 +1,8 @@
 #pragma once
 
+#include "console.h"
 #include "mod_loader.h"
+#include "ui.h"
 
 #include <array>
 #include <deque>
@@ -109,22 +111,13 @@ namespace p2sr::mods {
 		}
 
 		void log( const char* level, const char* text ) const {
-			const mod_services_t& services = m_loader->m_services;
-			if( !services.m_log )
-				return;
-
-			const std::string line = "[p2sr:" + m_manifest.m_id + "] " + level + ( text ? text : "" );
-			services.m_log( services.m_log_context, line.c_str( ) );
+			console_print( "[p2sr:%s] %s%s\n", m_manifest.m_id.c_str( ), level, text ? text : "" );
 		}
 
 		// the model {{ <mod id>.<name> }} binds to, made on first use.
 		bool model( ) {
-			Ui* ui = m_loader->m_services.m_ui;
-			if( !ui )
-				return false;
-
 			if( m_model == invalid_model )
-				m_model = ui->create_model( m_manifest.m_id.c_str( ) );
+				m_model = m_loader->ui( ).create_model( m_manifest.m_id.c_str( ) );
 
 			return m_model != invalid_model;
 		}

@@ -17,10 +17,6 @@
 #include <string>
 #include <vector>
 
-namespace p2sr {
-	class Leaderboard;
-}
-
 // the player's account on the boards, and submitting finished challenge mode runs under it (docs/board_submit.md).
 namespace p2sr::board_submit {
 	// a finished run the client offers.
@@ -49,45 +45,21 @@ namespace p2sr::board_submit {
 		// the client looks for the key file this long after the page was opened.
 		static constexpr std::int64_t wait_seconds{ 5 * 60 };
 
-		struct sources_t {
-			Leaderboard* m_leaderboard;  // its worker does the slow work
-			Events*      m_events;
-			Config*      m_config;
-			const char*  m_user_data;
-			bool         m_test_mode;
-			void*        m_context;
-
-			// where key files are: the game's folder, whose portal2 has SAR's, and the player's Downloads.
-			std::string ( *m_game_folder )( void* context );
-			std::string ( *m_downloads )( void* context );
-
-			// the web browser and the clipboard.
-			bool ( *m_open_url )( void* context, const char* url );
-			bool ( *m_paste )( void* context, std::string& text );
-
-			// what the player sees. the last one says that the account or a run changed.
-			void ( *m_toast )( void* context, const char* text );
-			void ( *m_log )( void* context, const char* line );
-			void ( *m_changed )( void* context );
-
-			// a test's fake board and its clock, in unix seconds; both are called on the worker too. null for the real
-			// ones.
-			os::http_response_t ( *m_post )( void* context, const os::http_post_t& post ){ };
-			std::int64_t ( *m_clock )( void* context ){ };
-		};
-
 		BoardSubmit( );
-		~BoardSubmit( ) override;
 
+		// adds its two rows. the files are read from the first frame on, on the worker.
 		void        install( ) override;
-		void        first_frame( ) override;
 		std::string status( ) const override;
 
 		// after the leaderboard, whose worker may still be at something of ours.
 		void remove( ) override;
 
-		// adds the setting. the files are read from the first frame on, on the worker.
-		bool install( const sources_t& sources );
+		// a test's fake board and its clock, in unix seconds, before install; both are called on the worker too. null
+		// is the real one.
+		using post_fn_t  = os::http_response_t ( * )( void* context, const os::http_post_t& post );
+		using clock_fn_t = std::int64_t ( * )( void* context );
+		void set_transport( post_fn_t post, void* context ) noexcept;
+		void set_clock( clock_fn_t clock, void* context ) noexcept;
 
 		// -- the account and its row (board_link.cpp) --
 
@@ -124,7 +96,7 @@ namespace p2sr::board_submit {
 
 		// open, and the player wants it.
 		bool enabled( ) const;
-		void toggle( );
+		void toggle( std::int32_t button );  // the submit row's only one
 
 		// why the submit row can't be switched; null when it can, or for another setting.
 		const char* row_lock( const char* setting ) const;
@@ -152,25 +124,7 @@ namespace p2sr::board_submit {
 			return m_revision;
 		}
 
-		// nothing is at work and everything it told was heard, for the tests.
-		bool idle( ) const noexcept {
-			return !m_working && !m_has_news;
-		}
-
 	private:
-		// board_submit_client.cpp: what it asks of the client, and its two rows in Settings
-		sources_t   client_sources( ) const;
-		std::string sar_folder( ) const;
-		std::string downloads_folder( ) const;
-		bool        open_key_page( const char* url ) const;
-		bool        read_clipboard( std::string& text ) const;
-		bool        add_account_row( );
-		bool        add_submit_row( );
-		void        show_state( );
-		void        press_account( std::int32_t button );
-		void        toggle_submitting( std::int32_t );
-		void        on_finish( const timer_finish_event_t& event );
-
 		// what the game thread asks of the worker, one bit each.
 		struct task_t {
 			static constexpr std::uint32_t read_files{ 1u << 0 };
@@ -223,7 +177,9 @@ namespace p2sr::board_submit {
 		};
 
 		// board_submit.cpp: the setting, the frames, the runs
-		bool         add_settings( Config& config );
+		bool         add_settings( );
+		bool         add_submit_row( );
+		void         on_finish( const timer_finish_event_t& event );
 		void         ask( std::uint32_t tasks );
 		void         hear_frames( bool on );
 		void         on_frame( const frame_event_t& event );
@@ -240,9 +196,12 @@ namespace p2sr::board_submit {
 		std::string  user_file( const char* name ) const;
 
 		// board_link.cpp: the account
+		bool add_account_row( );
+		void show_state( );
 		void set_account( const account_t& account, link_state_t state, std::uint32_t tasks );
 		void make_key( );
 		void paste_key( );
+		void take_key( const std::string& text );
 		void check_again( );
 		void forget_account( link_state_t state );
 		void fail_waiting_runs( );
@@ -270,9 +229,13 @@ namespace p2sr::board_submit {
 		                          const std::atomic_bool& cancel ) const;
 		void                tell( message_t message );
 
-		// what it works with. fixed from install to remove.
-		sources_t    m_sources{ };
-		std::string  m_user_data;
+		// what a test gives it.
+		post_fn_t  m_post{ };
+		void*      m_post_context{ };
+		clock_fn_t m_clock{ };
+		void*      m_clock_context{ };
+
+		// fixed from install to remove.
 		std::string  m_test_url;  // a game test's fake board; empty otherwise
 		setting_id_t m_setting{ invalid_setting };
 		bool         m_open{ };

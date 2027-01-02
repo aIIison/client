@@ -420,6 +420,10 @@ namespace p2sr {
 	}
 
 	mods::ModConsole& EngineBridge::mod_console( ) noexcept {
+		const FakeGame* const game = FakeGame::of( *this );
+		if( game && game->m_mod_console )
+			return *game->m_mod_console;
+
 		return m_mod_console;
 	}
 

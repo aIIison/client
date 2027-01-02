@@ -44,27 +44,6 @@ namespace p2sr::mods {
 	// the row for one mod.
 	void mod_row( const mod_status_t& status, mod_row_t& row ) noexcept;
 
-	// where the screen's mods come from: the client hands it the loader's status, ui_sandbox a made-up
-	// one.
-	struct mods_sources_t {
-		Ui*                       m_ui;
-		Config*                   m_config;     // the switches; null: they don't switch
-		Events*                   m_events;     // mode_changed shows "off in Run mode" again; may be null
-		settings::SettingsScreen* m_settings;   // the page joins its navigation; may be null
-		const char*               m_folder;     // where mods go, shown when there are none
-		bool                      m_safe_mode;  // -p2sr_safe: no mod loaded this start
-
-		std::vector< mod_status_t > ( *m_status )( void* context );
-		void* m_context;
-
-		// quits the game, for "Quit to apply"; null: the page offers none.
-		bool ( *m_quit )( void* context );
-		void* m_quit_context;
-
-		// the modpacks under the mods on the same page, installed before it; may be null.
-		modpacks::ModpacksPage* m_modpacks;
-	};
-
 	class ModsScreen : public SelfAdding< ModsScreen, Component > {
 	public:
 		static constexpr const char* page_id    = "mods";
@@ -74,15 +53,10 @@ namespace p2sr::mods {
 		static constexpr std::size_t max_mods{ 64 };
 
 		ModsScreen( );
-		~ModsScreen( ) override;
 
+		// registers the screen and its model, and adds the page to Settings.
 		void install( ) override;
 		void remove( ) override;
-		void first_frame( ) override;
-
-		// registers the screen and its model, and adds the page to Settings; false when the UI or
-		// Settings refused any of it.
-		bool install( const mods_sources_t& sources );
 
 		// read the status again and show it.
 		void refresh( );
@@ -106,57 +80,33 @@ namespace p2sr::mods {
 		// back from a mod's settings to the list, at that mod.
 		void back( );
 
-		// the mod whose settings show; -1 for the list.
-		std::int32_t viewing( ) const noexcept {
-			return m_viewing;
-		}
-
 		// focus a mod (its row index); shown puts the ring on it and scrolls it into view (the keyboard,
 		// the search), else only the keys go on from there (a click on its row).
 		void focus( std::int32_t index, bool shown );
 
-		// "Quit to apply": the first call asks, the second quits. false when there is nothing to apply or
-		// no way to quit.
+		// "Quit to apply": the first call asks, the second quits. false when there is nothing to apply.
 		bool quit( );
 		void cancel_quit( );
 
 		// shows the mods folder in the system's file manager, made first if it isn't there yet.
 		bool open_folder( );
 
-		std::int32_t focused( ) const noexcept {
-			return m_focus;
-		}
-
-		bool confirming( ) const noexcept {
-			return m_confirm;
-		}
-
-		const mod_row_t* rows( ) const noexcept {
-			return m_rows.data( );
-		}
-
-		std::size_t row_count( ) const noexcept {
-			return m_count;
-		}
-
-		const char* status_text( ) const noexcept {
-			return m_status;
-		}
-
 	private:
 		bool bind_model( );
 		void bind_events( model_binder_t& bind );
 		void on_mode( const mode_changed_event_t& event );
 
+		settings::SettingsScreen& settings_screen( ) const;
+		modpacks::ModpacksPage&   modpacks_page( ) const;
+
 		// the page in Settings' navigation and search.
-		bool add_to_settings( settings::SettingsScreen& settings );
+		bool add_to_settings( );
 		void search_entries( settings::search_add_fn_t add, void* sink ) const;
 		bool show_result( std::int32_t section, std::int32_t item );
 
 		// its sections: the mods, then the modpacks. past the ends (-1 or 1 on) the page before or after shows.
-		std::int32_t section_count( ) const noexcept;
-		void         turn_section( std::int32_t direction );
-		void         focus_modpack( std::int32_t row );
+		void turn_section( std::int32_t direction );
+		void focus_modpack( std::int32_t row );
 
 		// the page opened (its document's show): its rows read again, back at the list when the page was
 		// left since a mod's settings were opened. one opened as it shows (the search's match) stays.
@@ -177,7 +127,6 @@ namespace p2sr::mods {
 		// the rows' focus flags follow m_focus.
 		void mark_focus( );
 
-		mods_sources_t                       m_sources{ };
 		ui_model_t                           m_model{ invalid_model };
 		std::array< mod_row_t, max_mods >    m_rows{ };
 		std::array< setting_id_t, max_mods > m_switches{ };
@@ -187,10 +136,8 @@ namespace p2sr::mods {
 		char                                 m_folder[ 260 ]{ };
 		std::int32_t                         m_focus{ };
 		bool                                 m_focus_shown{ };
-		bool                                 m_pending{ };  // a switch changed since this start
-		bool                                 m_confirm{ };  // "Quit to apply" asks
-		bool                                 m_can_quit{ };
-		bool                                 m_listening{ };
+		bool                                 m_pending{ };     // a switch changed since this start
+		bool                                 m_confirm{ };     // "Quit to apply" asks
 		std::int32_t                         m_viewing{ -1 };  // the mod whose settings show; -1 for the list
 		bool                                 m_left{ };        // the page closed since a mod's settings were opened
 		char                                 m_view_id[ 64 ]{ };

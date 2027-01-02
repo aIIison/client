@@ -1,5 +1,6 @@
 // files and folders that can't be named or opened, next to good ones: every listing passes over them and goes on.
 
+#include "fake_game/mods_client.h"
 #include "folders_test_support.h"
 #include "test_support.h"
 #include "tests.h"
@@ -21,7 +22,6 @@
 #include "hud/crosshair_pictures.h"
 #include "hud/share_code.h"
 #include "import/sar_files.h"
-#include "mod_loader.h"
 #include "triggers/triggers_page.h"
 #include "viewsnaps/viewsnaps_base.h"
 
@@ -100,23 +100,20 @@ namespace p2sr::tests {
 			put_file( user.file( "mods/theme/accent.rcss" ), "body { }" );
 			const bool beside = write_unnamed( inside( user, "mods" ), L"bad\xD800/mod.json" );
 
-			Events               events;
-			mods::ModLoader      loader;
-			mods::mod_services_t services{ };
-			services.m_events    = &events;
-			services.m_user_data = user.path( );
+			ModsClient             client;
+			const mods::ModLoader& loader = client.loader( );
 
-			const bool started = loader.start( services );
+			const bool started = client.load( user.path( ) );
 			const bool hashed  = loader.mods( ).size( ) == 1 && !loader.mods( )[ 0 ].m_content_hash.empty( );
-			loader.stop( );
+			client.stop( );
 
 			// now one of the mod's own.
 			const bool within = write_unnamed( inside( user, "mods/theme" ), L"art/panel\xD800.png" );
-			const bool again  = loader.start( services );
+			const bool again  = client.load( user.path( ) );
 			const bool loaded = loader.mods( ).size( ) == 1 && loader.mods( )[ 0 ].m_loaded;
 			const bool counts = loaded && !loader.unapproved_content_loaded( );
 			const bool whole  = loaded && !loader.mods( )[ 0 ].m_content_hash.empty( );
-			loader.stop( );
+			client.stop( );
 
 			const std::string problem = mods::read_content( user.file( "mods/theme" ), manifest ).m_problem;
 			const char*       wanted  = os::linux_build ? "" : "the name of one of its files can't be read";

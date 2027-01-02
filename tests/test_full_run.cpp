@@ -1,4 +1,5 @@
 #include "coop/lobby_gate.h"
+#include "fake_game/test_client.h"
 #include "partner_segments.h"
 #include "partner_session/partner_session.h"
 #include "practice_support.h"
@@ -61,10 +62,11 @@ namespace p2sr::tests {
 			int                        m_shown{ };
 
 			// last, so they go first: a session that ends with them still tells the lists above.
-			RecordedPartner           m_recorded;
-			partner_sets::PartnerSets m_sets;
-			PartnerSession            m_session;
-			coop_lobby::LobbyGate     m_gate;
+			TestClient                 m_client;  // only the demos are in it so far
+			partner_sets::PartnerSets& m_sets{ m_client.get< partner_sets::PartnerSets >( ) };
+			RecordedPartner            m_recorded;
+			PartnerSession             m_session;
+			coop_lobby::LobbyGate      m_gate;
 
 			static game_t& of( void* context ) {
 				return static_cast< game_t& >( *static_cast< partner_rig_t* >( context ) );
@@ -223,10 +225,10 @@ namespace p2sr::tests {
 				partner.m_field                     = field;
 				partner.m_set_damage                = set_damage;
 
-				partner_sets::sources_t sets = partner_sets::amc_sources( );
-				sets.m_user_data             = folder.path( );
+				m_client.set_user_data( folder.path( ) );
 
-				if( !m_recorded.install( partner ) || !m_sets.install( sets ) || !m_session.install( session_sources( ) ) ||
+				if( !m_recorded.install( partner ) || !m_client.start< partner_sets::PartnerSets >( ) ||
+				    !m_session.install( session_sources( ) ) ||
 				    !m_gate.install( gate_sources( ) ) )
 					return false;
 
@@ -328,7 +330,7 @@ namespace p2sr::tests {
 
 		// both demos of the maps' segments; none for every segment.
 		bool write_run( const TempFolder& folder, const maps_t& maps = { } ) {
-			for( const partner_sets::segment_t& segment : partner_sets::amc_sources( ).m_segments ) {
+			for( const partner_sets::segment_t& segment : partner_sets::amc_list( ).m_segments ) {
 				if( !maps.empty( ) && std::find( maps.begin( ), maps.end( ), segment.m_map ) == maps.end( ) )
 					continue;
 
@@ -405,7 +407,7 @@ namespace p2sr::tests {
 			if( !write_run( folder ) || !game.install( folder ) || game.m_session.start( robot_t::blue, from( calibration ) ) )
 				return false;
 
-			for( const partner_sets::segment_t& segment : partner_sets::amc_sources( ).m_segments ) {
+			for( const partner_sets::segment_t& segment : partner_sets::amc_list( ).m_segments ) {
 				if( !game.plays( segment.m_map.c_str( ) ) ) {
 					std::printf( "    full run: no partner in %s, visit %d\n", segment.m_map.c_str( ), segment.m_visit );
 					return false;
@@ -574,7 +576,7 @@ namespace p2sr::tests {
 				return false;
 
 			// both files went since the start.
-			for( const partner_sets::segment_t& segment : partner_sets::amc_sources( ).m_segments ) {
+			for( const partner_sets::segment_t& segment : partner_sets::amc_list( ).m_segments ) {
 				if( segment.m_map == "mp_coop_teambts" )
 					remove_file( folder.file( ( "partner_sets/" + segment.m_run_id + "/" + segment.m_blue ).c_str( ) ) );
 			}

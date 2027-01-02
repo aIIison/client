@@ -1,6 +1,14 @@
 #include "sample_mods.h"
 
-#include "callback.h"
+#include "../../tests/private_member.h"
+
+namespace p2sr::tests {
+	namespace {
+		std::vector< mods::mod_status_t > mods::ModLoader::* g_listed_mods{ };
+	}
+
+	template struct private_member_t< g_listed_mods, &mods::ModLoader::m_failed >;
+}
 
 namespace p2sr::sandbox {
 	namespace {
@@ -41,20 +49,9 @@ namespace p2sr::sandbox {
 		};
 	}
 
-	SampleMods::SampleMods( Ui& ui, Config& config, settings::SettingsScreen& settings,
-	                        modpacks::ModpacksPage& modpacks )
-	    : m_ui( ui ), m_config( config ), m_settings( settings ), m_modpacks( modpacks ) {
-	}
-
-	std::vector< mods::mod_status_t > SampleMods::status( ) const {
-		std::vector< mods::mod_status_t > all = m_mods;
-
-		for( mods::mod_status_t& mod : all ) {
-			if( mod.m_switch != invalid_setting )
-				mod.m_enabled = m_config.toggle( mod.m_switch );
-		}
-
-		return all;
+	SampleMods::SampleMods( Client& client )
+	    : m_config( client.config( ) ), m_loader( client.get< mods::ModLoader >( ) ),
+	      m_screen( client.get< mods::ModsScreen >( ) ), m_mods( m_loader.*tests::g_listed_mods ) {
 	}
 
 	bool SampleMods::start( const std::string& view ) {
@@ -64,16 +61,23 @@ namespace p2sr::sandbox {
 		// switched back on since the start: the page says it loads at the next one.
 		m_config.set_toggle( m_mods[ 4 ].m_switch, true );
 
-		if( !install_screen( ) )
+		// Settings, which it needs, is the sandbox's to put in.
+		m_screen.install( );
+
+		if( !m_screen.problem( ).empty( ) || !m_screen.open( ) )
 			return false;
 
+		if( view.empty( ) )
+			return true;
+
 		// a mod's id as the view opens its settings.
-		for( std::size_t index = 0; !view.empty( ) && index < m_screen.row_count( ); ++index ) {
-			if( view == m_screen.rows( )[ index ].m_id )
+		const std::vector< mods::mod_status_t > listed = m_loader.mods( );
+		for( std::size_t index = 0; index < listed.size( ); ++index ) {
+			if( view == listed[ index ].m_id )
 				return m_screen.open_settings( static_cast< std::int32_t >( index ) );
 		}
 
-		return view.empty( );
+		return false;
 	}
 
 	// what the loader would report after a start in Run mode.
@@ -114,29 +118,5 @@ namespace p2sr::sandbox {
 	void SampleMods::add_sample_mod_settings( ) {
 		for( const setting_info_t& setting : sample_settings )
 			m_config.add( setting );
-	}
-
-	bool SampleMods::install_screen( ) {
-		// the page's sources, then open it.
-		mods::mods_sources_t sources{ };
-		sources.m_ui       = &m_ui;
-		sources.m_config   = &m_config;
-		sources.m_events   = &m_events;
-		sources.m_settings = &m_settings;
-		sources.m_modpacks = &m_modpacks;
-		sources.m_folder   = "<user data>/mods";
-		sources.m_status   = member_callback< &SampleMods::status >;
-		sources.m_context  = this;
-
-		// "Quit to apply" only says what the game would do.
-		sources.m_quit         = member_callback< &SampleMods::quit >;
-		sources.m_quit_context = this;
-
-		return m_screen.install( sources ) && m_screen.open( );
-	}
-
-	bool SampleMods::quit( ) {
-		m_ui.toast( "The game would quit now", toast_t::info );
-		return true;
 	}
 }

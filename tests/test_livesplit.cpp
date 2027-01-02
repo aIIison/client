@@ -2,11 +2,11 @@
 #include "../mods/livesplit/src/livesplit_protocol.h"
 #include "config.h"
 #include "events.h"
-#include "mod_loader.h"
+#include "fake_game/mods_client.h"
+#include "fake_game/printed.h"
 #include "test_support.h"
 #include "tests.h"
 #include "ticks.h"
-#include "ui.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -132,15 +132,11 @@ namespace p2sr::tests {
 		// the built mod in a temporary user data folder, with its settings
 		// already in config.ini, loaded by a real ModLoader.
 		struct rig_t {
-			TempFolder           m_folder{ "livesplit" };
-			Events               m_events;
-			Config               m_config;
-			Ui                   m_ui;
-			std::string          m_log;
-			mods::ModLoader      m_loader;
-			game_state_t         m_state{ };
-			std::uint64_t        m_frame{ };
-			mods::mod_services_t m_services{ };
+			TempFolder    m_folder{ "livesplit" };
+			Printed       m_printed;
+			ModsClient    m_client;
+			Events&       m_events{ m_client.events( ) };
+			std::uint64_t m_frame{ };
 
 			bool start( bool one, std::int32_t port ) {
 				// the built mod goes into the folder's mods.
@@ -161,30 +157,21 @@ namespace p2sr::tests {
 				               one ? 1 : 0, static_cast< int >( port ) );
 				write_file( ( fs::u8path( m_folder.path( ) ) / "config.ini" ).u8string( ), ini );
 
-				if( !m_config.load( m_folder.path( ) ) )
+				if( !m_client.config( ).load( m_folder.path( ) ) )
 					return false;
 
-				// the loader's services, with the mod's log kept for failures.
-				m_state.m_interval_per_tick = default_interval_per_tick;
-				m_services.m_events         = &m_events;
-				m_services.m_config         = &m_config;
-				m_services.m_ui             = &m_ui;
-				m_services.m_user_data      = m_folder.path( );
-				m_services.m_mode           = run_mode_t::run;
-				m_services.m_log_context    = &m_log;
-				m_services.m_log            = &append_line;
+				m_client.game( ).m_state.m_interval_per_tick = default_interval_per_tick;
 
-				return m_loader.start( m_services );
+				return m_client.load( m_folder.path( ) );
 			}
 
 			// a frame, so the mod shows its connection state.
 			void frame( ) {
-				m_events.dispatch( frame_event_t{ ++m_frame, 1.0f / 60.0f, &m_state } );
+				m_events.dispatch( frame_event_t{ ++m_frame, 1.0f / 60.0f, &m_client.game( ).m_state } );
 			}
 
 			std::string status( ) {
-				std::string text;
-				return m_loader.value_text( "livesplit", "status", text ) ? text : std::string( "(none)" );
+				return m_client.value( "livesplit", "status" );
 			}
 
 			// frames until the status reads text, for at most five seconds.
@@ -198,7 +185,7 @@ namespace p2sr::tests {
 					livesplit_os_sleep( 10 );
 				}
 
-				std::printf( "  status %s, not %s\n%s", status( ).c_str( ), text, m_log.c_str( ) );
+				std::printf( "  status %s, not %s\n%s", status( ).c_str( ), text, m_printed.text( ).c_str( ) );
 				return false;
 			}
 		};
@@ -260,7 +247,7 @@ namespace p2sr::tests {
 
 		// the mod's line in the loader's status list.
 		std::string livesplit_status_line( rig_t& rig ) {
-			for( const mods::mod_status_t& entry : rig.m_loader.mods( ) ) {
+			for( const mods::mod_status_t& entry : rig.m_client.loader( ).mods( ) ) {
 				if( entry.m_id == "livesplit" )
 					return entry.m_status_text;
 			}
@@ -299,13 +286,14 @@ namespace p2sr::tests {
 
 			// switched off in the settings: it lets go.
 			if( passed ) {
-				const setting_id_t enabled = rig.m_config.find( "livesplit_enabled" );
-				passed                     = enabled != invalid_setting && rig.m_config.set_toggle( enabled, false ) &&
+				Config&            config  = rig.m_client.config( );
+				const setting_id_t enabled = config.find( "livesplit_enabled" );
+				passed                     = enabled != invalid_setting && config.set_toggle( enabled, false ) &&
 				         rig.wait_status( "LiveSplit off" );
 			}
 
 			// stop the mod and close both ends.
-			rig.m_loader.stop( );
+			rig.m_client.stop( );
 			livesplit_os_close( connection );
 			livesplit_os_close( listener );
 			livesplit_os_cleanup( );
@@ -424,7 +412,7 @@ namespace p2sr::tests {
 			}
 
 			// stop the mod and close the connection.
-			rig.m_loader.stop( );
+			rig.m_client.stop( );
 			livesplit_os_close( connection );
 			livesplit_os_cleanup( );
 

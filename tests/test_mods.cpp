@@ -1,8 +1,11 @@
 #include "../sdk/p2sr_mod.h"
 #include "config.h"
 #include "content_files.h"
-#include "demos/plugin_data_host.h"
+#include "demos/engine_demo_recorder.h"
+#include "demos/demo_stamps.h"
 #include "events.h"
+#include "fake_game/mods_client.h"
+#include "fake_game/printed.h"
 #include "feature_table.h"
 #include "game_state.h"
 #include "held_files.h"
@@ -10,6 +13,7 @@
 #include "mod_loader.h"
 #include "mod_manifest.h"
 #include "mods_screen.h"
+#include "private_member.h"
 #include "settings/settings_model.h"
 #include "sha256.h"
 #include "store.h"
@@ -32,6 +36,17 @@
 #include <vector>
 
 namespace p2sr::tests {
+	namespace {
+		// whether a demo is being stamped, its list of the loaded libraries, and who hears that one starts.
+		bool demos::DemoStamps::*                   g_stamping{ };
+		std::vector< demos::stamp::plugin_entry_t > demos::DemoStamps::* g_record{ };
+		demos::DemoStamps::start_fn_t demos::DemoStamps::* g_start_listener{ };
+	}
+
+	template struct private_member_t< g_stamping, &demos::DemoStamps::m_stamping >;
+	template struct private_member_t< g_record, &demos::DemoStamps::m_record >;
+	template struct private_member_t< g_start_listener, &demos::DemoStamps::m_start_listener >;
+
 	namespace {
 		// the header compiles as C++17 and its structs are plain C data.
 		static_assert( std::is_standard_layout_v< p2sr_api_t > && std::is_trivially_copyable_v< p2sr_api_t > );
@@ -257,44 +272,6 @@ namespace p2sr::tests {
 			std::map< std::string, std::string > m_cvars;
 		};
 
-		// the demo stamps as the mod API's demo data reaches them (1.2): one
-		// name per library, the first claim only.
-		class FakeDemoData final : public demos::PluginDataHost {
-		public:
-			bool register_name( const char* library, const char* name, std::uint8_t ) override {
-				if( m_names > 0 )
-					return false;
-
-				++m_names;
-				m_library = library;
-				m_name    = name;
-
-				return true;
-			}
-
-			bool write( const char*, const void*, std::size_t ) override {
-				return false;
-			}
-
-			bool recording( ) const override {
-				return false;
-			}
-
-			void set_start_listener( start_fn_t listener, void* ) override {
-				m_start = listener != nullptr;
-			}
-
-			void libraries_changed( ) override {
-				++m_changes;
-			}
-
-			std::string m_library;
-			std::string m_name;
-			int         m_names{ };
-			int         m_changes{ };
-			bool        m_start{ };
-		};
-
 		// a user data folder in the temp directory with test_mod (the real
 		// built library) and mods that must not load.
 		struct mod_folder_t {
@@ -400,34 +377,36 @@ namespace p2sr::tests {
 			return nullptr;
 		}
 
-		// the client's side of the loader tests: the folder with the mods and the services they get.
+		// the client's side of the loader tests: the folder with the mods, and the store, console and demos they reach.
 		struct loader_bench_t {
-			mod_folder_t    m_folder;
-			Events          m_events;
-			Config          m_config;
-			Store           m_store;
-			Ui              m_ui;
-			FakeConsole     m_console;
-			std::string     m_log;
-			FakeDemoData    m_demo_data;
-			std::string     m_user = m_folder.path( );
-			mods::ModLoader m_loader;
+			mod_folder_t       m_folder;
+			Printed            m_printed;
+			FakeConsole        m_console;
+			ModsClient         m_client;
+			mods::ModLoader&   m_loader{ m_client.loader( ) };
+			demos::DemoStamps& m_stamps{ m_client.get< demos::DemoStamps >( ) };
 
-			// the services as the loader gets them, in Run mode.
-			mods::mod_services_t services( ) {
-				mods::mod_services_t services{ };
-				services.m_events      = &m_events;
-				services.m_config      = &m_config;
-				services.m_store       = &m_store;
-				services.m_ui          = &m_ui;
-				services.m_console     = &m_console;
-				services.m_demo_data   = &m_demo_data;
-				services.m_user_data   = m_user.c_str( );
-				services.m_mode        = run_mode_t::run;
-				services.m_log_context = &m_log;
-				services.m_log         = &append_line;
+			// how many others hear each frame and each entity input.
+			std::size_t m_frame_listeners{ };
+			std::size_t m_input_listeners{ };
 
-				return services;
+			// in Run mode. a demo is being stamped, so the stamps list each library that comes or goes.
+			bool start( ) {
+				m_client.game( ).m_mod_console = &m_console;
+				m_client.set_user_data( m_folder.path( ).c_str( ) );
+
+				if( !m_client.store( ).open( m_folder.path( ).c_str( ) ) ||
+				    !m_client.start< demos::EngineDemoRecorder, demos::DemoStamps >( ) )
+					return false;
+
+				m_frame_listeners = m_client.events( ).listener_count( event_t::frame );
+				m_input_listeners = m_client.events( ).listener_count( event_t::entity_input );
+
+				m_stamps.*g_stamping = true;
+				const bool started   = m_client.start< mods::ModLoader >( );
+				m_stamps.*g_stamping = false;
+
+				return started;
 			}
 		};
 
@@ -483,14 +462,27 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// its library took the name TestMod, which no other gets any more, and is in a demo's list of what is loaded. the
+		// loader hears when a demo starts.
+		bool demos_know_the_mod( loader_bench_t& bench ) {
+			demos::DemoStamps& stamps  = bench.m_stamps;
+			const std::string  library = test_mod_library( bench.m_folder );
+			bool               listed{ };
+
+			for( const demos::stamp::plugin_entry_t& entry : stamps.*g_record )
+				listed |= entry.m_name == "TestMod" && entry.m_file.find( "test_mod" ) != std::string::npos;
+
+			return listed && !stamps.register_name( library.c_str( ), "Another", 1 ) &&
+			       !stamps.register_name( "another", "TestMod", 1 ) && stamps.*g_start_listener;
+		}
+
 		// every API call during init answered as the header says, and registrations carry the mod id.
 		bool init_calls_answered( loader_bench_t& bench ) {
-			Config&       config    = bench.m_config;
-			Store&        store     = bench.m_store;
-			Ui&           ui        = bench.m_ui;
-			FakeConsole&  console   = bench.m_console;
-			std::string&  log       = bench.m_log;
-			FakeDemoData& demo_data = bench.m_demo_data;
+			Config&        config  = bench.m_client.config( );
+			Store&         store   = bench.m_client.store( );
+			Ui&            ui      = bench.m_client.ui( );
+			FakeConsole&   console = bench.m_console;
+			const Printed& log     = bench.m_printed;
 
 			// jumps sets m_per_profile, which is ignored: it registers as one value like any setting.
 			const setting_id_t jumps = config.find( "test_mod_jumps" );
@@ -501,14 +493,12 @@ namespace p2sr::tests {
 			    config.integer( jumps ) == 5 && std::strcmp( config.info( jumps )->m_owner, "test_mod" ) == 0 &&
 			    stored( store, "hello" ) == "world" && stored( store, "removed" ) == "(none)" &&
 			    stored( store, "run_mode" ) == "0" && ui.showing( "test_mod_about" ) == false &&
-			    log.find( "[p2sr:test_mod] init" ) != std::string::npos &&
-			    log.find( "every call answered as expected" ) != std::string::npos &&
-			    stored( store, "demo_data_name" ) == "1" && demo_data.m_names == 1 && demo_data.m_name == "TestMod" &&
-			    demo_data.m_library.find( "test_mod" ) != std::string::npos && demo_data.m_start &&
-			    demo_data.m_changes >= 1;
+			    log.has( "[p2sr:test_mod] init" ) && log.has( "every call answered as expected" ) &&
+			    stored( store, "demo_data_name" ) == "1" && demos_know_the_mod( bench );
 
 			if( !init ) {
-				std::printf( "  init_failures=%s\n%s", stored( store, "init_failures" ).c_str( ), log.c_str( ) );
+				const std::string failures = stored( store, "init_failures" );
+				std::printf( "  init_failures=%s\n%s", failures.c_str( ), log.text( ).c_str( ) );
 				return false;
 			}
 
@@ -517,10 +507,9 @@ namespace p2sr::tests {
 
 		// practice only: in Run mode no events reach it and its command refuses.
 		bool mod_is_off_in_run_mode( loader_bench_t& bench ) {
-			Events&      events  = bench.m_events;
-			Store&       store   = bench.m_store;
+			Events&      events  = bench.m_client.events( );
+			Store&       store   = bench.m_client.store( );
 			FakeConsole& console = bench.m_console;
-			std::string& log     = bench.m_log;
 
 			game_state_t state{ };
 			state.m_tick = 77;
@@ -532,18 +521,18 @@ namespace p2sr::tests {
 
 			const bool off = stored( store, "last_map" ) == "(none)" && stored( store, "frames" ) == "(none)" &&
 			                 stored( store, "commands" ) == "(none)" &&
-			                 log.find( "off in Run mode" ) != std::string::npos &&
-			                 events.listener_count( event_t::frame ) == 1 &&
-			                 events.listener_count( event_t::entity_input ) == 1;
+			                 bench.m_printed.has( "off in Run mode" ) &&
+			                 events.listener_count( event_t::frame ) == bench.m_frame_listeners + 1 &&
+			                 events.listener_count( event_t::entity_input ) == bench.m_input_listeners + 1;
 
 			return off;
 		}
 
 		// in practice mode it gets everything.
 		bool mod_gets_everything_in_practice( loader_bench_t& bench ) {
-			Events&          events  = bench.m_events;
-			Config&          config  = bench.m_config;
-			Store&           store   = bench.m_store;
+			Events&          events  = bench.m_client.events( );
+			Config&          config  = bench.m_client.config( );
+			Store&           store   = bench.m_client.store( );
 			FakeConsole&     console = bench.m_console;
 			mods::ModLoader& loader  = bench.m_loader;
 
@@ -552,7 +541,7 @@ namespace p2sr::tests {
 			state.m_tick = 77;
 
 			// the mode changes, then every event goes by.
-			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			bench.m_client.client( ).apply_mode( run_mode_t::practice );
 			events.dispatch( level_start_event_t{ "sp_a1_intro1", 10 } );
 			events.dispatch( frame_event_t{ 2, 0.016f, &state } );
 			events.dispatch( cm_timer_stop_event_t{ 90, 80, true } );
@@ -587,14 +576,14 @@ namespace p2sr::tests {
 
 		// stopping calls shutdown and takes back what it registered, its screen too: removed, not only closed.
 		bool stop_takes_everything_back( loader_bench_t& bench, bool& opened ) {
-			Events&          events  = bench.m_events;
-			Store&           store   = bench.m_store;
-			Ui&              ui      = bench.m_ui;
+			Events&          events  = bench.m_client.events( );
+			Store&           store   = bench.m_client.store( );
+			Ui&              ui      = bench.m_client.ui( );
 			FakeConsole&     console = bench.m_console;
 			mods::ModLoader& loader  = bench.m_loader;
 
 			opened = ui.open( "test_mod_panel" ) && ui.showing( "test_mod_panel" );
-			loader.stop( );
+			bench.m_client.stop( );
 			const bool stopped = stored( store, "shutdown" ) == "1" && console.m_commands.empty( ) &&
 			                     console.m_cvars.empty( ) && events.listener_count( event_t::frame ) == 0 &&
 			                     events.listener_count( event_t::level_start ) == 0 &&
@@ -638,15 +627,13 @@ namespace p2sr::tests {
 		bool screen_comes_and_goes_again( loader_bench_t& bench, bool opened ) {
 			mods::ModLoader& loader = bench.m_loader;
 
-			const mods::mod_services_t services = bench.services( );
-
 			// start and stop a second time.
-			bool restarted = loader.start( services );
+			bool restarted = bench.m_client.start< mods::ModLoader >( );
 
 			for( const mods::mod_status_t& entry : loader.mods( ) )
 				restarted = restarted && ( entry.m_id != "test_mod" || entry.m_loaded );
 
-			loader.stop( );
+			bench.m_client.stop( );
 			const std::string screen_steps = queued_screen_steps( "test_mod_panel" );
 
 			const std::string expected = "open remove add open close remove ";
@@ -671,10 +658,7 @@ namespace p2sr::tests {
 			write_loader_mods( bench.m_folder );
 
 			// load them all.
-			if( !bench.m_store.open( bench.m_folder.path( ).c_str( ) ) )
-				return false;
-
-			if( !bench.m_loader.start( bench.services( ) ) )
+			if( !bench.start( ) )
 				return false;
 
 			if( !loader_reports_every_folder( bench ) || !init_calls_answered( bench ) )
@@ -687,7 +671,7 @@ namespace p2sr::tests {
 			const bool stopped = stop_takes_everything_back( bench, opened );
 			const bool screens = screen_comes_and_goes_again( bench, opened );
 
-			bench.m_store.close( );
+			bench.m_client.store( ).close( );
 
 			return off && on && stopped && screens;
 		}
@@ -700,34 +684,29 @@ namespace p2sr::tests {
 			if( !folder.install_test_mod( ) )
 				return false;
 
-			Events               events;
-			FakeConsole          console;
-			mods::mod_services_t services{ };
-			const std::string    user = folder.path( );
-			services.m_events         = &events;
-			services.m_console        = &console;
-			services.m_user_data      = user.c_str( );
-			services.m_safe_mode      = true;
+			FakeConsole            console;
+			ModsClient             client;
+			const mods::ModLoader& loader = client.loader( );
+			client.game( ).m_mod_console  = &console;
+			client.set_safe_mode( );
 
-			mods::ModLoader loader;
-			const bool      safe = loader.start( services ) && loader.mods( ).size( ) == 1 &&
+			const bool safe = client.load( folder.path( ) ) && loader.mods( ).size( ) == 1 &&
 			                  !loader.mods( )[ 0 ].m_loaded &&
 			                  loader.mods( )[ 0 ].m_off.find( "safe mode" ) != std::string::npos &&
-			                  console.m_commands.empty( ) && events.listener_count( event_t::frame ) == 0;
-			loader.stop( );
+			                  console.m_commands.empty( ) && client.events( ).listener_count( event_t::frame ) == 0;
 
-			// with no user data there is nothing to load or listen to.
-			mods::ModLoader none;
-			services.m_safe_mode = false;
-			services.m_user_data = nullptr;
+			// without a mod nothing listens to frames or entity inputs, so the loader doesn't either.
+			const mod_folder_t nothing;
+			ModsClient         none;
 
-			// no mod listens to entity inputs, so the loader doesn't either.
-			const bool empty = none.start( services ) && none.mods( ).empty( ) &&
-			                   events.listener_count( event_t::frame ) == 0 &&
-			                   events.listener_count( event_t::entity_input ) == 0;
+			const bool empty = none.load( nothing.path( ) ) && none.loader( ).mods( ).empty( ) &&
+			                   none.events( ).listener_count( event_t::frame ) == 0 &&
+			                   none.events( ).listener_count( event_t::entity_input ) == 0;
 
-			return safe && empty && none.api( ).m_version == P2SR_API_VERSION &&
-			       none.api( ).m_size == sizeof( p2sr_api_t ) && none.api( ).store_get != nullptr;
+			const p2sr_api_t& api = none.loader( ).api( );
+
+			return safe && empty && api.m_version == P2SR_API_VERSION && api.m_size == sizeof( p2sr_api_t ) &&
+			       api.store_get != nullptr;
 		}
 
 		// both loaded: the theme as content, the value mod's library with its settings and HUD element.
@@ -750,7 +729,7 @@ namespace p2sr::tests {
 			bool        m_bound{ };
 		};
 
-		binding_t hud_value_binding( mods::ModLoader& loader, std::size_t first_queued ) {
+		binding_t hud_value_binding( const ModsClient& client, std::size_t first_queued ) {
 			const auto  queued   = UiBackend::instance( ).queued_commands( );
 			std::size_t model_at = queued.size( ), element_at = queued.size( );
 
@@ -777,10 +756,10 @@ namespace p2sr::tests {
 					break;
 				}
 
-				std::string name = rml.substr( open + 2, close - open - 2 ), shown;
+				std::string name = rml.substr( open + 2, close - open - 2 );
 				name.erase( 0, name.find_first_not_of( " 	" ) );
 				name.erase( name.find_last_not_of( " 	" ) + 1 );
-				resolved = resolved && loader.value_text( "hud_value", name.c_str( ), shown );
+				resolved = resolved && client.value( "hud_value", name.c_str( ) ) != "(none)";
 				++bindings;
 			}
 
@@ -790,14 +769,13 @@ namespace p2sr::tests {
 		}
 
 		// the top speed the mod shows after a frame at this velocity.
-		std::string top_speed_after( mods::ModLoader& loader, Events& events, float x, float y ) {
+		std::string top_speed_after( ModsClient& client, float x, float y ) {
 			game_state_t state{ };
 			state.m_player.m_known    = true;
 			state.m_player.m_velocity = { x, y, 0.0f };
-			events.dispatch( frame_event_t{ 1, 0.016f, &state } );
-			std::string text;
+			client.events( ).dispatch( frame_event_t{ 1, 0.016f, &state } );
 
-			return loader.value_text( "hud_value", "top_speed", text ) ? text : std::string( "(none)" );
+			return client.value( "hud_value", "top_speed" );
 		}
 
 		bool both_examples_loaded( mods::ModLoader& loader ) {
@@ -827,43 +805,30 @@ namespace p2sr::tests {
 			if( !folder.install( P2SR_HUD_THEME_FOLDER ) || !folder.install( P2SR_HUD_VALUE_FOLDER ) )
 				return false;
 
-			Events            events;
-			Config            config;
-			Ui                ui;
-			hud::HudRegistry  registry;
-			const std::string user = folder.path( );
-			registry.install( ui, &config );
-
-			mods::mod_services_t services{ };
-			services.m_events    = &events;
-			services.m_config    = &config;
-			services.m_ui        = &ui;
-			services.m_hud       = &registry;
-			services.m_user_data = user.c_str( );
-			services.m_mode      = run_mode_t::run;
+			// the HUD's registry alone: nothing else of the HUD is needed.
+			ModsClient        client;
+			mods::ModLoader&  loader   = client.loader( );
+			Events&           events   = client.events( );
+			hud::HudRegistry& registry = client.get< hud::Hud >( ).registry( );
+			registry.install( client.ui( ), &client.config( ) );
 
 			// the UI queue is shared by every test and never drained, so only what this start queues counts:
 			// an earlier test's client may load a leftover copy of the example from its own mods folder.
 			const std::size_t first_queued = UiBackend::instance( ).queued_commands( ).size( );
 
-			mods::ModLoader loader;
-
-			if( !loader.start( services ) )
+			if( !client.load( folder.path( ) ) || !both_examples_loaded( loader ) )
 				return false;
 
-			if( !both_examples_loaded( loader ) )
-				return false;
-
-			const bool      kinds   = examples_are_registered( loader, registry, config );
-			const binding_t binding = hud_value_binding( loader, first_queued );
+			const bool      kinds   = examples_are_registered( loader, registry, client.config( ) );
+			const binding_t binding = hud_value_binding( client, first_queued );
 
 			// the top speed of the attempt: it only grows, and a new attempt starts over.
 			events.dispatch( level_start_event_t{ "sp_a2_bts1", 1 } );
-			const bool speed = top_speed_after( loader, events, 3.0f, 4.0f ) == "5" &&
-			                   top_speed_after( loader, events, 0.0f, 0.0f ) == "5" &&
-			                   top_speed_after( loader, events, 300.0f, 400.0f ) == "500";
+			const bool speed = top_speed_after( client, 3.0f, 4.0f ) == "5" &&
+			                   top_speed_after( client, 0.0f, 0.0f ) == "5" &&
+			                   top_speed_after( client, 300.0f, 400.0f ) == "500";
 			events.dispatch( restart_event_t{ "sp_a2_bts1", 2 } );
-			const bool restarted = top_speed_after( loader, events, 0.0f, 1.0f ) == "1";
+			const bool restarted = top_speed_after( client, 0.0f, 1.0f ) == "1";
 
 			// p2sr_status names both.
 			const std::string lines = loader.status( );
@@ -873,7 +838,7 @@ namespace p2sr::tests {
 			                     lines.find( "native   loaded (unverified)" ) != std::string::npos;
 
 			// unloading takes the elements back out of the registry.
-			loader.stop( );
+			client.stop( );
 
 			if( !kinds || !binding.m_bound || !speed || !restarted || !printed )
 				std::printf(
@@ -891,19 +856,12 @@ namespace p2sr::tests {
 			mod_folder_t folder;
 			folder.write( "theme", "mod.json", manifest( "theme", "" ) );
 
-			Events            events;
-			Config            config;
-			const std::string user = folder.path( );
-
-			mods::mod_services_t services{ };
-			services.m_events    = &events;
-			services.m_config    = &config;
-			services.m_user_data = user.c_str( );
-
-			mods::ModLoader loader;
+			ModsClient       client;
+			mods::ModLoader& loader = client.loader( );
+			Config&          config = client.config( );
 
 			// it starts on; switching it off waits for the next start.
-			loader.start( services );
+			client.load( folder.path( ) );
 			const setting_id_t on     = config.find( "mods.theme" );
 			const bool         loaded = on != invalid_setting && config.toggle( on ) && loader.mods( )[ 0 ].m_loaded;
 
@@ -911,14 +869,14 @@ namespace p2sr::tests {
 			                      !loader.mods( )[ 0 ].m_enabled;
 
 			// the next start reads it.
-			loader.start( services );
+			client.load( folder.path( ) );
 			const mods::mod_status_t off  = loader.mods( )[ 0 ];
 			const bool               kept = mods::mod_state( off ) == mods::mod_state_t::off &&
 			                  off.m_off.find( "switched off" ) != std::string::npos && !mods::switch_pending( off ) &&
 			                  config.find( "mods.theme" ) == on;
 			config.set_toggle( on, true );
 			const bool back = mods::switch_pending( loader.mods( )[ 0 ] ) && loader.mods( )[ 0 ].m_enabled;
-			loader.stop( );
+			client.stop( );
 
 			// the settings list leaves out the mod switches: one section, one setting.
 			config.add( { "timer_visible", "client", "Timer", "Show the timer", "Shows the timer.",
@@ -953,94 +911,68 @@ namespace p2sr::tests {
 			return row.m_first_party;
 		}
 
-		// without a client folder only the user's mods load.
-		bool only_user_mods_load( mods::ModLoader& loader, mods::mod_services_t services ) {
-			services.m_client_folder = nullptr;
-			loader.start( services );
-			bool only_user = loader.mods( ).size( ) == 2;
+		// without mods in the client's folder only the user's load.
+		bool only_user_mods_load( ModsClient& client, const std::string& user ) {
+			client.set_client_folder( "no client folder" );
+			bool only_user = client.load( user ) && client.loader( ).mods( ).size( ) == 2;
 
-			for( const mods::mod_status_t& mod : loader.mods( ) )
+			for( const mods::mod_status_t& mod : client.loader( ).mods( ) )
 				only_user = only_user && !mod.m_first_party && mod.m_loaded;
-
-			loader.stop( );
 
 			return only_user;
 		}
 
 		// a native first-party mod ships with the client: it doesn't turn the run badge to "unverified
 		// mods"; the same mod as a user's does once it is off the list (test_first_party_hash).
-		bool shipped_native_mod_is_verified( mods::ModLoader& loader, Events& events ) {
+		bool shipped_native_mod_is_verified( ) {
 			mod_folder_t native;
+			std::string  hash;
 
-			if( !native.install_test_mod( ) )
-				return false;
-
-			const std::string native_path = native.path( );
-			std::string       hash;
-
-			if( !file_sha256( test_mod_library( native ), hash ) )
+			if( !native.install_test_mod( ) || !file_sha256( test_mod_library( native ), hash ) )
 				return false;
 
 			// a list that names its hash, and one that names nothing.
 			const mods::first_party_mod_t list[]{ { "test_mod", hash.c_str( ) }, { nullptr, nullptr } };
 			const mods::first_party_mod_t none[]{ { nullptr, nullptr } };
-			FakeConsole                   console;
-			mods::mod_services_t          bare{ };
-			bare.m_events           = &events;
-			bare.m_console          = &console;
-			bare.m_client_folder    = native_path.c_str( );
-			bare.m_first_party_mods = list;
 
-			// without user data it can't load.
-			loader.start( bare );
-			const bool no_data = loader.mods( ).size( ) == 1 && !loader.mods( )[ 0 ].m_loaded &&
-			                     loader.mods( )[ 0 ].m_error.find( "user data" ) != std::string::npos;
+			// in the client's folder it is first-party and verified.
+			const mod_folder_t     empty_user;
+			FakeConsole            console;
+			ModsClient             client;
+			const mods::ModLoader& loader = client.loader( );
+			client.game( ).m_mod_console  = &console;
+			client.set_client_folder( native.path( ) );
+			client.set_first_party( list );
 
-			// with it, it is first-party and verified.
-			const mod_folder_t empty_user;
-			const std::string  empty_path = empty_user.path( );
-			bare.m_user_data              = empty_path.c_str( );
-			loader.start( bare );
-			const bool verified = loader.mods( ).size( ) == 1 && loader.mods( )[ 0 ].m_loaded &&
-			                      loader.mods( )[ 0 ].m_first_party && !loader.unverified_loaded( );
-			loader.stop( );
+			const bool verified = client.load( empty_user.path( ) ) && loader.mods( ).size( ) == 1 &&
+			                      loader.mods( )[ 0 ].m_loaded && loader.mods( )[ 0 ].m_first_party &&
+			                      !loader.unverified_loaded( );
 
 			// as a user's mod off the list it is unverified.
-			bare.m_client_folder    = nullptr;
-			bare.m_user_data        = native_path.c_str( );
-			bare.m_first_party_mods = none;
-			loader.start( bare );
-			const bool unverified = loader.mods( ).size( ) == 1 && loader.mods( )[ 0 ].m_loaded &&
-			                        loader.unverified_loaded( );
-			loader.stop( );
+			client.set_client_folder( "no client folder" );
+			client.set_first_party( none );
+			const bool unverified = client.load( native.path( ) ) && loader.mods( ).size( ) == 1 &&
+			                        loader.mods( )[ 0 ].m_loaded && loader.unverified_loaded( );
 
-			return no_data && verified && unverified;
+			return verified && unverified;
 		}
 
 		// the client folder's mods load like the user's and are marked first-party; a user mod with the
 		// same id is refused with a reason instead of loading twice.
 		bool test_first_party( ) {
 			// a client folder and a user folder sharing one id.
-			mod_folder_t client;
-			client.write( "builtin", "mod.json", manifest( "builtin", "" ) );
-			client.write( "shared", "mod.json", manifest( "shared", "" ) );
+			mod_folder_t ours;
+			ours.write( "builtin", "mod.json", manifest( "builtin", "" ) );
+			ours.write( "shared", "mod.json", manifest( "shared", "" ) );
 			mod_folder_t user;
 			user.write( "shared", "mod.json", manifest( "shared", "" ) );
 			user.write( "own", "mod.json", manifest( "own", "" ) );
 
-			Events            events;
-			Config            config;
-			const std::string client_path = client.path( ), user_path = user.path( );
+			ModsClient       client;
+			mods::ModLoader& loader = client.loader( );
+			client.set_client_folder( ours.path( ) );
 
-			mods::mod_services_t services{ };
-			services.m_events        = &events;
-			services.m_config        = &config;
-			services.m_user_data     = user_path.c_str( );
-			services.m_client_folder = client_path.c_str( );
-
-			mods::ModLoader loader;
-
-			if( !loader.start( services ) )
+			if( !client.load( user.path( ) ) )
 				return false;
 
 			const std::vector< mods::mod_status_t > all     = loader.mods( );
@@ -1055,14 +987,13 @@ namespace p2sr::tests {
 			                     clash->m_error.find( "ships with the client" ) != std::string::npos &&
 			                     clash->m_switch == invalid_setting;
 			const bool switchable = builtin && builtin->m_switch != invalid_setting &&
-			                        config.find( "mods.builtin" ) == builtin->m_switch;
+			                        client.config( ).find( "mods.builtin" ) == builtin->m_switch;
 
 			// the Mods page shows it as built in.
 			const bool shown = row_says_built_in( builtin ) && !row_says_built_in( own );
-			loader.stop( );
 
-			const bool only_user = only_user_mods_load( loader, services );
-			const bool badge     = shipped_native_mod_is_verified( loader, events );
+			const bool only_user = only_user_mods_load( client, user.path( ) );
+			const bool badge     = shipped_native_mod_is_verified( );
 
 			return loaded && refused && switchable && shown && only_user && badge;
 		}
@@ -1071,17 +1002,14 @@ namespace p2sr::tests {
 		// list still counts as first-party.
 		bool loads_once( const std::string& client, const std::string& user, const char* hash ) {
 			const mods::first_party_mod_t list[]{ { "test_mod", hash }, { nullptr, nullptr } };
-			Events                        events;
 			FakeConsole                   console;
-			mods::ModLoader               loader;
-			mods::mod_services_t          services{ };
-			services.m_events           = &events;
-			services.m_console          = &console;
-			services.m_user_data        = user.c_str( );
-			services.m_client_folder    = client.c_str( );
-			services.m_first_party_mods = list;
+			ModsClient                    mods_client;
+			const mods::ModLoader&        loader = mods_client.loader( );
+			mods_client.game( ).m_mod_console    = &console;
+			mods_client.set_client_folder( client );
+			mods_client.set_first_party( list );
 
-			if( !loader.start( services ) )
+			if( !mods_client.load( user ) )
 				return false;
 
 			const std::vector< mods::mod_status_t > all    = loader.mods( );
@@ -1089,10 +1017,8 @@ namespace p2sr::tests {
 			const mods::mod_status_t*               native = find_party( all, "test_mod", true );
 			const bool                              loaded = own && own->m_loaded && native && native->m_loaded;
 			const bool                              ours   = row_says_built_in( native ) && !loader.unverified_loaded( );
-			const std::size_t                       listed = all.size( );
-			loader.stop( );
 
-			return listed == 2 && loaded && ours;
+			return all.size( ) == 2 && loaded && ours;
 		}
 
 		// the client installed into the user data folder, as on Linux by default.
@@ -1123,7 +1049,7 @@ namespace p2sr::tests {
 		}
 
 		// the one loaded mod is test_mod, first-party or not, and everything that reports it agrees.
-		bool only_test_mod( mods::ModLoader& loader, bool first_party ) {
+		bool only_test_mod( const mods::ModLoader& loader, bool first_party ) {
 			const std::vector< mods::mod_status_t > all    = loader.mods( );
 			const std::vector< mods::native_mod_t > native = loader.native_mods( );
 			mods::mod_row_t                         row{ };
@@ -1177,22 +1103,16 @@ namespace p2sr::tests {
 			folder.write( "theme", "art/panel.rcss", "body { color: #FFF; }" );
 		}
 
-		// a loader started again and again, each time with other folders and another approved list.
+		// a client started again and again, each time with other folders and another approved list.
 		struct approval_bench_t {
-			Events          m_events;
-			mods::ModLoader m_loader;
+			ModsClient m_client;
 
-			bool starts( const std::string& user_folder, const char* client_folder,
+			bool starts( const std::string& user_folder, const std::string& client_folder,
 			             const mods::approved_content_t* approved ) {
-				m_loader.stop( );
+				m_client.set_client_folder( client_folder );
+				m_client.set_approved( approved );
 
-				mods::mod_services_t services{ };
-				services.m_events           = &m_events;
-				services.m_user_data        = user_folder.c_str( );
-				services.m_client_folder    = client_folder;
-				services.m_approved_content = approved;
-
-				return m_loader.start( services );
+				return m_client.load( user_folder );
 			}
 		};
 
@@ -1211,33 +1131,33 @@ namespace p2sr::tests {
 			const mods::approved_content_t other[]{ { "other", hash.c_str( ) }, { nullptr, nullptr } };
 
 			approval_bench_t  bench;
-			mods::ModLoader&  loader      = bench.m_loader;
+			mods::ModLoader&  loader      = bench.m_client.loader( );
 			const std::string user_path   = user.path( );
 			const std::string client_path = client.path( );
+			const std::string no_client   = "no client folder";
 
 			// no mod at all.
 			const mod_folder_t empty;
 			const std::string  empty_path = empty.path( );
 
-			const bool none = bench.starts( empty_path, nullptr, list ) && !loader.unapproved_content_loaded( ) &&
+			const bool none = bench.starts( empty_path, no_client, list ) && !loader.unapproved_content_loaded( ) &&
 			                  loader.content_mods( ).empty( ) && loader.content_elements( ).empty( );
 
 			// the manifest says "allowed" in each of these.
-			const bool approved  = bench.starts( user_path, nullptr, list ) && only_theme( loader, true );
-			const bool unlisted  = bench.starts( user_path, nullptr, other ) && only_theme( loader, false );
-			const bool in_client = bench.starts( empty_path, client_path.c_str( ), other ) &&
+			const bool approved  = bench.starts( user_path, no_client, list ) && only_theme( loader, true );
+			const bool unlisted  = bench.starts( user_path, no_client, other ) && only_theme( loader, false );
+			const bool in_client = bench.starts( empty_path, client_path, other ) &&
 			                       only_theme( loader, false );
 			const bool said = loader.status( ).find( "loaded (unverified)" ) != std::string::npos;
 
 			// one file edited, one added, and one too large to read, all under the approved id.
 			user.write( "theme", "art/panel.rcss", "body { color: #000; }" );
-			const bool edited = bench.starts( user_path, nullptr, list ) && only_theme( loader, false );
+			const bool edited = bench.starts( user_path, no_client, list ) && only_theme( loader, false );
 			write_theme( user );
 			user.write( "theme", "extra.txt", "" );
-			const bool added = bench.starts( user_path, nullptr, list ) && only_theme( loader, false );
+			const bool added = bench.starts( user_path, no_client, list ) && only_theme( loader, false );
 			fs::resize_file( fs::u8path( user_path ) / "mods/theme/extra.txt", mods::max_content_bytes + 1 );
-			const bool unreadable = bench.starts( user_path, nullptr, list ) && only_theme( loader, false, false );
-			loader.stop( );
+			const bool unreadable = bench.starts( user_path, no_client, list ) && only_theme( loader, false, false );
 
 			const bool passed = hash.size( ) == 64 && none && approved && unlisted && in_client && said && edited &&
 			                    added && unreadable;
@@ -1255,18 +1175,14 @@ namespace p2sr::tests {
 			mod_folder_t user;
 			write_theme( user );
 
-			Events               events;
-			const std::string    user_path = user.path( );
-			const std::string    folder    = user_path + "/mods/theme/";
-			mods::mod_services_t services{ };
-			mods::ModLoader      loader;
-			services.m_events    = &events;
-			services.m_user_data = user_path.c_str( );
+			const std::string user_path = user.path( );
+			const std::string folder    = user_path + "/mods/theme/";
+			ModsClient        client;
 
 			std::shared_ptr< const std::string > bytes;
 			const bool                           before = !held_ui_file( folder + "accent.rcss", bytes );
 
-			if( !loader.start( services ) )
+			if( !client.load( user_path ) )
 				return false;
 
 			user.write( "theme", "art/panel.rcss", "changed" );
@@ -1275,7 +1191,7 @@ namespace p2sr::tests {
 			                  *bytes == "body { color: #FFF; }";
 			const bool late  = held_ui_file( folder + "late.rcss", bytes ) && !bytes;
 			const bool apart = !held_ui_file( user_path + "/mods/theme_two/accent.rcss", bytes );
-			loader.stop( );
+			client.stop( );
 
 			return before && kept && late && apart && !held_ui_file( folder + "accent.rcss", bytes );
 		}
@@ -1289,25 +1205,19 @@ namespace p2sr::tests {
 				return false;
 
 			// the HUD's registry, counting what it tells.
-			Events            events;
-			Config            config;
-			Ui                ui;
-			hud::HudRegistry  registry;
+			ModsClient        client;
+			mods::ModLoader&  loader   = client.loader( );
+			hud::HudRegistry& registry = client.get< hud::Hud >( ).registry( );
+			const auto        count    = []( void* context ) { ++*static_cast< int* >( context ); };
 			int               told{ };
-			const std::string user_path = user.path( );
-			registry.install( ui, &config );
-			registry.set_mods_listener( []( void* context ) { ++*static_cast< int* >( context ); }, &told );
+			registry.install( client.ui( ), &client.config( ) );
+			registry.set_mods_listener( count, &told );
 
-			mods::mod_services_t services{ };
-			mods::ModLoader      loader;
-			services.m_events    = &events;
-			services.m_config    = &config;
-			services.m_ui        = &ui;
-			services.m_hud       = &registry;
-			services.m_user_data = user_path.c_str( );
-
-			if( !loader.start( services ) || loader.content_mods( ).size( ) != 1 )
+			if( !client.load( user.path( ) ) || loader.content_mods( ).size( ) != 1 )
 				return false;
+
+			// from here on the demos would hear it.
+			registry.set_mods_listener( count, &told );
 
 			const mods::content_mod_t example = loader.content_mods( )[ 0 ];
 
@@ -1337,7 +1247,7 @@ namespace p2sr::tests {
 			const bool hidden = told == 3 && loader.content_elements( ).empty( );
 			registry.select( hud::layout_id_t::practice, 0.0, false );
 			const bool switched = told == 4 && loader.content_elements( ).size( ) == 1;
-			loader.stop( );
+			client.stop( );
 
 			if( !shown || !moved || !hidden || !switched )
 				std::printf( "  told=%d shown=%d moved=%d hidden=%d switched=%d\n", told, shown, moved, hidden,
@@ -1349,20 +1259,20 @@ namespace p2sr::tests {
 		// a native mod is first-party only when its library hashes to the list's entry for its id,
 		// wherever it sits; else the run has "unverified mods". each is listed with its hash for demos.
 		bool test_first_party_hash( ) {
-			mod_folder_t       client, changed_client;
+			mod_folder_t       ours, changed_ours;
 			const mod_folder_t user;
 
-			if( !client.install_test_mod( ) || !changed_client.install_test_mod( ) )
+			if( !ours.install_test_mod( ) || !changed_ours.install_test_mod( ) )
 				return false;
 
 			std::string hash;
 
-			if( !file_sha256( test_mod_library( client ), hash ) || hash.size( ) != 64 )
+			if( !file_sha256( test_mod_library( ours ), hash ) || hash.size( ) != 64 )
 				return false;
 
 			// the changed library has its own folder: for a moment after a library is unloaded, Windows can still
 			// refuse to replace its file.
-			if( !flip_last_byte( test_mod_library( changed_client ) ) )
+			if( !flip_last_byte( test_mod_library( changed_ours ) ) )
 				return false;
 
 			// a list naming this library's hash, and one naming another mod.
@@ -1370,36 +1280,27 @@ namespace p2sr::tests {
 			    { "livesplit", "00" }, { "test_mod", hash.c_str( ) }, { nullptr, nullptr } };
 			const mods::first_party_mod_t others[]{ { "livesplit", hash.c_str( ) }, { nullptr, nullptr } };
 
-			Events               events;
-			FakeConsole          console;
-			const std::string    client_path = client.path( ), user_path = user.path( );
-			const std::string    changed_path = changed_client.path( );
-			mods::mod_services_t services{ };
-			services.m_events           = &events;
-			services.m_console          = &console;
-			services.m_user_data        = user_path.c_str( );
-			services.m_client_folder    = client_path.c_str( );
-			services.m_first_party_mods = list;
-
-			mods::ModLoader loader;
+			FakeConsole            console;
+			ModsClient             client;
+			const mods::ModLoader& loader = client.loader( );
+			client.game( ).m_mod_console  = &console;
 
 			// the matching hash: first-party, and listed with it.
-			loader.start( services );
+			client.set_client_folder( ours.path( ) );
+			client.set_first_party( list );
+			client.load( user.path( ) );
 			const bool matched = only_test_mod( loader, true ) && loader.native_mods( )[ 0 ].m_sha256 == hash;
-			loader.stop( );
 
 			// the same library with its last byte changed.
-			services.m_client_folder = changed_path.c_str( );
-			loader.start( services );
+			client.set_client_folder( changed_ours.path( ) );
+			client.load( user.path( ) );
 			const bool changed = only_test_mod( loader, false ) && loader.native_mods( )[ 0 ].m_sha256 != hash;
-			loader.stop( );
 
 			// in the client's folder, the hash right, but the list doesn't name it.
-			services.m_client_folder    = client_path.c_str( );
-			services.m_first_party_mods = others;
-			loader.start( services );
+			client.set_client_folder( ours.path( ) );
+			client.set_first_party( others );
+			client.load( user.path( ) );
 			const bool unlisted = only_test_mod( loader, false );
-			loader.stop( );
 
 			return matched && changed && unlisted;
 		}

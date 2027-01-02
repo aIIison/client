@@ -1,18 +1,13 @@
 #pragma once
 
 #include "../../sdk/p2sr_mod.h"
-#include "callback.h"
 #include "component.h"
 #include "config.h"
 #include "content_files.h"
 #include "events.h"
-#include "feature_table.h"
 #include "first_party_mods.h"
-#include "game_state.h"
 #include "hud/hud.h"
 #include "mod_manifest.h"
-#include "store.h"
-#include "ui.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -24,18 +19,6 @@
 // the mod loader (plan section 4): finds mods/*/mod.json in the client's own folder and in <user data>, loads
 // native libraries, gives them the p2sr_api_t table, keeps practice-only mods off in Run mode, and honours safe
 // mode. a mod that fails to load is listed with the reason and changes nothing else.
-namespace p2sr::timer {
-	class Timer;
-}
-
-namespace p2sr::fullgame {
-	class Timer;
-}
-
-namespace p2sr::demos {
-	class PluginDataHost;
-}
-
 namespace p2sr::mods {
 	// console commands and cvars live in the engine; the engine bridge provides this (the tests use a
 	// fake). names arrive with the mod id prefix already added.
@@ -53,47 +36,6 @@ namespace p2sr::mods {
 		// the cvar's value as text; null for an unknown cvar.
 		virtual const char* cvar_text( const char* name )                        = 0;
 		virtual bool        set_cvar_text( const char* name, const char* value ) = 0;
-	};
-
-	// what the loader uses; every pointer but m_events may be null, and the API calls that need a
-	// missing one fail as the header describes.
-	struct mod_services_t {
-		Events*             m_events;
-		Config*             m_config;
-		Store*              m_store;
-		Ui*                 m_ui;
-		ModConsole*         m_console;
-		const game_state_t* m_state;      // the engine's snapshot; null outside the game
-		const char*         m_user_data;  // <user data>; mods are in its mods/ folder
-		run_mode_t          m_mode;       // the mode at start; mode_changed keeps it current
-		bool                m_safe_mode;  // -p2sr_safe: load nothing
-
-		// one finished line for the console and the client log; any thread.
-		void ( *m_log )( void* context, const char* line );
-		void* m_log_context;
-
-		// the HUD's registry: mod HUD elements get the same visibility and position settings as the
-		// client's. null adds them to m_ui directly.
-		hud::HudRegistry* m_hud;
-
-		// what timer_ticks reads; null when that timer couldn't start (it reads 0).
-		const timer::Timer*    m_cm_timer;
-		const fullgame::Timer* m_fullgame_timer;
-
-		// the client's own folder: first-party mods ship in its mods/ folder and load before the user's.
-		// null loads only the user's. when its mods/ is the user's too, that folder is read once, as the user's.
-		const char* m_client_folder;
-
-		// the native mods that count as first-party, by library hash, ended by a null id. null: the build's
-		// own list (build_first_party_mods), which the tests replace.
-		const first_party_mod_t* m_first_party_mods;
-
-		// where the mods' demo data goes (1.2); null: register_demo_data and write_demo_data refuse.
-		demos::PluginDataHost* m_demo_data{ };
-
-		// the content mods that leave a run verified, ended by a null id. null: the client's own list
-		// (approved_content_mods), which the tests replace.
-		const approved_content_t* m_approved_content{ };
 	};
 
 	// one mod folder as the Mods screen lists it.
@@ -175,19 +117,15 @@ namespace p2sr::mods {
 		ModLoader( );
 		~ModLoader( ) override;
 
-		void        install( ) override;
-		void        remove( ) override;
+		// finds and loads every mod. one that fails is listed in p2sr_status and on the Mods page, and turns no client
+		// feature off.
+		void install( ) override;
+
+		// calls each mod's shutdown, drops what it registered and unloads it.
+		void remove( ) override;
+
 		std::string status( ) const override;
 		void        report( Report& report ) const override;
-
-		// what the client gives them.
-		mod_services_t client_services( ) const;
-
-		// find and load every mod; false only without an Events table.
-		bool start( const mod_services_t& services );
-
-		// call each mod's shutdown, drop what it registered and unload it.
-		void stop( );
 
 		// one entry per mod folder, sorted by folder name.
 		std::vector< mod_status_t > mods( ) const;
@@ -207,16 +145,13 @@ namespace p2sr::mods {
 		std::vector< content_mod_t >     content_mods( ) const;
 		std::vector< content_element_t > content_elements( ) const;
 
-		// a value a mod published (add_value), as text; false for an unknown mod or value. for tests and
-		// tools, never the frame path.
-		bool value_text( const char* mod, const char* name, std::string& text ) const;
-
 		// the table every mod gets.
 		const p2sr_api_t& api( ) const noexcept;
 
-	private:
+		// a loaded mod (mod_instance.h).
 		struct instance_t;
 
+	private:
 		friend struct api_access_t;
 
 		// why a mod doesn't load: an error, or a reason it stays off.
@@ -227,6 +162,9 @@ namespace p2sr::mods {
 
 		// one toast, however many failed.
 		void tell_failed( ) const;
+
+		// the client's own mods, then the user's.
+		void load_all( );
 
 		// load and its steps; a refused mod is listed too.
 		void                       load( const std::string& root, const std::string& folder_name, bool client_folder );
@@ -260,8 +198,6 @@ namespace p2sr::mods {
 
 		// the client's events, on to the mods.
 		template < typename event_payload_t >
-		void listen( );
-		template < typename event_payload_t >
 		void on_event( const event_payload_t& event );
 		void on_frame( const frame_event_t& event );
 		void on_setting( setting_id_t setting );
@@ -273,14 +209,19 @@ namespace p2sr::mods {
 		bool content_element( const instance_t& instance, const mod_document_t& element,
 		                      content_element_t& shown ) const;
 
-		mod_services_t                               m_services{ };
+		// the client's own folder: first-party mods ship in its mods/ folder.
+		std::string m_client_folder;
+
+		// the native mods that count as first-party and the content mods that leave a run verified, each list ended by
+		// a null id.
+		const first_party_mod_t*  m_first_party_mods{ build_first_party_mods( ) };
+		const approved_content_t* m_approved_content{ approved_content_mods( ) };
+
 		std::vector< std::unique_ptr< instance_t > > m_mods;
 		std::vector< mod_status_t >                  m_failed;       // folders that never became instances
 		std::vector< std::string >                   m_client_mods;  // the folder names in <client>/mods, when it isn't the user's
-		run_mode_t                                   m_mode{ run_mode_t::run };
 		p2sr_game_state_t                            m_state{ };
 		bool                                         m_listening_frame{ };
 		bool                                         m_listening_input{ };
-		bool                                         m_started{ };
 	};
 }

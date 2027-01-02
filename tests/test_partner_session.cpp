@@ -21,7 +21,7 @@ namespace p2sr::tests {
 			const std::vector< start_point_t >& points = start_points( );
 			std::size_t                         next{ };
 
-			for( const partner_sets::segment_t& segment : partner_sets::amc_sources( ).m_segments ) {
+			for( const partner_sets::segment_t& segment : partner_sets::amc_list( ).m_segments ) {
 				if( segment.m_visit != 0 )
 					continue;
 
@@ -72,7 +72,7 @@ namespace p2sr::tests {
 			plan.start( point( "mp_coop_start" ) );
 			run_level_t next{ "mp_coop_start" };
 
-			for( const partner_sets::segment_t& segment : partner_sets::amc_sources( ).m_segments ) {
+			for( const partner_sets::segment_t& segment : partner_sets::amc_list( ).m_segments ) {
 				if( !next.m_map || segment.m_map != next.m_map || segment.m_visit != next.m_visit ) {
 					std::printf( "    whole run: %s, visit %d, doesn't come next\n", segment.m_map.c_str( ),
 					             segment.m_visit );

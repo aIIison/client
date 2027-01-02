@@ -35,6 +35,10 @@ namespace p2sr::tests {
 
 		// the client started again: new boards, over the leaderboard's cache and this config.
 		bool restart( boards_rig_t& rig, Config& config ) {
+			// the worker, when the client's stop ended it.
+			if( !rig.m_leaderboard.install( config, rig.m_store, rig.m_folder.path( ) ) )
+				return false;
+
 			boards::boards_sources_t sources{ };
 			sources.m_leaderboard = &rig.m_leaderboard;
 			sources.m_config      = &config;

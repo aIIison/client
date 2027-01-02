@@ -1,15 +1,16 @@
 #include "boot_update.h"
 #include "demos/demo_signature.h"
 #include "events.h"
+#include "fake_game/printed.h"
+#include "fake_game/test_client.h"
 #include "files.h"
 #include "leaderboard.h"
+#include "private_member.h"
 #include "settings/about_rows.h"
-#include "settings/settings_screen.h"
-#include "store.h"
+#include "settings/open_settings.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
-#include "ui.h"
 #include "update_check/semver.h"
 #include "update_check/update_check.h"
 #include "update_test_support.h"
@@ -24,10 +25,23 @@
 // the update check and automatic updates against a fake releases API and asset host: versions, the once-a-day rule,
 // the cached answer offline, the client's side on the leaderboard's worker, and download, checks, staging and swap.
 namespace p2sr::tests {
+	using update_check::package_kind_t;
+	using update_check::UpdateCheck;
+
+	// what this client is, for the check.
+	namespace {
+		std::string UpdateCheck::* g_version{ };
+		std::string UpdateCheck::* g_client_folder{ };
+		const package_kind_t* UpdateCheck::* g_package{ };
+	}
+
+	template struct private_member_t< g_version, &UpdateCheck::m_version >;
+	template struct private_member_t< g_client_folder, &UpdateCheck::m_client_folder >;
+	template struct private_member_t< g_package, &UpdateCheck::m_package >;
+
 	namespace {
 		using update_check::check;
 		using update_check::check_result_t;
-		using update_check::check_setting;
 		using update_check::choices_t;
 		using update_check::compare_versions;
 		using update_check::dev_build;
@@ -48,7 +62,6 @@ namespace p2sr::tests {
 		using update_check::test_key_setting;
 		using update_check::test_url_setting;
 		using update_check::update_state_t;
-		using update_check::UpdateCheck;
 		using update_check::version_t;
 
 		int order( const char* a, const char* b ) {
@@ -305,82 +318,105 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// runs frames until done, for at most five seconds.
-		void frames_until_done( Events& events, const UpdateCheck& check ) {
-			for( int frame = 0; frame < 500 && !check.done( ); ++frame ) {
-				events.dispatch( frame_event_t{ } );
-				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+		// a client of this version, whose check reads the fake releases.
+		struct check_rig_t {
+			explicit check_rig_t( const char* version ) {
+				UpdateCheck& check     = m_client.get< UpdateCheck >( );
+				check.*g_version       = version;
+				check.*g_client_folder = m_folder.path( );
+				check.*g_package       = &windows_package;
+				check.set_transport( &fake_fetch, &m_releases );
+
+				m_client.set_user_data( m_data.path( ) );
 			}
-		}
 
-		// where keep_line puts the log: the client's log takes no context of ours.
-		std::vector< std::string >* g_log_lines{ };
+			// with these lines in the player's settings.ini.
+			bool start( const std::string& settings = { } ) {
+				put_file( m_data.file( "settings.ini" ), "version = 3\n" + settings );
 
-		void keep_line( void*, const char* line ) {
-			g_log_lines->emplace_back( line );
-		}
+				return m_client.config( ).load( m_data.path( ) ) && m_client.start< Leaderboard, UpdateCheck >( );
+			}
 
-		// with the setting off and in a development build nothing is requested and nothing listens.
-		bool off_and_dev_never_ask( UpdateCheck::sources_t sources, const fake_releases_t& releases, Events& events,
-		                            Config& config, const settings::AboutRows& about ) {
-			// the setting off: no request, the About line says so.
-			config.set_toggle( config.find( check_setting ), false );
-			const std::size_t asked = releases.m_requests;
-			UpdateCheck       off;
-			bool              passed = off.install( sources ) && off.done( ) && !off.enabled( ) &&
-			              std::strcmp( about.update( ), "Update check is off." ) == 0 && about.release_page( )[ 0 ] == '\0';
-			off.remove( );
+			// the check hears the frames only while the worker is at something.
+			bool working( ) {
+				return m_client.events( ).listener_count( event_t::frame ) != 0;
+			}
 
-			// a development build: no request, no listener.
-			config.set_toggle( config.find( check_setting ), true );
-			sources.m_version = "0.0.0-dev";
-			UpdateCheck dev;
-			passed = passed && dev.install( sources ) && dev.done( ) && events.listener_count( event_t::frame ) == 0 &&
-			         std::strcmp( about.update( ), "A development build doesn't check for updates." ) == 0;
+			// for at most five seconds.
+			void frames_until_done( ) {
+				for( int frame = 0; frame < 500 && working( ); ++frame ) {
+					m_client.frame( );
+					std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+				}
+			}
+
+			// Settings' About line.
+			bool about_is( const char* text ) const {
+				return std::strcmp( m_client.get< settings::AboutRows >( ).update( ), text ) == 0;
+			}
+
+			TempFolder      m_data{ "update_check_data" };
+			TempFolder      m_folder{ "update_check_client" };
+			fake_releases_t m_releases;
+			TestClient      m_client;
+		};
+
+		// with the setting off nothing is requested and nothing listens.
+		bool test_off_never_asks( ) {
+			check_rig_t rig{ "0.1.0" };
+			rig.m_releases.m_body = release_body( "v9.0.0" );
+
+			const bool started = rig.start( "update_check = 0\n" ) && !rig.working( ) &&
+			                     rig.about_is( "Update check is off." ) &&
+			                     rig.m_client.get< settings::AboutRows >( ).release_page( )[ 0 ] == '\0';
+
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 50 } );
-			passed = passed && releases.m_requests == asked && asked == 1;
-
-			dev.remove( );
-			return passed;
+			return started && rig.m_releases.m_requests == 0;
 		}
 
-		bool test_address_replaces_releases( UpdateCheck::sources_t sources, const fake_releases_t& releases,
-		                                     Events& events, Config& config ) {
-			// in test mode a game test's stub address replaces the releases;
-			// outside it, the address was the constant (above).
-			TempFolder stub_data{ "update_check_stub" };
-			sources.m_version   = "0.1.0";
-			sources.m_test_mode = true;
-			sources.m_user_data = stub_data.path( );
+		// nor in a development build, when there is no Settings for its button.
+		bool test_dev_never_asks( ) {
+			check_rig_t rig{ "0.0.0-dev" };
+			rig.m_releases.m_body = release_body( "v9.0.0" );
 
-			// config.ini's value, as a game test writes it.
-			setting_info_t test_url{ };
-			test_url.m_name        = test_url_setting;
-			test_url.m_owner       = "client";
-			test_url.m_section     = "Updates";
-			test_url.m_label       = "Releases address";
-			test_url.m_description = "A test's stub.";
-			test_url.m_type        = setting_type_t::text;
-			UpdateCheck stubbed;
-			bool        passed = releases.m_urls[ 0 ] == releases_url &&
-			              config.set_text( config.add( test_url ), "http://127.0.0.1:1/releases" ) &&
-			              stubbed.install( sources );
-			if( passed )
-				frames_until_done( events, stubbed );
+			const bool started = rig.start( ) && !rig.working( ) &&
+			                     rig.about_is( "A development build doesn't check for updates." );
 
-			passed = passed && stubbed.done( ) && releases.m_urls.back( ) == "http://127.0.0.1:1/releases";
+			std::this_thread::sleep_for( std::chrono::milliseconds{ 50 } );
+			return started && rig.m_releases.m_requests == 0;
+		}
 
-			stubbed.remove( );
-			return passed;
+		// in test mode a game test's stub address replaces the releases, and only there.
+		bool test_address_replaces_releases( ) {
+			const char* const stub = "http://127.0.0.1:1/releases";
+
+			for( const bool test_mode : { false, true } ) {
+				check_rig_t rig{ "0.1.0" };
+				rig.m_releases.m_body = release_body( "v9.0.0" );
+
+				if( test_mode )
+					rig.m_client.set_test_mode( );
+
+				if( !rig.start( std::string{ test_url_setting } + " = \"" + stub + "\"\n" ) )
+					return false;
+
+				rig.frames_until_done( );
+
+				if( rig.working( ) || rig.m_releases.m_urls.back( ) != ( test_mode ? stub : releases_url ) )
+					return false;
+			}
+
+			return true;
 		}
 
 		// a client folder that can't be written: the update isn't installed, and the game that starts still tells the
 		// player. the next start can write: it installs the update, and the old outcome is gone.
-		bool failed_install_is_told( UpdateCheck::sources_t sources, fake_releases_t& releases, Events& events,
-		                             const settings::AboutRows& about ) {
+		bool test_failed_install_is_told( ) {
+			check_rig_t rig{ "0.1.0" };
+			rig.m_releases.m_body = release_body( "v0.2.0" );
+
 			// 0.2.0 waits beside an old client. folders stand where the boot writes its two files.
-			TempFolder        client{ "update_unwritable" }, data{ "update_unwritable_data" };
-			const std::string folder{ client.path( ) };
+			const std::string folder{ rig.m_folder.path( ) };
 			const std::string journal = boot::update_folder( folder ) + "/applying.txt";
 			const std::string outcome = boot::update_folder( folder ) + "/result.txt";
 			install_old( folder, client_files( "0.2.0" ) );
@@ -394,23 +430,12 @@ namespace p2sr::tests {
 			              read_text( folder + "/p2sr.exe" ) == "boot 0.1.0";
 
 			// the core: the About line has the reason, and a toast sends the player there.
-			releases.m_body         = release_body( "v0.2.0" );
-			sources.m_user_data     = data.path( );
-			sources.m_client_folder = client.path( );
-			sources.m_package       = &windows_package;
-			UpdateCheck check;
-			passed = passed && check.install( sources );
-
-			if( passed )
-				frames_until_done( events, check );
-
-			passed = passed && check.done( ) &&
-			         std::strcmp( about.update( ),
-			                      "Version 0.2.0 couldn't be installed: the update folder can't be written. It tries again "
-			                      "the next time you start." ) == 0 &&
-			         g_log_lines->back( ) == "[p2sr] update check: toast: Update 0.2.0 couldn't be installed. Settings > "
-			                                 "General says why.";
-			check.remove( );
+			passed = passed && rig.start( );
+			rig.frames_until_done( );
+			passed = passed && !rig.working( ) &&
+			         rig.about_is( "Version 0.2.0 couldn't be installed: the update folder can't be written. It tries again "
+			                       "the next time you start." ) &&
+			         rig.m_client.toasts( ) == "Update 0.2.0 couldn't be installed. Settings > General says why.\n";
 
 			// nothing is in the way any more.
 			std::error_code error;
@@ -425,63 +450,28 @@ namespace p2sr::tests {
 			       !boot::take_update_result( folder, last );
 		}
 
-		// the client's side: queued on the leaderboard's worker, taken on a
-		// frame, the About line filled, the frame listener gone afterwards;
-		// the setting off and a development build never ask.
+		// a release's check: queued on the leaderboard's worker, taken on a frame, the About line filled, the player
+		// told, and the frame listener gone afterwards.
 		bool test_client_side( ) {
-			// the client's parts the check is installed with.
-			TempFolder               folder{ "update_check_client" };
-			Store                    store;
-			Config                   config;
-			Events                   events;
-			Ui                       ui;
-			settings::SettingsScreen screen( config, ui );
-			settings::AboutRows      about;
-			Leaderboard              board;
-			fake_releases_t          releases;
-			releases.m_body = release_body( "v9.0.0" );
-			std::vector< std::string > lines;
+			const Printed printed;
+			check_rig_t   rig{ "0.1.0" };
+			rig.m_releases.m_body = release_body( "v9.0.0" );
 
-			if( !screen.install( ) || !about.install( config, screen, "0.1.0", "" ) ||
-			    !board.install( config, store, folder.path( ) ) )
-				return false;
+			// it only tells of it, as the player doesn't want it installed.
+			bool passed = rig.start( "update_install = 0\n" ) && rig.about_is( "Checking for updates." ) &&
+			              rig.m_client.get< UpdateCheck >( ).status( ) == "update check: checking" && rig.working( );
+			rig.frames_until_done( );
 
-			UpdateCheck::sources_t sources{ };
-			sources.m_leaderboard   = &board;
-			sources.m_events        = &events;
-			sources.m_config        = &config;
-			sources.m_about         = &about;
-			sources.m_user_data     = folder.path( );
-			sources.m_version       = "0.1.0";
-			sources.m_fetch         = &fake_fetch;
-			sources.m_fetch_context = &releases;
-			sources.m_now           = 100000;
-			g_log_lines             = &lines;
-			sources.m_log           = &keep_line;
-
-			// on: a check is queued, and frames pick its answer up.
-			UpdateCheck check;
-
-			bool passed = check.install( sources ) && check.enabled( ) &&
-			              std::strcmp( about.update( ), "Checking for updates." ) == 0 &&
-			              events.listener_count( event_t::frame ) == 1;
-			if( passed )
-				frames_until_done( events, check );
-
-			passed = passed && check.done( ) && check.result( ).m_state == update_state_t::newer &&
-			         std::strcmp( about.update( ), "Version 9.0.0 is out." ) == 0 &&
+			const settings::AboutRows& about = rig.m_client.get< settings::AboutRows >( );
+			passed                           = passed && !rig.working( ) && rig.about_is( "Version 9.0.0 is out." ) &&
 			         std::strcmp( about.release_page( ), "https://github.com/aIIison/client/releases/tag/v9.0.0" ) == 0 &&
-			         events.listener_count( event_t::frame ) == 0 && lines.size( ) == 2 &&
-			         lines[ 1 ] == "[p2sr] update check: toast: Version 9.0.0 is out. Settings > General links to it.";
-			check.remove( );
+			         rig.m_releases.m_requests == 1 &&
+			         rig.m_client.toasts( ) == "Version 9.0.0 is out. Settings > General links to it.\n";
 
-			passed = passed && off_and_dev_never_ask( sources, releases, events, config, about );
-			passed = passed && test_address_replaces_releases( sources, releases, events, config );
-			passed = passed && failed_install_is_told( sources, releases, events, about );
-			board.remove( );
-			about.remove( );
-
-			return passed;
+			// the same in the log.
+			return passed && printed.text( ) == "[p2sr] update check: Version 9.0.0 is out.\n"
+			                                    "[p2sr] update check: toast: Version 9.0.0 is out. Settings > General links "
+			                                    "to it.\n";
 		}
 
 		std::string version_of( const release_t* release ) {
@@ -618,106 +608,69 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// runs frames until the check listens no more; true when it has offers.
-		bool offers_arrive( Events& events, UpdateCheck& check ) {
-			for( int frame = 0; frame < 500 && events.listener_count( event_t::frame ) != 0; ++frame ) {
-				events.dispatch( frame_event_t{ } );
-				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+		// what the button on Settings' Updates heading says; empty without one.
+		std::string install_button( const TestClient& client ) {
+			const settings::SettingsModel& list = client.get< settings::OpenSettings >( ).screen( ).model( );
+
+			for( std::size_t index = 0; index < *list.row_count( ); ++index ) {
+				if( std::strcmp( list.rows( )[ index ].m_name, UpdateCheck::section ) == 0 )
+					return list.rows( )[ index ].m_button;
 			}
 
-			return check.offers( ) != nullptr;
+			return "no heading";
 		}
 
 		// pre-releases on (the default), then off: the offer follows, and a pending confirm doesn't carry over.
-		bool offer_follows_setting( UpdateCheck& check, Config& config ) {
-			if( !( offer( *check.offers( ), true )->m_version == "0.3.0-beta.1" && check.press_install( ) &&
-			       check.install_step( ) == dev_install_t::confirming ) )
-				return false;
+		bool offer_follows_setting( TestClient& client ) {
+			const bool newest = install_button( client ) == "Install 0.3.0-beta.1";
+			const bool asked  = client.get< UpdateCheck >( ).press_install( ) &&
+			                   install_button( client ) == "Confirm install 0.3.0-beta.1";
 
-			if( !( config.set_toggle( config.find( prereleases_setting ), false ) &&
-			       check.install_step( ) == dev_install_t::idle ) )
-				return false;
-
-			return true;
+			return newest && asked && client.config( ).set_toggle( client.config( ).find( prereleases_setting ), false ) &&
+			       install_button( client ) == "Install 0.2.0";
 		}
 
 		// two presses: asked, then downloaded, checked and staged as chosen.
-		bool two_presses_install( UpdateCheck& check, Events& events, const char* client ) {
-			std::string version;
-			if( !( check.press_install( ) && check.install_step( ) == dev_install_t::confirming &&
-			       !boot::staged_version( client, version ) && check.press_install( ) &&
-			       check.install_step( ) == dev_install_t::installing ) )
-				return false;
+		bool two_presses_install( check_rig_t& rig ) {
+			UpdateCheck&      check  = rig.m_client.get< UpdateCheck >( );
+			const char* const folder = rig.m_folder.path( );
+			std::string       version;
 
-			offers_arrive( events, check );
-			if( !( check.install_step( ) == dev_install_t::idle && check.staged( ) == "0.2.0" &&
-			       boot::staged_version( client, version ) && version == "0.2.0" && boot::staged_chosen( client ) &&
-			       !check.press_install( ) ) )
-				return false;
+			const bool asked = check.press_install( ) && install_button( rig.m_client ) == "Confirm install 0.2.0" &&
+			                   !boot::staged_version( folder, version );
+			const bool confirmed = check.press_install( ) && install_button( rig.m_client ) == "Downloading 0.2.0";
+			rig.frames_until_done( );
 
-			return true;
+			// the button is gone, and the version waits for the next start.
+			return asked && confirmed && install_button( rig.m_client ).empty( ) && !check.press_install( ) &&
+			       rig.about_is( "Version 0.2.0 is downloaded: it replaces this development build the next time you start." ) &&
+			       boot::staged_version( folder, version ) && version == "0.2.0" && boot::staged_chosen( folder );
 		}
 
-		// the client's side on a development build: the offers read once on
-		// the worker, the heading's button asks, then stages the choice.
+		// the client's side on a development build: the offers read once on the worker, the heading's button asks, then
+		// stages the choice.
 		bool test_dev_client_side( ) {
-			// the client's parts, and a signed release on the host.
-			TempFolder               folder{ "update_dev_client" }, client{ "update_dev_client_folder" };
-			Store                    store;
-			Config                   config;
-			Events                   events;
-			Ui                       ui;
-			settings::SettingsScreen screen( config, ui );
-			Leaderboard              board;
-			const auto               seed = test_seed( 31 );
-			const auto               key  = demos::signature::public_key( seed );
-			fake_releases_t          releases;
-			const fake_release_t     good = fake_release( "0.2.0", client_files( "0.2.0" ), seed );
-			serve( releases, good, "0.2.0" );
+			check_rig_t rig{ "0.0.0-dev" };
+			const auto  seed = test_seed( 31 );
+			const auto  key  = demos::signature::public_key( seed );
 
-			// a pre-release newer than the release, for the other setting.
-			releases.m_body.insert( 2, release_entry( "v0.3.0-beta.1", true ) + ", " );
-
-			if( !screen.install( ) || !board.install( config, store, folder.path( ) ) )
-				return false;
+			// a signed release on the host, and a pre-release newer than it, for the other setting.
+			serve( rig.m_releases, fake_release( "0.2.0", client_files( "0.2.0" ), seed ), "0.2.0" );
+			rig.m_releases.m_body.insert( 2, release_entry( "v0.3.0-beta.1", true ) + ", " );
 
 			// the test's release key, as a game test writes it.
-			setting_info_t test_key{ };
-			test_key.m_name        = test_key_setting;
-			test_key.m_owner       = "client";
-			test_key.m_section     = "Updates";
-			test_key.m_label       = "Release key";
-			test_key.m_description = "A test's key.";
-			test_key.m_type        = setting_type_t::text;
+			rig.m_client.set_test_mode( );
+			const std::string settings = std::string{ test_key_setting } + " = \"" + hex_text( key.data( ), key.size( ) ) +
+			                             "\"\n";
 
-			if( !config.set_text( config.add( test_key ), hex_text( key.data( ), key.size( ) ).c_str( ) ) )
+			if( !rig.m_client.start_settings( ) || !rig.start( settings ) )
 				return false;
 
-			// a development build, in test mode.
-			UpdateCheck::sources_t sources{ };
-			sources.m_leaderboard   = &board;
-			sources.m_events        = &events;
-			sources.m_config        = &config;
-			sources.m_settings      = &screen;
-			sources.m_user_data     = folder.path( );
-			sources.m_version       = "0.0.0-dev";
-			sources.m_client_folder = client.path( );
-			sources.m_package       = &windows_package;
-			sources.m_test_mode     = true;
-			sources.m_fetch         = &fake_fetch;
-			sources.m_fetch_context = &releases;
-			sources.m_now           = 100000;
-
 			// the offers are read once; nothing is checked.
-			UpdateCheck check;
-			bool        passed = check.install( sources ) && check.done( ) && offers_arrive( events, check ) &&
-			              releases.m_requests == 1 && !exists( folder.path( ) + std::string{ "/update_check.json" } );
+			rig.frames_until_done( );
+			const bool read = rig.m_releases.m_requests == 1 && !exists( rig.m_data.file( "cache/update_check.json" ) );
 
-			passed = passed && offer_follows_setting( check, config ) && two_presses_install( check, events, client.path( ) );
-			board.remove( );
-			check.remove( );
-
-			return passed;
+			return read && offer_follows_setting( rig.m_client ) && two_presses_install( rig );
 		}
 
 		// the boot step's own question: its answer is kept, so the check behind it is told "not modified", and has as much
@@ -768,6 +721,10 @@ namespace p2sr::tests {
 		    { "update boot question", &test_boot_question },
 		    { "update boot choices", &test_boot_choices },
 		    { "update check client side", &test_client_side },
+		    { "update check off never asks", &test_off_never_asks },
+		    { "update check dev never asks", &test_dev_never_asks },
+		    { "update check test address", &test_address_replaces_releases },
+		    { "update check failed install", &test_failed_install_is_told },
 		    { "update dev offers", &test_dev_offers },
 		    { "update dev apply", &test_dev_apply },
 		    { "update dev client side", &test_dev_client_side },

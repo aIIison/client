@@ -2,12 +2,15 @@
 
 #include "boot_update.h"
 #include "callback.h"
-#include "events.h"
+#include "client.h"
+#include "clock.h"
+#include "console.h"
 #include "find_or_add.h"
 #include "leaderboard.h"
+#include "os.h"
 #include "semver.h"
 #include "settings/about_rows.h"
-#include "settings/settings_screen.h"
+#include "settings/open_settings.h"
 #include "text.h"
 #include "ui.h"
 #include "version.h"
@@ -48,8 +51,10 @@ namespace p2sr::update_check {
 			return row;
 		}
 
-		const char* or_empty( const char* text ) {
-			return text ? text : "";
+		// the package of the OS this library was built for.
+		const package_kind_t& own_package( ) {
+			const auto library = os::module_containing( reinterpret_cast< const void* >( &Client::core_folder ) );
+			return package_for( os::module_path( library ) );
 		}
 
 		// the boot couldn't install the version at this start.
@@ -59,60 +64,56 @@ namespace p2sr::update_check {
 		}
 	}
 
-	UpdateCheck::UpdateCheck( ) : SelfAdding{ "update_check", stage_t::menus } {
+	UpdateCheck::UpdateCheck( )
+	    : SelfAdding{ "update_check", stage_t::menus }, m_version( version( ) ),
+	      m_client_folder( Client::core_folder( ) ), m_package( &own_package( ) ) {
 		after< Leaderboard >( );
 		after< settings::AboutRows >( );
 	}
 
-	UpdateCheck::~UpdateCheck( ) {
-		remove( );
+	void UpdateCheck::set_transport( fetch_fn_t fetch, void* context ) noexcept {
+		m_fetch         = fetch;
+		m_fetch_context = context;
 	}
 
-	bool UpdateCheck::install( const sources_t& sources ) {
-		remove( );
-		reset( sources );
+	// it asks at every start on the leaderboard's worker, and answers with a toast and About's line.
+	void UpdateCheck::install( ) {
+		reset( );
 
-		Config* config = sources.m_config;
-		if( !config || !read_settings( *config ) )
-			return false;
+		if( !read_settings( ) || !ask( ) )
+			fail( "the board worker isn't running or its setting couldn't be added" );
+	}
 
-		// a development build, or the check is off: nothing is asked.
-		if( !m_enabled || dev_build( m_version.c_str( ) ) ) {
-			m_done = true;
+	bool UpdateCheck::ask( ) {
+		if( m_enabled && !dev_build( m_version.c_str( ) ) ) {
+			if( !queue( job_t::check ) )
+				return false;
+
 			show_about( );
-
-			// a development build with the check on reads what it could install instead: once, nothing cached or
-			// staged.
-			const bool may_install = !m_client_folder.empty( ) && sources.m_package;
-			if( !m_enabled || !sources.m_settings || !may_install )
-				return true;
-
-			m_offer_pre = m_prereleases;
-			m_watching  = config->add_listener( member_callback< &UpdateCheck::on_setting >, this );
-
-			return queue( job_t::offers );
+			return true;
 		}
 
-		if( !queue( job_t::check ) )
-			return false;
-
+		// the check is off, or this is a development build: nothing is asked.
+		m_done = true;
 		show_about( );
 
-		return true;
+		if( !m_enabled || !get< settings::OpenSettings >( ).works( ) )
+			return true;
+
+		// a development build with the check on reads what it could install instead, for the Updates heading: once,
+		// nothing cached or staged.
+		m_offer_pre = m_prereleases;
+		m_watching  = config( ).add_listener( member_callback< &UpdateCheck::on_setting >, this );
+
+		return queue( job_t::offers );
 	}
 
-	void UpdateCheck::reset( const sources_t& sources ) {
-		m_sources       = sources;
-		m_user_data     = or_empty( sources.m_user_data );
-		m_version       = or_empty( sources.m_version );
-		m_client_folder = or_empty( sources.m_client_folder );
-
-		// no answer yet.
+	void UpdateCheck::reset( ) {
 		m_done  = false;
 		m_shown = { };
 		m_ready.store( false, std::memory_order_relaxed );
 
-		// and nothing a development build could install.
+		// a development build's side.
 		m_has_offers = false;
 		m_offers     = { };
 		m_step       = dev_install_t::idle;
@@ -122,7 +123,7 @@ namespace p2sr::update_check {
 		m_apply_problem.clear( );
 	}
 
-	bool UpdateCheck::read_settings( Config& config ) {
+	bool UpdateCheck::read_settings( ) {
 		// the three Updates rows. pre-releases count unless the player turns them off.
 		const setting_info_t rows[]{
 		    setting_row( check_setting, "Check for updates", "Each time the client starts." ),
@@ -135,76 +136,75 @@ namespace p2sr::update_check {
 		setting_id_t ids[ std::size( rows ) ]{ };
 
 		for( std::size_t index = 0; index < std::size( rows ); ++index ) {
-			ids[ index ] = find_or_add( config, rows[ index ] );
+			ids[ index ] = find_or_add( config( ), rows[ index ] );
 			if( ids[ index ] == invalid_setting )
 				return false;
 		}
 
 		// what the player chose.
-		m_enabled        = config.toggle( ids[ 0 ] );
+		m_enabled        = config( ).toggle( ids[ 0 ] );
 		m_prereleases_id = ids[ 1 ];
-		m_prereleases    = config.toggle( ids[ 1 ] );
-		m_install        = config.toggle( ids[ 2 ] ) && m_sources.m_client_folder && m_sources.m_package;
+		m_prereleases    = config( ).toggle( ids[ 1 ] );
+		m_install        = config( ).toggle( ids[ 2 ] );
 
-		read_test_address( config );
+		read_test_address( );
 
 		return true;
 	}
 
-	void UpdateCheck::read_test_address( Config& config ) {
+	void UpdateCheck::read_test_address( ) {
 		m_url = releases_url;
 		m_test_origin.clear( );
 		m_has_test_key = false;
 
 		// the stub address and its key only count in a scripted test, and its assets only from 127.0.0.1.
-		if( !m_sources.m_test_mode )
+		if( !client( ).test_mode( ) )
 			return;
 
 		// where the test's releases are.
-		const setting_id_t url = find_or_add( config,
+		const setting_id_t url = find_or_add( config( ),
 		                                      test_row( test_url_setting, "Releases address (tests)",
 		                                                "Where a game test's update check reads the releases." ) );
-		if( url != invalid_setting && config.text( url )[ 0 ] ) {
-			m_url         = config.text( url );
+		if( url != invalid_setting && config( ).text( url )[ 0 ] ) {
+			m_url         = config( ).text( url );
 			m_test_origin = test_origin( m_url );
 		}
 
 		// the key its package is signed with.
-		const setting_id_t key = find_or_add( config,
+		const setting_id_t key = find_or_add( config( ),
 		                                      test_row( test_key_setting, "Release key (tests)",
 		                                                "The public key a game test's package is signed with." ) );
-		const char*        hex = key != invalid_setting ? config.text( key ) : "";
+		const char*        hex = key != invalid_setting ? config( ).text( key ) : "";
 		m_has_test_key         = parse_hex( hex, std::strlen( hex ), m_test_key.data( ), m_test_key.size( ) );
 	}
 
 	void UpdateCheck::remove( ) {
 		stop_listening( );
 
-		if( m_watching && m_sources.m_config )
-			m_sources.m_config->remove_listener( member_callback< &UpdateCheck::on_setting >, this );
+		if( m_watching )
+			config( ).remove_listener( member_callback< &UpdateCheck::on_setting >, this );
 
 		m_watching = false;
 
-		if( m_button && m_sources.m_settings )
-			m_sources.m_settings->set_heading_button( section, "", nullptr, nullptr );
+		if( m_button )
+			get< settings::OpenSettings >( ).screen( ).set_heading_button( section, "", nullptr, nullptr );
 
 		m_button = false;
 	}
 
 	void UpdateCheck::stop_listening( ) {
-		if( m_listening && m_sources.m_events )
-			m_sources.m_events->remove_listener< frame_event_t >( member_callback< &UpdateCheck::on_frame >, this );
+		if( m_listening )
+			events( ).remove_listener< frame_event_t >( member_callback< &UpdateCheck::on_frame >, this );
 
 		m_listening = false;
 	}
 
 	bool UpdateCheck::queue( job_t job ) {
-		if( m_listening || !m_sources.m_leaderboard || !m_sources.m_events )
+		if( m_listening )
 			return false;
 
 		// the frame listener lives while the job runs.
-		m_listening = m_sources.m_events->add_listener< frame_event_t >( member_callback< &UpdateCheck::on_frame >,
-		                                                                 this );
+		m_listening = events( ).add_listener< frame_event_t >( member_callback< &UpdateCheck::on_frame >, this );
 		if( !m_listening )
 			return false;
 
@@ -212,7 +212,7 @@ namespace p2sr::update_check {
 		m_job = job;
 		m_ready.store( false, std::memory_order_relaxed );
 
-		if( !m_sources.m_leaderboard->run_task( member_callback< &UpdateCheck::work >, this ) ) {
+		if( !get< Leaderboard >( ).run_task( member_callback< &UpdateCheck::work >, this ) ) {
 			stop_listening( );
 			return false;
 		}
@@ -302,9 +302,11 @@ namespace p2sr::update_check {
 			m_step   = dev_install_t::confirming;
 			m_choice = release->m_version;
 			show_button( );
-			show_toast( "Version " + m_choice +
-			                " replaces this development build the next time you start. Press Confirm to download it.",
-			            toast_t::info );
+
+			const std::string asks = "Version " + m_choice +
+			                         " replaces this development build the next time you start. Press Confirm to "
+			                         "download it.";
+			ui( ).toast( asks.c_str( ), toast_t::info );
 
 			return true;
 		}
@@ -325,11 +327,11 @@ namespace p2sr::update_check {
 	}
 
 	void UpdateCheck::on_setting( setting_id_t setting ) {
-		if( setting != m_prereleases_id || !m_sources.m_config )
+		if( setting != m_prereleases_id )
 			return;
 
 		// another offer: a pending confirm doesn't carry over to it.
-		m_offer_pre = m_sources.m_config->toggle( setting );
+		m_offer_pre = config( ).toggle( setting );
 
 		if( m_step == dev_install_t::confirming )
 			m_step = dev_install_t::idle;
@@ -338,9 +340,6 @@ namespace p2sr::update_check {
 	}
 
 	void UpdateCheck::show_button( ) {
-		if( !m_sources.m_settings )
-			return;
-
 		// the version being installed, else the one on offer unless it is already waiting.
 		const release_t* release = current_offer( );
 		std::string      version;
@@ -355,9 +354,11 @@ namespace p2sr::update_check {
 			return;
 
 		// no label takes the button away.
-		m_button                                        = !label.empty( );
+		m_button = !label.empty( );
+
 		const settings::SettingsScreen::open_fn_t press = member_callback< &UpdateCheck::press_install >;
-		m_sources.m_settings->set_heading_button( section, label.c_str( ), m_button ? press : nullptr, this );
+		get< settings::OpenSettings >( ).screen( ).set_heading_button( section, label.c_str( ),
+		                                                               m_button ? press : nullptr, this );
 	}
 
 	// -- the worker --
@@ -369,16 +370,16 @@ namespace p2sr::update_check {
 		options.m_url           = m_url.c_str( );
 		options.m_user_agent    = user_agent( );
 		options.m_current       = m_version.c_str( );
-		options.m_now           = m_sources.m_now;
-		options.m_fetch         = m_sources.m_fetch;
-		options.m_fetch_context = m_sources.m_fetch_context;
+		options.m_now           = unix_time( );
+		options.m_fetch         = m_fetch;
+		options.m_fetch_context = m_fetch_context;
 		options.m_cancel        = &cancel;
 
 		// what may be installed, and where.
 		options.m_prereleases   = m_prereleases;
 		options.m_install       = m_install;
 		options.m_client_folder = m_client_folder.c_str( );
-		options.m_package       = m_sources.m_package;
+		options.m_package       = m_package;
 
 		// a scripted test's own.
 		options.m_test_origin = m_test_origin.c_str( );
@@ -409,7 +410,7 @@ namespace p2sr::update_check {
 
 	void UpdateCheck::work_check( const check_options_t& options ) {
 		check_result_t result;
-		const bool     written = check( m_user_data.c_str( ), options, result );
+		const bool     written = check( client( ).user_data( ).c_str( ), options, result );
 		if( !written && result.m_problem.empty( ) )
 			result.m_problem = "cache/update_check.json can't be written";
 
@@ -502,18 +503,20 @@ namespace p2sr::update_check {
 		// say so.
 		show_button( );
 		show_about( );
-		log( "[p2sr] update check: " + dev_line( m_staged, m_dev_problem, m_apply_problem ) );
+		console_detail( "[p2sr] update check: %s\n", dev_line( m_staged, m_dev_problem, m_apply_problem ).c_str( ) );
 
 		// a finished install gets a toast.
 		if( !installed )
 			return;
 
-		if( m_dev_problem.empty( ) )
-			show_toast( "Version " + m_staged +
-			                " downloaded: it replaces this development build the next time you start.",
-			            toast_t::success );
-		else
-			show_toast( m_dev_problem + ".", toast_t::warning );
+		if( !m_dev_problem.empty( ) ) {
+			ui( ).toast( ( m_dev_problem + "." ).c_str( ), toast_t::warning );
+			return;
+		}
+
+		const std::string downloaded = "Version " + m_staged +
+		                               " downloaded: it replaces this development build the next time you start.";
+		ui( ).toast( downloaded.c_str( ), toast_t::success );
 	}
 
 	void UpdateCheck::deliver( ) {
@@ -526,19 +529,19 @@ namespace p2sr::update_check {
 		show_about( );
 
 		// the log's line, with the problem behind it.
-		std::string line = "[p2sr] update check: " + about_line( m_shown, true );
+		std::string line = about_line( m_shown, true );
 		if( !m_shown.m_problem.empty( ) )
 			line += " " + m_shown.m_problem;
 
-		log( line );
+		console_detail( "[p2sr] update check: %s\n", line.c_str( ) );
 
 		// and one toast.
 		const std::string toast = toast_line( );
 		if( toast.empty( ) )
 			return;
 
-		show_toast( toast, toast_t::info );
-		log( "[p2sr] update check: toast: " + toast );
+		ui( ).toast( toast.c_str( ), toast_t::info );
+		console_detail( "[p2sr] update check: toast: %s\n", toast.c_str( ) );
 	}
 
 	std::string UpdateCheck::toast_line( ) const {
@@ -559,20 +562,7 @@ namespace p2sr::update_check {
 		return { };
 	}
 
-	void UpdateCheck::log( const std::string& line ) const {
-		if( m_sources.m_log )
-			m_sources.m_log( nullptr, line.c_str( ) );
-	}
-
-	void UpdateCheck::show_toast( const std::string& text, toast_t kind ) const {
-		if( m_sources.m_ui )
-			m_sources.m_ui->toast( text.c_str( ), kind );
-	}
-
 	void UpdateCheck::show_about( ) {
-		if( !m_sources.m_about )
-			return;
-
 		// a development build is done at once with m_shown's dev state.
 		std::string line;
 
@@ -585,6 +575,14 @@ namespace p2sr::update_check {
 
 		// a newer version comes with a button to its page.
 		const bool newer = m_done && m_shown.m_state == update_state_t::newer;
-		m_sources.m_about->set_update( line.c_str( ), newer ? m_shown.m_page.c_str( ) : "" );
+		get< settings::AboutRows >( ).set_update( line.c_str( ), newer ? m_shown.m_page.c_str( ) : "" );
+	}
+
+	// a release that can't be read is only noted.
+	std::string UpdateCheck::status( ) const {
+		const std::string state = m_enabled && !m_done ? "checking" : about_line( m_shown, m_enabled );
+		const std::string note  = m_shown.m_problem.empty( ) ? "" : " (" + m_shown.m_problem + ")";
+
+		return "update check: " + state + note;
 	}
 }

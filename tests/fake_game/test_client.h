@@ -17,8 +17,10 @@ namespace p2sr::tests {
 		TestClient( const TestClient& )            = delete;
 		TestClient& operator=( const TestClient& ) = delete;
 
-		// before start( ): the player's folder.
+		// before start( ): the player's folder, and that the client was started for a scripted test or in safe mode.
 		void set_user_data( const char* folder );
+		void set_test_mode( );
+		void set_safe_mode( );
 
 		// before start( ): Settings as it is where the UI can draw. here it can't, so its own install( ) would fail.
 		bool start_settings( );

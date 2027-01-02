@@ -379,7 +379,7 @@ p2sr_modpacks
 p2sr_test_capture players_on
 p2sr_wait 30
 echo [players] sp off
-p2sr_modpacks_page
+p2sr_test_modpacks_page
 p2sr_wait 30
 p2sr_ui_probe mods "toggle(pack.index)"
 p2sr_wait_event level_start 120

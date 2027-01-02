@@ -34,8 +34,8 @@ namespace p2sr::partner_sets {
 		// folder's files come several at once already.
 		constexpr std::size_t runs_at_once{ 2 };
 
-		const download_t* download_for( const sources_t& sources, const std::string& id ) {
-			for( const auto& download : sources.m_downloads ) {
+		const download_t* download_for( const list_t& list, const std::string& id ) {
+			for( const auto& download : list.m_downloads ) {
 				if( download.m_run.m_id == id )
 					return &download;
 			}
@@ -46,7 +46,7 @@ namespace p2sr::partner_sets {
 
 	class PartnerSets::Loader {
 	public:
-		explicit Loader( sources_t sources ) : m_sources( std::move( sources ) ) {
+		explicit Loader( const PartnerSets& sets ) : m_sets( sets ), m_list( sets.m_list ) {
 		}
 
 		~Loader( );
@@ -82,8 +82,9 @@ namespace p2sr::partner_sets {
 		bool        finish( std::size_t index );
 		const char* keep_problem( const std::string& reason );
 
-		// the list and its lookups stay at fixed addresses until the loader stops.
-		sources_t               m_sources;
+		// the entries stay at fixed addresses until the loader stops.
+		const PartnerSets&      m_sets;
+		const list_t&           m_list;
 		std::deque< entry_t >   m_entries;
 		std::string             m_folder;
 		std::set< std::string > m_problems;  // under m_problems_mutex
@@ -115,8 +116,8 @@ namespace p2sr::partner_sets {
 	};
 
 	bool PartnerSets::Loader::start( ) {
-		for( const auto& segment : m_sources.m_segments ) {
-			const auto* download = download_for( m_sources, segment.m_run_id );
+		for( const auto& segment : m_list.m_segments ) {
+			const auto* download = download_for( m_list, segment.m_run_id );
 			if( !download || !valid_segment( segment ) || find( segment.m_map.c_str( ), segment.m_visit ) )
 				return false;
 
@@ -231,7 +232,7 @@ namespace p2sr::partner_sets {
 	// -- on the loader --
 
 	void PartnerSets::Loader::work( ) {
-		m_folder = cache_folder( m_sources.m_user_data );
+		m_folder = cache_folder( m_sets.client( ).user_data( ) );
 		for( auto& entry : m_entries ) {
 			if( m_cancel )
 				break;
@@ -299,7 +300,7 @@ namespace p2sr::partner_sets {
 		std::size_t   count{ };
 		std::uint64_t bytes{ };
 
-		for( const auto& download : m_sources.m_downloads ) {
+		for( const auto& download : m_list.m_downloads ) {
 			if( needed( download ) ) {
 				++count;
 				bytes += download.m_bytes;
@@ -311,10 +312,10 @@ namespace p2sr::partner_sets {
 	}
 
 	void PartnerSets::Loader::fetch_missing( ) {
-		m_folder = cache_folder( m_sources.m_user_data );
+		m_folder = cache_folder( m_sets.client( ).user_data( ) );
 		m_missing.clear( );
 
-		for( const auto& download : m_sources.m_downloads ) {
+		for( const auto& download : m_list.m_downloads ) {
 			if( needed( download ) )
 				m_missing.push_back( &download );
 		}
@@ -363,8 +364,8 @@ namespace p2sr::partner_sets {
 		run_demos::options_t options{ };
 		options.m_user_data         = staging.m_path.c_str( );
 		options.m_user_agent        = user_agent( );
-		options.m_transport         = m_sources.m_transport;
-		options.m_transport_context = m_sources.m_transport_context;
+		options.m_transport         = m_sets.m_transport;
+		options.m_transport_context = m_sets.m_transport_context;
 		options.m_cancel            = &m_cancel;
 		options.m_progress          = member_callback< &transfer_t::progress >;
 		options.m_progress_context  = &transfer;
@@ -441,10 +442,10 @@ namespace p2sr::partner_sets {
 		const std::string    base    = m_folder + "/" + segment.m_run_id + "/";
 		takeover::run_file_t file{ };
 		file.m_map               = segment.m_map;
-		file.m_user_data         = m_sources.m_user_data;
+		file.m_user_data         = m_sets.client( ).user_data( );
 		file.m_files.m_path      = base + segment.m_blue;
 		file.m_files.m_other     = base + segment.m_orange;
-		file.m_files.m_game_root = m_sources.m_game_root ? m_sources.m_game_root( ) : std::string{ };
+		file.m_files.m_game_root = Client::game_root( );  // the engine is there by now
 		file.m_files.m_ticks     = segment.m_ticks;
 		file.m_robots.m_both     = true;
 
@@ -465,36 +466,21 @@ namespace p2sr::partner_sets {
 
 	// -- the session and screen --
 
-	PartnerSets::PartnerSets( ) : SelfAdding{ "partner_sets", stage_t::run } {
+	PartnerSets::PartnerSets( ) : SelfAdding{ "partner_sets", stage_t::run }, m_list( amc_list( ) ) {
 	}
 
 	PartnerSets::~PartnerSets( ) = default;
 
-	void PartnerSets::install( ) {
-		sources_t sources   = amc_sources( );
-		sources.m_user_data = client( ).user_data( );
-		sources.m_game_root = &Client::game_root;
-
-		if( !install( std::move( sources ) ) )
-			fail( "its list of demos is wrong, or it has no thread to read them on" );
+	void PartnerSets::set_transport( run_demos::transport_fn_t transport, void* context ) noexcept {
+		m_transport         = transport;
+		m_transport_context = context;
 	}
 
-	bool PartnerSets::install( sources_t sources ) {
-		remove( );
+	void PartnerSets::install( ) {
+		m_loader = std::make_unique< Loader >( *this );
 
-		// a build without a shipped list has no worker and makes no folders.
-		if( sources.m_segments.empty( ) )
-			return true;
-
-		if( sources.m_user_data.empty( ) )
-			return false;
-
-		auto loader = std::make_unique< Loader >( std::move( sources ) );
-		if( !loader->start( ) )
-			return false;
-
-		m_loader = std::move( loader );
-		return true;
+		if( !m_loader->start( ) )
+			fail( "its list of demos is wrong, or it has no thread to read them on" );
 	}
 
 	void PartnerSets::remove( ) {
