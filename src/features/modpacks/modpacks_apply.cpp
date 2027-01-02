@@ -1,8 +1,11 @@
 #include "modpacks.h"
 
-#include "assets/asset_mounts.h"
+#include "bridge/engine_bridge.h"
+#include "client.h"
 #include "game_state.h"
 #include "level_reload.h"
+#include "run/restart.h"
+#include "run/run_mode.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -118,7 +121,7 @@ namespace p2sr::modpacks {
 	// -- applying the plan --
 
 	bool Modpacks::try_apply( const game_state_t& state ) {
-		AssetMounts* mounts = m_sources.m_mounts( m_sources.m_context );
+		AssetMounts* mounts = game( ).asset_mounts( );
 		if( !mounts )
 			return false;
 
@@ -168,7 +171,7 @@ namespace p2sr::modpacks {
 		if( changes_nothing( m_mounted, m_plan, m_changes ) )
 			return false;
 
-		return m_held || ( m_sources.m_run_going && m_sources.m_run_going( m_sources.m_context ) );
+		return m_held || get< run_mode::RunMode >( ).timer_running( );
 	}
 
 	bool Modpacks::apply( AssetMounts& mounts ) {
@@ -251,14 +254,15 @@ namespace p2sr::modpacks {
 
 	// -- the level --
 
+	// a chamber as the pause menu's Restart does, any other map with its restart command.
 	bool Modpacks::restart_level( level_reload_t reload ) {
 		switch( reload ) {
 		case level_reload_t::chamber:
-			return m_sources.m_restart && m_sources.m_restart( m_sources.m_context );
+			return get< restart::Restart >( ).request( );
 
 		case level_reload_t::level:
 		case level_reload_t::coop:
-			return m_sources.m_run && m_sources.m_run( m_sources.m_context, level_reload_command( reload ) );
+			return client( ).run_command( level_reload_command( reload ) );
 
 		default:
 			return false;
@@ -283,7 +287,7 @@ namespace p2sr::modpacks {
 	void Modpacks::wait_for_level_end( const game_state_t& state, bool restart ) {
 		const auto level_end = member_callback< &Modpacks::on_level_end >;
 		if( !m_level_end_listening )
-			m_level_end_listening = m_sources.m_events->add_listener< level_end_event_t >( level_end, this );
+			m_level_end_listening = events( ).add_listener< level_end_event_t >( level_end, this );
 		if( m_level_end_waiting )
 			return;
 
@@ -298,7 +302,7 @@ namespace p2sr::modpacks {
 		const bool restarted = m_restart_asked;
 		stop_level_end( );
 
-		AssetMounts* mounts = m_sources.m_mounts( m_sources.m_context );
+		AssetMounts* mounts = game( ).asset_mounts( );
 		if( !m_plan_pending || m_scanning || !mounts )
 			return;
 
@@ -318,7 +322,7 @@ namespace p2sr::modpacks {
 	void Modpacks::stop_level_end( ) {
 		const auto level_end = member_callback< &Modpacks::on_level_end >;
 		if( m_level_end_listening )
-			m_sources.m_events->remove_listener< level_end_event_t >( level_end, this );
+			events( ).remove_listener< level_end_event_t >( level_end, this );
 
 		m_level_end_listening = false;
 		m_level_end_waiting   = false;
@@ -336,7 +340,7 @@ namespace p2sr::modpacks {
 		if( ++m_menu_frames < sound_drop_frames )
 			return false;
 
-		AssetMounts* mounts = m_sources.m_mounts( m_sources.m_context );
+		AssetMounts* mounts = game( ).asset_mounts( );
 		if( !mounts )
 			return false;
 

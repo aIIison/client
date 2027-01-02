@@ -1,6 +1,5 @@
 #include "modpacks_page.h"
 
-#include "callback.h"
 #include "render/ui_fonts.h"
 #include "screen_input.h"
 #include "settings/open_settings.h"
@@ -111,35 +110,29 @@ namespace p2sr::modpacks {
 		remove( );
 	}
 
-	bool ModpacksPage::install( const page_sources_t& sources ) {
-		if( m_model != invalid_model )
-			return true;
-
-		if( !sources.m_ui || !sources.m_modpacks || !sources.m_off_reason )
-			return false;
-
-		m_sources = sources;
+	void ModpacksPage::install( ) {
+		Modpacks& modpacks = get< Modpacks >( );
 		m_rows.assign( max_rows, page_row_t{ } );
 		m_names.assign( max_rows, std::string{ } );
-		copy_text( m_folder, sources.m_modpacks->folder( ) );
+		copy_text( m_folder, modpacks.folder( ) );
 
-		Ui& ui  = *sources.m_ui;
-		m_model = ui.create_model( model_name );
+		m_model = ui( ).create_model( model_name );
+		if( m_model == invalid_model || !bind_model( ) ) {
+			fail( "the UI refused its data" );
+			return;
+		}
 
-		if( m_model == invalid_model )
-			return false;
-
-		const bool bound = bind_model( );
-
-		// the list is there when the page first opens.
-		sources.m_modpacks->reload( );
+		// the list is there when the page first opens. without the modpacks it says why it is empty.
+		modpacks.reload( );
 		refresh( );
+	}
 
-		return bound;
+	void ModpacksPage::follow( ) {
+		refresh( );
 	}
 
 	bool ModpacksPage::bind_model( ) {
-		model_binder_t bind{ *m_sources.m_ui, m_model, this };
+		model_binder_t bind{ ui( ), m_model, this };
 		bind.list( "modpacks", row_fields, m_rows.data( ), m_count );
 		bind.value( "status", m_status );
 		bind.value( "notice", m_notice );
@@ -178,7 +171,7 @@ namespace p2sr::modpacks {
 	}
 
 	void ModpacksPage::reload( ) {
-		m_sources.m_modpacks->reload( );
+		get< Modpacks >( ).reload( );
 		refresh( );
 	}
 
@@ -207,7 +200,7 @@ namespace p2sr::modpacks {
 
 	void ModpacksPage::remove( ) {
 		if( m_model != invalid_model )
-			m_sources.m_ui->destroy_model( m_model );
+			ui( ).destroy_model( m_model );
 
 		m_model = invalid_model;
 		m_count = 0;
@@ -220,7 +213,7 @@ namespace p2sr::modpacks {
 			return;
 
 		// its rows, as many as there is room for.
-		const Modpacks&                   modpacks = *m_sources.m_modpacks;
+		const Modpacks&                   modpacks = get< Modpacks >( );
 		const std::vector< pack_info_t >& packs    = modpacks.packs( );
 		std::size_t                       on{ };
 		m_count = 0;
@@ -249,7 +242,7 @@ namespace p2sr::modpacks {
 			std::snprintf( m_status, sizeof( m_status ), "%zu of %zu on", on, packs.size( ) );
 
 		// why nothing is mounted, else what the last change did, else how it works.
-		const char* off = m_sources.m_off_reason( m_sources.m_context );
+		const char* off = modpacks.off_reason( );
 		if( off )
 			copy_text( m_notice, off );
 		else if( !modpacks.state_text( ).empty( ) )
@@ -264,11 +257,11 @@ namespace p2sr::modpacks {
 		if( m_focus > static_cast< std::int32_t >( m_count ) )
 			m_focus = static_cast< std::int32_t >( m_count );
 
-		m_sources.m_ui->dirty_all( m_model );
+		ui( ).dirty_all( m_model );
 	}
 
 	void ModpacksPage::refresh_notes( ) {
-		const Modpacks& modpacks = *m_sources.m_modpacks;
+		const Modpacks& modpacks = get< Modpacks >( );
 
 		// the modpacks past the end of the list.
 		const std::size_t not_shown = modpacks.packs( ).size( ) - m_count;
@@ -289,14 +282,15 @@ namespace p2sr::modpacks {
 		if( index >= m_count )
 			return false;
 
-		const bool done = m_sources.m_modpacks->set_pack_enabled( m_names[ index ], !m_rows[ index ].m_enabled );
+		const bool done = get< Modpacks >( ).set_pack_enabled( m_names[ index ], !m_rows[ index ].m_enabled );
 		refresh( );
 
 		return done;
 	}
 
 	void ModpacksPage::toggle_watch( ) {
-		m_sources.m_modpacks->set_watch_enabled( !m_sources.m_modpacks->watch_enabled( ) );
+		Modpacks& modpacks = get< Modpacks >( );
+		modpacks.set_watch_enabled( !modpacks.watch_enabled( ) );
 		refresh( );
 	}
 
@@ -304,7 +298,7 @@ namespace p2sr::modpacks {
 		if( index >= m_count )
 			return false;
 
-		const bool done = m_sources.m_modpacks->move_pack( m_names[ index ], places );
+		const bool done = get< Modpacks >( ).move_pack( m_names[ index ], places );
 		refresh( );
 
 		return done;
@@ -322,8 +316,8 @@ namespace p2sr::modpacks {
 		m_active      = true;
 		m_focus       = row;
 		m_focus_shown = shown;
-		m_sources.m_ui->dirty( m_model, "focus" );
-		m_sources.m_ui->dirty( m_model, "focus_shown" );
+		ui( ).dirty( m_model, "focus" );
+		ui( ).dirty( m_model, "focus_shown" );
 	}
 
 	void ModpacksPage::release( ) {
@@ -331,7 +325,7 @@ namespace p2sr::modpacks {
 		m_focus_shown = false;
 
 		if( m_model != invalid_model )
-			m_sources.m_ui->dirty( m_model, "focus_shown" );
+			ui( ).dirty( m_model, "focus_shown" );
 	}
 
 	// -- the keys --

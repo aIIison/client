@@ -1,9 +1,8 @@
 #pragma once
 
-#include "callback.h"
 #include "config.h"
-#include "console_capture.h"
 #include "console_completion.h"
+#include "console_log.h"
 #include "console_logic.h"
 #include "events.h"
 #include "feature.h"
@@ -23,59 +22,6 @@
 // top of the screen with the game's output, live and filtered, and a line that runs commands
 // through the engine's buffer, with history and completion.
 namespace p2sr::console {
-	// what the console asks of the game. any but m_run may be null.
-	struct console_sources_t {
-		Ui*     m_ui;
-		Events* m_events;
-		Config* m_config;  // the height setting; null: the default height
-
-		// the captured output; null while there's none (the console doesn't open then).
-		ConsoleLog* ( *m_log )( void* context );
-
-		// every command and variable, for completion.
-		bool ( *m_commands )( void* context, console_command_visit_fn_t visit, void* visit_context );
-
-		// the game's own completion of a command's arguments: each whole line it offers for what's typed.
-		// null: names only.
-		bool ( *m_arguments )( void* context, const char* line, console_argument_visit_fn_t visit,
-		                       void* visit_context );
-
-		// what such a line does, shown beside it; null for nothing to say.
-		const char* ( *m_argument_note )(void* context, const char* line){ };
-
-		// a variable's value, and the one it starts with; null for a command.
-		const char* ( *m_value )( void* context, const char* name );
-		const char* ( *m_default )(void* context, const char* name){ };
-
-		// what an engine key code is bound to; null for nothing.
-		const char* ( *m_binding )( void* context, std::int32_t code );
-
-		// runs one line, as typed into the console.
-		void ( *m_run )( void* context, const char* line );
-
-		// runs one of the console's own settings or start lines without echoing it. null: m_run.
-		void ( *m_apply )( void* context, const char* line );
-
-		// game thread, as it opens: pause the game the stock console's way. true when it did, and m_resume
-		// runs when it closes.
-		bool ( *m_pause )( void* context ){ };
-		void ( *m_resume )( void* context ){ };
-
-		// game thread, each frame while it's closed: whether the console key goes to the game, whose own
-		// bind then opens the console, so the pause comes at the stock moment.
-		bool ( *m_key_to_game )( void* context ){ };
-
-		// whether the loading screen shows.
-		bool ( *m_loading )( void* context ){ };
-
-		// game thread, as it opens: the player's own filters may have changed.
-		void ( *m_read_filters )( void* context ){ };
-
-		void* m_context;
-
-		std::string m_history_path;  // empty: the history isn't kept
-	};
-
 	// one completion the screen lists.
 	struct suggestion_t {
 		char m_name[ 64 ];
@@ -132,15 +78,13 @@ namespace p2sr::console {
 		void first_frame( ) override;
 		void remove( ) override;
 
-		bool install( const console_sources_t& sources );
-
 		// game thread. false when it's off, has no output to show, or the UI can't show it; the stock console opens then.
 		// off, its keys go to the game, and it closes at its next frame.
 		bool open( );
 		void close( );
 
 		// game thread: the game ended the pause itself (toggleconsole, as it does for the stock panel):
-		// closes without m_resume.
+		// closes without ending it.
 		void close_for_game( );
 
 		bool showing( ) const noexcept {
@@ -152,7 +96,7 @@ namespace p2sr::console {
 			return m_open && m_over_loading;
 		}
 
-		// open, and opening it paused the game (m_sources.m_pause).
+		// open, and opening it paused the game.
 		bool holding_pause( ) const noexcept {
 			return m_open && m_paused;
 		}
@@ -172,9 +116,6 @@ namespace p2sr::console {
 		void set_input( const char* text );
 		void set_filter( const char* text );
 
-		// the filter box's text.
-		std::string filter( ) const;
-
 		// runs what the input line holds, as Enter does.
 		void submit( );
 
@@ -191,16 +132,11 @@ namespace p2sr::console {
 		void resize_release( );
 		void resize_reset( );
 
-		// the height shown, in percent, as the frame last bound it.
-		float height( ) const noexcept {
-			return m_height;
-		}
-
 		// the input line's text and its selection, for p2sr_console.
 		std::string input( ) const;
 		bool        input_selection( std::size_t& start, std::size_t& end ) const;
 
-		// what the frame last bound, for tests and p2sr_console.
+		// what the frame last bound, for p2sr_console.
 		std::size_t row_count( ) const noexcept {
 			return m_row_count;
 		}
@@ -221,8 +157,7 @@ namespace p2sr::console {
 			return m_history.size( );
 		}
 
-		// the game thread's part, once per frame while installed. public for the sandbox, which has no
-		// game.
+		// the game thread's part, once per frame while installed. p2sr_console runs it too, to see at once what it did.
 		void frame( );
 
 	private:
@@ -242,14 +177,12 @@ namespace p2sr::console {
 			output,
 		};
 
-		// what it does with the client (console_client.cpp).
-		console_sources_t client_sources( ) const;
-		void              run_typed_line( const char* line );
-		bool              pause_level( );
-		void              resume_level( );
-		bool              key_to_game( ) const;
+		// the level's pause under it, and its key there: console_pause.cpp.
+		bool pause_level( );
+		void resume_level( );
+		bool key_to_game( ) const;
 
-		void add_settings( Config& config );
+		void add_settings( );
 		bool bind_model( );
 		void bind_events( model_binder_t& bind );
 
@@ -319,6 +252,7 @@ namespace p2sr::console {
 		// the frame's parts, game thread.
 		void take_requests( requests_t& now );
 		void run_requests( requests_t& now, ConsoleLog& log );
+		void run_typed_line( const char* line );
 		void show_changes( ConsoleLog& log );
 		void refresh_keys( );
 		void refresh_commands( );
@@ -331,9 +265,10 @@ namespace p2sr::console {
 		void build_rows( ConsoleLog& log );
 		void copy_output( ConsoleLog& log );
 		void paste( );
-		void load_history( );
-		void save_history( );
-		void publish( );
+
+		std::string history_path( ) const;
+		void        load_history( );
+		void        save_history( );
 
 		// the height: console_height.cpp.
 		struct height_drag_t {
@@ -346,12 +281,10 @@ namespace p2sr::console {
 		void  refresh_height( );
 		float stored_height( const height_drag_t& drag );
 
-		console_sources_t m_sources{ };
-		ui_model_t        m_model{ invalid_model };
-		setting_id_t      m_height_setting{ invalid_setting };
-		bool              m_installed{ };
-		bool              m_open{ };
-		std::uint32_t     m_frames{ };
+		ui_model_t    m_model{ invalid_model };
+		setting_id_t  m_height_setting{ invalid_setting };
+		bool          m_open{ };
+		std::uint32_t m_frames{ };
 
 		// shared with the window thread and the UI's.
 		std::atomic_bool m_have_log{ };

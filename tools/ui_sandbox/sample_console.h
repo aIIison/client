@@ -1,12 +1,12 @@
 #pragma once
 
-#include "config.h"
+#include "../../tests/fake_game/fake_display.h"
+#include "../../tests/fake_game/fake_game.h"
+#include "client.h"
 #include "console/console.h"
 #include "console_log.h"
-#include "events.h"
-#include "game_state.h"
-#include "ui.h"
 
+#include <cstdint>
 #include <string>
 
 // ui_sandbox --console: the client's console, a bar at the top over a stand-in for the game's frame, showing
@@ -14,7 +14,7 @@
 namespace p2sr::sandbox {
 	class SampleConsole {
 	public:
-		explicit SampleConsole( Ui& ui );
+		SampleConsole( Client& client, tests::FakeGame& game );
 		~SampleConsole( );
 		SampleConsole( const SampleConsole& )            = delete;
 		SampleConsole& operator=( const SampleConsole& ) = delete;
@@ -35,12 +35,11 @@ namespace p2sr::sandbox {
 		void frame( );
 
 	private:
-		bool        install_console( );
-		void        show_state( const std::string& state );
-		ConsoleLog* log( );
-		void        run( const char* line );
-		void        drag( );
-		void        edge( );
+		void fill_game( );
+		void show_state( const std::string& state );
+		void answer( const char* line );
+		void drag( );
+		void edge( );
 
 		enum class edge_t : std::uint8_t {
 			none,
@@ -49,14 +48,13 @@ namespace p2sr::sandbox {
 			hover,
 		};
 
-		Ui&              m_ui;
-		Events           m_events;
-		Config           m_config;
-		game_state_t     m_state{ };
-		ConsoleLog       m_log;
-		console::Console m_console;
-		std::uint32_t    m_frames{ };
-		bool             m_drag{ };  // --console drag
-		edge_t           m_edge{ edge_t::none };
+		Client&            m_client;
+		tests::FakeGame&   m_game;
+		tests::FakeDisplay m_display;
+		ConsoleLog         m_log;
+		console::Console&  m_console;
+		std::uint32_t      m_frames{ };
+		bool               m_drag{ };  // --console drag
+		edge_t             m_edge{ edge_t::none };
 	};
 }

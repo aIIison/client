@@ -14,6 +14,8 @@
 #include <vector>
 
 namespace p2sr {
+	class AssetMounts;
+	class ConsoleLog;
 	class EngineBridge;
 
 	namespace sdk {
@@ -29,6 +31,13 @@ namespace p2sr::tests {
 		view_matrix_t m_matrix;
 		float         m_width;
 		float         m_height;
+	};
+
+	// a command or a variable, as the game lists them all.
+	struct console_entry_t {
+		const char* m_name;
+		const char* m_help;
+		int         m_flags;
 	};
 
 	// the game as a test wants it: set what it answers, and read what it was asked. a bridge that has none says that no
@@ -69,6 +78,9 @@ namespace p2sr::tests {
 		// its variables, each with its text.
 		std::map< std::string, std::string > m_variables;
 
+		// what a variable starts with, where that isn't the text it has.
+		std::map< std::string, std::string > m_defaults;
+
 		// who hears of a variable that was set.
 		void ( *m_variable_listener )( void* context, const sdk::ConVar* variable ){ };
 		void* m_variable_context{ };
@@ -76,7 +88,17 @@ namespace p2sr::tests {
 		// what the keys are bound to, by their engine codes.
 		std::map< std::int32_t, std::string > m_keys;
 
-		// -- demos --
+		// every command and variable, for the list of them.
+		std::vector< console_entry_t > m_entries;
+
+		// the whole lines that it completes to, for the commands that have a completion of their own.
+		std::vector< std::string > m_argument_lines;
+
+		ConsoleLog* m_log{ };  // its output, null while nothing catches it
+
+		// -- demos and files --
+
+		AssetMounts* m_asset_mounts{ };  // the modpacks' VPKs, null where it has no place for them
 
 		// -- the server and its entities --
 

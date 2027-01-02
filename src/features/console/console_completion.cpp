@@ -1,5 +1,6 @@
 #include "console_completion.h"
 
+#include "bridge/engine_bridge.h"
 #include "text.h"
 
 #include <algorithm>
@@ -264,15 +265,15 @@ namespace p2sr::console {
 		}
 
 		// the command with each variable that matches what is typed of its name.
-		void list_variables( const char* command, const char* typed, const variables_t& variables,
+		void list_variables( const char* command, const char* typed, const Completions& names, const EngineBridge& game,
 		                     std::vector< command_entry_t >& found ) {
-			std::vector< const command_entry_t* > matches( variables.m_names->total( typed ) );
-			variables.m_names->match( typed, matches.data( ), matches.size( ) );
+			std::vector< const command_entry_t* > matches( names.total( typed ) );
+			names.match( typed, matches.data( ), matches.size( ) );
 
 			const std::string before{ command, typed };
 
 			for( const command_entry_t* match : matches ) {
-				if( variables.m_value( variables.m_context, match->m_name.c_str( ) ) )
+				if( game.console_variable( match->m_name.c_str( ) ) )
 					found.push_back( { before + match->m_name, match->m_help } );
 			}
 		}
@@ -284,16 +285,19 @@ namespace p2sr::console {
 		}
 
 		// the variable with its value now and its default, where they start with what is typed.
-		void list_values( const char* command, bool in_bind, const variables_t& variables,
+		void list_values( const char* command, bool in_bind, const EngineBridge& game,
 		                  std::vector< command_entry_t >& found ) {
 			const std::string name{ command, word_length( command ) };
-			const char*       now     = variables.m_value( variables.m_context, name.c_str( ) );
-			const char*       initial = variables.m_default( variables.m_context, name.c_str( ) );
-			if( !now || !initial )
+
+			// find_variable finds commands too, but those have no value.
+			const char*              now      = game.console_variable( name.c_str( ) );
+			const sdk::ConVar* const variable = now ? game.find_variable( name.c_str( ) ) : nullptr;
+			if( !variable )
 				return;
 
 			// one line when they are the same.
-			const bool                     same = std::strcmp( now, initial ) == 0;
+			const char*                    initial = variable->GetDefault( );
+			const bool                     same    = std::strcmp( now, initial ) == 0;
 			std::vector< command_entry_t > values{ { now, same ? "Its value now, the default" : "Its value now" } };
 			if( !same )
 				values.push_back( { initial, "Its default" } );
@@ -315,16 +319,13 @@ namespace p2sr::console {
 		}
 	}
 
-	void list_arguments( const char* command, bool in_bind, const variables_t& variables,
+	void list_arguments( const char* command, bool in_bind, const Completions& names, const EngineBridge& game,
 	                     std::vector< command_entry_t >& found ) {
-		if( !command || !variables.m_names || !variables.m_value || !variables.m_default )
-			return;
-
 		const char* variable = typed_variable( command );
 		if( variable )
-			list_variables( command, variable, variables, found );
+			list_variables( command, variable, names, game, found );
 		else
-			list_values( command, in_bind, variables, found );
+			list_values( command, in_bind, game, found );
 	}
 
 	// -- Tab's place in the list --

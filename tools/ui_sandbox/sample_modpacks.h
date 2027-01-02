@@ -1,21 +1,20 @@
 #pragma once
 
+#include "../../tests/fake_game/fake_game.h"
 #include "assets/asset_mounts.h"
-#include "config.h"
-#include "events.h"
-#include "game_state.h"
+#include "client.h"
 #include "modpacks/modpacks.h"
 #include "modpacks/modpacks_page.h"
-#include "ui.h"
 
 #include <string>
 
-// the modpacks of Mods & modpacks in Settings: made-up ones in a "user data" folder under the
-// current folder. nothing mounts: the engine's mounts are a stand-in with no file system.
+// the modpacks of Mods & modpacks in Settings: made-up ones in the sandbox's user data folder. nothing mounts: the
+// engine's mounts are there, but without a file system.
 namespace p2sr::sandbox {
 	class SampleModpacks {
 	public:
-		SampleModpacks( Ui& ui, Config& config );
+		~SampleModpacks( );
+		SampleModpacks( Client& client, tests::FakeGame& game );
 		SampleModpacks( const SampleModpacks& )            = delete;
 		SampleModpacks& operator=( const SampleModpacks& ) = delete;
 
@@ -32,19 +31,15 @@ namespace p2sr::sandbox {
 
 	private:
 		// start's steps.
-		bool         write_sample_modpacks( );
-		void         approve_portal_gun( );
-		bool         install_modpacks( );
-		bool         install_page( );
-		AssetMounts* mounts( );
+		bool write_sample_modpacks( );
+		bool write_sample( const char* path, const char* text );
+		void approve_portal_gun( );
 
-		Ui&                    m_ui;
-		Config&                m_config;
-		Events                 m_events;
-		game_state_t           m_state{ };
-		AssetMounts            m_mounts;
-		modpacks::Modpacks     m_modpacks;
-		modpacks::ModpacksPage m_page;
+		Client&                 m_client;
+		tests::FakeGame&        m_game;
+		AssetMounts             m_mounts;
+		modpacks::Modpacks&     m_modpacks;
+		modpacks::ModpacksPage& m_page;
 
 		// the approved list: HD portal gun as the sample writes it.
 		std::string               m_hashes[ 3 ];

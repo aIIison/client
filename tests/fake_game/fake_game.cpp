@@ -73,7 +73,11 @@ namespace p2sr::tests {
 	}
 
 	const sdk::ConVar* FakeGame::variable( const char* name ) {
-		const auto found = m_variables.find( name );
+		// as the engine finds one: without case.
+		const auto found = std::find_if( m_variables.begin( ), m_variables.end( ), [ & ]( const auto& variable ) {
+			return equal_without_case( variable.first, name );
+		} );
+
 		if( found == m_variables.end( ) )
 			return nullptr;
 
@@ -86,6 +90,9 @@ namespace p2sr::tests {
 		variable.m_StringLength = static_cast< int >( text.size( ) ) + 1;
 		variable.m_fValue       = std::strtof( text.c_str( ), nullptr );
 		variable.m_nValue       = std::atoi( text.c_str( ) );
+
+		const auto initial         = m_defaults.find( found->first );
+		variable.m_pszDefaultValue = initial == m_defaults.end( ) ? text.c_str( ) : initial->second.c_str( );
 
 		return &variable;
 	}
@@ -241,8 +248,9 @@ namespace p2sr {
 		return game ? game->variable( name ) : nullptr;
 	}
 
-	const char* EngineBridge::console_variable( const char* ) const {
-		return nullptr;
+	const char* EngineBridge::console_variable( const char* name ) const {
+		const sdk::ConVar* const variable = find_variable( name );
+		return variable ? variable->GetString( ) : nullptr;
 	}
 
 	bool EngineBridge::keep_from_detail_levels( const char* ) {
@@ -263,18 +271,42 @@ namespace p2sr {
 	}
 
 	ConsoleLog* EngineBridge::console_log( ) noexcept {
-		return nullptr;
+		const FakeGame* const game = FakeGame::of( *this );
+		return game ? game->m_log : nullptr;
 	}
 
 	void EngineBridge::set_console_filter( std::vector< console_rule_t > ) {
 	}
 
-	bool EngineBridge::visit_console_commands( console_command_visit_fn_t, void* ) const {
-		return false;
+	bool EngineBridge::visit_console_commands( console_command_visit_fn_t visit, void* context ) const {
+		const FakeGame* const game = FakeGame::of( *this );
+		if( !game )
+			return false;
+
+		for( const tests::console_entry_t& entry : game->m_entries )
+			visit( context, entry.m_name, entry.m_help, entry.m_flags );
+
+		return true;
 	}
 
-	bool EngineBridge::visit_command_arguments( const char*, console_argument_visit_fn_t, void* ) const {
-		return false;
+	bool EngineBridge::visit_command_arguments( const char* line, console_argument_visit_fn_t visit,
+	                                            void* context ) const {
+		const FakeGame* const game = FakeGame::of( *this );
+		if( !game )
+			return false;
+
+		// does the command have a completion of its own?
+		const std::string command{ line, std::string_view{ line }.find( ' ' ) + 1 };
+		bool              completes{ };
+
+		for( const std::string& whole : game->m_argument_lines ) {
+			completes = completes || starts_without_case( whole.c_str( ), command.c_str( ) );
+
+			if( starts_without_case( whole.c_str( ), line ) )
+				visit( context, whole.c_str( ) );
+		}
+
+		return completes;
 	}
 
 	// -- demos, files and savestates: bridge_demos.cpp --
@@ -318,7 +350,8 @@ namespace p2sr {
 	}
 
 	AssetMounts* EngineBridge::asset_mounts( ) {
-		return nullptr;
+		const FakeGame* const game = FakeGame::of( *this );
+		return game ? game->m_asset_mounts : nullptr;
 	}
 
 	bool EngineBridge::request_savestate( savestate_op_t, std::size_t, savestate_done_fn_t, void* ) {

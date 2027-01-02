@@ -37,15 +37,6 @@ namespace p2sr::modpacks {
 	// the line under the list on this many modpacks past its end.
 	std::string not_shown_text( std::size_t count );
 
-	struct page_sources_t {
-		Ui*       m_ui;
-		Modpacks* m_modpacks;
-
-		// why the modpacks are off ("switched off for this client"), or null while they are on.
-		const char* ( *m_off_reason )( void* context );
-		void* m_context;
-	};
-
 	class ModpacksPage : public SelfAdding< ModpacksPage, Component > {
 	public:
 		static constexpr const char* model_name = "modpacks";
@@ -57,12 +48,10 @@ namespace p2sr::modpacks {
 		ModpacksPage( );
 		~ModpacksPage( ) override;
 
+		// makes its model and reads the modpack folder once.
 		void install( ) override;
 		void remove( ) override;
 		void follow( ) override;
-
-		// makes its model and reads the modpack folder once; false when the UI refused any of it.
-		bool install( const page_sources_t& sources );
 
 		// show the modpacks' list and state again.
 		void refresh( );
@@ -89,33 +78,11 @@ namespace p2sr::modpacks {
 			return m_active;
 		}
 
-		std::int32_t focused( ) const noexcept {
-			return m_focus;
-		}
-
 		// its rows for the page's search, in the page's section with this place and label.
 		void search_entries( std::int32_t section, const char* label, settings::search_add_fn_t add, void* sink ) const;
 
-		const page_row_t* rows( ) const noexcept {
-			return m_rows.data( );
-		}
-
 		std::size_t row_count( ) const noexcept {
 			return m_count;
-		}
-
-		// how many are on.
-		const char* summary( ) const noexcept {
-			return m_status;
-		}
-
-		// the lines under the list, empty while they don't show.
-		const char* left_out( ) const noexcept {
-			return m_has_left_out ? m_left_out : "";
-		}
-
-		const char* not_shown( ) const noexcept {
-			return m_has_not_shown ? m_not_shown : "";
 		}
 
 	private:
@@ -131,8 +98,7 @@ namespace p2sr::modpacks {
 		void move_focus( std::int32_t key, bool shift );
 		void switch_focused( std::int32_t key );
 
-		page_sources_t m_sources{ };
-		ui_model_t     m_model{ invalid_model };
+		ui_model_t m_model{ invalid_model };
 
 		// max_rows of each, made once by install, on the heap: the Client that holds the page is half a
 		// megabyte already.
@@ -140,7 +106,7 @@ namespace p2sr::modpacks {
 		std::vector< std::string > m_names;  // the modpack each row shows
 		std::size_t                m_count{ };
 
-		char         m_status[ 64 ]{ };
+		char         m_status[ 64 ]{ };  // how many are on
 		char         m_notice[ 256 ]{ };
 		char         m_folder[ 260 ]{ };
 		bool         m_busy{ };

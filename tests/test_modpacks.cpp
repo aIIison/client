@@ -4,9 +4,7 @@
 
 #include "abi.h"
 #include "assets/asset_mounts.h"
-#include "callback.h"
-#include "config.h"
-#include "events.h"
+#include "fake_game/test_client.h"
 #include "files.h"
 #include "filesystem/file_system.h"
 #include "materialsystem/material_system.h"
@@ -15,9 +13,9 @@
 #include "modpacks/modpacks.h"
 #include "modpacks/modpacks_page.h"
 #include "module.h"
+#include "private_member.h"
 #include "assets/sound_reload.h"
 #include "text.h"
-#include "ui.h"
 #include "vmt.h"
 
 #include <algorithm>
@@ -30,6 +28,21 @@
 #include <vector>
 
 namespace p2sr::tests {
+	namespace {
+		// what the page shows, as its document reads it.
+		char ( modpacks::ModpacksPage::*g_status )[ 64 ]{ };
+		char ( modpacks::ModpacksPage::*g_left_out )[ modpacks::ModpacksPage::max_left_out ]{ };
+		char ( modpacks::ModpacksPage::*g_not_shown )[ 96 ]{ };
+		bool modpacks::ModpacksPage::* g_has_left_out{ };
+		bool modpacks::ModpacksPage::* g_has_not_shown{ };
+	}
+
+	template struct private_member_t< g_status, &modpacks::ModpacksPage::m_status >;
+	template struct private_member_t< g_left_out, &modpacks::ModpacksPage::m_left_out >;
+	template struct private_member_t< g_not_shown, &modpacks::ModpacksPage::m_not_shown >;
+	template struct private_member_t< g_has_left_out, &modpacks::ModpacksPage::m_has_left_out >;
+	template struct private_member_t< g_has_not_shown, &modpacks::ModpacksPage::m_has_not_shown >;
+
 	namespace {
 		using modpacks::apply_wait;
 		using modpacks::build_vpk;
@@ -699,49 +712,39 @@ namespace p2sr::tests {
 			       text_is( not_shown_text( 6 ).c_str( ), "6 more modpacks aren't shown: the list ends at 64." );
 		}
 
-		// the page over a folder's modpacks, none of them mounted.
+		// the page over a folder's modpacks. they are switched off: the list is read, and nothing waits to be mounted.
 		struct page_rig_t {
-			Ui           m_ui;
-			Config       m_config;
-			Events       m_events;
-			Modpacks     m_modpacks;
-			ModpacksPage m_page;
+			TestClient          m_client;
+			Modpacks&           m_modpacks{ m_client.get< Modpacks >( ) };
+			const ModpacksPage& m_page{ m_client.get< ModpacksPage >( ) };
 
-			static AssetMounts* no_mounts( void* ) {
-				return nullptr;
-			}
+			bool start( const char* user_data ) {
+				m_client.set_user_data( user_data );
 
-			static const char* never_off( void* ) {
-				return nullptr;
-			}
-
-			bool install( const char* user_data ) {
-				modpacks::modpacks_sources_t sources{ };
-				sources.m_config          = &m_config;
-				sources.m_events          = &m_events;
-				sources.m_user_data       = user_data;
-				sources.m_mounts          = &no_mounts;
-				sources.m_changed         = member_callback< &ModpacksPage::refresh >;
-				sources.m_changed_context = &m_page;
-
-				modpacks::page_sources_t page{ };
-				page.m_ui         = &m_ui;
-				page.m_modpacks   = &m_modpacks;
-				page.m_off_reason = &never_off;
-
-				return m_modpacks.install( sources ) && m_page.install( page );
+				return m_client.client( ).set_feature( Modpacks::which( ), 0 ) && m_client.start_settings( ) &&
+				       m_client.start< Modpacks, ModpacksPage >( );
 			}
 
 			// frames until the folders are read.
 			bool settle( ) {
-				const game_state_t state{ };
-
 				for( int frame = 0; frame < 5000 && m_modpacks.busy( ); ++frame ) {
-					m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &state } );
+					m_client.frame( );
 					std::this_thread::sleep_for( std::chrono::milliseconds{ 1 } );
 				}
 
 				return !m_modpacks.busy( );
+			}
+
+			// how many it says are on.
+			bool summary_is( const char* text ) const {
+				return text_is( m_page.*g_status, text );
+			}
+
+			// the lines under the list, empty while they don't show.
+			bool notes_are( const std::string& left_out, const std::string& not_shown ) const {
+				return m_page.*g_has_left_out == !left_out.empty( ) && m_page.*g_has_not_shown == !not_shown.empty( ) &&
+				       ( left_out.empty( ) || left_out == m_page.*g_left_out ) &&
+				       ( not_shown.empty( ) || not_shown == m_page.*g_not_shown );
 			}
 		};
 
@@ -763,20 +766,18 @@ namespace p2sr::tests {
 					return false;
 			}
 
-			page_rig_t          rig;
-			const ModpacksPage& page = rig.m_page;
-			if( !( rig.install( folder.path( ) ) && rig.settle( ) ) )
+			page_rig_t rig;
+			if( !( rig.start( folder.path( ) ) && rig.settle( ) ) )
 				return false;
 
 			// "pack 9" is the last one and has no row, but counts as on.
 			if( !( rig.m_modpacks.set_pack_enabled( "pack 9", true ) && rig.settle( ) ) )
 				return false;
 
-			if( !( page.row_count( ) == ModpacksPage::max_rows && text_is( page.summary( ), "1 of 66 on" ) ) )
+			if( !( rig.m_page.row_count( ) == ModpacksPage::max_rows && rig.summary_is( "1 of 66 on" ) ) )
 				return false;
 
-			if( !( text_is( page.left_out( ), left_out_text( { "HD Textures (v2)" } ).c_str( ) ) &&
-			       text_is( page.not_shown( ), not_shown_text( 2 ).c_str( ) ) ) )
+			if( !rig.notes_are( left_out_text( { "HD Textures (v2)" } ), not_shown_text( 2 ) ) )
 				return false;
 
 			// the command prints the name once.
@@ -794,10 +795,7 @@ namespace p2sr::tests {
 				fs::remove_all( fs::u8path( folder.file( name ) ), error );
 
 			rig.m_modpacks.reload( );
-			if( !( rig.settle( ) && text_is( page.summary( ), "1 of 64 on" ) ) )
-				return false;
-
-			return text_is( page.left_out( ), "" ) && text_is( page.not_shown( ), "" );
+			return rig.settle( ) && rig.summary_is( "1 of 64 on" ) && rig.notes_are( "", "" );
 		}
 
 		// the IFileList the material system's ReloadFilesInList calls through

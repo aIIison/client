@@ -469,7 +469,7 @@ namespace p2sr::preflight {
 			switched_on = switched_on || ( pack.m_name == unapproved && pack.m_enabled );
 
 		// then it stays, unless modpacks are off altogether.
-		const bool stays = modpacks.enabled( ) && switched_on;
+		const bool stays = modpacks.on( ) && switched_on;
 
 		copy_text( setup.m_modpack, unapproved );
 		setup.m_modpacks_leaving = !unapproved.empty( ) && !stays;

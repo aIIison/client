@@ -6,13 +6,16 @@
 
 #include "assets/asset_mounts.h"
 #include "config.h"
-#include "events.h"
+#include "fake_game/test_client.h"
 #include "files.h"
 #include "modpacks/modpack_approval.h"
 #include "modpacks/modpack_files.h"
 #include "modpacks/modpack_scan.h"
 #include "modpacks/modpacks.h"
-#include "text.h"
+#include "modpacks/modpacks_page.h"
+#include "private_member.h"
+#include "run/restart.h"
+#include "run/timer.h"
 
 #include <algorithm>
 #include <chrono>
@@ -23,6 +26,17 @@
 #include <vector>
 
 namespace p2sr::tests {
+	namespace {
+		// what the modpacks' next scan gets, what their page says of them, and whether a run's timer goes.
+		modpacks::scan_job_t modpacks::Modpacks::* g_job{ };
+		char ( modpacks::ModpacksPage::*g_notice )[ 256 ]{ };
+		timer::timer_state_t timer::Timer::* g_timer_state{ };
+	}
+
+	template struct private_member_t< g_job, &modpacks::Modpacks::m_job >;
+	template struct private_member_t< g_notice, &modpacks::ModpacksPage::m_notice >;
+	template struct private_member_t< g_timer_state, &timer::Timer::m_state >;
+
 	namespace {
 		using modpacks::allowed_texture;
 		using modpacks::apply_wait;
@@ -38,7 +52,7 @@ namespace p2sr::tests {
 		using modpacks::manifest_hash;
 		using modpacks::manifest_t;
 		using modpacks::Modpacks;
-		using modpacks::modpacks_sources_t;
+		using modpacks::ModpacksPage;
 		using modpacks::parse_order;
 		using modpacks::removal_now;
 		using modpacks::removal_only;
@@ -190,64 +204,39 @@ namespace p2sr::tests {
 			return passed && gained_file_is_marked( folder, job, first );
 		}
 
-		// Modpacks with an engine that mounts nothing,
-		// its scans on the worker, fed frames until it is idle.
+		// the modpacks, their page and Restart in a client whose engine mounts nothing. the scans run on the worker, and
+		// frames go by until it is idle.
 		struct reload_rig_t {
-			Config                     m_config;
-			Events                     m_events;
-			AssetMounts                m_mounts;
-			Modpacks                   m_modpacks;
-			game_state_t               m_state{ };
-			std::vector< std::string > m_commands;
-			std::size_t                m_restarts{ };
-			std::size_t                m_told{ };
-			bool                       m_run_going{ };
-			const approved_pack_t*     m_approved_list{ };
+			AssetMounts   m_mounts;
+			TestClient    m_client;
+			FakeGame&     m_game{ m_client.game( ) };
+			game_state_t& m_state{ m_game.m_state };
+			Modpacks&     m_modpacks{ m_client.get< Modpacks >( ) };
 
-			static AssetMounts* mounts_of( void* context ) {
-				return &static_cast< reload_rig_t* >( context )->m_mounts;
+			// approved: the modpacks that are, null for the client's own list.
+			bool start( const char* folder, const approved_pack_t* approved = nullptr ) {
+				m_client.set_user_data( folder );
+				m_game.m_asset_mounts                 = &m_mounts;
+				( m_modpacks.*g_job ).m_approved_list = approved;
+
+				return m_client.config( ).load( folder ) && m_client.start_settings( ) &&
+				       m_client.start< restart::Restart, Modpacks, ModpacksPage >( );
 			}
 
-			static bool count_restart( void* context ) {
-				++static_cast< reload_rig_t* >( context )->m_restarts;
-				return true;
+			void practise( bool practising ) {
+				m_client.client( ).apply_mode( practising ? run_mode_t::practice : run_mode_t::run );
 			}
 
-			static void count_told( void* context ) {
-				++static_cast< reload_rig_t* >( context )->m_told;
-			}
-
-			static bool record_command( void* context, const char* command ) {
-				static_cast< reload_rig_t* >( context )->m_commands.emplace_back( command );
-				return true;
-			}
-
-			static bool run_going( void* context ) {
-				return static_cast< reload_rig_t* >( context )->m_run_going;
-			}
-
-			bool install( const char* folder ) {
-				modpacks_sources_t sources{ };
-				sources.m_approved_list = m_approved_list;
-				sources.m_config        = &m_config;
-				sources.m_events        = &m_events;
-				sources.m_user_data     = folder;
-				sources.m_context       = this;
-				sources.m_mounts        = &mounts_of;
-				sources.m_restart       = &count_restart;
-				sources.m_run           = &record_command;
-				sources.m_run_going     = &run_going;
-
-				sources.m_changed         = &count_told;
-				sources.m_changed_context = this;
-
-				return m_config.load( folder ) && m_modpacks.install( sources );
+			// a run's timer goes, or stops.
+			void run( bool going ) {
+				m_client.get< timer::Timer >( ).*g_timer_state = going ? timer::timer_state_t::running
+				                                                       : timer::timer_state_t::idle;
 			}
 
 			// frames until the scan came back and its change applied.
 			bool settle( ) {
 				for( int frame = 0; frame < 5000; ++frame ) {
-					m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
+					m_client.frame( );
 
 					if( !m_modpacks.busy( ) )
 						return true;
@@ -258,14 +247,15 @@ namespace p2sr::tests {
 				return false;
 			}
 
+			// how often the level was asked to load again.
 			std::size_t reloads( ) const noexcept {
-				return m_commands.size( ) + m_restarts;
+				return m_game.m_commands.size( );
 			}
 
 			// frames until the state says this; false if it never does.
 			bool until_state( const char* text ) {
 				for( int frame = 0; frame < 5000; ++frame ) {
-					m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
+					m_client.frame( );
 
 					if( m_modpacks.state_text( ).find( text ) != std::string::npos )
 						return true;
@@ -549,6 +539,18 @@ namespace p2sr::tests {
 			       !edited.m_mounts[ 0 ].m_run_allowed;
 		}
 
+		void append_name( void* context, const std::string& name, const std::string& ) {
+			*static_cast< std::string* >( context ) += name + ",";
+		}
+
+		// the mounted packs' names, each followed by ','.
+		std::string mounted_packs( const reload_rig_t& rig ) {
+			std::string names;
+			rig.m_modpacks.visit_mounted( &append_name, &names );
+
+			return names;
+		}
+
 		// the names of the packs warned about in Run mode, each followed by ','.
 		std::string warned_packs( reload_rig_t& rig ) {
 			std::string names;
@@ -575,15 +577,14 @@ namespace p2sr::tests {
 			const approved_file_t files[]{ { "materials/a.vmt", unlit_vmt_blake3 } };
 			const approved_pack_t list[]{ { "alpha", files, 1 }, { nullptr, nullptr, 0 } };
 			reload_rig_t          rig;
-			rig.m_approved_list = list;
 
-			passed = passed && rig.install( folder.path( ) );
+			passed = passed && rig.start( folder.path( ), list );
 			if( !passed )
 				return false;
 
 			// Practice, in a map: all on and mounted, beta not approved.
-			rig.m_modpacks.set_enabled( true );
-			copy_text( rig.m_state.m_map, "sp_a1_intro3" );
+			rig.practise( true );
+			rig.m_game.enter( "sp_a1_intro3" );
 			passed = rig.settle( ) && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) &&
 			         rig.m_modpacks.set_pack_enabled( "gamma", true ) && rig.settle( ) &&
 			         rig.m_modpacks.set_pack_enabled( "beta", true ) && rig.settle( ) &&
@@ -591,13 +592,13 @@ namespace p2sr::tests {
 			const std::size_t first_reloads = rig.reloads( );
 
 			// Run mode: nothing is taken out or reloaded; beta is noted.
-			rig.m_modpacks.set_approved_only( true );
+			rig.practise( false );
 
 			for( int frame = 0; frame < 10; ++frame )
-				rig.m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &rig.m_state } );
+				rig.m_client.frame( );
 
 			const bool kept = passed && rig.reloads( ) == first_reloads && !rig.m_modpacks.busy( ) &&
-			                  rig.m_modpacks.mounted( ) && rig.m_modpacks.unapproved_mounted( ) == "beta";
+			                  mounted_packs( rig ) == "alpha,beta,gamma," && rig.m_modpacks.unapproved_mounted( ) == "beta";
 
 			// beta is warned in Run mode and in Practice alike; alpha (approved) and gamma
 			// (allowed textures) never.
@@ -609,27 +610,14 @@ namespace p2sr::tests {
 			                   rig.m_modpacks.unapproved_mounted( ) == "beta";
 
 			// Practice again: still mounted and still warned.
-			rig.m_modpacks.set_approved_only( false );
+			rig.practise( true );
 			passed = again && rig.m_modpacks.unapproved_mounted( ) == "beta" && warned_packs( rig ) == "beta,";
 			if( !passed )
 				std::printf( "    modpacks run mode: reloads %d kept %d note %d again %d, unapproved %s, %d reloads\n",
 				             static_cast< int >( first_reloads ), kept, note, again,
 				             rig.m_modpacks.unapproved_mounted( ).c_str( ), static_cast< int >( rig.reloads( ) ) );
 
-			rig.m_modpacks.remove( );
 			return passed;
-		}
-
-		void append_name( void* context, const std::string& name, const std::string& ) {
-			*static_cast< std::string* >( context ) += name + ",";
-		}
-
-		// the mounted packs' names, each followed by ','.
-		std::string mounted_packs( reload_rig_t& rig ) {
-			std::string names;
-			rig.m_modpacks.visit_mounted( &append_name, &names );
-
-			return names;
 		}
 
 		// why delta's row says it isn't loaded.
@@ -655,36 +643,32 @@ namespace p2sr::tests {
 			const approved_file_t files[]{ { "materials/a.vmt", unlit_vmt_blake3 } };
 			const approved_pack_t list[]{ { "alpha", files, 1 }, { nullptr, nullptr, 0 } };
 			reload_rig_t          rig;
-			rig.m_approved_list = list;
 
-			passed = passed && rig.install( folder.path( ) );
+			passed = passed && rig.start( folder.path( ), list );
 			if( !passed )
 				return false;
 
-			// what is mounted, and what delta's row says.
-
 			// Practice: both mount.
-			rig.m_modpacks.set_enabled( true );
+			rig.practise( true );
 			passed = rig.settle( ) && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) &&
 			         rig.m_modpacks.set_pack_enabled( "delta", true ) && rig.settle( ) &&
 			         mounted_packs( rig ) == "alpha,delta," && delta_refusal( rig ).empty( );
 
 			// Run mode: delta is out, alpha stays, and the row says why.
-			rig.m_modpacks.set_approved_only( true );
+			rig.practise( false );
 			passed = passed && rig.settle( ) && mounted_packs( rig ) == "alpha," &&
 			         delta_refusal( rig ) ==
 			             "Not loaded in Run mode: changes physics (models/props/d.phy). It loads in Practice mode.";
 
 			// a reload in Run mode keeps it out; Practice mounts it again.
 			passed = passed && rig.m_modpacks.reload( ) && rig.settle( ) && mounted_packs( rig ) == "alpha,";
-			rig.m_modpacks.set_approved_only( false );
+			rig.practise( true );
 
 			passed = passed && rig.settle( ) && mounted_packs( rig ) == "alpha,delta," && delta_refusal( rig ).empty( );
 			if( !passed )
 				std::printf( "    modpacks physics: mounted %s refusal %s\n", mounted_packs( rig ).c_str( ),
 				             delta_refusal( rig ).c_str( ) );
 
-			rig.m_modpacks.remove( );
 			return passed;
 		}
 
@@ -698,29 +682,29 @@ namespace p2sr::tests {
 			// one pack of a material and a texture.
 			reload_rig_t rig;
 
-			passed = passed && rig.install( folder.path( ) );
+			passed = passed && rig.start( folder.path( ) );
 			if( !passed )
 				return false;
 
 			// switched on in the menu: the list is read, nothing mounted yet.
-			rig.m_modpacks.set_enabled( true );
 			passed = rig.settle( ) && rig.reloads( ) == 0;
 
 			// in a single player map, the modpack goes on: two files, one restart.
-			copy_text( rig.m_state.m_map, "sp_a1_intro3" );
-			passed = passed && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) && rig.m_modpacks.mounted( ) &&
-			         rig.m_commands.size( ) == 1 && rig.m_commands[ 0 ] == "restart_level" && rig.m_restarts == 0 &&
+			rig.m_game.enter( "sp_a1_intro3" );
+			passed = passed && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) &&
+			         mounted_packs( rig ) == "alpha," && rig.reloads( ) == 1 && rig.m_game.m_commands[ 0 ] == "restart_level" &&
 			         rig.m_modpacks.state_text( ).find( "Restarted the level" ) != std::string::npos;
 
 			// Reload with nothing changed: no restart.
 			passed = passed && rig.m_modpacks.reload( ) && rig.settle( ) && rig.reloads( ) == 1;
 
-			// both files changed in a chamber: the Restart key's path, once.
+			// both files changed in a chamber: once through Restart, as the modpacks have no line of their own for one.
 			rig.m_state.m_challenge_mode = true;
 
 			passed = passed && write_in( folder, "modpacks/alpha/materials/a.vmt", "\"LightmappedGeneric\" {}" ) &&
 			         write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 200, 'b' ) ) &&
-			         rig.m_modpacks.reload( ) && rig.settle( ) && rig.m_restarts == 1 && rig.m_commands.size( ) == 1;
+			         rig.m_modpacks.reload( ) && rig.settle( ) && rig.reloads( ) == 2 &&
+			         rig.m_game.m_commands[ 1 ] == "restart_level";
 
 			// a coop guest: the host restarts it, the state says so.
 			rig.m_state.m_challenge_mode = false;
@@ -731,11 +715,10 @@ namespace p2sr::tests {
 			         rig.m_modpacks.state_text( ).find( "host restarts the level" ) != std::string::npos;
 
 			// in the menu: a change and switching it off restart nothing.
-			rig.m_state = { };
-			passed      = passed && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 400, 'd' ) ) &&
+			rig.m_game.leave( );
+			passed = passed && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 400, 'd' ) ) &&
 			         rig.m_modpacks.reload( ) && rig.settle( ) && rig.m_modpacks.set_pack_enabled( "alpha", false ) &&
-			         rig.settle( ) && !rig.m_modpacks.mounted( ) && rig.reloads( ) == 2;
-			rig.m_modpacks.remove( );
+			         rig.settle( ) && mounted_packs( rig ).empty( ) && rig.reloads( ) == 2;
 
 			return passed;
 		}
@@ -750,34 +733,32 @@ namespace p2sr::tests {
 			// alpha on in a map: one restart.
 			reload_rig_t rig;
 
-			passed = passed && rig.install( folder.path( ) );
+			passed = passed && rig.start( folder.path( ) );
 			if( !passed )
 				return false;
 
-			rig.m_modpacks.set_enabled( true );
-			copy_text( rig.m_state.m_map, "sp_a1_intro3" );
+			rig.m_game.enter( "sp_a1_intro3" );
 			passed = passed && rig.settle( ) && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) &&
 			         rig.reloads( ) == 1;
 
-			// a run goes: the watch's change waits, nothing restarts, and the client hears of it already.
-			rig.m_run_going = true;
-			rig.m_told      = 0;
-			passed          = passed && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 200, 'b' ) );
+			// a run goes: the watch's change waits, nothing restarts, and the page says so already.
+			rig.run( true );
+			passed = passed && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 200, 'b' ) );
 			rig.m_modpacks.reload_changed( );
-			const bool held = passed && rig.until_state( "Applies at the next load" ) && rig.m_modpacks.busy( ) &&
-			                  rig.reloads( ) == 1 && rig.m_told > 0;
+			const char* const notice = rig.m_client.get< ModpacksPage >( ).*g_notice;
+			const bool        held   = passed && rig.until_state( "Applies at the next load" ) && rig.m_modpacks.busy( ) &&
+			                  rig.reloads( ) == 1 && std::strstr( notice, "Applies at the next load" );
 
 			// still waiting a while later, the run still going.
 			for( int frame = 0; frame < 30; ++frame )
-				rig.m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &rig.m_state } );
+				rig.m_client.frame( );
 
 			const bool waits = held && rig.m_modpacks.busy( ) && rig.reloads( ) == 1;
 
 			// the next map loads: the change applies once it is in, without a restart.
 			rig.m_state.m_loading = true;
-			rig.m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &rig.m_state } );
-			rig.m_state.m_loading = false;
-			copy_text( rig.m_state.m_map, "sp_a1_intro4" );
+			rig.m_client.frame( );
+			rig.m_game.enter( "sp_a1_intro4" );
 			const bool applied = waits && rig.settle( ) && rig.reloads( ) == 1 &&
 			                     rig.m_modpacks.state_text( ).find( "Reloaded" ) != std::string::npos &&
 			                     rig.m_modpacks.state_text( ).find( "Restarted" ) == std::string::npos;
@@ -787,13 +768,11 @@ namespace p2sr::tests {
 			         rig.m_modpacks.reload( ) && rig.settle( ) && rig.reloads( ) == 2;
 
 			// no run: the watch's change restarts the level at once.
-			rig.m_run_going = false;
-			passed          = passed && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 400, 'd' ) );
+			rig.run( false );
+			passed = passed && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 400, 'd' ) );
 			rig.m_modpacks.reload_changed( );
-			passed = passed && rig.settle( ) && rig.reloads( ) == 3;
-			rig.m_modpacks.remove( );
 
-			return passed;
+			return passed && rig.settle( ) && rig.reloads( ) == 3;
 		}
 
 		constexpr test_t tests[]{

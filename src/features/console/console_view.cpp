@@ -1,5 +1,6 @@
 #include "console.h"
 
+#include "bridge/engine_bridge.h"
 #include "text.h"
 
 #include <cstdio>
@@ -43,13 +44,13 @@ namespace p2sr::console {
 		else
 			count = m_completions.match( typed_name( typed ), matches, suggestion_capacity, first );
 
+		const EngineBridge& engine = game( );
+
 		// a row for each; the game's lines are whole, without a value.
 		for( std::size_t index = 0; index < count; ++index ) {
 			suggestion_t&          suggestion = m_suggestions[ index ];
 			const command_entry_t& entry      = *matches[ index ];
-			const char*            value      = nullptr;
-			if( !arguments && m_sources.m_value )
-				value = m_sources.m_value( m_sources.m_context, entry.m_name.c_str( ) );
+			const char*            value      = arguments ? nullptr : engine.console_variable( entry.m_name.c_str( ) );
 
 			copy_text( suggestion.m_name, entry.m_name );
 			copy_text( suggestion.m_value, value ? value : "" );
