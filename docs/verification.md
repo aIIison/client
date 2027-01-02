@@ -269,7 +269,7 @@ other four. Unit tests: `present path` (the `presented in` text), `fixes_present
 The DXVK options measured with it in #1176 (`d3d9.maxFrameLatency`, `dxvk.latencySleep`) are not
 set (`docs/performance.md`).
 
-**Viewsnaps** (#1286, `docs/viewsnaps-plan.md`). The count divider sits on the input system's
+**Viewsnaps** (#1286, `docs/viewsnaps.md`). The count divider sits on the input system's
 raw mouse getter (`platform/raw_mouse.h`, `CountDivider`), which works as a mouse at a lower DPI
 with X and Y apart: bins `n` raw counts wide on each axis, the hand in the middle of one when a
 snap arms, and the game counts since then the bins the hand moved across (`floor((total + n/2) /

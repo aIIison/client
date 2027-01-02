@@ -67,7 +67,7 @@ namespace p2sr {
 		std::int32_t m_y{ };
 	};
 
-	// the viewsnaps' count divider (docs/viewsnaps-plan.md, "Where the divider lives"): one game
+	// the viewsnaps' count divider (docs/viewsnaps.md, "Where the divider lives"): one game
 	// count for every n raw ones, as a mouse set to a lower DPI gives. it counts the bins of n
 	// that the hand moved across since set( ). game thread only.
 	class CountDivider {

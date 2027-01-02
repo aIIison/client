@@ -7,11 +7,11 @@
 #include <cstdint>
 
 // the settings that make a step's mouse counts turn the view exactly to its target
-// (docs/viewsnaps-plan.md, "How a snap works"). It means what srconfigs' viewsnap.cfg means; the
+// (docs/viewsnaps.md, "How a snap works"). It means what srconfigs' viewsnap.cfg means; the
 // code is our own. Worked out once per arm, and every value is finite for any finite step.
 namespace p2sr::viewsnaps {
 	// degrees a count turns at sensitivity 1: m_yaw's default, and always so for pitch, since the
-	// game holds m_pitch to 0.022 without sv_cheats (docs/viewsnaps-audit.md).
+	// game holds m_pitch to 0.022 without sv_cheats (docs/re/raw_mouse.md, "The mouse settings").
 	inline constexpr float default_turn{ 0.022f };
 
 	// the least and most sensitivity the game keeps. srconfigs uses the least to hold pitch still.

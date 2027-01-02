@@ -9,7 +9,7 @@
 #include <string>
 
 // ui_sandbox --viewsnaps: the viewsnap route editor's panel, or the Viewsnaps page, over the base routes, in Crazy
-// Box in challenge mode (docs/viewsnaps-plan.md, V7). nothing arms here.
+// Box in challenge mode (docs/viewsnaps.md). nothing arms here.
 namespace p2sr::sandbox {
 	class SampleViewsnaps {
 	public:

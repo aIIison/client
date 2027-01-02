@@ -16,7 +16,7 @@ namespace p2sr {
 	}
 }
 
-// the viewsnaps feature's pure parts (docs/viewsnaps-plan.md): the mouse values as the console's text, the key a load
+// the viewsnaps feature's pure parts (docs/viewsnaps.md): the mouse values as the console's text, the key a load
 // needs to arm a snap, which route is for where the player is, and the hints in the client's words.
 namespace p2sr::viewsnaps {
 	inline constexpr std::uint32_t max_divider{ 10000 };

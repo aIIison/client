@@ -41,6 +41,16 @@ restart. A start with them adds the run mode reason `instant_savestates`: the ba
   isn't 0, and challenge mode sets it.
 - **Slow.** Loading one takes 0.6 to 1.5 s in sp_a1_intro3 and shows the loading screen; almost all
   of it is the level load.
+- **It loses challenge mode's count.** With two values written around the save and after the load, one hidden run on
+  Windows saved and loaded in challenge mode with the player alive (#1196), but the game set its own seconds, portals
+  and steps back to 0. A coop game can't be saved at all.
+
+**Copying the heap in place,** without replacing the allocator at the start (#1194), was only studied. On Linux it can't
+work: the game shares the C library's heap with the driver, Steam and the client. On Windows it would copy the whole heap
+at each load and still need the hooks that guard Direct3D, files and Steam.
+
+Both studies were deleted; their last version is in commit adc212864 (`docs/re/savestates_engine_saves.md` and
+`docs/re/savestates_in_place.md`).
 
 ## How it works
 

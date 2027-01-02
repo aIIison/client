@@ -503,5 +503,7 @@ in `%LOCALAPPDATA%\CrashDumps` if its local dumps are switched on (they are off 
 - [style.md](style.md): how code is written here.
 - [contracts.md](contracts.md): the shared headers and what each function promises.
 - [plan.md](plan.md): what is being built and why.
+- [practice.md](practice.md), [recorded_partner.md](recorded_partner.md), [viewsnaps.md](viewsnaps.md),
+  [triggers.md](triggers.md) and [speedrun_com.md](speedrun_com.md): how the bigger features work.
 - [performance.md](performance.md), [verification.md](verification.md), [modding.md](modding.md) and
   [re/](re/README.md): performance, the speedrun rules, mods and reverse engineering.

@@ -15,7 +15,7 @@ namespace p2sr::partner_sets {
 }
 
 // a full coop run (Cooperative: All Main Courses) with a recorded partner, in Solo Co-op and practice mode only: each
-// level plays its own segment (partner_sets/) after the last one (docs/recorded-partner-plan.md, "A session").
+// level plays its own segment (partner_sets/) after the last one (docs/recorded_partner.md, "The session").
 namespace p2sr::partner_session {
 	// where a session can start. the names are literals.
 	struct start_point_t {

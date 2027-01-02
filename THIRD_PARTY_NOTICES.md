@@ -285,7 +285,7 @@ because the client installs them at runtime into the user data folder (`docs/tri
 ## srconfigs viewsnap routes (data)
 
 The built-in viewsnap routes, shipped converted rather than vendored: srconfigs itself isn't
-shipped or read at runtime (docs/viewsnaps-plan.md).
+shipped or read at runtime (docs/viewsnaps.md).
 
 - **Source:** https://github.com/p2sr/srconfigs at commit `e27e63b`, file `viewsnap.cfg`
   (the copy in `tests/fixtures/sar_import/srconfigs/srconfigs/`).

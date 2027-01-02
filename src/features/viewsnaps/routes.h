@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-// viewsnap routes (docs/viewsnaps-plan.md): per map, the steps a runner arms one after another. A
+// viewsnap routes (docs/viewsnaps.md): per map, the steps a runner arms one after another. A
 // step says where the view starts and where its counts take it; snap_math.h turns it into settings.
 // Routes live in one <map>.viewsnaps.json per map, the shipped base set's and the player's own.
 namespace p2sr::viewsnaps {

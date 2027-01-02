@@ -8,9 +8,9 @@
 
 namespace p2sr {
 
-	// the settings files, inside the user data folder (docs/settings-format-plan.md shows both): settings.ini holds
-	// what a player chooses in a menu, state.ini what the client remembers. only values that differ from their
-	// default are written. people may edit settings.ini by hand while the game is closed.
+	// the settings files, inside the user data folder: settings.ini holds what a player chooses in a menu, state.ini
+	// what the client remembers. only values that differ from their default are written. people may edit settings.ini
+	// by hand while the game is closed.
 
 	// "name = value", and "name @ place = value" for the value in one place (words of [A-Za-z0-9_./-]). a [section]
 	// in settings.ini is only a heading; in state.ini it is the name's prefix: [cm] board_tab is cm.board_tab, and

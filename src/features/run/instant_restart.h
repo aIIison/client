@@ -13,7 +13,7 @@
 #include <cstdint>
 
 // instant restarts: in practice the Restart key and auto-restart load a savestate instead of the level: the player's
-// arrival, kept on every load, or a chosen time before they can go, made from it (docs/practice-takeover-plan.md).
+// arrival, kept on every load, or a chosen time before they can go, made from it (docs/practice.md).
 // nobody hears level_start before a start is let go, so each attempt starts as after a real load.
 namespace p2sr::instant_restart {
 	inline constexpr const char* lead_setting{ "instant_restart_lead" };

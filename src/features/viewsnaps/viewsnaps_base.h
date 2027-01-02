@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-// the viewsnap base set in user data (docs/viewsnaps-plan.md, "Data model"): copied there from the
+// the viewsnap base set in user data (docs/viewsnaps.md, "Data model"): copied there from the
 // set that ships with the client, and replaced once a day by a newer srconfigs commit's routes.
 // Only the converted routes are kept, never srconfigs itself, and the player's own are never touched.
 namespace p2sr::viewsnaps {
