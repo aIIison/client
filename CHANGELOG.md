@@ -82,6 +82,7 @@ release notes have it after the install steps, and a tag without a section fails
 - A partner who has seen the coop credits can be confirmed as reset, and *Restart* works for them as the host.
 - **Restart on a mouse button works at every press.** Now and then it needed a second one after a load, and so did any
   other action on a mouse button.
+- Solo Co-op and single player start from an online co-op level at the first try, instead of ending in the main menu.
 - **Restart works for both of you at any time.** It waits for a partner who still loads, and the run restarts once when you
   both press it.
 - A coop level starts for a partner on a bad connection too. They could be stuck while the level waited.

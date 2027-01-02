@@ -5,6 +5,7 @@
 #include "client.h"
 #include "client_callbacks.h"
 #include "cm_maps.h"
+#include "console.h"
 #include "game_maps.h"
 #include "menus/game_menu.h"
 #include "preflight_screen.h"
@@ -13,8 +14,8 @@
 #include "text.h"
 #include "workshop/local_maps.h"
 
-#include <cstdio>
 #include <cstring>
+#include <string>
 
 namespace p2sr::map_start {
 	namespace {
@@ -46,6 +47,7 @@ namespace p2sr::map_start {
 
 		listen< &MapStart::on_map_loaded >( );
 		listen< &MapStart::on_level_start >( );
+		listen< &MapStart::on_frame >( );
 	}
 
 	// -- starting a map --
@@ -63,6 +65,7 @@ namespace p2sr::map_start {
 			return false;
 
 		get< restart::Restart >( ).drop( );
+		m_after_online.clear( );
 
 		// the game's own challenge mode session keeps challenge mode on by itself.
 		if( !coop && challenge && engine.start_challenge_mode( map ) ) {
@@ -76,10 +79,9 @@ namespace p2sr::map_start {
 
 		// changelevel keeps the partner. alone, the map is left first: a map command
 		// straight from a challenge mode session ends in a fatal error in client.dll.
-		char command[ 96 ];
-		std::snprintf( command, sizeof( command ), "%s %s", coop ? "changelevel" : "disconnect; map", map );
-
-		if( !engine.run_command( command ) )
+		const std::string name{ map };
+		const bool        loads = coop ? engine.run_command( ( "changelevel " + name ).c_str( ) ) : leave_for( "map " + name );
+		if( !loads )
 			return false;
 
 		// a level load resets challenge mode, so its start sets it (on_level_start).
@@ -117,12 +119,10 @@ namespace p2sr::map_start {
 			return get< menu::GameMenu >( ).resume_game( ) && start_map( map, challenge );
 
 		get< restart::Restart >( ).drop( );
+		m_after_online.clear( );
 
 		// any other session is left first, as in start_map.
-		char command[ 96 ];
-		std::snprintf( command, sizeof( command ), "disconnect; ss_map %s", map );
-
-		if( !client( ).run_command( command ) )
+		if( !leave_for( std::string{ "ss_map " } + map ) )
 			return false;
 
 		// challenge mode is set once the level starts, and before it spawns for the end flags.
@@ -131,6 +131,28 @@ namespace p2sr::map_start {
 		game( ).challenge_at_level_init( map, challenge );
 
 		return true;
+	}
+
+	// the end of an online session disconnects once more, after this line, and would stop the new map too
+	// (docs/re/coop.md). so from an online level it loads once the game is at its menu.
+	bool MapStart::leave_for( const std::string& load ) {
+		if( !client( ).game_state( ).online_coop( ) )
+			return client( ).run_command( ( "disconnect; " + load ).c_str( ) );
+
+		return get< menu::GameMenu >( ).leave_map( ) && m_after_online.queue( load.c_str( ) );
+	}
+
+	void MapStart::on_frame( const frame_event_t& event ) {
+		const bool        at_menu = !event.m_state->m_map[ 0 ] && !event.m_state->m_loading;
+		const menu_step_t step    = m_after_online.frame( at_menu );
+
+		if( step == menu_step_t::start )
+			client( ).run_command( m_after_online.name( ) );
+
+		if( step == menu_step_t::expired ) {
+			console_print( "[p2sr] the game didn't reach its menu, so this didn't run: %s\n", m_after_online.name( ) );
+			forget_start_map( );
+		}
 	}
 
 	void MapStart::forget_start_map( ) {

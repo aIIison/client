@@ -2614,6 +2614,26 @@ for the guest, and then the game's own way out was refused.
   game's menus type meanwhile is refused: `startupmenu`, `gameui_allowescapetoshow`, `unpause`.
 - **Status:** seen in the game on Windows (`tests/game/coop_partner_back.ps1`).
 
+### A map started from an online level (#2542)
+
+`disconnect; ss_map <map>` from an online level ended in the main menu, with the reason `Server shutting down`. Read in
+`engine.dll` (sha256 `a9c3aa41...`) and `matchmaking.dll` with `objdump`.
+
+- **The last one in a frame counts.** `map` (`0x1019c7f0`) and `ss_map` (`0x1019c810`) are one function (`0x1019c530`),
+  which only says what the host does next: a new game (`0x101a6b40`). `disconnect` (`0x1019a800`) says game shutdown in the
+  same place (`0x101a6cf0`). So a `disconnect` that runs after `ss_map` in that frame takes its map away.
+- **The session sends one.** An online host's session hears that the client left the server
+  (`OnEngineClientSignonStateChange`, `0x100157ad`) and asks for its own end. Its destructor (`0x100152e0`) then types
+  `disconnect`, whether or not the client still is in a map. That line comes after the `ss_map` that waited behind the first
+  `disconnect`. A guest's session does the same (`0x1001a340`).
+- **What the client does:** `MapStart::leave_for` (`src/features/run/map_start.cpp`) leaves an online level first, and
+  loads the map on the second frame at the menu (`MenuStart`), as for a chamber started from inside one. Everywhere else
+  `disconnect; map` stays one line.
+- **Not explained:** two hidden copies have no session of the game's own (theirs is pretended), and failed in the same way,
+  5 of 5 times. What shuts the new server down there wasn't traced. Waiting for the menu should cover it too.
+- **Confidence:** the code is observed (Windows). **Status:** unit tested (`map start from an online level`). Not run in
+  the game yet: `tests/game/coop_solo_from_online_host.cfg` checks it. The Linux files weren't read.
+
 ### The death of a robot that lives on (#2436)
 
 Read with REA in `server.dll` (sha256 `012cfbc8...`) and `server.so` (sha256 `ff9c09b4...`, #2437). Addresses without a
