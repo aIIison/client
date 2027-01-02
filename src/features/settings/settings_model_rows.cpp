@@ -70,12 +70,6 @@ namespace p2sr::settings {
 		return true;
 	}
 
-	void SettingsModel::set_row_image( const char* setting, const char* source ) {
-		m_image_setting = setting ? setting : "";
-		m_image_source  = source ? source : "";
-		rebuild( );
-	}
-
 	// the row that opens and closes the rows after it.
 	void SettingsModel::add_fold( const std::string& section, const char* names, bool open ) {
 		if( m_count >= max_rows )
@@ -110,7 +104,7 @@ namespace p2sr::settings {
 		row.m_index  = static_cast< std::int32_t >( m_count++ );
 		row.m_anchor = -1;
 		row.m_kind   = static_cast< std::int32_t >( row_kind_t::setting );
-		row.m_slider = listed.m_shown_as == shown_as_t::slider || listed.m_shown_as == shown_as_t::advanced_slider;
+		row.m_slider = listed.m_shown_as == shown_as_t::slider;
 
 		row.m_favourite = favourite( listed.m_id );
 
@@ -162,8 +156,6 @@ namespace p2sr::settings {
 		// a value that goes back when the game restarts says so.
 		if( m_session && m_session->session( setting ) )
 			copy_text( row.m_mark, "This session" );
-		if( m_image_setting == info.m_name )
-			copy_text( row.m_image, m_image_source );
 
 		// its state replaces the note under it, and may lock it.
 		if( m_row_state ) {

@@ -25,7 +25,7 @@ namespace p2sr::settings {
 		}
 
 		bool advanced( shown_as_t shown ) noexcept {
-			return shown == shown_as_t::advanced || shown == shown_as_t::advanced_slider;
+			return shown == shown_as_t::advanced;
 		}
 
 		// a row the keyboard goes over: a setting's or an Advanced row, not one folded away.
@@ -706,6 +706,21 @@ namespace p2sr::settings {
 		}
 
 		return -1;
+	}
+
+	bool SettingsModel::shows_any( const char* section ) const noexcept {
+		for( std::size_t index = 0; index < m_count; ++index ) {
+			const row_t& row = m_rows[ index ];
+			if( row.m_id < 0 || row.m_folded )
+				continue;
+
+			// null for a row that is no setting of the client's.
+			const setting_info_t* info = m_config.info( static_cast< setting_id_t >( row.m_id ) );
+			if( info && std::strcmp( info->m_section, section ) == 0 )
+				return true;
+		}
+
+		return false;
 	}
 
 	void SettingsModel::mark_focus( ) {

@@ -341,7 +341,10 @@ namespace p2sr::sandbox {
 		bool press_offer( );  // the Updates heading's button of a development build
 		void press_sar_import( std::int32_t action );
 		void press_livesplit_import( std::int32_t action );
-		void set_crosshair_preview( const char* source );
+
+		// the crosshair's preview: the window it is for, and where its picture goes.
+		float window_height( ) const;
+		void  set_crosshair_preview( const char* source, std::int32_t width );
 
 		// the row menus' callbacks.
 		std::uint32_t row_offers( setting_id_t row ) const;

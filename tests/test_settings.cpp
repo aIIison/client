@@ -637,8 +637,7 @@ namespace p2sr::tests {
 
 			for( std::size_t index = 0; index < count; ++index ) {
 				for( const layout_row_t& row : sections[ index ] ) {
-					const bool slider = row.m_shown_as == shown_as_t::slider ||
-					                    row.m_shown_as == shown_as_t::advanced_slider;
+					const bool slider = row.m_shown_as == shown_as_t::slider;
 					if( !slider || row_steps( row.m_name ).m_rule != step_rule_t::automatic )
 						continue;
 

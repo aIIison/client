@@ -120,9 +120,12 @@ namespace p2sr::crosshair {
 		std::int32_t        m_height;
 	};
 
-	// a picture multiplied by tint (0xAARRGGBB) and drawn over rgba (side by side pixels) at
-	// place, the centre pixel at side / 2 each way, nearest pixel when scaled; what falls outside is cut. the
-	// preview's counterpart of rasterize.
-	void draw_picture( const picture_pixels_t& picture, const picture_place_t& place, std::int32_t side,
-	                   std::uint8_t* rgba, std::uint32_t tint = 0xFFFFFFFFu ) noexcept;
+	// a picture width by height pixels large, its pixels mixed as the renderer mixes them when it filters: the preview's,
+	// where draw_picture would take the nearest pixel.
+	image_t filtered_picture( const picture_pixels_t& picture, std::int32_t width, std::int32_t height );
+
+	// a picture multiplied by tint (0xAARRGGBB) and drawn over the image at place, the centre pixel at half its width and
+	// height, nearest pixel when scaled; what falls outside is cut. the preview's counterpart of rasterize.
+	void draw_picture( const picture_pixels_t& picture, const picture_place_t& place, image_t& image,
+	                   std::uint32_t tint = 0xFFFFFFFFu ) noexcept;
 }

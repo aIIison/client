@@ -62,10 +62,9 @@ namespace p2sr::settings {
 
 	// how a row shows.
 	enum class shown_as_t {
-		plain,            // a switch, a list, or an exact number between - and +
-		slider,           // a number where a rough value is fine: a slider with a number field
-		advanced,         // folded away under the section's Advanced row
-		advanced_slider,  // both
+		plain,     // a switch, a list, or an exact number between - and +
+		slider,    // a number where a rough value is fine: a slider with a number field
+		advanced,  // folded away under the section's Advanced row
 	};
 
 	// one row, by its setting's name or, for the game's own, its cvar.
@@ -79,7 +78,7 @@ namespace p2sr::settings {
 	};
 
 	struct layout_section_t {
-		const char*         m_id;  // unique: heading buttons, notes and pictures go by it
+		const char*         m_id;  // unique: heading buttons and notes go by it
 		std::size_t         m_page;
 		const char*         m_label;
 		const char*         m_advanced;  // what its Advanced row says is in it; null for none
@@ -96,7 +95,7 @@ namespace p2sr::settings {
 		}
 	};
 
-	// the sections something else sets a heading button, a note or a picture on.
+	// the sections something else sets a heading button or a note on.
 	inline constexpr const char* hud_section{ "HUD" };
 	inline constexpr const char* indicator_section{ "Portal indicator" };
 	inline constexpr const char* savestates_section{ "Savestates" };

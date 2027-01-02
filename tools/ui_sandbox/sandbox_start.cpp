@@ -1,6 +1,7 @@
 // what ui_sandbox opens at the start: the screen the options ask for, over the sample data, and its callbacks.
 #include "sandbox_common.h"
 
+#include "config_file.h"
 #include "hud/crosshair.h"
 #include "os.h"
 #include "sample_settings.h"
@@ -19,6 +20,29 @@ namespace p2sr::sandbox {
 	namespace {
 		// the release a development build offers in the sample.
 		constexpr const char* sample_offer{ "0.5.0-beta.2" };
+
+		// false for no such setting, or one that can't have this value.
+		bool set_from_text( Config& config, const std::string& name, const std::string& value ) {
+			const setting_id_t    setting = config.find( name.c_str( ) );
+			const setting_info_t* info    = config.info( setting );
+			if( !info )
+				return false;
+
+			if( config.set_text( setting, value.c_str( ) ) )
+				return true;
+
+			double number{ };
+			if( !parse_config_number( info->m_type, value, number ) )
+				return false;
+
+			if( info->m_type == setting_type_t::toggle )
+				return config.set_toggle( setting, number != 0.0 );
+
+			if( info->m_type == setting_type_t::decimal )
+				return config.set_decimal( setting, static_cast< float >( number ) );
+
+			return config.set_integer( setting, static_cast< std::int32_t >( number ) );
+		}
 	}
 
 	bool Sandbox::start( IDirect3DDevice9* device, void* window ) {
@@ -379,8 +403,7 @@ namespace p2sr::sandbox {
 
 		// --set: what the player chose; the crosshair's own settings are folded in by now.
 		for( const auto& [ name, value ] : m_options.m_set ) {
-			const setting_id_t setting = m_config.find( name.c_str( ) );
-			if( !m_config.set_text( setting, value.c_str( ) ) && !m_config.set_toggle( setting, value == "1" ) )
+			if( !set_from_text( m_config, name, value ) )
 				std::printf( "--set: %s takes no %s\n", name.c_str( ), value.c_str( ) );
 		}
 
@@ -572,7 +595,7 @@ namespace p2sr::sandbox {
 			std::printf( "no settings page or section %s\n", m_options.m_settings_section.c_str( ) );
 	}
 
-	// the real Crosshair feature over the sample rows, which builds the preview under its switch.
+	// the real Crosshair feature over the sample rows, which builds the preview beside them.
 	void Sandbox::start_crosshair_preview( ) {
 		// the preview reads the sandbox's config and draws its own crosshair.
 		crosshair::crosshair_sources_t sources{ };
@@ -580,7 +603,7 @@ namespace p2sr::sandbox {
 		sources.m_config        = &m_config;
 		sources.m_draw          = &m_crosshair_draw;
 		sources.m_portal_gun    = []( void*, std::int32_t, crosshair::quickhud_state_t& ) { return false; };
-		sources.m_window_height = []( void* ) { return 0.0f; };
+		sources.m_window_height = member_callback< &Sandbox::window_height >;
 		sources.m_set_preview   = member_callback< &Sandbox::set_crosshair_preview >;
 		sources.m_context       = this;
 		sources.m_ui            = &m_ui;
@@ -594,8 +617,12 @@ namespace p2sr::sandbox {
 			std::printf( "the Crosshair feature couldn't start\n" );
 	}
 
-	void Sandbox::set_crosshair_preview( const char* source ) {
-		m_settings.set_row_image( "feature_crosshair", source );
+	float Sandbox::window_height( ) const {
+		return static_cast< float >( m_options.m_height );
+	}
+
+	void Sandbox::set_crosshair_preview( const char* source, std::int32_t width ) {
+		m_settings.set_preview( source, width );
 	}
 
 	// -- row menus and values by place --

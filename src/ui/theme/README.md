@@ -26,6 +26,7 @@ with `-p2sr_ui_test`) to see every component in every state.
 | `dialog.rcss` | A dialog over the menus: the overlay over the whole window and the card's colour |
 | `backdrop.rcss` | The backdrop: a sharp picture behind a screen, dark where text sits (#228). The map's picture where a player picks one and while it loads, the game's own pictures everywhere else (`features/menus/game_pictures.h`) |
 | `chambers/` | One 1920x1080 JPEG per chamber, `<board id>.jpg`, colour graded and with a lens's blur, made by `scripts/chamber_images.py` |
+| `crosshair/` | The places in the game behind the crosshair's preview in Settings: `bright.jpg` (the large one), `metal.jpg` and `dark.jpg`, our own screenshots, with a plain wall in the middle (their maps: THIRD_PARTY_NOTICES.md). Each is as large as it shows on a 3840x2160 screen |
 | `game/` | Not in the repository: the game's own pictures, enlarged and colour graded by `scripts/menu_pictures.py`. A package and an install have them; `Copy-BundledMenuPictures` (`scripts/lib/menu_pictures.ps1`) adds them to a build for `ui_sandbox` |
 
 Each icon has one meaning everywhere (#877): `timer` challenge mode, `flag` fullgame, `target`

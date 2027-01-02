@@ -6,8 +6,7 @@
 	features/settings/row_menu.h, whose places open the place editor,
 	settings/place_editor.h) and its Reset, then the room its values by place
 	unfold into (place-slot, ui/elements/place_slot.h). row.mark says that
-	its value goes back when the game restarts. The crosshair's row shows it
-	on three walls (row.image). Inject it with an inline template element
+	its value goes back when the game restarts. Inject it with an inline template element
 	whose src is p2sr-settings-row, inside a data-for over rows named row, in
 	an element bound to the settings model
 	(features/settings/settings_screen.h): the list's rows, or those of a
@@ -79,12 +78,5 @@
 		</div>
 	</fold-row>
 	<place-slot data-if="row.kind == 2" data-attrif-on="row.place &gt;= 0 &amp;&amp; place_owner == row.place"/>
-
-	<!-- the crosshair, where it is hard to see -->
-	<div class="walls" data-if="row.image != ''">
-		<div class="wall white"><img data-attr-src="row.image"/><span>On a white wall</span></div>
-		<div class="wall metal"><img data-attr-src="row.image"/><span>On metal</span></div>
-		<div class="wall dark"><img data-attr-src="row.image"/><span>In the dark</span></div>
-	</div>
 </body>
 </template>

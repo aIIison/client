@@ -1,0 +1,101 @@
+/* The crosshair over three places in the game, in the free room beside the
+   rows: one large, the other two small beside it. Its top is the first row's
+   and its right edge the page's. It isn't tilted, so its pixels stay sharp.
+   Its colour is what shows between the three. */
+.crosshair-preview {
+	position: absolute;
+	top: 74dp;
+	left: 984dp;
+	right: 96dp;
+	height: 372dp;
+	display: flex;
+	background-color: #070A0C;
+}
+
+/* between all three, in whole pixels: otherwise one gap could be a pixel
+   wider than the other. */
+.crosshair-preview,
+.small-scenes {
+	gap: 12px;
+}
+
+@media (min-resolution: 1.2x) {
+	.crosshair-preview,
+	.small-scenes {
+		gap: 16px;
+	}
+}
+
+@media (min-resolution: 1.7x) {
+	.crosshair-preview,
+	.small-scenes {
+		gap: 24px;
+	}
+}
+
+.small-scenes {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 0dp;
+}
+
+.preview-scene {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex: 1 1 0dp;
+	overflow: hidden;
+	clip: always;
+}
+
+.preview-scene.bright {
+	flex-grow: 2;
+	decorator: image( ../../theme/crosshair/bright.jpg none cover );
+}
+
+.preview-scene.metal {
+	decorator: image( ../../theme/crosshair/metal.jpg none cover );
+}
+
+.preview-scene.dark {
+	decorator: image( ../../theme/crosshair/dark.jpg none cover );
+}
+
+/* the crosshair, a pixel of the screen for each of its own. the margins, over half
+   of max_preview_side (crosshair_preview.cpp), centre one that is larger than its
+   place. they also hide from RmlUi that there is anything to cut, hence clip above. */
+.preview-scene img {
+	flex-shrink: 0;
+	margin: -600px;
+}
+
+.scenes-ahead {
+	position: absolute;
+	visibility: hidden;
+}
+
+.scenes-ahead img {
+	width: 0px;
+	height: 0px;
+}
+
+/* the small ones under the large one. */
+@media (max-aspect-ratio: 3/2) {
+	.crosshair-preview {
+		left: 936dp;
+		right: 48dp;
+		height: 420dp;
+		flex-direction: column;
+	}
+
+	.small-scenes {
+		flex-direction: row;
+	}
+}
+
+@media (max-height: 860px) {
+	.crosshair-preview {
+		top: 56dp;
+		height: 340dp;
+	}
+}

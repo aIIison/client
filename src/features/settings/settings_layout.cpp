@@ -13,7 +13,6 @@ namespace p2sr::settings {
 	namespace {
 		constexpr shown_as_t slider{ shown_as_t::slider };
 		constexpr shown_as_t advanced{ shown_as_t::advanced };
-		constexpr shown_as_t advanced_slider{ shown_as_t::advanced_slider };
 
 		// -- Video --
 
@@ -94,13 +93,13 @@ namespace p2sr::settings {
 		    { "feature_crosshair", { }, "Custom crosshair" },
 		    { "crosshair_style", { }, "Crosshair style", &crosshair::crosshair_shown },
 		    { "crosshair_colour", { }, nullptr, &crosshair::crosshair_drawn },
+		    { "feature_crosshair_pixels", slider, "Size of the game's crosshair", &crosshair::crosshair_has_width },
 		    { "crosshair_size", slider, nullptr, &crosshair::crosshair_has_arms },
 		    { "crosshair_gap", slider, nullptr, &crosshair::crosshair_has_arms },
 		    { "crosshair_line_thickness", slider, nullptr, &crosshair::crosshair_has_shape },
 		    { "crosshair_outline", slider, nullptr, &crosshair::crosshair_drawn },
-		    { "crosshair_resolution_scale", advanced, nullptr, &crosshair::any_shown },
-		    { "crosshair_scaling", advanced, nullptr, &crosshair::any_drawn },
-		    { "feature_crosshair_pixels", advanced_slider, "Crosshair size", &crosshair::crosshair_has_width },
+		    { "crosshair_resolution_scale", { }, "Scaling", &crosshair::any_shown },
+		    { "crosshair_scaling", { }, nullptr, &crosshair::any_drawn },
 		};
 
 		constexpr layout_row_t indicator_rows[]{
@@ -356,7 +355,7 @@ namespace p2sr::settings {
 		    section( "Movement", controls_page, "Movement", movement_rows ),
 
 		    section( hud_section, hud_page, "HUD", hud_rows ),
-		    section( "Crosshair", hud_page, "Crosshair", crosshair_rows, "Size and scaling" ),
+		    section( "Crosshair", hud_page, "Crosshair", crosshair_rows ),
 		    section( indicator_section, hud_page, "Portal indicator", indicator_rows ),
 
 		    section( "Full game timer", fullgame_page, "Timer", fullgame_timer_rows, "Experimental categories" ),

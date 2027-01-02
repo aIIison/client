@@ -5,6 +5,7 @@
 #include "text.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <filesystem>
 #include <system_error>
@@ -118,10 +119,20 @@ namespace p2sr::crosshair {
 			const float alpha = static_cast< float >( from[ 3 ] ) / 255.0f * tint[ 3 ];
 			const float below = static_cast< float >( to[ 3 ] ) / 255.0f;
 
-			// nothing there, nor under it.
-			const float shown = alpha + below * ( 1.0f - alpha );
-			if( shown <= 0.0f )
+			// nothing there.
+			if( alpha <= 0.0f )
 				return;
+
+			// nothing under it shows.
+			if( alpha >= 1.0f || to[ 3 ] == 0 ) {
+				for( int channel = 0; channel < 3; ++channel )
+					to[ channel ] = static_cast< std::uint8_t >( static_cast< float >( from[ channel ] ) * tint[ channel ] + 0.5f );
+
+				to[ 3 ] = static_cast< std::uint8_t >( alpha * 255.0f + 0.5f );
+				return;
+			}
+
+			const float shown = alpha + below * ( 1.0f - alpha );
 
 			for( int channel = 0; channel < 3; ++channel ) {
 				const float over  = static_cast< float >( from[ channel ] ) * tint[ channel ] * alpha;
@@ -317,12 +328,64 @@ namespace p2sr::crosshair {
 		return count;
 	}
 
-	void draw_picture( const picture_pixels_t& picture, const picture_place_t& place, std::int32_t side,
-	                   std::uint8_t* rgba, std::uint32_t tint ) noexcept {
-		if( !picture.m_pixels || !rgba )
-			return;
+	namespace {
+		// a picture's colour at a point of it, counted in its pixels: the four around the point, each by how near it is and
+		// how opaque. past the edge the outermost ones go on.
+		void mix_pixels( const picture_pixels_t& picture, float x, float y, std::uint8_t* out ) noexcept {
+			const auto  left   = static_cast< std::int32_t >( x + 0.5f ) - 1;
+			const auto  top    = static_cast< std::int32_t >( y + 0.5f ) - 1;
+			const float across = x - 0.5f - static_cast< float >( left );
+			const float down   = y - 0.5f - static_cast< float >( top );
+			float       sum[ 4 ]{ };
 
-		if( picture.m_width <= 0 || picture.m_height <= 0 || side <= 0 )
+			for( int corner = 0; corner < 4; ++corner ) {
+				const int   right = corner % 2;
+				const int   below = corner / 2;
+				const float near  = ( right ? across : 1.0f - across ) * ( below ? down : 1.0f - down );
+
+				const std::int32_t  column = std::clamp( left + right, 0, picture.m_width - 1 );
+				const std::int32_t  row    = std::clamp( top + below, 0, picture.m_height - 1 );
+				const std::uint8_t* pixel  = picture.m_pixels + pixel_offset( column, row, picture.m_width );
+				const float         weight = near * static_cast< float >( pixel[ 3 ] );
+
+				if( weight <= 0.0f )
+					continue;
+
+				for( int channel = 0; channel < 3; ++channel )
+					sum[ channel ] += weight * static_cast< float >( pixel[ channel ] );
+
+				sum[ 3 ] += weight;
+			}
+
+			if( sum[ 3 ] <= 0.0f )
+				return;
+
+			for( int channel = 0; channel < 3; ++channel )
+				out[ channel ] = static_cast< std::uint8_t >( sum[ channel ] / sum[ 3 ] + 0.5f );
+
+			out[ 3 ] = static_cast< std::uint8_t >( sum[ 3 ] + 0.5f );
+		}
+	}
+
+	image_t filtered_picture( const picture_pixels_t& picture, std::int32_t width, std::int32_t height ) {
+		image_t image = clear_image( width, height );
+
+		// how much of the picture each of its new pixels has.
+		const float step_x = static_cast< float >( picture.m_width ) / static_cast< float >( width );
+		const float step_y = static_cast< float >( picture.m_height ) / static_cast< float >( height );
+
+		for( std::int32_t y = 0; y < height; ++y ) {
+			for( std::int32_t x = 0; x < width; ++x )
+				mix_pixels( picture, ( static_cast< float >( x ) + 0.5f ) * step_x, ( static_cast< float >( y ) + 0.5f ) * step_y,
+				            image.m_pixels.data( ) + pixel_offset( x, y, width ) );
+		}
+
+		return image;
+	}
+
+	void draw_picture( const picture_pixels_t& picture, const picture_place_t& place, image_t& image,
+	                   std::uint32_t tint ) noexcept {
+		if( !picture.m_pixels || picture.m_width <= 0 || picture.m_height <= 0 )
 			return;
 
 		if( place.m_width <= 0 || place.m_height <= 0 )
@@ -337,12 +400,12 @@ namespace p2sr::crosshair {
 		};
 
 		// the part of its place that is inside the image.
-		const std::int32_t place_left = place.m_left + side / 2;
-		const std::int32_t place_top  = place.m_top + side / 2;
+		const std::int32_t place_left = place.m_left + image.m_width / 2;
+		const std::int32_t place_top  = place.m_top + image.m_height / 2;
 		const std::int32_t left       = std::max( place_left, 0 );
 		const std::int32_t top        = std::max( place_top, 0 );
-		const std::int32_t right      = std::min( place_left + place.m_width, side );
-		const std::int32_t bottom     = std::min( place_top + place.m_height, side );
+		const std::int32_t right      = std::min( place_left + place.m_width, image.m_width );
+		const std::int32_t bottom     = std::min( place_top + place.m_height, image.m_height );
 
 		// each pixel there takes the nearest one of the picture.
 		for( std::int32_t y = top; y < bottom; ++y ) {
@@ -351,7 +414,7 @@ namespace p2sr::crosshair {
 			for( std::int32_t x = left; x < right; ++x ) {
 				const std::int32_t source_x = ( x - place_left ) * picture.m_width / place.m_width;
 				const std::size_t  source   = pixel_offset( source_x, source_y, picture.m_width );
-				blend_pixel( rgba + pixel_offset( x, y, side ), picture.m_pixels + source, times );
+				blend_pixel( &image.m_pixels[ pixel_offset( x, y, image.m_width ) ], picture.m_pixels + source, times );
 			}
 		}
 	}

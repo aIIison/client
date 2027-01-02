@@ -34,6 +34,7 @@ namespace p2sr::tests {
 		using crosshair::crosshair_options_t;
 		using crosshair::crosshair_picture_layers;
 		using crosshair::draw_picture;
+		using crosshair::filtered_picture;
 		using crosshair::load_picture;
 		using crosshair::max_left_out_text;
 		using crosshair::max_picture_layers;
@@ -353,19 +354,27 @@ namespace p2sr::tests {
 
 			// a 2 by 2 red picture centred on an 8 pixel preview covers (3, 3) to (4, 4).
 			const std::vector< std::uint8_t > red{ 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255 };
-			std::vector< std::uint8_t >       preview( 8 * 8 * 4, 0 );
-			draw_picture( { red.data( ), 2, 2 }, centred_place( 2, 2, 1.0f ), 8, preview.data( ) );
-			const auto alpha = [ & ]( int x, int y ) {
-				return preview[ ( static_cast< std::size_t >( y ) * 8 + static_cast< std::size_t >( x ) ) * 4 + 3 ];
-			};
+			image_t                           preview = crosshair::clear_image( 8, 8 );
+			draw_picture( { red.data( ), 2, 2 }, centred_place( 2, 2, 1.0f ), preview );
+			const auto alpha = [ & ]( int x, int y ) { return preview.m_pixels[ crosshair::pixel_offset( x, y, 8 ) + 3 ]; };
 
 			if( !( alpha( 3, 3 ) == 255 && alpha( 4, 4 ) == 255 && alpha( 2, 3 ) == 0 && alpha( 5, 4 ) == 0 &&
-			       preview[ ( 3 * 8 + 3 ) * 4 ] == 255 ) )
+			       preview.m_pixels[ crosshair::pixel_offset( 3, 3, 8 ) ] == 255 ) )
 				return false;
 
 			// one far outside is cut, not written past the buffer.
-			draw_picture( { red.data( ), 2, 2 }, { 100, 100, 2, 2 }, 8, preview.data( ) );
+			draw_picture( { red.data( ), 2, 2 }, { 100, 100, 2, 2 }, preview );
 			return true;
+		}
+
+		// a picture made larger for the preview: its pixels run into each other.
+		bool test_filtered_picture( ) {
+			const std::vector< std::uint8_t > halves{ 0, 0, 0, 255, 255, 255, 255, 255 };
+			const image_t                     larger = filtered_picture( { halves.data( ), 2, 1 }, 4, 1 );
+			const std::vector< std::uint8_t > mixed{ 0, 0, 0, 255, 64, 64, 64, 255, 191, 191, 191, 255, 255, 255, 255, 255 };
+
+			// as large as it was: the same pixels.
+			return larger.m_pixels == mixed && filtered_picture( { halves.data( ), 2, 1 }, 2, 1 ).m_pixels == halves;
 		}
 
 		// a crosshair picture's layers: the outline's eight black copies
@@ -415,15 +424,15 @@ namespace p2sr::tests {
 			// a white pixel tinted half-opaque green; a grey one takes half the colour.
 			const std::vector< std::uint8_t > white{ 255, 255, 255, 255 };
 			const std::vector< std::uint8_t > grey{ 128, 128, 128, 255 };
-			std::vector< std::uint8_t >       preview( 4 * 4 * 4, 0 );
-			draw_picture( { white.data( ), 1, 1 }, { 0, 0, 1, 1 }, 4, preview.data( ), 0x8000FF00u );
-			const std::uint8_t* centre = &preview[ ( 2 * 4 + 2 ) * 4 ];
+			image_t                           preview = crosshair::clear_image( 4, 4 );
+			draw_picture( { white.data( ), 1, 1 }, { 0, 0, 1, 1 }, preview, 0x8000FF00u );
+			const std::uint8_t* centre = &preview.m_pixels[ crosshair::pixel_offset( 2, 2, 4 ) ];
 
 			if( !( centre[ 0 ] == 0 && centre[ 1 ] == 255 && centre[ 2 ] == 0 && centre[ 3 ] == 128 ) )
 				return false;
 
-			draw_picture( { grey.data( ), 1, 1 }, { -1, -1, 1, 1 }, 4, preview.data( ), 0xFFFF0000u );
-			const std::uint8_t* corner = &preview[ ( 1 * 4 + 1 ) * 4 ];
+			draw_picture( { grey.data( ), 1, 1 }, { -1, -1, 1, 1 }, preview, 0xFFFF0000u );
+			const std::uint8_t* corner = &preview.m_pixels[ crosshair::pixel_offset( 1, 1, 4 ) ];
 
 			return corner[ 0 ] == 128 && corner[ 1 ] == 0 && corner[ 3 ] == 255;
 		}
@@ -547,6 +556,50 @@ namespace p2sr::tests {
 			rig->m_crosshair.remove( );
 
 			return passed && ui_image_count( ) <= images;
+		}
+
+		// whether the preview has a pixel like this, x from its centre pixel on the centre pixel's row.
+		bool previews( const crosshair_rig_t& rig, std::int32_t x, const std::vector< std::uint8_t >& pixel ) {
+			image_t image{ };
+			if( !find_ui_image( rig.m_preview.c_str( ), image ) )
+				return false;
+
+			const std::size_t at = crosshair::pixel_offset( image.m_width / 2 + x, image.m_height / 2, image.m_width );
+			return std::equal( pixel.begin( ), pixel.end( ), image.m_pixels.begin( ) + static_cast< std::ptrdiff_t >( at ) );
+		}
+
+		// the preview draws the player's own pictures, scaled as the game would: with Smooth their pixels run into each other,
+		// with Point they stay apart.
+		bool test_pictures_in_preview( ) {
+			// a crosshair half red and half blue, drawn four times as large, and a green portal indicator.
+			const TempFolder  folder( "crosshair_preview" );
+			const std::string halves = make_png( 2, 1, { 255, 0, 0, 255, 0, 0, 255, 255 } );
+			Ui                ui;  // no backend: its commands wait in the queue
+			auto              rig = std::make_unique< crosshair_rig_t >( );
+			rig->m_ui             = &ui;
+			rig->m_user_data      = folder.path( );
+			rig->m_config.add( { crosshair::pixels_row, "client", crosshair::section, "Size", "", setting_type_t::integer, 8.0,
+			                     0.0, 256.0, nullptr } );
+
+			if( !( write_set( folder, "crosshairs/pads", solid_png( 4, 4, 0xFF00FF00u ) ) &&
+			       write_file( folder.file( "crosshairs/halves.png" ), halves ) && rig->install( ) ) )
+				return false;
+
+			Config&  config = rig->m_config;
+			checks_t check;
+			check( config.set_text( config.find( style_setting ), "picture:halves" ) );
+			check( config.set_text( config.find( quickhud_style_setting ), "pictures:pads" ) );
+			check( previews( *rig, -3, { 255, 0, 0, 255 } ) && previews( *rig, 2, { 0, 0, 255, 255 } ) );
+			check( previews( *rig, -18, { 0, 255, 0, 255 } ) && previews( *rig, 18, { 0, 255, 0, 255 } ) );
+
+			// where the halves meet.
+			check( previews( *rig, -1, { 159, 0, 96, 255 } ) );
+			check( config.set_text( config.find( scaling_setting ), point_choice ) );
+			check( previews( *rig, -1, { 255, 0, 0, 255 } ) && previews( *rig, 0, { 0, 0, 255, 255 } ) );
+
+			rig->m_crosshair.remove( );
+
+			return check.m_passed;
 		}
 
 		// -- what a demo says of them --
@@ -790,8 +843,10 @@ namespace p2sr::tests {
 		    { "crosshair_pictures_left_out", test_pictures_left_out },
 		    { "crosshair_picture_load", test_picture_load },
 		    { "crosshair_picture_places", test_picture_places },
+		    { "crosshair_filtered_picture", test_filtered_picture },
 		    { "crosshair_picture_tint", test_picture_tint },
 		    { "crosshair_picture_settings", test_picture_settings },
+		    { "crosshair_pictures_in_preview", test_pictures_in_preview },
 		    { "crosshair_folder_watched", test_folder_watched },
 		    { "crosshair_recorded_pictures", test_recorded_pictures },
 		};

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace p2sr::crosshair {
 	namespace {
@@ -62,20 +63,6 @@ namespace p2sr::crosshair {
 			const float end   = std::min( static_cast< float >( at + 1 ), to );
 
 			return std::max( end - start, 0.0f );
-		}
-
-		// a colour over one pixel of the image, both straight alpha.
-		void blend_colour( std::uint8_t* pixel, const float ( &colour )[ 3 ], float alpha ) noexcept {
-			const float below = static_cast< float >( pixel[ 3 ] ) / 255.0f;
-			const float shown = alpha + below * ( 1.0f - alpha );
-
-			for( int channel = 0; channel < 3; ++channel ) {
-				const float under = static_cast< float >( pixel[ channel ] ) * below * ( 1.0f - alpha );
-				const float value = ( colour[ channel ] * alpha + under ) / shown;
-				pixel[ channel ]  = static_cast< std::uint8_t >( std::lround( std::clamp( value, 0.0f, 255.0f ) ) );
-			}
-
-			pixel[ 3 ] = static_cast< std::uint8_t >( std::lround( shown * 255.0f ) );
 		}
 	}
 
@@ -168,16 +155,6 @@ namespace p2sr::crosshair {
 		}
 	}
 
-	void stock_crosshair_rects( float pixels, float scale, rect_list_t& out ) noexcept {
-		// the dots stay a pixel each, whatever the size.
-		const float away = std::floor( ( pixels > 0.0f ? pixels : stock_crosshair_pixels ) * 0.5f ) * scale;
-		const float at[ 5 ][ 2 ]{ { 0.0f, 0.0f }, { -away, 0.0f }, { away, 0.0f }, { 0.0f, -away }, { 0.0f, away } };
-		out.m_count = 0;
-
-		for( std::uint32_t index = 0; index < std::size( at ); ++index )
-			add_rect( out, { at[ index ][ 0 ], at[ index ][ 1 ], scale, scale, 0xFFFFFFFFu, crosshair_key + index } );
-	}
-
 	void quickhud_rects( const quickhud_options_t& options, const quickhud_state_t& state, float scale,
 	                     rect_list_t& out ) noexcept {
 		out.m_count = 0;
@@ -254,20 +231,38 @@ namespace p2sr::crosshair {
 		return true;
 	}
 
+	// -- drawn into an image --
+
+	image_t clear_image( std::int32_t width, std::int32_t height ) {
+		return { width, height, std::vector< std::uint8_t >( pixel_offset( 0, height, width ), 0 ) };
+	}
+
+	void blend_colour( std::uint8_t* pixel, const float ( &colour )[ 3 ], float alpha ) noexcept {
+		const float below = static_cast< float >( pixel[ 3 ] ) / 255.0f;
+		const float shown = alpha + below * ( 1.0f - alpha );
+
+		for( int channel = 0; channel < 3; ++channel ) {
+			const float under = static_cast< float >( pixel[ channel ] ) * below * ( 1.0f - alpha );
+			const float value = ( colour[ channel ] * alpha + under ) / shown;
+			pixel[ channel ]  = static_cast< std::uint8_t >( std::clamp( value, 0.0f, 255.0f ) + 0.5f );
+		}
+
+		pixel[ 3 ] = static_cast< std::uint8_t >( shown * 255.0f + 0.5f );
+	}
+
 	namespace {
 		// one rect of the crosshair, whose centre is the image's.
-		void fill_rect( const rect_t& rect, std::int32_t side, std::uint8_t* rgba ) noexcept {
-			const std::int32_t centre = side / 2;
-			const float        x0     = rect.m_x + static_cast< float >( centre );
-			const float        y0     = rect.m_y + static_cast< float >( centre );
-			const float        x1     = x0 + rect.m_width;
-			const float        y1     = y0 + rect.m_height;
+		void fill_rect( const rect_t& rect, image_t& image ) noexcept {
+			const float x0 = rect.m_x + static_cast< float >( image.m_width / 2 );
+			const float y0 = rect.m_y + static_cast< float >( image.m_height / 2 );
+			const float x1 = x0 + rect.m_width;
+			const float y1 = y0 + rect.m_height;
 
 			// the pixels it touches, inside the image.
 			const std::int32_t left   = std::max( static_cast< std::int32_t >( std::floor( x0 ) ), 0 );
 			const std::int32_t top    = std::max( static_cast< std::int32_t >( std::floor( y0 ) ), 0 );
-			const std::int32_t right  = std::min( static_cast< std::int32_t >( std::ceil( x1 ) ), side );
-			const std::int32_t bottom = std::min( static_cast< std::int32_t >( std::ceil( y1 ) ), side );
+			const std::int32_t right  = std::min( static_cast< std::int32_t >( std::ceil( x1 ) ), image.m_width );
+			const std::int32_t bottom = std::min( static_cast< std::int32_t >( std::ceil( y1 ) ), image.m_height );
 
 			const float rect_alpha = static_cast< float >( alpha_of( rect.m_colour ) ) / 255.0f;
 			const float colour[ 3 ]{
@@ -281,105 +276,14 @@ namespace p2sr::crosshair {
 				for( std::int32_t x = left; x < right; ++x ) {
 					const float alpha = rect_alpha * covered( x, x0, x1 ) * covered( y, y0, y1 );
 					if( alpha > 0.0f )
-						blend_colour( rgba + pixel_offset( x, y, side ), colour, alpha );
+						blend_colour( &image.m_pixels[ pixel_offset( x, y, image.m_width ) ], colour, alpha );
 				}
 			}
 		}
 	}
 
-	namespace {
-		struct corner_t {
-			float m_x;
-			float m_y;
-		};
-
-		// the blue blade's edge in the game, read off a picture of it: up its outer side and back down the inner one. the
-		// orange one is the same, turned by half a circle.
-		constexpr corner_t blade[]{
-		    { -28.0f, 21.0f },
-		    { -28.5f, 5.0f },
-		    { -27.0f, -10.0f },
-		    { -24.0f, -20.0f },
-		    { -20.0f, -29.0f },
-		    { -15.0f, -36.0f },
-		    { -9.0f, -40.5f },
-		    { -1.0f, -42.5f },
-		    { 7.0f, -41.0f },
-		    { 12.0f, -38.0f },
-		    { 15.0f, -34.0f },
-		    { 14.0f, -32.5f },
-		    { 9.0f, -34.0f },
-		    { 4.0f, -35.5f },
-		    { -1.0f, -35.0f },
-		    { -6.0f, -31.5f },
-		    { -11.0f, -26.0f },
-		    { -16.0f, -18.0f },
-		    { -20.0f, -9.0f },
-		    { -22.5f, 0.0f },
-		    { -23.5f, 10.0f },
-		    { -24.0f, 21.0f },
-		};
-
-		// how far a point is inside the blade, or outside it below 0.
-		float depth_in_blade( float x, float y ) noexcept {
-			float nearest = 1e9f;
-			bool  inside  = false;
-
-			for( std::size_t index = 0; index < std::size( blade ); ++index ) {
-				const corner_t& from = blade[ index ];
-				const corner_t& to   = blade[ ( index + 1 ) % std::size( blade ) ];
-				const float     dx   = to.m_x - from.m_x;
-				const float     dy   = to.m_y - from.m_y;
-
-				// the edge's point closest to it.
-				const float along = ( ( x - from.m_x ) * dx + ( y - from.m_y ) * dy ) / ( dx * dx + dy * dy );
-				const float part  = std::clamp( along, 0.0f, 1.0f );
-				nearest           = std::min( nearest, std::hypot( from.m_x + part * dx - x, from.m_y + part * dy - y ) );
-
-				// a line to the right of it crosses the edge.
-				if( ( from.m_y > y ) != ( to.m_y > y ) && x < from.m_x + ( y - from.m_y ) * dx / dy )
-					inside = !inside;
-			}
-
-			return inside ? nearest : -nearest;
-		}
-	}
-
-	void rasterize_stock_indicator( float scale, std::int32_t side, std::uint8_t* rgba ) noexcept {
-		if( !rgba || side <= 0 || !( scale > 0.0f ) )
-			return;
-
-		constexpr float blue[ 3 ]{ 106.0f, 155.0f, 216.0f };
-		constexpr float orange[ 3 ]{ 212.0f, 146.0f, 84.0f };
-		const float     centre = static_cast< float >( side / 2 );
-
-		for( std::int32_t y = 0; y < side; ++y ) {
-			for( std::int32_t x = 0; x < side; ++x ) {
-				const float at_x = ( static_cast< float >( x ) + 0.5f - centre ) / scale;
-				const float at_y = ( static_cast< float >( y ) + 0.5f - centre ) / scale;
-
-				// the blue one's whole face; of the orange one the edge, a pixel wide.
-				const float blue_depth   = depth_in_blade( at_x, at_y ) * scale;
-				const float orange_depth = depth_in_blade( -at_x, -at_y ) * scale;
-				const float filled       = std::clamp( blue_depth + 0.5f, 0.0f, 1.0f );
-				const float outline      = std::clamp( orange_depth + 0.5f, 0.0f, 1.0f ) -
-				                      std::clamp( orange_depth + 0.5f - scale, 0.0f, 1.0f );
-
-				std::uint8_t* const pixel = rgba + pixel_offset( x, y, side );
-
-				if( filled > 0.0f )
-					blend_colour( pixel, blue, filled );
-				if( outline > 0.0f )
-					blend_colour( pixel, orange, outline );
-			}
-		}
-	}
-
-	void rasterize( const rect_list_t& rects, std::int32_t side, std::uint8_t* rgba ) noexcept {
-		if( !rgba || side <= 0 )
-			return;
-
+	void rasterize( const rect_list_t& rects, image_t& image ) noexcept {
 		for( std::size_t index = 0; index < rects.m_count; ++index )
-			fill_rect( rects.m_rects[ index ], side, rgba );
+			fill_rect( rects.m_rects[ index ], image );
 	}
 }

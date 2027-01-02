@@ -10,10 +10,7 @@ namespace p2sr::settings {
 	namespace {
 		// the favourites have no Advanced row to fold a row under.
 		shown_as_t unfolded( shown_as_t shown ) noexcept {
-			if( shown == shown_as_t::advanced )
-				return shown_as_t::plain;
-
-			return shown == shown_as_t::advanced_slider ? shown_as_t::slider : shown;
+			return shown == shown_as_t::advanced ? shown_as_t::plain : shown;
 		}
 	}
 

@@ -8,6 +8,7 @@
 #include "settings/settings_model.h"
 #include "settings_test_support.h"
 #include "tests.h"
+#include "ui_test_support.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -234,7 +235,7 @@ namespace p2sr::tests {
 			return !expected.empty( ) && shown == expected;
 		}
 
-		// how a section of the HUD page shows, by its rows' names: those not folded away. Advanced is open.
+		// how a section of the HUD page shows, by its rows' names: those not folded away.
 		std::string open_rows( SettingsModel& model, const Config& config, const char* first ) {
 			std::string       rows;
 			const std::size_t count   = *model.row_count( );
@@ -271,15 +272,14 @@ namespace p2sr::tests {
 		};
 
 		constexpr style_rows_t style_rows[]{
-		    { true, "portal2", "portal2", "Crosshair|Style|Advanced|Scale with resolution|Size of the game's crosshair|",
-		      "Portal indicator|Style|" },
+		    { true, "portal2", "portal2", "Crosshair|Style|Size|Scale with resolution|", "Portal indicator|Style|" },
 		    { true, "classic", "bars",
-		      "Crosshair|Style|Colour|Arm length|Gap|Thickness|Outline|Advanced|Scale with resolution|Scaling|",
+		      "Crosshair|Style|Colour|Arm length|Gap|Thickness|Outline|Scale with resolution|Scaling|",
 		      "Portal indicator|Style|Blue portal colour|Orange portal colour|" },
-		    { true, "dot", "portal2", "Crosshair|Style|Colour|Thickness|Outline|Advanced|Scale with resolution|Scaling|",
+		    { true, "dot", "portal2", "Crosshair|Style|Colour|Thickness|Outline|Scale with resolution|Scaling|",
 		      "Portal indicator|Style|" },
 		    { true, "picture:ring", "pictures:pads",
-		      "Crosshair|Style|Colour|Outline|Advanced|Scale with resolution|Scaling|Size of the game's crosshair|",
+		      "Crosshair|Style|Colour|Size|Outline|Scale with resolution|Scaling|",
 		      "Portal indicator|Style|" },
 		    { false, "classic", "bars", "Crosshair|", "Portal indicator|" },
 		};
@@ -311,15 +311,12 @@ namespace p2sr::tests {
 			add( "crosshair_outline", "Outline", setting_type_t::decimal );
 			add( "crosshair_resolution_scale", "Scale with resolution", setting_type_t::toggle );
 			add( "crosshair_scaling", "Scaling", setting_type_t::text );
-			const setting_id_t size =
-			    add( "feature_crosshair_pixels", "Size of the game's crosshair", setting_type_t::integer, 21.0 );
+			add( "feature_crosshair_pixels", "Size", setting_type_t::integer, 21.0 );
 			add( "quickhud_blue", "Blue portal colour", setting_type_t::text );
 			add( "quickhud_orange", "Orange portal colour", setting_type_t::text );
 
-			// Advanced opens with the size's row.
 			SettingsModel model{ config };
-			model.rebuild( );
-			bool passed = model.reveal( size );
+			bool          passed = true;
 
 			for( const style_rows_t& row : style_rows ) {
 				config.set_toggle( crosshair, row.m_on );
@@ -338,6 +335,31 @@ namespace p2sr::tests {
 			}
 
 			return passed;
+		}
+
+		// the crosshair's size is found by its section, and by the name it had.
+		bool test_crosshair_size_found( ) {
+			Config config;
+			config.add( { "feature_crosshair", "client", "Crosshair", "Crosshair", "", setting_type_t::toggle, 1.0, 0.0, 0.0,
+			              nullptr } );
+			config.add( { "feature_crosshair_pixels", "client", "Crosshair", "Size", "", setting_type_t::integer, 21.0, 0.0,
+			              256.0, nullptr } );
+			SettingsModel model{ config };
+			model.rebuild( );
+
+			const search_page_t page{ "HUD & crosshair", 0, list_source( model ) };
+			SettingsSearch      search;
+
+			for( const char* query : { "crosshair size", "size of the game's crosshair" } ) {
+				search.run( query, &page, 1 );
+				if( search_outline( search ) == "0:HUD & crosshair|1:Crosshair|2:Size|" )
+					continue;
+
+				std::printf( "\n  %s: %s\n", query, search_outline( search ).c_str( ) );
+				return false;
+			}
+
+			return true;
 		}
 
 		// the layout places every one of them itself, and names no row that is gone.
@@ -461,6 +483,7 @@ namespace p2sr::tests {
 		    { "settings layout is whole", test_layout_is_whole },
 		    { "settings panel rows in order", test_panel_rows },
 		    { "settings rows of each crosshair style", test_rows_of_styles },
+		    { "settings crosshair size is found", test_crosshair_size_found },
 		    { "settings rows elsewhere are found", test_rows_elsewhere },
 		};
 	}

@@ -98,10 +98,6 @@ namespace p2sr::crosshair {
 	// split screen's slots, each with its own view and portal gun.
 	inline constexpr std::size_t split_slots{ 2 };
 
-	// the preview: side by side pixels, drawn at preview_scale, or smaller where the game's portal indicator needs it.
-	inline constexpr std::int32_t preview_side{ 128 };
-	inline constexpr float        preview_scale{ 2.0f };
-
 	// a chosen picture's file in the pictures folder ('/'), and the BLAKE3 of the PNG it was loaded from: zeros when it
 	// couldn't be used, and shapes are drawn instead.
 	struct picture_file_t {
@@ -128,13 +124,11 @@ namespace p2sr::crosshair {
 		// null, or no view known: the controlled slot's, at the centre.
 		bool ( *m_view_centre )( void* context, std::int32_t slot, std::int32_t& x, std::int32_t& y );
 
-		// the window's height in pixels now; 0 when it isn't known. Read only
-		// with Scale with resolution on.
+		// the window's height in pixels now; 0 when it isn't known.
 		float ( *m_window_height )( void* context );
 
-		// the preview picture's source on the section's heading, "" for none;
-		// null: no preview.
-		void ( *m_set_preview )( void* context, const char* source );
+		// the preview's source, "" for none, and how many pixels wide it is; null: no preview.
+		void ( *m_set_preview )( void* context, const char* source, std::int32_t width );
 
 		// whether the game draws its own crosshair now: both draw only then, as the stock one would. slot: in split
 		// screen that robot's HUD's answer; otherwise the one answer. null: they draw whenever a map is shown.
@@ -339,6 +333,9 @@ namespace p2sr::crosshair {
 		// migrate_settings' picture_width_fn_t.
 		std::int32_t picture_width( const char* name ) const;
 
+		// what goes by the window's height is drawn again when that changes.
+		void follow_window( );
+
 		// the steps of a frame while a row is on or shapes are shown.
 		void follow_level( const game_state_t& state );
 		void follow_game_draws( bool in_level, bool paused );
@@ -360,13 +357,14 @@ namespace p2sr::crosshair {
 		void add_picture( std::size_t slot, const picture_t& picture, const picture_layer_t& layer, built_t& built );
 		void show_rows( std::size_t count );
 
-		// the preview on the settings heading (crosshair_preview.cpp).
-		void  build_preview( );
-		void  preview_quickhud( float scale, std::uint8_t* pixels ) const;
-		void  preview_crosshair( float scale, std::uint8_t* pixels ) const;
-		float fitting_scale( ) const;
-		float stock_indicator_size( ) const;
-		void  remove_preview( );
+		// the preview in Settings (crosshair_preview.cpp).
+		struct preview_part_t;
+		void           build_preview( );
+		preview_part_t preview_quickhud( ) const;
+		preview_part_t preview_crosshair( ) const;
+		image_t        preview_picture( const picture_t& picture, const picture_place_t& place ) const;
+		float          stock_scale( ) const;
+		void           remove_preview( );
 
 		// the pictures folder (crosshair_folder.cpp). scan lists it again into the
 		// choices: true when a list changed.
@@ -423,6 +421,7 @@ namespace p2sr::crosshair {
 		bool        m_dirty{ };            // the shapes need building at the next frame
 		bool        m_in_map{ };           // a map is loaded: the folder isn't listed
 		bool        m_game_draws{ true };  // as last asked (any slot's), for its log line
+		float       m_window_height{ };    // as last read
 		float       m_scale{ 1.0f };
 		rect_list_t m_rects{ };
 		int         m_preview{ -1 };  // which of the two preview names is shown; -1 none

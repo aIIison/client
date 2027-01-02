@@ -1060,6 +1060,41 @@ namespace p2sr::tests {
 			return starts && turned && end >= 0 && hovered;
 		}
 
+		// the crosshair's preview is beside each page that shows one of its settings.
+		bool test_crosshair_preview( ) {
+			Ui     ui;
+			Config config;
+			add_settings_fixture( config );
+			config.add( { "quickhud_blue", "client", "Crosshair", "Blue portal colour", "", setting_type_t::text, 0.0, 0.0, 0.0,
+			              "#40A0FF" } );
+			const setting_id_t       style = config.add( { "quickhud_style", "client", "Crosshair", "Style", "", setting_type_t::text,
+			                                               0.0, 0.0, 0.0, "bars" } );
+			settings::SettingsScreen screen( config, ui );
+			if( !screen.install( ) || !screen.open( ) )
+				return false;
+
+			// its own page, once there is a picture.
+			const bool without = screen.select_section( "Portal indicator" ) && !screen.preview_shown( );
+			screen.set_preview( "?p2sr/image/preview", 22 );
+			const bool home = screen.preview_shown( );
+
+			// Favourites with one of them, until it is of no use.
+			const bool none = screen.show_list_page( 0 ) && !screen.preview_shown( );
+			screen.turn_favourite( config.find( "quickhud_blue" ) );
+			const bool favourite = screen.preview_shown( );
+			config.set_text( style, "portal2" );
+			const bool unused = !screen.preview_shown( );
+			config.set_text( style, "bars" );
+
+			const bool other = screen.select_section( "Full game timer" ) && !screen.preview_shown( );
+
+			if( !( without && home && none && favourite && unused && other ) )
+				std::printf( "\n  without=%d home=%d none=%d favourite=%d unused=%d other=%d\n", without, home, none, favourite,
+				             unused, other );
+
+			return without && home && none && favourite && unused && other;
+		}
+
 		// what the hint says on a setting's row; "" when no page shows it.
 		std::string row_hint( settings::SettingsScreen& screen, setting_id_t setting ) {
 			for( std::int32_t page = 0; screen.show_list_page( page ); ++page ) {
@@ -1247,6 +1282,7 @@ namespace p2sr::tests {
 		    { "settings about", test_settings_about },
 		    { "settings backdrop", test_settings_backdrop },
 		    { "settings picked row", test_picked_row },
+		    { "settings crosshair preview", test_crosshair_preview },
 		    { "settings row hints", test_row_hints },
 		    { "ui sound picks", test_ui_sound_picks },
 		    { "ui sound requests", test_ui_sound_requests },
