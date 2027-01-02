@@ -105,7 +105,7 @@ how each address in the game was found.
 root, run `build/vs2022-x86/Release/partner_segments.exe build src/data/partner_segments.cpp` after a
 Windows build. On Linux use `build/linux-x86/Release/partner_segments` with the same arguments. The first folder
 holds the speedrun.com cache. The tool prints the alternatives for each level, removes the downloaded
-demos and writes the list for `partner_sets::amc_sources( )` only after the run times and route check out.
+demos and writes the list for `partner_sets::amc_list( )` only after the run times and route check out.
 
 **Includes** start at the area folder, not at `src/`: `src/features/run/timer.h` is
 `#include "run/timer.h"`. The build finds a new `.cpp` file by itself.

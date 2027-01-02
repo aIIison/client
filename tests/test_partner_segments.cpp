@@ -203,7 +203,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_list( ) {
-			const auto  set = partner_sets::amc_sources( );
+			const auto  set = partner_sets::amc_list( );
 			std::size_t index{ };
 			for( const auto& level : route( ) ) {
 				if( index >= set.m_segments.size( ) )

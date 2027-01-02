@@ -1,18 +1,23 @@
 // the mods found, checked, loaded and unloaded, and the client's events on their way to them.
 #include "mod_loader.h"
 
+#include "bridge/engine_bridge.h"
+#include "callback.h"
+#include "client.h"
 #include "client_ids.h"
-#include "demos/plugin_data_host.h"
+#include "console.h"
+#include "demos/demo_stamps.h"
 #include "files.h"
 #include "folders.h"
+#include "hud/hud.h"
 #include "mod_events.h"
 #include "mod_instance.h"
 #include "os.h"
 #include "sha256.h"
+#include "ui.h"
 
 #include <algorithm>
 #include <filesystem>
-#include <type_traits>
 #include <utility>
 
 namespace p2sr::mods {
@@ -20,20 +25,16 @@ namespace p2sr::mods {
 		namespace fs = std::filesystem;
 	}
 
-	ModLoader::ModLoader( ) : SelfAdding{ "mods", stage_t::mods } {
+	ModLoader::ModLoader( ) : SelfAdding{ "mods", stage_t::mods }, m_client_folder( Client::core_folder( ) ) {
 	}
 
 	ModLoader::~ModLoader( ) = default;
-
-	void ModLoader::remove( ) {
-		stop( );
-	}
 
 	// -- the client's events --
 
 	bool ModLoader::allowed( const instance_t& instance ) const noexcept {
 		const bool practice_only = instance.m_manifest.m_run_status == mod_run_status_t::practice_only;
-		return instance.m_initialised && ( !practice_only || m_mode == run_mode_t::practice );
+		return instance.m_initialised && ( !practice_only || client( ).mode( ) == run_mode_t::practice );
 	}
 
 	void ModLoader::deliver( p2sr_event_t event, const void* payload ) const {
@@ -51,17 +52,8 @@ namespace p2sr::mods {
 
 	template < typename event_payload_t >
 	void ModLoader::on_event( const event_payload_t& event ) {
-		if constexpr( std::is_same_v< event_payload_t, mode_changed_event_t > )
-			m_mode = event.m_mode;
-
 		const auto converted = convert( event );
 		deliver( static_cast< p2sr_event_t >( event_payload_t::type ), &converted );
-	}
-
-	template < typename event_payload_t >
-	void ModLoader::listen( ) {
-		const auto on_this = member_callback< &ModLoader::on_event< event_payload_t > >;
-		m_services.m_events->add_listener< event_payload_t >( on_this, this );
 	}
 
 	// only registered while some loaded mod listens to frames.
@@ -102,13 +94,12 @@ namespace p2sr::mods {
 		}
 
 		// the frames.
-		Events&    events   = *m_services.m_events;
 		const auto on_frame = member_callback< &ModLoader::on_frame >;
 		if( frame != m_listening_frame ) {
 			if( frame )
-				frame = events.add_listener< frame_event_t >( on_frame, this );
+				frame = events( ).add_listener< frame_event_t >( on_frame, this );
 			else
-				events.remove_listener< frame_event_t >( on_frame, this );
+				events( ).remove_listener< frame_event_t >( on_frame, this );
 
 			m_listening_frame = frame;
 		}
@@ -117,9 +108,9 @@ namespace p2sr::mods {
 		const auto on_input = member_callback< &ModLoader::on_event< entity_input_event_t > >;
 		if( input != m_listening_input ) {
 			if( input )
-				input = events.add_listener< entity_input_event_t >( on_input, this );
+				input = events( ).add_listener< entity_input_event_t >( on_input, this );
 			else
-				events.remove_listener< entity_input_event_t >( on_input, this );
+				events( ).remove_listener< entity_input_event_t >( on_input, this );
 
 			m_listening_input = input;
 		}
@@ -137,12 +128,12 @@ namespace p2sr::mods {
 
 	namespace {
 		// the folders in <root>/mods, in name order.
-		std::vector< std::string > mod_folders( const char* root ) {
+		std::vector< std::string > mod_folders( const std::string& root ) {
 			std::vector< std::string > names;
 			std::error_code            error;
-			const fs::path             mods = fs::u8path( std::string( root ? root : "" ) + "/mods" );
+			const fs::path             mods = fs::u8path( root + "/mods" );
 
-			if( root && fs::is_directory( mods, error ) ) {
+			if( fs::is_directory( mods, error ) ) {
 				for( fs::directory_iterator entry{ mods, error }, end; !error && entry != end; entry.increment( error ) ) {
 					const std::string name = path_text( entry->path( ).filename( ) );
 					if( !name.empty( ) && entry->is_directory( error ) )
@@ -156,12 +147,9 @@ namespace p2sr::mods {
 
 		// whether <client>/mods and <user data>/mods are the same folder, as they are on Linux by default. one that can't
 		// be opened counts as another folder.
-		bool same_mods( const char* client, const char* user_data ) {
-			if( !client || !user_data )
-				return false;
-
-			const fs::path  client_mods = fs::u8path( std::string( client ) + "/mods" );
-			const fs::path  user_mods   = fs::u8path( std::string( user_data ) + "/mods" );
+		bool same_mods( const std::string& client, const std::string& user_data ) {
+			const fs::path  client_mods = fs::u8path( client + "/mods" );
+			const fs::path  user_mods   = fs::u8path( user_data + "/mods" );
 			std::error_code error;
 
 			return fs::equivalent( client_mods, user_mods, error );
@@ -176,56 +164,63 @@ namespace p2sr::mods {
 		}
 	}
 
-	bool ModLoader::start( const mod_services_t& services ) {
-		if( !services.m_events )
-			return false;
-
-		stop( );
-		m_services     = services;
-		m_mode         = services.m_mode;
-		m_state        = { };
-		m_state.m_size = sizeof( m_state );
-
-		if( services.m_state )
-			mirror_state( *services.m_state, m_state );
+	void ModLoader::install( ) {
+		mirror_state( client( ).game_state( ), m_state );
 
 		// the entity inputs and the frames only while a mod listens (update_listeners).
-		listen< map_loaded_event_t >( );
-		listen< level_start_event_t >( );
-		listen< level_end_event_t >( );
-		listen< cm_timer_start_event_t >( );
-		listen< cm_timer_stop_event_t >( );
-		listen< player_spawn_event_t >( );
-		listen< restart_event_t >( );
-		listen< demo_start_event_t >( );
-		listen< demo_stop_event_t >( );
-		listen< mode_changed_event_t >( );
-		listen< portal_placed_event_t >( );
-		listen< cm_flags_event_t >( );
-		listen< timer_start_event_t >( );
-		listen< timer_split_event_t >( );
-		listen< timer_reset_event_t >( );
-		listen< timer_finish_event_t >( );
+		listen< &ModLoader::on_event< map_loaded_event_t > >( );
+		listen< &ModLoader::on_event< level_start_event_t > >( );
+		listen< &ModLoader::on_event< level_end_event_t > >( );
+		listen< &ModLoader::on_event< cm_timer_start_event_t > >( );
+		listen< &ModLoader::on_event< cm_timer_stop_event_t > >( );
+		listen< &ModLoader::on_event< player_spawn_event_t > >( );
+		listen< &ModLoader::on_event< restart_event_t > >( );
+		listen< &ModLoader::on_event< demo_start_event_t > >( );
+		listen< &ModLoader::on_event< demo_stop_event_t > >( );
+		listen< &ModLoader::on_event< mode_changed_event_t > >( );
+		listen< &ModLoader::on_event< portal_placed_event_t > >( );
+		listen< &ModLoader::on_event< cm_flags_event_t > >( );
+		listen< &ModLoader::on_event< timer_start_event_t > >( );
+		listen< &ModLoader::on_event< timer_split_event_t > >( );
+		listen< &ModLoader::on_event< timer_reset_event_t > >( );
+		listen< &ModLoader::on_event< timer_finish_event_t > >( );
 
-		if( services.m_config )
-			services.m_config->add_listener( member_callback< &ModLoader::on_setting >, this );
-		if( services.m_demo_data )
-			services.m_demo_data->set_start_listener( member_callback< &ModLoader::on_demo_data_start >, this );
+		// the settings, and a demo file that takes the mods' data.
+		auto& stamps = get< demos::DemoStamps >( );
+		config( ).add_listener( member_callback< &ModLoader::on_setting >, this );
+		stamps.set_start_listener( member_callback< &ModLoader::on_demo_data_start >, this );
 
-		m_started = true;
+		load_all( );
 
-		// the mods in <client>/mods, then those in <user data>/mods, each in name order. when both are the same folder it
-		// is read once, as the user's: a native mod of ours is still known by its hash.
-		if( !same_mods( services.m_client_folder, services.m_user_data ) )
-			m_client_mods = mod_folders( services.m_client_folder );
+		// a recording follows what the content mods show on the HUD.
+		get< hud::Hud >( ).registry( ).set_mods_listener( member_callback< &demos::DemoStamps::content_hud_changed >,
+		                                                  &stamps );
+
+		tell_failed( );
+	}
+
+	// the mods in <client>/mods, then those in <user data>/mods, each in name order. when both are the same folder it
+	// is read once, as the user's: a native mod of ours is still known by its hash.
+	void ModLoader::load_all( ) {
+		const std::string& user_data = client( ).user_data( );
+		if( !same_mods( m_client_folder, user_data ) )
+			m_client_mods = mod_folders( m_client_folder );
 
 		for( const std::string& folder : m_client_mods )
-			load( services.m_client_folder, folder, true );
+			load( m_client_folder, folder, true );
 
-		for( const std::string& folder : mod_folders( services.m_user_data ) )
-			load( services.m_user_data, folder, false );
+		for( const std::string& folder : mod_folders( user_data ) )
+			load( user_data, folder, false );
+	}
 
-		return true;
+	void ModLoader::tell_failed( ) const {
+		for( const mod_status_t& mod : mods( ) ) {
+			if( mod_state( mod ) != mod_state_t::failed )
+				continue;
+
+			ui( ).toast( "A mod couldn't load; Settings > Mods & modpacks says why", toast_t::warning );
+			return;
+		}
 	}
 
 	// -- loading one mod --
@@ -282,8 +277,8 @@ namespace p2sr::mods {
 		update_listeners( );
 
 		// a demo recording now lists the library from here on.
-		if( manifest.native( ) && m_services.m_demo_data )
-			m_services.m_demo_data->libraries_changed( );
+		if( manifest.native( ) )
+			get< demos::DemoStamps >( ).libraries_changed( );
 
 		instance.log( "", ( "loaded " + manifest.m_version + note ).c_str( ) );
 	}
@@ -296,7 +291,7 @@ namespace p2sr::mods {
 		instance.m_slot.m_instance = &instance;
 		instance.m_manifest        = manifest;
 		instance.m_folder          = folder;
-		instance.m_data_folder     = std::string( m_services.m_user_data ) + "/mod_data/" + manifest.m_id;
+		instance.m_data_folder     = client( ).user_data( ) + "/mod_data/" + manifest.m_id;
 		instance.m_status          = status;
 
 		std::error_code create_error;
@@ -316,10 +311,7 @@ namespace p2sr::mods {
 		std::string& why = refusal.m_error ? status.m_error : status.m_off;
 		why              = refusal.m_reason;
 		m_failed.push_back( status );
-		if( m_services.m_log ) {
-			const std::string line = "[p2sr] mod " + status.m_id + " not loaded: " + refusal.m_reason;
-			m_services.m_log( m_services.m_log_context, line.c_str( ) );
-		}
+		console_print( "[p2sr] mod %s not loaded: %s\n", status.m_id.c_str( ), refusal.m_reason.c_str( ) );
 	}
 
 	std::optional< ModLoader::refusal_t > ModLoader::read_manifest(
@@ -359,12 +351,9 @@ namespace p2sr::mods {
 	// neither the manifest's run_status nor the client's own folder approves one: only its hash does.
 	content_files_t ModLoader::check_content( const std::string& folder, const std::string& text,
 	                                          mod_status_t& status ) const {
-		const approved_content_t* given   = m_services.m_approved_content;
-		const approved_content_t* list    = given ? given : approved_content_mods( );
-		content_files_t           content = read_content( folder, text );
-
-		status.m_content_hash = content.m_hash;
-		status.m_approved     = approved_content( list, status.m_id, content.m_hash );
+		content_files_t content = read_content( folder, text );
+		status.m_content_hash   = content.m_hash;
+		status.m_approved       = approved_content( m_approved_content, status.m_id, content.m_hash );
 
 		return content;
 	}
@@ -372,10 +361,8 @@ namespace p2sr::mods {
 	std::optional< ModLoader::refusal_t > ModLoader::check_start(
 	    const mod_manifest_t& manifest, const std::string& folder, const std::string& library, mod_status_t& status ) {
 		// the Mods screen's switch; read once, so a change waits for the next start.
-		if( const Config* config = m_services.m_config ) {
-			status.m_switch           = add_switch( *m_services.m_config, manifest.m_id, manifest.m_name );
-			status.m_enabled_at_start = status.m_switch == invalid_setting || config->toggle( status.m_switch );
-		}
+		status.m_switch           = add_switch( config( ), manifest.m_id, manifest.m_name );
+		status.m_enabled_at_start = status.m_switch == invalid_setting || config( ).toggle( status.m_switch );
 
 		// the API it was made for, and the OS.
 		const std::uint32_t wanted = ( manifest.m_api_major << 16 ) | manifest.m_api_minor;
@@ -390,13 +377,12 @@ namespace p2sr::mods {
 		// a native mod is first-party only when its library hashes to the build's entry for it, wherever it
 		// sits: taken before the switch, so a switched-off one still shows as built in.
 		if( manifest.native( ) ) {
-			const first_party_mod_t* given = m_services.m_first_party_mods;
-			const first_party_mod_t* list  = given ? given : build_first_party_mods( );
 			file_sha256( library, status.m_sha256 );
-			status.m_first_party = !status.m_sha256.empty( ) && first_party( list, manifest.m_id, status.m_sha256 );
+			status.m_first_party = !status.m_sha256.empty( ) &&
+			                       first_party( m_first_party_mods, manifest.m_id, status.m_sha256 );
 		}
 
-		if( m_services.m_safe_mode )
+		if( client( ).safe_mode( ) )
 			return refusal_t{ "safe mode (-p2sr_safe) loads no mods", false };
 
 		if( !status.m_enabled_at_start )
@@ -418,10 +404,6 @@ namespace p2sr::mods {
 			}
 		}
 
-		// a first-party mod's writable folder is in the user data too.
-		if( !m_services.m_user_data )
-			return refusal_t{ "no user data folder for its mod_data folder" };
-
 		return std::nullopt;
 	}
 
@@ -439,21 +421,17 @@ namespace p2sr::mods {
 			api( ).add_screen( &instance.m_slot.m_mod, &info );
 		}
 
-		Ui* ui = m_services.m_ui;
-		if( !ui )
-			return;
-
 		for( const std::string& stylesheet : manifest.m_stylesheets ) {
 			const std::string number = std::to_string( instance.m_stylesheets.size( ) );
 			const std::string id     = instance.prefixed( number.c_str( ) );
 			const std::string path   = instance.m_folder + "/" + stylesheet;
-			if( ui->add_stylesheet( id.c_str( ), path.c_str( ) ) )
+			if( ui( ).add_stylesheet( id.c_str( ), path.c_str( ) ) )
 				instance.m_stylesheets.push_back( id );
 		}
 
 		// RmlUi can't drop a font face, so a font stays until the game closes.
 		for( const std::string& font : manifest.m_fonts )
-			ui->add_font( ( instance.m_folder + "/" + font ).c_str( ) );
+			ui( ).add_font( ( instance.m_folder + "/" + font ).c_str( ) );
 	}
 
 	std::string ModLoader::start_library( instance_t& instance, const std::string& library_path ) {
@@ -522,18 +500,17 @@ namespace p2sr::mods {
 		// a demo recording no longer lists it.
 		os::free_library( instance.m_library );
 		instance.m_library = nullptr;
-		if( m_services.m_demo_data )
-			m_services.m_demo_data->libraries_changed( );
+		get< demos::DemoStamps >( ).libraries_changed( );
 	}
 
 	void ModLoader::drop_console( instance_t& instance ) {
-		if( ModConsole* console = m_services.m_console ) {
-			for( const instance_t::command_t& command : instance.m_commands )
-				console->remove_command( command.m_name.c_str( ) );
+		ModConsole& console = game( ).mod_console( );
 
-			for( const instance_t::cvar_t& cvar : instance.m_cvars )
-				console->remove_cvar( cvar.m_name.c_str( ) );
-		}
+		for( const instance_t::command_t& command : instance.m_commands )
+			console.remove_command( command.m_name.c_str( ) );
+
+		for( const instance_t::cvar_t& cvar : instance.m_cvars )
+			console.remove_cvar( cvar.m_name.c_str( ) );
 
 		instance.m_commands.clear( );
 		instance.m_cvars.clear( );
@@ -545,16 +522,14 @@ namespace p2sr::mods {
 		for( const std::string& element : instance.m_hud )
 			drop_hud_element( element );
 
-		if( Ui* ui = m_services.m_ui ) {
-			for( const std::string& screen : instance.m_screens )
-				ui->remove_screen( screen.c_str( ) );
+		for( const std::string& screen : instance.m_screens )
+			ui( ).remove_screen( screen.c_str( ) );
 
-			for( const std::string& stylesheet : instance.m_stylesheets )
-				ui->remove_stylesheet( stylesheet.c_str( ) );
+		for( const std::string& stylesheet : instance.m_stylesheets )
+			ui( ).remove_stylesheet( stylesheet.c_str( ) );
 
-			if( instance.m_model != invalid_model )
-				ui->destroy_model( instance.m_model );
-		}
+		if( instance.m_model != invalid_model )
+			ui( ).destroy_model( instance.m_model );
 
 		instance.m_screens.clear( );
 		instance.m_hud.clear( );
@@ -566,15 +541,11 @@ namespace p2sr::mods {
 
 	// out of the registry if it is there, else out of the UI.
 	void ModLoader::drop_hud_element( const std::string& id ) {
-		hud::HudRegistry* registry = m_services.m_hud;
-		if( registry && registry->remove_element( id.c_str( ) ) )
-			return;
-
-		if( Ui* ui = m_services.m_ui )
-			ui->remove_hud_element( id.c_str( ) );
+		if( !get< hud::Hud >( ).registry( ).remove_element( id.c_str( ) ) )
+			ui( ).remove_hud_element( id.c_str( ) );
 	}
 
-	void ModLoader::stop( ) {
+	void ModLoader::remove( ) {
 		for( auto it = m_mods.rbegin( ); it != m_mods.rend( ); ++it )
 			unload( **it );
 
@@ -582,17 +553,9 @@ namespace p2sr::mods {
 		m_failed.clear( );
 		m_client_mods.clear( );
 
-		if( m_started ) {
-			m_services.m_events->remove_listeners( this );
-			if( m_services.m_config )
-				m_services.m_config->remove_listener( member_callback< &ModLoader::on_setting >, this );
-			if( m_services.m_demo_data )
-				m_services.m_demo_data->set_start_listener( nullptr, nullptr );
-		}
-
-		m_listening_frame = false;
-		m_listening_input = false;
-		m_started         = false;
+		// no mod listens any more.
+		update_listeners( );
+		config( ).remove_listener( member_callback< &ModLoader::on_setting >, this );
+		get< demos::DemoStamps >( ).set_start_listener( nullptr, nullptr );
 	}
-
 }

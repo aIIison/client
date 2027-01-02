@@ -1,11 +1,48 @@
 #include "board_submit.h"
 
+#include "boards/boards.h"
+#include "callback.h"
+#include "challenge_mode/cm_finish_screen.h"
+#include "client.h"
+#include "find_or_add.h"
+#include "settings/open_settings.h"
+#include "shell.h"
 #include "text.h"
 
 // linking the player's account: the key from SourceAutoRecord's file, from a new one in Downloads or from the clipboard,
 // and what the account's row in Settings does.
 namespace p2sr::board_submit {
 	// -- the row --
+
+	bool BoardSubmit::add_account_row( ) {
+		if( find_or_add( config( ), account_setting_info( ) ) == invalid_setting )
+			return false;
+
+		// its buttons change with the account.
+		show_state( );
+		return true;
+	}
+
+	void BoardSubmit::show_state( ) {
+		// the second button keeps its label while it fades away.
+		if( second_button( ) )
+			m_second_label = m_row.label( 1 );
+
+		// the account's buttons as they are now.
+		settings::row_tool_t account{ };
+		account.m_setting      = account_setting;
+		account.m_act          = member_callback< &BoardSubmit::press >;
+		account.m_labels[ 0 ]  = m_row.label( 0 );
+		account.m_labels[ 1 ]  = m_second_label;
+		account.m_second_shown = member_callback< &BoardSubmit::second_button >;
+		account.m_note         = member_callback< &BoardSubmit::account_note >;
+		account.m_context      = this;
+		get< settings::OpenSettings >( ).screen( ).set_row_tool( account );
+
+		// what became of the run the panel is about.
+		if( get< cm::CmFinishScreen >( ).showing( ) )
+			get< cm::CmFinishScreen >( ).set_submit_line( finish_line( ) );
+	}
 
 	void BoardSubmit::press( std::size_t button ) {
 		if( !m_installed )
@@ -56,6 +93,13 @@ namespace p2sr::board_submit {
 		return m_note;
 	}
 
+	const char* BoardSubmit::account_note( ) {
+		boards::Boards&                boards = get< boards::Boards >( );
+		const leaderboard::standing_t* you    = boards.standing( );
+
+		return note( boards.profile( ), you ? you->m_name : "" );
+	}
+
 	// -- what the buttons do --
 
 	void BoardSubmit::set_account( const account_t& account, link_state_t state, std::uint32_t tasks ) {
@@ -81,25 +125,33 @@ namespace p2sr::board_submit {
 			return;
 		}
 
-		if( !m_sources.m_open_url( m_sources.m_context, page.c_str( ) ) )
+		// a scripted test opens no browser, and has its own folder for Downloads.
+		const bool test = client( ).test_mode( );
+
+		if( !test && !os::open_url( page.c_str( ) ) )
 			say( ( "The browser didn't open. Make your key at " + page ).c_str( ), "the browser didn't open" );
 
 		// only a file newer than this press counts.
 		{
 			const std::lock_guard lock{ m_mutex };
 			m_place.m_pressed   = std::filesystem::file_time_type::clock::now( );
-			m_place.m_downloads = m_sources.m_downloads( m_sources.m_context );
+			m_place.m_downloads = test ? user_file( "downloads" ) : os::downloads_folder( );
 		}
 
 		m_wait_until = now( ) + wait_seconds;
 		set_account( { }, link_state_t::waiting, task_t::look_in_downloads );
 	}
 
-	// the only place that reads the clipboard.
+	// the only place that reads the clipboard; a scripted test leaves it alone.
 	void BoardSubmit::paste_key( ) {
 		std::string text;
-		m_sources.m_paste( m_sources.m_context, text );
+		if( !client( ).test_mode( ) )
+			os::paste_text( text );
 
+		take_key( text );
+	}
+
+	void BoardSubmit::take_key( const std::string& text ) {
 		const std::string key = key_from_text( text, host_of( base_url( ) ) );
 		if( key.empty( ) )
 			say( "There is no key in the clipboard. Copy yours on the boards' page first", "no key was pasted" );

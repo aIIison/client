@@ -31,17 +31,9 @@ namespace p2sr::partner_sets {
 		std::uint64_t   m_bytes{ };
 	};
 
-	struct sources_t {
-		std::string               m_user_data;
+	struct list_t {
 		std::vector< segment_t >  m_segments;
 		std::vector< download_t > m_downloads;
-
-		// the folder holding bin, for the maps' own files. asked as a level is read: the client starts before the engine.
-		std::string ( *m_game_root )( ){ };
-
-		// tests answer the requests themselves.
-		run_demos::transport_fn_t m_transport{ };
-		void*                     m_transport_context{ };
 	};
 
 	enum class phase_t : std::uint8_t {
@@ -84,11 +76,12 @@ namespace p2sr::partner_sets {
 		PartnerSets( );
 		~PartnerSets( ) override;
 
+		// checking the local pairs, downloading and reading replays all run on the loader.
 		void install( ) override;
 		void remove( ) override;
 
-		// checking the local pairs, downloading and reading replays all run on the loader.
-		bool install( sources_t sources );
+		// what downloads the demos, before install: a test's own. null is the real one.
+		void set_transport( run_demos::transport_fn_t transport, void* context ) noexcept;
 
 		state_t state( ) const noexcept;
 		bool    download( );  // only the runs with missing pairs
@@ -108,6 +101,10 @@ namespace p2sr::partner_sets {
 
 	private:
 		class Loader;
+
+		list_t                    m_list;  // the shipped one; the loader and every level_t point into it
+		run_demos::transport_fn_t m_transport{ };
+		void*                     m_transport_context{ };
 		std::unique_ptr< Loader > m_loader;
 	};
 }

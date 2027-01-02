@@ -1,12 +1,9 @@
 #pragma once
 
+#include "client.h"
 #include "config.h"
-#include "events.h"
 #include "mod_loader.h"
 #include "mods_screen.h"
-#include "modpacks/modpacks_page.h"
-#include "settings/settings_screen.h"
-#include "ui.h"
 
 #include <string>
 #include <vector>
@@ -16,7 +13,7 @@
 namespace p2sr::sandbox {
 	class SampleMods {
 	public:
-		SampleMods( Ui& ui, Config& config, settings::SettingsScreen& settings, modpacks::ModpacksPage& modpacks );
+		explicit SampleMods( Client& client );
 		SampleMods( const SampleMods& )            = delete;
 		SampleMods& operator=( const SampleMods& ) = delete;
 
@@ -28,18 +25,10 @@ namespace p2sr::sandbox {
 		// start's steps.
 		void add_sample_mods( );
 		void add_sample_mod_settings( );
-		bool install_screen( );
 
-		// the screen's sources.
-		std::vector< mods::mod_status_t > status( ) const;
-		bool                              quit( );
-
-		Ui&                               m_ui;
-		Config&                           m_config;
-		settings::SettingsScreen&         m_settings;
-		modpacks::ModpacksPage&           m_modpacks;
-		Events                            m_events;
-		std::vector< mods::mod_status_t > m_mods;
-		mods::ModsScreen                  m_screen;
+		Config&                            m_config;
+		mods::ModLoader&                   m_loader;
+		mods::ModsScreen&                  m_screen;
+		std::vector< mods::mod_status_t >& m_mods;  // what the loader says of the mods it didn't load: here of them all
 	};
 }

@@ -1,15 +1,22 @@
 // the Mods screen and its page in Settings.
 
+#include "components.h"
 #include "config.h"
-#include "events.h"
+#include "fake_game/test_client.h"
 #include "mod_loader.h"
+#include "modpacks/modpacks.h"
+#include "modpacks/modpacks_page.h"
 #include "mods_screen.h"
+#include "private_member.h"
 #include "screen_input.h"
+#include "settings/open_settings.h"
 #include "settings/settings_model.h"
-#include "settings/settings_screen.h"
+#include "test_support.h"
 #include "tests.h"
 #include "ui.h"
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -17,6 +24,31 @@
 #include <vector>
 
 namespace p2sr::tests {
+	using mods::ModsScreen;
+
+	namespace {
+		using rows_t = std::array< mods::mod_row_t, ModsScreen::max_mods >;
+
+		// the mods the loader couldn't load, which a test fills in, and what the page shows of them.
+		std::vector< mods::mod_status_t > mods::ModLoader::* g_listed_mods{ };
+		rows_t ModsScreen::* g_rows{ };
+		std::size_t ModsScreen::* g_count{ };
+		char ( ModsScreen::*g_status )[ 64 ]{ };
+
+		// where the keys are, whether it asks to quit, and the mod whose settings show.
+		std::int32_t ModsScreen::* g_focus{ };
+		bool ModsScreen::* g_confirm{ };
+		std::int32_t ModsScreen::* g_viewing{ };
+	}
+
+	template struct private_member_t< g_listed_mods, &mods::ModLoader::m_failed >;
+	template struct private_member_t< g_rows, &ModsScreen::m_rows >;
+	template struct private_member_t< g_count, &ModsScreen::m_count >;
+	template struct private_member_t< g_status, &ModsScreen::m_status >;
+	template struct private_member_t< g_focus, &ModsScreen::m_focus >;
+	template struct private_member_t< g_confirm, &ModsScreen::m_confirm >;
+	template struct private_member_t< g_viewing, &ModsScreen::m_viewing >;
+
 	namespace {
 		// three mods as the loader would report them: loaded, practice only and broken.
 		std::vector< mods::mod_status_t > sample_status( Config& config ) {
@@ -26,58 +58,74 @@ namespace p2sr::tests {
 			mods[ 0 ].m_loaded = mods[ 0 ].m_active = mods[ 0 ].m_native = true;
 			mods[ 1 ].m_id = mods[ 1 ].m_name = "noclip_helper";
 			mods[ 1 ].m_loaded = mods[ 1 ].m_practice_only = true;
-			mods[ 2 ].m_id                                 = "broken";
+			mods[ 2 ].m_id                                 = "torn";
 			mods[ 2 ].m_error                              = "mod.json isn't valid JSON";
 
 			for( std::size_t index = 0; index < 2; ++index ) {
 				mods[ index ].m_switch           = mods::add_switch( config, mods[ index ].m_id, mods[ index ].m_name );
 				mods[ index ].m_enabled_at_start = true;
-				mods[ index ].m_enabled          = config.toggle( mods[ index ].m_switch );
 			}
 
 			return mods;
 		}
 
-		std::vector< mods::mod_status_t > sample_page_status( void* context ) {
-			return sample_status( *static_cast< Config* >( context ) );
-		}
+		// Settings with the Mods & modpacks page in it, over the sample mods and no modpack.
+		struct mods_page_t {
+			TempFolder                m_folder{ "mods_page" };
+			TestClient                m_client;
+			Ui&                       m_ui{ m_client.ui( ) };
+			Config&                   m_config{ m_client.config( ) };
+			settings::SettingsScreen& m_settings{ m_client.get< settings::OpenSettings >( ).screen( ) };
+			modpacks::ModpacksPage&   m_modpacks{ m_client.get< modpacks::ModpacksPage >( ) };
+			ModsScreen&               m_screen{ m_client.get< ModsScreen >( ) };
 
-		// the Mods page's sources over the sample mods.
-		mods::mods_sources_t page_sources( Ui& ui, Config& config, settings::SettingsScreen& settings ) {
-			mods::mods_sources_t sources{ };
-			sources.m_ui       = &ui;
-			sources.m_config   = &config;
-			sources.m_settings = &settings;
-			sources.m_folder   = "C:/user data/mods";
-			sources.m_context  = &config;
-			sources.m_status   = &sample_page_status;
+			bool start( ) {
+				m_client.set_user_data( m_folder.path( ) );
+				m_client.get< mods::ModLoader >( ).*g_listed_mods = sample_status( m_config );
 
-			return sources;
-		}
+				return m_client.start_settings( ) && m_client.start< modpacks::Modpacks >( ) && start_page( );
+			}
+
+			bool start_page( ) {
+				return m_client.start< modpacks::ModpacksPage, ModsScreen >( );
+			}
+
+			const mods::mod_row_t* rows( ) const {
+				return ( m_screen.*g_rows ).data( );
+			}
+
+			std::int32_t focused( ) const {
+				return m_screen.*g_focus;
+			}
+
+			bool confirming( ) const {
+				return m_screen.*g_confirm;
+			}
+
+			// the mod whose settings show; -1 for the list.
+			std::int32_t viewing( ) const {
+				return m_screen.*g_viewing;
+			}
+
+			// how often the game was asked to quit.
+			std::size_t quits( ) {
+				const std::vector< std::string >& commands = m_client.game( ).m_commands;
+				return static_cast< std::size_t >( std::count( commands.begin( ), commands.end( ), "quit" ) );
+			}
+		};
 
 		// the Mods page: a row per mod with its state, a switch that saves and
 		// says it waits for the next start, and its place in Settings.
 		bool test_mods_screen( ) {
-			// a Mods page over three mods: loaded, practice only and broken.
-			Ui                       ui;
-			Config                   config;
-			Events                   events;
-			settings::SettingsScreen settings( config, ui );
-			mods::ModsScreen         screen;
-
-			if( !settings.install( ) )
-				return false;
-
-			// its sources, with the sample mods as the loader's status.
-			mods::mods_sources_t sources = page_sources( ui, config, settings );
-			sources.m_events             = &events;
-
-			if( !screen.install( sources ) )
+			mods_page_t page;
+			if( !page.start( ) )
 				return false;
 
 			// a row per mod with its state, and the page in Settings.
-			const mods::mod_row_t* rows  = screen.rows( );
-			const bool             shown = screen.row_count( ) == 3 &&
+			Config&                config = page.m_config;
+			ModsScreen&            screen = page.m_screen;
+			const mods::mod_row_t* rows   = page.rows( );
+			const bool             shown  = screen.*g_count == 3 &&
 			                   rows[ 0 ].m_state == static_cast< std::int32_t >( mods::mod_state_t::loaded ) &&
 			                   rows[ 0 ].m_native &&
 			                   rows[ 1 ].m_state == static_cast< std::int32_t >( mods::mod_state_t::off_in_run ) &&
@@ -85,91 +133,87 @@ namespace p2sr::tests {
 			                   rows[ 2 ].m_state == static_cast< std::int32_t >( mods::mod_state_t::failed ) &&
 			                   std::strcmp( rows[ 2 ].m_detail, "mod.json isn't valid JSON" ) == 0 &&
 			                   !rows[ 2 ].m_switchable &&
-			                   std::strcmp( screen.status_text( ), "2 loaded, 1 failed" ) == 0;
-			const bool page = settings.page_count( ) == 1 && std::strcmp( settings.pages( )[ 0 ].m_id, "mods" ) == 0;
+			                   std::strcmp( screen.*g_status, "2 loaded, 1 failed" ) == 0;
+
+			const settings::SettingsScreen& settings = page.m_settings;
+			const bool                      listed   = settings.page_count( ) == 1 &&
+			                    std::strcmp( settings.pages( )[ 0 ].m_id, "mods" ) == 0;
 
 			// switching the loaded mod off waits for the next start; the broken one has no switch.
 			const bool toggled = screen.toggle( 0 ) && !config.toggle( config.find( "mods.jumps" ) ) &&
-			                     screen.rows( )[ 0 ].m_pending &&
-			                     std::strstr( screen.rows( )[ 0 ].m_note, "next start" ) && !screen.toggle( 2 ) &&
-			                     !screen.toggle( 9 );
+			                     rows[ 0 ].m_pending && std::strstr( rows[ 0 ].m_note, "next start" ) &&
+			                     !screen.toggle( 2 ) && !screen.toggle( 9 );
 
 			// installing again (a client restart) keeps one page.
-			screen.remove( );
-			const bool again = screen.install( sources ) && settings.page_count( ) == 1;
-			screen.remove( );
+			page.m_client.client( ).components( ).remove( stage_t::mods, stage_t::mods );
+			const bool again = page.start_page( ) && settings.page_count( ) == 1;
 
-			return shown && page && toggled && again;
-		}
-
-		// a Settings screen with the Mods page in it.
-		struct mods_page_t {
-			Ui                       m_ui;
-			Config                   m_config;
-			settings::SettingsScreen m_settings{ m_config, m_ui };
-			mods::ModsScreen         m_screen;
-		};
-
-		bool count_quit( void* context ) {
-			++*static_cast< std::size_t* >( context );
-			return true;
+			return shown && listed && toggled && again;
 		}
 
 		bool keys_move_the_focus( mods_page_t& page ) {
-			mods::ModsScreen& screen = page.m_screen;
+			ModsScreen& screen = page.m_screen;
 
 			// every state is in words.
-			const mods::mod_row_t* rows  = screen.rows( );
+			const mods::mod_row_t* rows  = page.rows( );
 			const bool             words = std::strcmp( rows[ 0 ].m_state_name, "Loaded" ) == 0 &&
 			                   std::strcmp( rows[ 1 ].m_state_name, "Off in Run mode" ) == 0 &&
 			                   std::strcmp( rows[ 2 ].m_state_name, "Error" ) == 0;
 
-			// the first press shows the focus, the next ones move it; End and Home go to the ends.
+			// the first press shows the focus, the next ones move it.
 			screen.key( ui_key::down );
-			const bool shown = screen.focused( ) == 0 && rows[ 0 ].m_focused;
+			const bool shown = page.focused( ) == 0 && rows[ 0 ].m_focused;
 			screen.key( ui_key::down );
-			const bool moved = screen.focused( ) == 1 && rows[ 1 ].m_focused && !rows[ 0 ].m_focused;
-			screen.key( ui_key::end );
-			const bool end = screen.focused( ) == 2;
+			const bool moved = page.focused( ) == 1 && rows[ 1 ].m_focused && !rows[ 0 ].m_focused;
 			screen.key( ui_key::down );
-			const bool stays = screen.focused( ) == 2;
-			screen.key( ui_key::home );
-			const bool home = screen.focused( ) == 0;
+			const bool last = page.focused( ) == 2;
 
-			return words && shown && moved && end && stays && home;
+			// Down goes on from the last mod to the modpacks, and Up comes back.
+			screen.key( ui_key::down );
+			const bool below = page.m_modpacks.active( );
+			screen.key( ui_key::up );
+			const bool stays = !page.m_modpacks.active( ) && page.focused( ) == 2;
+
+			// End goes to the page's end, which is the modpacks' too.
+			screen.key( ui_key::end );
+			const bool end = page.m_modpacks.active( );
+			screen.key( ui_key::home );
+			const bool home = !page.m_modpacks.active( ) && page.focused( ) == 0;
+
+			return words && shown && moved && last && below && stays && end && home;
 		}
 
 		bool keys_work_the_switch( mods_page_t& page ) {
-			Config&           config = page.m_config;
-			mods::ModsScreen& screen = page.m_screen;
+			Config&     config = page.m_config;
+			ModsScreen& screen = page.m_screen;
 
 			// Right on a mod that is on changes nothing; Left switches it off, Enter back on.
 			const setting_id_t jumps = config.find( "mods.jumps" );
 			screen.key( ui_key::right );
-			const bool kept = config.toggle( jumps ) && !screen.rows( )[ 0 ].m_pending;
+			const bool kept = config.toggle( jumps ) && !page.rows( )[ 0 ].m_pending;
 			screen.key( ui_key::left );
-			const bool off = !config.toggle( jumps ) && screen.rows( )[ 0 ].m_pending;
+			const bool off = !config.toggle( jumps ) && page.rows( )[ 0 ].m_pending;
 
 			return kept && off;
 		}
 
-		bool quit_asks_first( mods_page_t& page, const std::size_t& quits ) {
+		bool quit_asks_first( mods_page_t& page ) {
 			const setting_id_t     jumps  = page.m_config.find( "mods.jumps" );
 			Ui&                    ui     = page.m_ui;
 			Config&                config = page.m_config;
-			mods::ModsScreen&      screen = page.m_screen;
-			const mods::mod_row_t* rows   = screen.rows( );
+			ModsScreen&            screen = page.m_screen;
+			const mods::mod_row_t* rows   = page.rows( );
 
 			// a changed switch offers to quit: the first press asks, Escape takes it back, Enter quits.
-			const bool asked = !screen.quit( ) && screen.confirming( ) && quits == 0;
+			const bool asked = !screen.quit( ) && page.confirming( ) && page.quits( ) == 0;
 			screen.key( ui_key::escape );
-			const bool backed = !screen.confirming( ) && ui.showing( mods::ModsScreen::screen_id ) && quits == 0;
+			const bool backed = !page.confirming( ) && ui.showing( ModsScreen::screen_id ) && page.quits( ) == 0;
 			screen.quit( );
 			screen.key( ui_key::enter );
-			const bool quit = quits == 1 && !screen.confirming( ) && !rows[ 0 ].m_enabled;
+			const bool quit = page.quits( ) == 1 && !page.confirming( ) && !rows[ 0 ].m_enabled;
 			screen.key( ui_key::enter );
-			const bool on = config.toggle( jumps ) && !screen.rows( )[ 0 ].m_pending && !screen.quit( ) &&
-			                !screen.confirming( );
+			const bool on = config.toggle( jumps ) && !page.rows( )[ 0 ].m_pending && !screen.quit( ) &&
+			                !page.confirming( );
 
 			return asked && backed && quit && on;
 		}
@@ -177,14 +221,13 @@ namespace p2sr::tests {
 		bool search_opens_the_mod( mods_page_t& page ) {
 			Ui&                       ui       = page.m_ui;
 			settings::SettingsScreen& settings = page.m_settings;
-			mods::ModsScreen&         screen   = page.m_screen;
 
 			// the search lists a mod under the page; opening it focuses that mod.
 			settings.set_query( "noclip" );
 			const settings::search_result_t* match = settings.search( ).first_match( );
 			const bool                       found = match && std::strcmp( match->m_label, "noclip_helper" ) == 0 &&
 			                   settings.open_result( static_cast< std::size_t >( match->m_index ) ) &&
-			                   screen.focused( ) == 1 && ui.showing( mods::ModsScreen::screen_id );
+			                   page.focused( ) == 1 && ui.showing( ModsScreen::screen_id );
 
 			return found;
 		}
@@ -194,49 +237,40 @@ namespace p2sr::tests {
 			const settings::SettingsModel& list = page.m_settings.model( );
 
 			return page.m_ui.showing( settings::SettingsScreen::screen_id ) &&
-			       !page.m_ui.showing( mods::ModsScreen::screen_id ) &&
+			       !page.m_ui.showing( ModsScreen::screen_id ) &&
 			       std::strcmp( list.pages( )[ list.page( ) ].m_label, label ) == 0;
 		}
 
 		bool page_keys_turn_pages( mods_page_t& page ) {
 			Ui&                       ui       = page.m_ui;
 			settings::SettingsScreen& settings = page.m_settings;
-			mods::ModsScreen&         screen   = page.m_screen;
+			ModsScreen&               screen   = page.m_screen;
 
-			// Page Up turns to Favourites; Page Down back to Mods, and on to General.
+			// Page Up turns to Favourites; Page Down back to Mods, on to the modpacks, and on to General.
 			screen.key( ui_key::page_up );
 			const bool before = list_shows( page, "Favourites" );
 			settings.key( ui_key::page_down );
-			const bool back = ui.showing( mods::ModsScreen::screen_id );
+			const bool back = ui.showing( ModsScreen::screen_id );
+			screen.key( ui_key::page_down );
+			const bool modpacks = page.m_modpacks.active( );
 			screen.key( ui_key::page_down );
 
-			return before && back && list_shows( page, "General" );
+			return before && back && modpacks && list_shows( page, "General" );
 		}
 
 		// every mod in one list, its state in words; the keyboard works it as Settings' list does,
 		// the search finds a mod by its name, and "Quit to apply" asks before it quits.
 		bool test_mods_page_keys( ) {
-			// the same page with a quit callback that counts.
 			mods_page_t page;
-			std::size_t quits{ };
-
-			if( !page.m_settings.install( ) )
-				return false;
-
-			mods::mods_sources_t sources = page_sources( page.m_ui, page.m_config, page.m_settings );
-			sources.m_quit               = &count_quit;
-			sources.m_quit_context       = &quits;
-
-			if( !page.m_screen.install( sources ) || !page.m_screen.open( ) )
+			if( !page.start( ) || !page.m_screen.open( ) )
 				return false;
 
 			// each part goes on from where the one before left the page.
 			const bool focus    = keys_move_the_focus( page );
 			const bool switched = keys_work_the_switch( page );
-			const bool quit     = quit_asks_first( page, quits );
+			const bool quit     = quit_asks_first( page );
 			const bool found    = search_opens_the_mod( page );
 			const bool turned   = page_keys_turn_pages( page );
-			page.m_screen.remove( );
 
 			return focus && switched && quit && found && turned;
 		}
@@ -288,16 +322,16 @@ namespace p2sr::tests {
 		bool button_opens_mod_settings( mods_page_t& page ) {
 			Ui&                       ui       = page.m_ui;
 			settings::SettingsScreen& settings = page.m_settings;
-			mods::ModsScreen&         screen   = page.m_screen;
+			ModsScreen&               screen   = page.m_screen;
 
 			// only the mod with settings offers them.
-			const mods::mod_row_t* rows    = screen.rows( );
+			const mods::mod_row_t* rows    = page.rows( );
 			const bool             buttons = rows[ 0 ].m_settings && !rows[ 1 ].m_settings && !rows[ 2 ].m_settings &&
 			                     !screen.open_settings( 1 ) && !screen.open_settings( 2 ) &&
-			                     !screen.open_settings( 9 ) && screen.viewing( ) == -1;
+			                     !screen.open_settings( 9 ) && page.viewing( ) == -1;
 
 			// its settings button opens them: that mod's rows only, under its sections.
-			const bool opened = screen.open_settings( 0 ) && screen.viewing( ) == 0 &&
+			const bool opened = screen.open_settings( 0 ) && page.viewing( ) == 0 &&
 			                    mod_settings_row( settings, "Show the jumps" ) &&
 			                    mod_settings_row( settings, "Reset the count" ) &&
 			                    mod_settings_row( settings, "Display" ) &&
@@ -305,14 +339,14 @@ namespace p2sr::tests {
 
 			// Back returns to the list at that mod.
 			screen.back( );
-			const bool back = screen.viewing( ) == -1 && screen.focused( ) == 0 &&
-			                  ui.showing( mods::ModsScreen::screen_id );
+			const bool back = page.viewing( ) == -1 && page.focused( ) == 0 &&
+			                  ui.showing( ModsScreen::screen_id );
 
 			// so does Esc, the ring on the mod.
 			screen.open_settings( 0 );
 			screen.key( ui_key::escape );
-			const bool escaped = screen.viewing( ) == -1 && screen.focused( ) == 0 && rows[ 0 ].m_focused &&
-			                     ui.showing( mods::ModsScreen::screen_id );
+			const bool escaped = page.viewing( ) == -1 && page.focused( ) == 0 && rows[ 0 ].m_focused &&
+			                     ui.showing( ModsScreen::screen_id );
 
 			return buttons && opened && back && escaped;
 		}
@@ -321,7 +355,7 @@ namespace p2sr::tests {
 			Ui&                       ui       = page.m_ui;
 			Config&                   config   = page.m_config;
 			settings::SettingsScreen& settings = page.m_settings;
-			mods::ModsScreen&         screen   = page.m_screen;
+			ModsScreen&               screen   = page.m_screen;
 			const setting_id_t        shown    = ids.m_shown;
 			const setting_id_t        size     = ids.m_size;
 
@@ -329,17 +363,17 @@ namespace p2sr::tests {
 			// the first row; Left switches it off, Down moves on, Right steps.
 			screen.key( ui_key::up );
 			screen.key( ui_key::enter, true );
-			const bool keyed = screen.viewing( ) == 0 && settings.page_model( ).focused( ) == shown;
+			const bool keyed = page.viewing( ) == 0 && settings.page_model( ).focused( ) == shown;
 			screen.key( ui_key::left );
 			screen.key( ui_key::down );
 			screen.key( ui_key::right );
 			const bool worked = !config.toggle( shown ) && settings.page_model( ).focused( ) == size &&
-			                    config.decimal( size ) > 1.0f && ui.showing( mods::ModsScreen::screen_id );
+			                    config.decimal( size ) > 1.0f && ui.showing( ModsScreen::screen_id );
 
 			// Restore defaults, then Esc: the bar with Undo shows over the list too, so Ctrl+Z works there.
 			const bool restored = settings.restore_page_rows( ) && config.toggle( shown );
 			screen.key( ui_key::escape );
-			const bool left = screen.viewing( ) == -1 && ui.showing( mods::ModsScreen::screen_id );
+			const bool left = page.viewing( ) == -1 && ui.showing( ModsScreen::screen_id );
 			screen.key( ui_key::z, false, true );
 			const bool undone = !config.toggle( shown ) && config.decimal( size ) > 1.0f;
 
@@ -349,7 +383,7 @@ namespace p2sr::tests {
 		bool search_opens_mod_settings( mods_page_t& page, const jumps_settings_t& ids ) {
 			Ui&                       ui       = page.m_ui;
 			settings::SettingsScreen& settings = page.m_settings;
-			mods::ModsScreen&         screen   = page.m_screen;
+			ModsScreen&               screen   = page.m_screen;
 			const setting_id_t        shown    = ids.m_shown;
 			const setting_id_t        size     = ids.m_size;
 
@@ -359,8 +393,8 @@ namespace p2sr::tests {
 			const settings::search_result_t* match = settings.search( ).first_match( );
 			const bool                       found = match && std::strcmp( match->m_label, "Counter size" ) == 0 &&
 			                   settings.open_result( static_cast< std::size_t >( match->m_index ) ) &&
-			                   screen.viewing( ) == 0 && settings.highlight( ) == static_cast< std::int32_t >( size ) &&
-			                   ui.showing( mods::ModsScreen::screen_id );
+			                   page.viewing( ) == 0 && settings.highlight( ) == static_cast< std::int32_t >( size ) &&
+			                   ui.showing( ModsScreen::screen_id );
 
 			// the arrows go on from it.
 			screen.key( ui_key::down );
@@ -372,9 +406,9 @@ namespace p2sr::tests {
 			settings.set_query( "show the jumps" );
 			match                = settings.search( ).first_match( );
 			const bool from_list = match && settings.open_result( static_cast< std::size_t >( match->m_index ) ) &&
-			                       screen.viewing( ) == 0 &&
+			                       page.viewing( ) == 0 &&
 			                       settings.highlight( ) == static_cast< std::int32_t >( shown ) &&
-			                       ui.showing( mods::ModsScreen::screen_id ) &&
+			                       ui.showing( ModsScreen::screen_id ) &&
 			                       !ui.showing( settings::SettingsScreen::screen_id );
 
 			return found && onward && cleared && from_list;
@@ -385,13 +419,8 @@ namespace p2sr::tests {
 		bool test_mods_page_settings( ) {
 			mods_page_t page;
 
-			if( !page.m_settings.install( ) )
-				return false;
-
 			const jumps_settings_t ids = add_jumps_settings( page.m_config );
-
-			if( !page.m_screen.install( page_sources( page.m_ui, page.m_config, page.m_settings ) ) ||
-			    !page.m_screen.open( ) )
+			if( !page.start( ) || !page.m_screen.open( ) )
 				return false;
 
 			// each part goes on from where the one before left the page.
@@ -402,8 +431,7 @@ namespace p2sr::tests {
 
 			// closing the page leaves a mod's settings.
 			page.m_screen.close( );
-			const bool closed = page.m_screen.viewing( ) == -1 && !page.m_ui.showing( mods::ModsScreen::screen_id );
-			page.m_screen.remove( );
+			const bool closed = page.viewing( ) == -1 && !page.m_ui.showing( ModsScreen::screen_id );
 
 			return gone && opened && keyed && searched && closed;
 		}

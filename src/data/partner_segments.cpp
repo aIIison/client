@@ -17,8 +17,8 @@ namespace p2sr::partner_sets {
 		}
 	}
 
-	sources_t amc_sources( ) {
-		sources_t set;
+	list_t amc_list( ) {
+		list_t set;
 
 		// clang-format off
 		set.m_segments = {

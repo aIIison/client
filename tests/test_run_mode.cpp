@@ -13,7 +13,6 @@
 #include "in_game/test_commands.h"
 #include "latency/frame_limiter.h"
 #include "menus/screen_shared.h"
-#include "mod_loader.h"
 #include "modpacks/modpacks.h"
 #include "practice/practice_rows.h"
 #include "private_member.h"
@@ -328,18 +327,6 @@ namespace p2sr::tests {
 			return !error;
 		}
 
-		// the client starts with the mods of this folder.
-		bool load_mods( run_rig_t& rig, const TempFolder& temp ) {
-			mods::mod_services_t services{ };
-			services.m_events    = &rig.m_events;
-			services.m_user_data = temp.path( );
-
-			const bool loaded = rig.m_client.get< mods::ModLoader >( ).start( services );
-			rig.same_setup( );
-
-			return loaded;
-		}
-
 		// a native mod, then a content mod that isn't approved. that one marks the run also after a switch from Practice,
 		// where the mod was loaded all along.
 		bool mods_show_once( run_rig_t& rig ) {
@@ -354,17 +341,17 @@ namespace p2sr::tests {
 				return false;
 
 			const std::size_t before = rig.m_badges.m_count;
-			const bool        marked = load_mods( rig, native ) && rig.m_badges.m_count == before + 1 &&
+			const bool        marked = rig.m_client.load( native.path( ) ) && rig.m_badges.m_count == before + 1 &&
 			                    rig.m_run_mode.badge( ).has( reason_t::mods );
 
 			// the content mod alone, and through Practice.
-			const bool direct = load_mods( rig, content ) && marked_by_content( rig.m_run_mode.badge( ) );
+			const bool direct = rig.m_client.load( content.path( ) ) && marked_by_content( rig.m_run_mode.badge( ) );
 			rig.set_mode( run_mode_t::practice );
 			rig.set_mode( run_mode_t::run );
 			const bool back = marked_by_content( rig.m_run_mode.badge( ) ) && rig.m_badges.m_count == before + 4;
 
 			// none any more.
-			rig.m_client.get< mods::ModLoader >( ).stop( );
+			rig.m_client.unload( );
 			rig.same_setup( );
 
 			return marked && direct && back && rig.m_badges.m_count == before + 5 &&

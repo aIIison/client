@@ -1,4 +1,6 @@
 // what the loader says about its mods: the Mods page, the run badge, the demos and p2sr_status.
+#include "client.h"
+#include "hud/hud.h"
 #include "mod_instance.h"
 #include "report.h"
 #include "text.h"
@@ -46,9 +48,8 @@ namespace p2sr::mods {
 		}
 
 		for( mod_status_t& status : all ) {
-			const Config* config   = m_services.m_config;
-			const bool    switched = config && status.m_switch != invalid_setting;
-			status.m_enabled       = switched ? config->toggle( status.m_switch ) : status.m_enabled_at_start;
+			const bool switched = status.m_switch != invalid_setting;
+			status.m_enabled    = switched ? config( ).toggle( status.m_switch ) : status.m_enabled_at_start;
 		}
 
 		const auto by_id = []( const mod_status_t& left, const mod_status_t& right ) { return left.m_id < right.m_id; };
@@ -165,55 +166,21 @@ namespace p2sr::mods {
 		hud::layout_t place{ hud::anchor_t::top_left, element.m_x, element.m_y };
 
 		// where the player's layout has it.
-		const hud::HudRegistry* registry = m_services.m_hud;
-		for( std::size_t index = 0; registry && index < registry->count( ); ++index ) {
-			if( registry->element( index )->m_id != shown.m_id )
+		const hud::HudRegistry& registry = get< hud::Hud >( ).registry( );
+		for( std::size_t index = 0; index < registry.count( ); ++index ) {
+			if( registry.element( index )->m_id != shown.m_id )
 				continue;
 
-			if( !registry->drawn( index ) )
+			if( !registry.drawn( index ) )
 				return false;
 
-			place = registry->layout( index );
+			place = registry.layout( index );
 		}
 
 		shown.m_anchor = place.m_anchor;
 		shown.m_x      = hud::screen_x( place );
 		shown.m_y      = hud::screen_y( place );
 		return true;
-	}
-
-	bool ModLoader::value_text( const char* mod, const char* name, std::string& text ) const {
-		for( const std::unique_ptr< instance_t >& instance : m_mods ) {
-			if( !mod || !name || instance->m_manifest.m_id != mod )
-				continue;
-
-			for( const instance_t::value_t& value : instance->m_values ) {
-				if( value.m_name != name )
-					continue;
-
-				switch( value.m_type ) {
-				case P2SR_VALUE_TOGGLE:
-					text = value.m_toggle ? "1" : "0";
-					break;
-
-				case P2SR_VALUE_INTEGER:
-					text = std::to_string( value.m_integer );
-					break;
-
-				case P2SR_VALUE_DECIMAL:
-					text = std::to_string( value.m_decimal );
-					break;
-
-				default:
-					text = value.m_text.data( );
-					break;
-				}
-
-				return true;
-			}
-		}
-
-		return false;
 	}
 
 	// a summary, then a line for each mod folder.
@@ -226,7 +193,7 @@ namespace p2sr::mods {
 
 		std::string text = "mods: " + std::to_string( all.size( ) ) + " found, " + std::to_string( loaded ) + " loaded";
 
-		if( m_services.m_safe_mode )
+		if( client( ).safe_mode( ) )
 			text += ", safe mode";
 
 		if( unverified_loaded( ) || unapproved_content_loaded( ) )

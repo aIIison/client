@@ -19,7 +19,7 @@ namespace p2sr::tests {
 
 		// the client's side: the shipped list, with a made-up download.
 		struct partner_menu_t {
-			partner_sets::sources_t m_list{ partner_sets::amc_sources( ) };
+			partner_sets::list_t    m_list{ partner_sets::amc_list( ) };
 			partner_sets::state_t   m_state{ };
 			std::set< std::string > m_downloaded;  // run ids
 			std::set< std::string > m_failed;

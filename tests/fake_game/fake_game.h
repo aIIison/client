@@ -18,6 +18,10 @@ namespace p2sr {
 	class ConsoleLog;
 	class EngineBridge;
 
+	namespace mods {
+		class ModConsole;
+	}
+
 	namespace sdk {
 		class ICvar;
 	}
@@ -73,7 +77,8 @@ namespace p2sr::tests {
 
 		sdk::ICvar*                m_cvar{ };  // the engine's, null while it isn't there
 		bool                       m_takes_commands{ true };
-		std::vector< std::string > m_commands;  // the lines it took, in order
+		std::vector< std::string > m_commands;        // the lines it took, in order
+		mods::ModConsole*          m_mod_console{ };  // takes the mods' commands and cvars; null: nothing does
 
 		// its variables, each with its text.
 		std::map< std::string, std::string > m_variables;

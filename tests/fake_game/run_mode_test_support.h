@@ -4,7 +4,7 @@
 
 #include "console_commands.h"
 #include "events.h"
-#include "fake_game/test_client.h"
+#include "fake_game/mods_client.h"
 #include "feature_table.h"
 #include "menus/screen.h"
 #include "run/run_mode.h"
@@ -66,7 +66,7 @@ namespace p2sr::tests {
 	// Run mode as in a released client, in a game with sv_cheats 0 and host_timescale 1.
 	struct run_rig_t {
 		BadgeCounter  m_badges;
-		TestClient    m_client;
+		ModsClient    m_client;
 		FakeGame&     m_game{ m_client.game( ) };
 		RunMode&      m_run_mode{ m_client.get< RunMode >( ) };
 		Events&       m_events{ m_client.events( ) };

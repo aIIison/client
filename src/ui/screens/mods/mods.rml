@@ -24,8 +24,8 @@
 		(mods/mods_screen.h). state is 0 loaded, 1 off in Run mode, 2 off, 3
 		error, and state_name says it in words. A mod without a version never
 		got as far as its manifest, so its kind isn't known. pending is true
-		while a switch differs from this start: the notice offers Quit to apply
-		(can_quit), which asks first (confirm).
+		while a switch differs from this start: the notice offers Quit to apply,
+		which asks first (confirm).
 
 		A mod's settings take the lists' place while viewing is its index: rows
 		of the settings model (page_rows), with a Back button in the heading.
@@ -209,7 +209,7 @@
 					<div class="settings-notice" style="padding-right: 52dp;">
 						<span class="mods-notice-text swap" data-class-hidden="confirm"><span class="status">{{ status }}</span>{{ notice }}</span>
 						<span class="mods-notice-text swap" data-class-hidden="!confirm">Quit the game now? Your mods load as switched when you start it again.</span>
-						<div class="mods-notice-actions swap" data-class-hidden="!pending || !can_quit || confirm">
+						<div class="mods-notice-actions swap" data-class-hidden="!pending || confirm">
 							<div class="button compact primary" data-event-click="quit()">Quit to apply</div>
 						</div>
 						<div class="mods-notice-actions swap" data-class-hidden="!confirm">
