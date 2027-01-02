@@ -97,24 +97,23 @@ namespace p2sr::tests {
 			return response;
 		}
 
-		// every toast the import shows and how far it said it is, kept for the test to read.
-		void keep_toast( void* context, const char* text, toast_t kind );
-		void keep_progress( void* context, const char* text, float share );
+		float boards::Boards::* g_import_share{ };
+		std::int64_t boards::Boards::* g_import_interval{ };
 
 		struct import_rig_t {
-			TempFolder                                       m_folder{ "board_import" };
-			Store                                            m_store;
-			Config                                           m_config;
-			import_network_t                                 m_network;
-			Leaderboard                                      m_leaderboard;
-			boards::Boards                                   m_boards;
-			std::vector< std::pair< std::string, toast_t > > m_toasts;
-			std::vector< std::pair< std::string, float > >   m_progress;
+			TempFolder       m_folder{ "board_import" };
+			import_network_t m_network;
+			TestClient       m_client;
+			Store&           m_store{ m_client.store( ) };
+			Config&          m_config{ m_client.config( ) };
+			Leaderboard&     m_leaderboard{ m_client.get< Leaderboard >( ) };
+			boards::Boards&  m_boards{ m_client.get< boards::Boards >( ) };
+
+			// how far it said it was, for each time that changed: the text and the share.
+			std::vector< std::pair< std::string, float > > m_progress;
 
 			~import_rig_t( ) {
-				m_boards.remove( );
-				m_leaderboard.remove( );
-				m_store.close( );
+				m_client.stop( );
 			}
 
 			// Ricochet's set is the player's own file, so its segments match.
@@ -129,37 +128,23 @@ namespace p2sr::tests {
 				    !m_store.open( m_folder.path( ) ) )
 					return false;
 
+				m_client.set_user_data( m_folder.path( ) );
 				m_leaderboard.set_transport( import_transport, &m_network );
 				m_leaderboard.set_clock( board_clock, nullptr );
 
-				return m_leaderboard.install( m_config, m_store, m_folder.path( ) ) && start_boards( 1 );
+				return start_boards( 1 );
 			}
 
 			// interval_ms is the pause between two of the import's requests.
 			bool start_boards( std::int64_t interval_ms ) {
-				boards::boards_sources_t sources{ };
-				sources.m_leaderboard = &m_leaderboard;
-				sources.m_config      = &m_config;
-				sources.m_clock       = &board_clock_plain;
-				sources.m_store       = &m_store;
-				sources.m_user_data   = m_folder.path( );
-				sources.m_toast       = keep_toast;
-				sources.m_progress    = keep_progress;
+				m_boards.*g_import_interval = interval_ms;
 
-				sources.m_toast_context      = this;
-				sources.m_import_interval_ms = interval_ms;
-				sources.m_first_import       = true;
-
-				if( !m_boards.install( sources ) )
-					return false;
-
-				m_boards.switch_to( true );
-				return true;
+				return m_client.start< Leaderboard, boards::Boards >( );
 			}
 
 			// the game quits, and starts again some seconds later.
 			bool restart( std::int64_t seconds, std::int64_t interval_ms ) {
-				m_boards.remove( );
+				m_client.client( ).components( ).remove( stage_t::menus );
 				g_board_now += seconds;
 
 				return start_boards( interval_ms );
@@ -174,15 +159,26 @@ namespace p2sr::tests {
 				return count;
 			}
 
-			bool import_over( ) const {
+			bool import_over( ) {
+				note_progress( );
 				return !m_boards.board_import( ).running( );
+			}
+
+			void note_progress( ) {
+				const float share = m_boards.*g_import_share;
+
+				if( m_progress.empty( ) ? share < 0.0f : share == m_progress.back( ).second )
+					return;
+
+				const boards::BoardImport& import = m_boards.board_import( );
+				m_progress.emplace_back( import.running( ) ? import.progress_text( "Importing your times" ) : "", share );
 			}
 
 			bool wait_import( ) {
 				return wait_until( m_boards, [ this ] { return import_over( ); } );
 			}
 
-			bool import_over_a_second_later( ) const {
+			bool import_over_a_second_later( ) {
 				++g_board_now;
 				return import_over( );
 			}
@@ -193,18 +189,15 @@ namespace p2sr::tests {
 				return wait_until( m_boards, [ this ] { return import_over_a_second_later( ); } );
 			}
 
+			// nothing says any more how far it is.
+			bool progress_over( ) const {
+				return m_boards.*g_import_share < 0.0f;
+			}
+
 			std::int64_t count( const char* sql ) const {
 				return query_number( m_folder.file( store_file_name ), sql );
 			}
 		};
-
-		void keep_toast( void* context, const char* text, toast_t kind ) {
-			static_cast< import_rig_t* >( context )->m_toasts.emplace_back( text, kind );
-		}
-
-		void keep_progress( void* context, const char* text, float share ) {
-			static_cast< import_rig_t* >( context )->m_progress.emplace_back( text, share );
-		}
 
 		// it only ever goes on, chamber by chamber, says nothing twice, and ends with an empty text.
 		bool progress_goes_on( const import_rig_t& rig ) {
@@ -343,8 +336,7 @@ namespace p2sr::tests {
 			char summary[ 128 ]{ };
 			boards::format_import_summary( 3, 5, static_cast< std::size_t >( history_rows ), summary,
 			                               sizeof( summary ) );
-			const bool toasts = rig.m_toasts.size( ) == 1 && rig.m_toasts[ 0 ].first == summary &&
-			                    rig.m_toasts[ 0 ].second == toast_t::success;
+			const bool toasts   = rig.m_client.toasts( ) == std::string{ summary } + "\n";
 			const bool progress = progress_goes_on( rig );
 			const bool marked   = text_is( rig.m_config.text( rig.m_config.find( boards::Boards::imported_setting ) ),
 			                               import_profile );
@@ -436,6 +428,9 @@ namespace p2sr::tests {
 
 			const auto untouched = [ & ] { return local_run_untouched( rig ); };
 
+			const std::string unreachable = "Your times couldn't be imported: the boards can't be reached. The next start "
+			                                "tries again\n";
+
 			const auto unmarked = [ & ] {
 				return text_is( rig.m_config.text( rig.m_config.find( boards::Boards::imported_setting ) ), "" );
 			};
@@ -444,19 +439,16 @@ namespace p2sr::tests {
 			rig.m_boards.set_steam_id( import_steam_id );
 			const bool offline = rig.wait_failed_import( ) &&
 			                     rig.m_boards.board_import( ).state( ) == boards::import_state_t::failed &&
-			                     untouched( ) && unmarked( ) && !rig.m_toasts.empty( ) &&
-			                     rig.m_toasts.back( ).second == toast_t::warning;
+			                     untouched( ) && unmarked( ) && rig.m_client.toasts( ) == unreachable;
 
 			// back online, but the coop chamber's changelog fails after the scores and two changelogs came in. the button
 			// asks at once: the clock stands still.
 			rig.m_network.m_online     = true;
 			rig.m_network.m_coop_fails = true;
-			const std::size_t toasts   = rig.m_toasts.size( );
-			const bool        midway   = rig.m_boards.import_again( ) && rig.wait_import( ) &&
+			const bool midway          = rig.m_boards.import_again( ) && rig.wait_import( ) &&
 			                    rig.m_boards.board_import( ).state( ) == boards::import_state_t::failed &&
 			                    rig.m_network.m_urls.find( "chamber=52740" ) != std::string::npos && untouched( ) &&
-			                    unmarked( ) && rig.m_toasts.size( ) == toasts + 1 &&
-			                    rig.m_toasts.back( ).second == toast_t::warning && rig.m_progress.back( ).first.empty( );
+			                    unmarked( ) && rig.m_client.toasts( ) == unreachable + unreachable && rig.progress_over( );
 
 			// switched off while it runs: cancelled, nothing written.
 			rig.m_network.m_coop_fails = false;
@@ -464,7 +456,7 @@ namespace p2sr::tests {
 			rig.m_boards.switch_to( false );
 			const bool cancelled = started && !rig.m_boards.board_import( ).running( ) &&
 			                       rig.m_boards.board_import( ).state( ) != boards::import_state_t::done &&
-			                       rig.m_progress.back( ).first.empty( ) && untouched( ) &&
+			                       rig.progress_over( ) && untouched( ) &&
 			                       !rig.m_boards.import_again( ) && unmarked( );
 
 			if( !( offline && midway && cancelled ) )
@@ -536,6 +528,9 @@ namespace p2sr::tests {
 		    { "boards import summary", test_import_summary },
 		};
 	}
+
+	template struct private_member_t< g_import_share, &boards::Boards::m_import_share >;
+	template struct private_member_t< g_import_interval, &boards::Boards::m_import_interval_ms >;
 
 	const add_tests_t add{ tests };
 }

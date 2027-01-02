@@ -10,12 +10,14 @@
 // plays a demo from a screen and calls the screen back a frame after the game reached its menu again. a list of demos
 // (a fullgame run's, one per level) plays as one watch: each that plays to its own end starts the next. it listens to
 // frames only while it waits. game thread only.
-namespace p2sr::boards {
-	// why the last demo didn't play, for the player; null when that isn't known.
-	using play_problem_fn_t = const char* (*)( void* context );
+namespace p2sr {
+	class Client;
+	class EngineBridge;
+}
 
-	// what a screen says about it. problem may be null.
-	const char* play_problem_text( play_problem_fn_t problem, void* context );
+namespace p2sr::boards {
+	// what a screen says about a demo that didn't play.
+	const char* play_problem_text( const EngineBridge& game );
 
 	class DemoWatch {
 	public:
@@ -23,29 +25,12 @@ namespace p2sr::boards {
 		// up and the screen comes back (loads don't count).
 		static constexpr std::int32_t start_frames = 300;
 
-		struct sources_t {
-			Events* m_events;  // null: the demo plays, and nothing comes back after it
-
-			// play the demo file (an absolute path); title names it for the
-			// playback controls, and may be null.
-			bool ( *m_play )( void* context, const char* path, const char* title );
-
-			// the demo ended and the game is at its menu: show the screen again.
-			void ( *m_back )( void* context );
-			void* m_context;
-
-			// how many demos played to their stop frame (EngineBridge:: demo_ends): a list's demo goes on to the next
-			// only when this moved while it played; any other stop is the player leaving. null: a list's demo that
-			// stops ends the list.
-			std::uint32_t ( *m_demo_ends )( void* context ){ };
-		};
-
-		DemoWatch( ) = default;
-		~DemoWatch( );
+		DemoWatch( )                             = default;
 		DemoWatch( const DemoWatch& )            = delete;
 		DemoWatch& operator=( const DemoWatch& ) = delete;
 
-		void install( const sources_t& sources ) noexcept;
+		// back( context ) shows the screen again, once the demo ended and the game is at its menu.
+		void install( Client& client, void ( *back )( void* context ), void* context );
 		void remove( );
 
 		// false when it didn't play; then nothing waits.
@@ -88,15 +73,14 @@ namespace p2sr::boards {
 
 		// plays the list's demos from index on until one plays; false when
 		// none did.
-		bool          play_from( std::size_t index );
-		bool          play_at( std::size_t index );
-		std::uint32_t demo_ends( ) const {
-			return m_sources.m_demo_ends ? m_sources.m_demo_ends( m_sources.m_context ) : 0;
-		}
-
+		bool play_from( std::size_t index );
+		bool play_at( std::size_t index );
 		void listen( );
 
-		sources_t    m_sources{ };
+		Client* m_client{ };
+		void ( *m_back )( void* context ){ };
+		void* m_context{ };
+
 		bool         m_waiting{ };
 		bool         m_played{ };   // its playback was seen
 		bool         m_at_menu{ };  // the last frame was at the menu

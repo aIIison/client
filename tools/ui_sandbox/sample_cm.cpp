@@ -261,11 +261,9 @@ namespace p2sr::sandbox {
 		m_client.features( )[ static_cast< std::size_t >( demos::Demos::which( ) ) ] = 1;
 
 		// boards without a leaderboard: their answers are set by hand.
-		boards::boards_sources_t board_sources{ };
-		board_sources.m_config = &m_config;
-		board_sources.m_store  = &m_store;
+		m_boards.install( );
 
-		if( !m_boards.install( board_sources ) )
+		if( !m_boards.problem( ).empty( ) )
 			return false;
 
 		keep_on( m_boards, boards::Boards::which( ) );

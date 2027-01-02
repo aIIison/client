@@ -1,36 +1,37 @@
 #include "demo_watch.h"
 
+#include "bridge/engine_bridge.h"
 #include "callback.h"
+#include "client.h"
 #include "display_format.h"
+#include "playback.h"
 
 #include <cstdio>
 #include <utility>
 
 // watching a demo, or a list of them, until the screen comes back.
 namespace p2sr::boards {
-	const char* play_problem_text( play_problem_fn_t problem, void* context ) {
-		const char* const why = problem ? problem( context ) : nullptr;
+	const char* play_problem_text( const EngineBridge& game ) {
+		const char* const why = game.demo_problem( );
 		return why ? why : "The demo couldn't play";
 	}
 
-	DemoWatch::~DemoWatch( ) {
-		remove( );
-	}
-
-	void DemoWatch::install( const sources_t& sources ) noexcept {
+	void DemoWatch::install( Client& client, void ( *back )( void* context ), void* context ) {
 		cancel( );
-		m_sources = sources;
+		m_client  = &client;
+		m_back    = back;
+		m_context = context;
 	}
 
 	void DemoWatch::remove( ) {
 		cancel( );
-		m_sources = { };
+		m_client = nullptr;
 	}
 
 	bool DemoWatch::play( const char* path, const char* title ) {
 		cancel( );
 
-		if( !path || !m_sources.m_play || !m_sources.m_play( m_sources.m_context, path, title ) )
+		if( !path || !m_client || !m_client->get< PlaybackControls >( ).play( path, title ) )
 			return false;
 
 		listen( );
@@ -40,7 +41,7 @@ namespace p2sr::boards {
 	bool DemoWatch::play_list( const std::vector< std::string >& paths, const char* title ) {
 		cancel( );
 
-		if( paths.empty( ) || !m_sources.m_play )
+		if( paths.empty( ) || !m_client )
 			return false;
 
 		m_list  = paths;
@@ -62,7 +63,7 @@ namespace p2sr::boards {
 				continue;
 
 			m_index = index;
-			m_ends  = demo_ends( );
+			m_ends  = m_client->game( ).demo_ends( );
 
 			return true;
 		}
@@ -77,7 +78,7 @@ namespace p2sr::boards {
 		char title[ 160 ];
 		std::snprintf( title, sizeof( title ), "%s %s", m_title.c_str( ), place );
 
-		return m_sources.m_play( m_sources.m_context, m_list[ index ].c_str( ), title );
+		return m_client->get< PlaybackControls >( ).play( m_list[ index ].c_str( ), title );
 	}
 
 	bool DemoWatch::jump( std::size_t index ) {
@@ -86,17 +87,14 @@ namespace p2sr::boards {
 
 		// the frames take it from here, once the demo before it is gone.
 		m_jump = index;
-		m_ends = demo_ends( );
+		m_ends = m_client->game( ).demo_ends( );
 		keep( );
 
 		return true;
 	}
 
 	void DemoWatch::listen( ) {
-		if( !m_sources.m_events )
-			return;
-
-		if( !m_sources.m_events->add_listener< frame_event_t >( member_callback< &DemoWatch::on_frame >, this ) )
+		if( !m_client->events( ).add_listener< frame_event_t >( member_callback< &DemoWatch::on_frame >, this ) )
 			return;
 
 		m_waiting = true;
@@ -110,8 +108,8 @@ namespace p2sr::boards {
 	}
 
 	void DemoWatch::cancel( ) {
-		if( m_waiting && m_sources.m_events )
-			m_sources.m_events->remove_listener< frame_event_t >( member_callback< &DemoWatch::on_frame >, this );
+		if( m_waiting )
+			m_client->events( ).remove_listener< frame_event_t >( member_callback< &DemoWatch::on_frame >, this );
 
 		m_waiting = false;
 		m_list.clear( );
@@ -123,10 +121,10 @@ namespace p2sr::boards {
 	// map, quit) is the player leaving. the demo's own tick can't tell: a coop level's demo ends paused, its tick
 	// short of its length.
 	bool DemoWatch::next_in_list( ) {
-		if( m_index + 1 >= m_list.size( ) || !m_sources.m_demo_ends )
+		if( m_index + 1 >= m_list.size( ) )
 			return false;
 
-		return demo_ends( ) != m_ends && play_from( m_index + 1 );
+		return m_client->game( ).demo_ends( ) != m_ends && play_from( m_index + 1 );
 	}
 
 	void DemoWatch::on_frame( const frame_event_t& event ) {
@@ -173,7 +171,7 @@ namespace p2sr::boards {
 
 		cancel( );
 
-		if( at_menu && m_sources.m_back )
-			m_sources.m_back( m_sources.m_context );
+		if( at_menu )
+			m_back( m_context );
 	}
 }

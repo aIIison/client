@@ -148,9 +148,10 @@ namespace p2sr::tests {
 
 		std::vector< std::string > m_played;  // the demos it was asked to play, in order
 
-		DemoPlayer*   m_demo_player{ };  // the engine's, null while it has none (fake_demo_player.h)
-		std::uint32_t m_demo_ends{ };    // the demos that played to their stop frame
-		FakeRecorder* m_recorder{ };     // what records, null while nothing can (fake_recorder.h)
+		const char*   m_demo_problem{ };  // it plays no demo, and why
+		DemoPlayer*   m_demo_player{ };   // the engine's, null while it has none (fake_demo_player.h)
+		std::uint32_t m_demo_ends{ };     // the demos that played to their stop frame
+		FakeRecorder* m_recorder{ };      // what records, null while nothing can (fake_recorder.h)
 
 		std::optional< mounted_content_t > m_mounted;  // where it looks for its files, none while it doesn't say
 

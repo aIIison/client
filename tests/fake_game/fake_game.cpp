@@ -388,7 +388,7 @@ namespace p2sr {
 
 	bool EngineBridge::play_demo( const char* path ) {
 		FakeGame* const game = FakeGame::of( *this );
-		if( !game )
+		if( !game || game->m_demo_problem )
 			return false;
 
 		game->m_played.emplace_back( path );
@@ -406,7 +406,8 @@ namespace p2sr {
 	}
 
 	const char* EngineBridge::demo_problem( ) const noexcept {
-		return nullptr;
+		const FakeGame* const game = FakeGame::of( *this );
+		return game ? game->m_demo_problem : nullptr;
 	}
 
 	bool EngineBridge::demo_takes_data( ) const {

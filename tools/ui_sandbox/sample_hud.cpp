@@ -258,11 +258,9 @@ namespace p2sr::sandbox {
 
 	// the boards' WR of Portal Carousel is the real one, 23.63. Doors' has each player's splits too.
 	bool SampleHud::set_world_records( ) {
-		boards::boards_sources_t sources{ };
-		sources.m_config = &m_client.config( );
-		sources.m_store  = &m_store;
+		m_boards.install( );
 
-		if( !m_boards.install( sources ) )
+		if( !m_boards.problem( ).empty( ) )
 			return false;
 
 		m_boards.switch_to( true );
@@ -622,18 +620,11 @@ namespace p2sr::sandbox {
 		if( !m_fullgame.watch( follow_run, nullptr, bounds ) )
 			return false;
 
-		// a list starts with its first demo that plays.
-		boards::DemoWatch::sources_t sources{ };
-		sources.m_events = &m_events;
-		sources.m_back   = []( void* ) {};
-		sources.m_play   = []( void*, const char* path, const char* ) {
-            return path == std::to_string( run_demo_playing );
-		};
-
+		// the list begins with its first demo; the jump to the other is over once that loads.
 		boards::DemoWatch& watch = m_client.get< fullgame::FullgameScreen >( ).watch( );
-		watch.install( sources );
+		watch.install( m_client, []( void* ) {}, nullptr );
 
-		return watch.play_list( paths, "Run" );
+		return watch.play_list( paths, "Run" ) && watch.jump( run_demo_playing );
 	}
 
 	void SampleHud::tick( ) {

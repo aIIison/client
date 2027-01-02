@@ -18,6 +18,7 @@
 #include "ui.h"
 #include "boards_test_support.h"
 #include "fake_game/fake_demo_player.h"
+#include "fake_game/fake_display.h"
 #include "fake_game/test_client.h"
 #include "hud/hud.h"
 #include "private_member.h"
@@ -49,20 +50,18 @@ namespace p2sr::tests {
 
 			wait_download( rig.m_boards );
 
-			return rig.m_log.m_played.find( file ) != std::string::npos &&
-			       rig.m_log.m_title.find( title ) != std::string::npos;
+			return rig.plays( file, title );
 		}
 
 		// switching sides changes to that file.
 		bool side_changes_to( boards_rig_t& rig, const char* file ) {
-			rig.m_log.m_switched.clear( );
+			const std::vector< std::string >& demos  = rig.m_game.m_played;
+			const std::size_t                 before = demos.size( );
 
-			if( !rig.m_boards.switch_side( rig.m_log.m_played.c_str( ) ) )
+			if( !rig.m_boards.switch_side( rig.played( ).c_str( ) ) )
 				return false;
 
-			const bool changed = wait_until( rig.m_boards, [ & ] { return !rig.m_log.m_switched.empty( ); } );
-
-			return changed && rig.m_log.m_switched.find( file ) != std::string::npos;
+			return wait_until( rig.m_boards, [ & ] { return demos.size( ) > before; } ) && rig.plays( file, "" );
 		}
 
 		// the ghost raced for that robot comes from that file.
@@ -93,10 +92,7 @@ namespace p2sr::tests {
 			wait_download( rig.m_boards );
 
 			const bool played = !rig.m_boards.downloading( ) &&
-			                    rig.m_log.m_played.find( "cache/demos" ) != std::string::npos &&
-			                    rig.m_log.m_played.find( "board_166711.dem" ) != std::string::npos &&
-			                    rig.m_log.m_title.find( "Portal Gun" ) != std::string::npos &&
-			                    rig.m_log.m_title.find( "i spider" ) != std::string::npos;
+			                    rig.plays( "cache/demos", "Portal Gun" ) && rig.plays( "board_166711.dem", "i spider" );
 
 			// no row, nothing.
 			const bool nothing = !rig.m_boards.watch( "sp_a1_intro3", -1, 0 );
@@ -114,22 +110,34 @@ namespace p2sr::tests {
 		bool says_side_missing( boards_rig_t& rig ) {
 			char label[ 64 ];
 			char note[ 96 ];
-			rig.m_boards.other_side( rig.m_log.m_played.c_str( ), label, sizeof( label ), note, sizeof( note ) );
+			rig.m_boards.other_side( rig.played( ).c_str( ), label, sizeof( label ), note, sizeof( note ) );
 
 			return text_is( note, "The board didn't send the other side's demo" );
+		}
+
+		// a coop demo with the server's tick in each of its ten packets.
+		std::string ticking_demo( ) {
+			std::vector< std::uint8_t > bytes = demo_bytes( "mp_coop_doors", 10 );
+
+			for( std::int32_t tick = 1; tick <= 10; ++tick )
+				add_server_packet( bytes, tick, static_cast< std::uint32_t >( tick ), { } );
+
+			add_frame( bytes, sdk::dem_stop, 10 );
+			return { bytes.begin( ), bytes.end( ) };
 		}
 
 		// a coop run: each button plays its runner's demo, and switching sides plays the partner's.
 		bool watch_coop_run( boards_rig_t& rig ) {
 			// the run's segments come with its demo, for its watched splits.
-			// follows into the cache. the run's segments come with it, for its
-			// watched splits.
 			const std::string                         coop = fixture( "map_coop_47825.json" );
 			std::vector< leaderboard::board_entry_t > runs;
 
 			const bool parsed = leaderboard::parse_coop_board( coop.data( ), coop.size( ), runs );
 			rig.m_boards.set_board( "mp_coop_doors", runs, board_status_t::ok, leaderboard::source_t::new_boards,
 			                        g_board_now );
+
+			// its demos have the server's ticks, which say where the other side goes on.
+			rig.m_network.m_demo        = ticking_demo( );
 			rig.m_network.m_segments    = fixture( "segments_370127.json" );
 			rig.m_network.m_segments_id = parsed ? std::to_string( runs[ 0 ].m_runners[ 0 ].m_changelog_id ) : "";
 
@@ -144,18 +152,17 @@ namespace p2sr::tests {
 			char       label[ 96 ];
 			char       note[ 64 ];
 			const bool other =
-			    rig.m_boards.other_side( rig.m_log.m_played.c_str( ), label, sizeof( label ), note, sizeof( note ) ) &&
+			    rig.m_boards.other_side( rig.played( ).c_str( ), label, sizeof( label ), note, sizeof( note ) ) &&
 			    text_is( label, "Blue: Rex" ) &&
 			    !rig.m_boards.other_side( "another.dem", label, sizeof( label ), note, sizeof( note ) ) &&
 			    text_is( label, "" ) && !rig.m_boards.switch_side( "another.dem" ) &&
-			    rig.m_boards.watched_run( rig.m_log.m_played.c_str( ), segments ) > 0 && segments.size( ) == 9 &&
+			    rig.m_boards.watched_run( rig.played( ).c_str( ), segments ) > 0 && segments.size( ) == 9 &&
 			    rig.m_boards.watched_run( "another.dem", segments ) == no_time && segments.empty( );
-			// switch to the partner, then back.
-			const bool first = side_changes_to( rig, "board_111781.dem" ) &&
-			                   rig.m_log.m_title.find( "Blue: Rex" ) != std::string::npos;
-			rig.m_log.m_played = rig.m_log.m_switched;
 
-			const bool back = side_changes_to( rig, "board_111780.dem" );
+			// switch to the partner, then back.
+			const bool first = side_changes_to( rig, "board_111781.dem" ) && rig.plays( "", "Blue: Rex" );
+			const bool back  = side_changes_to( rig, "board_111780.dem" );
+
 			if( !other || !first || !back )
 				return false;
 
@@ -165,11 +172,10 @@ namespace p2sr::tests {
 			rig.m_network.m_missing            = "556";
 			rig.m_boards.set_board( "mp_coop_doors", runs, board_status_t::ok, leaderboard::source_t::new_boards,
 			                        g_board_now );
-			rig.m_log.m_switched.clear( );
 			const bool missing = watch_plays( rig, 0, "board_555.dem", "Blue: Rex" ) &&
-			                     rig.m_boards.switch_side( rig.m_log.m_played.c_str( ) ) &&
+			                     rig.m_boards.switch_side( rig.played( ).c_str( ) ) &&
 			                     wait_until( rig.m_boards, [ & ] { return says_side_missing( rig ); } ) &&
-			                     rig.m_log.m_switched.empty( );
+			                     rig.plays( "board_555.dem", "Blue: Rex" );
 
 			// pressed again it is asked for at once, and plays.
 			rig.m_network.m_missing.clear( );
@@ -192,7 +198,7 @@ namespace p2sr::tests {
 		bool test_boards_watch( ) {
 			boards_rig_t rig;
 
-			return rig.start( ) && watch_solo_run( rig ) && watch_coop_run( rig ) && coop_ghosts_match( rig );
+			return rig.start( ) && rig.start_watching( ) && watch_solo_run( rig ) && watch_coop_run( rig ) && coop_ghosts_match( rig );
 		}
 
 		// A friend at place 19 is outside the panel. Resolve the demo by id
@@ -200,7 +206,7 @@ namespace p2sr::tests {
 		bool test_boards_watch_friend( ) {
 			boards_rig_t rig;
 
-			if( !rig.start( ) )
+			if( !rig.start( ) || !rig.start_watching( ) )
 				return false;
 
 			// a board of twenty places.
@@ -218,7 +224,7 @@ namespace p2sr::tests {
 
 			if( rig.m_boards.watch_demo( "sp_a1_intro3", demo ) || !rig.m_boards.watch_demo( map, demo ) ||
 			    !wait_until( rig.m_boards, downloaded ) ||
-			    rig.m_log.m_played.find( "board_518.dem" ) == std::string::npos )
+			    !rig.plays( "board_518.dem", "" ) )
 				return false;
 
 			// the board changes and the run is gone from it: nothing to play.
@@ -228,12 +234,27 @@ namespace p2sr::tests {
 			return !rig.m_boards.watch_demo( map, demo );
 		}
 
+		// the player's own PB on a chamber, with its demo.
+		bool store_local_pb( boards_rig_t& rig, const char* map ) {
+			attempt_t attempt{ };
+			copy_text( attempt.m_map, map );
+			copy_text( attempt.m_category, "cm" );
+			attempt.m_result = attempt_result_t::finished;
+			attempt.m_ticks  = 1500;
+			rig.m_store.record_attempt( attempt, nullptr, 0 );
+
+			index_demo( rig.m_store, "local_pb.dem", map, attempt.m_ticks, 1, true );
+			flush( rig.m_store );
+
+			return write_file( rig.m_client.get< demos::Demos >( ).folder( ) + "/local_pb.dem", walking_demo( map ) );
+		}
+
 		// Watch PB demo: the player's board run, unless the local PB is
 		// as fast; the local one stands in when its demo can't be downloaded.
 		bool test_boards_watch_own( ) {
 			boards_rig_t rig;
 
-			if( !rig.start( ) )
+			if( !rig.start( ) || !rig.start_watching( ) || !store_local_pb( rig, "sp_a1_intro4" ) )
 				return false;
 
 			// the player is third on the board.
@@ -252,9 +273,7 @@ namespace p2sr::tests {
 			// a slower local PB: the board run downloads and plays.
 			const bool faster = rig.m_boards.watch_own( "sp_a1_intro4", ticks + 1 ) &&
 			                    wait_until( rig.m_boards, downloaded ) &&
-			                    rig.m_log.m_played.find( "board_502.dem" ) != std::string::npos &&
-			                    rig.m_log.m_title.find( "your PB on the boards" ) != std::string::npos &&
-			                    rig.m_log.m_local.empty( );
+			                    rig.plays( "board_502.dem", "your PB on the boards" );
 
 			// only on the boards, but its demo is gone; then offline.
 			rig.m_network.m_missing            = "777";
@@ -263,12 +282,12 @@ namespace p2sr::tests {
 			rig.m_boards.set_board( "sp_a1_intro4", gone, board_status_t::ok, leaderboard::source_t::new_boards,
 			                        g_board_now );
 			const bool missing = rig.m_boards.watch_own( "sp_a1_intro4", no_time ) &&
-			                     wait_until( rig.m_boards, downloaded ) && rig.m_log.m_local == "sp_a1_intro4";
+			                     wait_until( rig.m_boards, downloaded ) && rig.plays( "local_pb.dem", "your PB on this computer" );
 
-			rig.m_log.m_local.clear( );
+			rig.m_game.m_played.clear( );
 			rig.m_network.m_online = false;
 			const bool offline     = rig.m_boards.watch_own( "sp_a1_intro4", no_time ) &&
-			                     wait_until( rig.m_boards, downloaded ) && rig.m_log.m_local == "sp_a1_intro4";
+			                     wait_until( rig.m_boards, downloaded ) && rig.plays( "local_pb.dem", "your PB on this computer" );
 
 			// no demo on the board: the local one plays at once.
 			gone[ 2 ].m_runners[ 0 ].m_demo_id = 0;
@@ -280,112 +299,82 @@ namespace p2sr::tests {
 
 		// --- the watch flow, the controls and the browser's board tab ---
 
-		struct watch_log_t {
-			std::string m_log;
-			bool        m_play_result{ true };
+		// a screen's demo watch, and how often the screen came back.
+		struct demo_watch_rig_t {
+			TestClient        m_client;
+			FakeDisplay       m_display{ m_client.client( ) };
+			FakeGame&         m_game{ m_client.game( ) };
+			game_state_t&     m_state{ m_game.m_state };
+			boards::DemoWatch m_watch;
+			int               m_backs{ };
+			bool              m_over_menu{ };  // the menu was up by then
+
+			demo_watch_rig_t( ) {
+				m_watch.install( m_client.client( ), member_callback< &demo_watch_rig_t::come_back >, this );
+			}
+
+			void come_back( ) {
+				++m_backs;
+				m_over_menu = m_client.ui( ).showing( menu::MenuScreen::screen_id );
+			}
+
+			// the demos that played, one after another.
+			bool played( const std::vector< std::string >& demos ) const {
+				return m_game.m_played == demos;
+			}
+
+			std::size_t listeners( ) {
+				return m_client.events( ).listener_count( event_t::frame );
+			}
+
+			// one frame of the game: in a demo, loading or at the menu.
+			void frame( bool playing, bool loading ) {
+				copy_text( m_state.m_map, playing || loading ? "sp_a1_intro1" : "" );
+				m_state.m_demo_playback = playing;
+				m_state.m_loading       = loading;
+				m_client.frame( );
+			}
+
+			// a list's demo plays one frame and stops at the menu, having read its stop frame or not.
+			void play_one( bool to_end ) {
+				frame( true, false );
+				m_game.m_demo_ends += to_end ? 2 : 0;  // one per split-screen slot
+				frame( false, false );
+				frame( false, false );
+			}
 		};
-
-		bool log_watch_play( void* context, const char* path, const char* title ) {
-			auto* out = static_cast< watch_log_t* >( context );
-			out->m_log += std::string( "play:" ) + path + ":" + ( title ? title : "" ) + ";";
-
-			return out->m_play_result;
-		}
-
-		void log_watch_back( void* context ) {
-			static_cast< watch_log_t* >( context )->m_log += "back;";
-		}
-
-		// what the watched demos of a list log, and how many stop frames were read.
-		struct list_log_t {
-			std::string   m_log;
-			std::uint32_t m_ends{ };
-		};
-
-		bool log_list_play( void* context, const char* path, const char* ) {
-			static_cast< list_log_t* >( context )->m_log += std::filesystem::u8path( path ).filename( ).u8string( ) +
-			                                                ";";
-
-			return true;
-		}
-
-		bool play_any( void*, const char*, const char* ) {
-			return true;
-		}
-
-		void log_list_back( void* context ) {
-			static_cast< list_log_t* >( context )->m_log += "back;";
-		}
-
-		std::uint32_t list_ends( void* context ) {
-			return static_cast< list_log_t* >( context )->m_ends;
-		}
-
-		// a list's demo plays one frame and stops at the menu, having read its stop frame or not.
-		void play_one( Events& events, game_state_t& state, list_log_t& log, bool to_end ) {
-			copy_text( state.m_map, "mp_coop_start" );
-			state.m_demo_playback = true;
-			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-			log.m_ends += to_end ? 2 : 0;  // one per split-screen slot
-			state.m_demo_playback = false;
-			state.m_map[ 0 ]      = '\0';
-			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-		}
-
-		// one frame of the game, in a demo, loading or at the menu.
-		void watch_frame( Events& events, game_state_t& state, bool playing, bool loading ) {
-			copy_text( state.m_map, playing || loading ? "sp_a1_intro1" : "" );
-			state.m_demo_playback = playing;
-			state.m_loading       = loading;
-			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-		}
 
 		bool test_demo_watch( ) {
-			Events            events;
-			watch_log_t       log;
-			boards::DemoWatch watch;
-			watch.install( { &events, log_watch_play, log_watch_back, &log } );
-
-			// each frame reads the game state.
-			game_state_t state{ };
-			const auto   frame = [ & ] { events.dispatch( frame_event_t{ 0, 0.0f, &state } ); };
+			demo_watch_rig_t   rig;
+			boards::DemoWatch& watch = rig.m_watch;
+			const std::size_t  idle  = rig.listeners( );
 
 			// plays, waits through playback and a load, and comes back at the menu.
-			const bool played = watch.play( "/x/a.dem", "A" ) && watch.waiting( ) &&
-			                    events.listener_count( event_t::frame ) == 1 && log.m_log == "play:/x/a.dem:A;";
-			copy_text( state.m_map, "sp_a1_intro3" );
-			state.m_demo_playback = true;
+			const bool played = watch.play( "/x/a.dem", "A" ) && watch.waiting( ) && rig.listeners( ) == idle + 1 &&
+			                    rig.played( { "/x/a.dem" } );
 
 			for( int index = 0; index < boards::DemoWatch::start_frames * 2; ++index )
-				frame( );
+				rig.frame( true, false );
 
-			state.m_demo_playback = false;
-			state.m_loading       = true;
-			frame( );
-			state.m_loading  = false;
-			state.m_map[ 0 ] = '\0';
-			frame( );
-			const bool during = watch.waiting( ) && log.m_log == "play:/x/a.dem:A;";
-			frame( );
-			const bool back = !watch.waiting( ) && log.m_log == "play:/x/a.dem:A;back;" &&
-			                  events.listener_count( event_t::frame ) == 0;
+			rig.frame( false, true );
+			rig.frame( false, false );
+			const bool during = watch.waiting( ) && rig.m_backs == 0;
+			rig.frame( false, false );
+			const bool back = !watch.waiting( ) && rig.m_backs == 1 && rig.listeners( ) == idle;
 
 			// a demo that never starts: back after start_frames at the menu.
 			watch.play( "/x/b.dem", nullptr );
 
 			for( int index = 0; index < boards::DemoWatch::start_frames; ++index )
-				frame( );
+				rig.frame( false, false );
 
 			const bool still = watch.waiting( );
-			frame( );
-			const bool given_up = !watch.waiting( ) && log.m_log.size( ) > 5 &&
-			                      log.m_log.compare( log.m_log.size( ) - 5, 5, "back;" ) == 0;
+			rig.frame( false, false );
+			const bool given_up = !watch.waiting( ) && rig.m_backs == 2;
 
 			// one that doesn't play doesn't wait.
-			log.m_play_result  = false;
-			const bool refused = !watch.play( "/x/c.dem", nullptr ) && !watch.waiting( ) &&
-			                     events.listener_count( event_t::frame ) == 0;
+			rig.m_game.m_demo_problem = "it is gone";
+			const bool refused        = !watch.play( "/x/c.dem", nullptr ) && !watch.waiting( ) && rig.listeners( ) == idle;
 
 			return played && during && back && still && given_up && refused;
 		}
@@ -393,82 +382,61 @@ namespace p2sr::tests {
 		// a list goes on when the demo player read the demo's stop frame, whatever its tick (coop ends paused).
 		// any other stop (Stop, pause menu exit, disconnect, a map) ends the list and brings the screen back.
 		bool test_demo_watch_list( ) {
-			list_log_t        log;
-			Events            events;
-			boards::DemoWatch watch;
-			watch.install( { &events, log_list_play, log_list_back, &log, list_ends } );
-
-			game_state_t state{ };
-			const auto   play = [ & ]( bool to_end ) { play_one( events, state, log, to_end ); };
-
-			const std::vector< std::string > paths{ "/x/a.dem", "/x/b.dem", "/x/c.dem" };
+			demo_watch_rig_t   rig;
+			boards::DemoWatch& watch = rig.m_watch;
 
 			// three demos played as one list.
-			if( !watch.play_list( paths, "Run" ) )
+			if( !watch.play_list( { "/x/a.dem", "/x/b.dem", "/x/c.dem" }, "Run" ) )
 				return false;
 
-			play( true );  // played to its stop frame: on to b
-			const bool next = watch.waiting( ) && watch.list_index( ) == 1 && log.m_log == "a.dem;b.dem;";
-			play( false );  // the player left: the list ends, back to the screen
-			const bool left = !watch.waiting( ) && log.m_log == "a.dem;b.dem;back;";
+			rig.play_one( true );  // played to its stop frame: on to b
+			const bool next = watch.waiting( ) && watch.list_index( ) == 1 && rig.played( { "/x/a.dem", "/x/b.dem" } );
+			rig.play_one( false );  // the player left: the list ends, back to the screen
+			const bool left = !watch.waiting( ) && rig.played( { "/x/a.dem", "/x/b.dem" } ) && rig.m_backs == 1;
 
-			// without a way to tell, a list's demo that stops ends the list.
-			log.m_log.clear( );
-			watch.install( { &events, play_any, log_list_back, &log } );
+			if( !next || !left )
+				std::printf( "  watch list: %zu played\n", rig.m_game.m_played.size( ) );
 
-			const bool untold = watch.play_list( paths, "Run" ) && ( play( true ), !watch.waiting( ) ) &&
-			                    log.m_log == "back;";
-			if( !next || !left || !untold )
-				std::printf( "  watch list: %s\n", log.m_log.c_str( ) );
-
-			return next && left && untold;
+			return next && left;
 		}
 
 		// a jump to another demo of the list: the replaced one stops without ending or moving the list,
 		// list_index turns once it is gone, and the picked demo goes on to the next as any other.
 		bool test_demo_watch_jump( ) {
-			list_log_t        log;
-			Events            events;
-			boards::DemoWatch watch;
-			watch.install( { &events, log_list_play, log_list_back, &log, list_ends } );
-
-			game_state_t state{ };
-			const auto   frame = [ & ]( bool playing, bool loading ) { watch_frame( events, state, playing, loading ); };
-
-			const std::vector< std::string > paths{ "/x/a.dem", "/x/b.dem", "/x/c.dem", "/x/d.dem" };
+			demo_watch_rig_t   rig;
+			boards::DemoWatch& watch = rig.m_watch;
 
 			// four demos played as one list.
-			if( !watch.play_list( paths, "Run" ) )
+			if( !watch.play_list( { "/x/a.dem", "/x/b.dem", "/x/c.dem", "/x/d.dem" }, "Run" ) )
 				return false;
 
-			frame( true, false );
+			rig.frame( true, false );
 
 			// forward to c: a still plays a frame, then stops at the menu, then c loads.
-			const bool picked = watch.jump( 2 ) && log.m_log == "a.dem;c.dem;";
-			frame( true, false );
+			const bool picked = watch.jump( 2 ) && rig.played( { "/x/a.dem", "/x/c.dem" } );
+			rig.frame( true, false );
 			const bool before = watch.list_index( ) == 0;
-			frame( false, false );
-			frame( false, false );
-			frame( false, true );
-			frame( true, false );
-			const bool forward = watch.waiting( ) && watch.list_index( ) == 2 && log.m_log == "a.dem;c.dem;";
+			rig.frame( false, false );
+			rig.frame( false, false );
+			rig.frame( false, true );
+			rig.frame( true, false );
+			const bool forward = watch.waiting( ) && watch.list_index( ) == 2 && rig.m_backs == 0;
 
 			// back to b, straight into its load: then b plays to its end, on to c.
 			const bool back_picked = watch.jump( 1 );
-			frame( false, true );
-			frame( true, false );
+			rig.frame( false, true );
+			rig.frame( true, false );
 			const bool back = back_picked && watch.list_index( ) == 1;
-			log.m_ends += 2;
-			frame( false, false );
-			frame( false, false );
-			const bool chained = watch.waiting( ) && watch.list_index( ) == 2 &&
-			                     log.m_log == "a.dem;c.dem;b.dem;c.dem;";
+			rig.m_game.m_demo_ends += 2;
+			rig.frame( false, false );
+			rig.frame( false, false );
+			const bool chained = watch.waiting( ) && watch.list_index( ) == 2 && rig.m_backs == 0 &&
+			                     rig.played( { "/x/a.dem", "/x/c.dem", "/x/b.dem", "/x/c.dem" } );
 
 			// past the list, or without one, nothing plays.
 			const bool refused = !watch.jump( 4 ) && ( watch.cancel( ), !watch.jump( 0 ) );
 			if( !picked || !before || !forward || !back || !chained || !refused )
-				std::printf( "  watch jump: %d %d %d %d %d %d %s\n", picked, before, forward, back, chained, refused,
-				             log.m_log.c_str( ) );
+				std::printf( "  watch jump: %d %d %d %d %d %d\n", picked, before, forward, back, chained, refused );
 
 			return picked && before && forward && back && chained && refused;
 		}
@@ -513,51 +481,22 @@ namespace p2sr::tests {
 			return listed && single;
 		}
 
-		// whether the menu was up when the watch came back.
-		struct order_t {
-			Ui*  m_ui;
-			bool m_back{ };
-			bool m_menu_first{ };
-		};
-
-		void note_order( void* context ) {
-			auto* out         = static_cast< order_t* >( context );
-			out->m_back       = true;
-			out->m_menu_first = out->m_ui->showing( menu::MenuScreen::screen_id );
-		}
-
 		// the screen a watch brings back opens after the main menu,
 		// so it sits above it, even when the watch hears each frame first.
 		bool test_demo_watch_above_menu( ) {
-			Ui                ui;
-			Events            events;
-			order_t           order{ &ui };
-			boards::DemoWatch watch;
-			watch.install( { &events, play_any, note_order, &order } );
+			demo_watch_rig_t rig;
 
 			// the watch's frame listener comes before the menu's.
-			const bool                  played = watch.play( "/x/a.dem", "A" );
-			menu::MenuScreen            menu;
-			menu::MenuScreen::sources_t sources{ };
-			sources.m_ui     = &ui;
-			sources.m_events = &events;
-			menu.switch_to( true );
-
-			if( !played || !menu.install( sources ) )
+			if( !rig.m_watch.play( "/x/a.dem", "A" ) || !rig.m_client.start< menu::MenuScreen >( ) )
 				return false;
 
 			// the demo plays, ends, and a few frames pass.
-			game_state_t state{ };
-			copy_text( state.m_map, "sp_a1_intro3" );
-			state.m_demo_playback = true;
-			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
-			state.m_demo_playback = false;
-			state.m_map[ 0 ]      = '\0';
+			rig.frame( true, false );
 
 			for( int index = 0; index < 3; ++index )
-				events.dispatch( frame_event_t{ 2, 0.0f, &state } );
+				rig.frame( false, false );
 
-			return order.m_back && order.m_menu_first && menu.showing( ) && !watch.waiting( );
+			return rig.m_backs == 1 && rig.m_over_menu && !rig.m_watch.waiting( );
 		}
 
 		// a demo file that is only a header, saying how many ticks it is long.
@@ -607,6 +546,7 @@ namespace p2sr::tests {
 		// the playback controls over a demo that the fake game plays.
 		struct playback_rig_t {
 			TestClient                m_client;
+			FakeDisplay               m_display{ m_client.client( ) };
 			FakeGame&                 m_game{ m_client.game( ) };
 			FakeDemoPlayer            m_player{ m_game };
 			DemoCommands              m_commands{ m_game };
@@ -641,7 +581,7 @@ namespace p2sr::tests {
 			if( !rig.start( ) )
 				return false;
 
-			auto& [ client, game, player, commands, controls, registry, state ] = rig;
+			auto& [ client, display, game, player, commands, controls, registry, state ] = rig;
 
 			// DemoStart aligned it: its ticks play in pairs, from tick 0 on.
 			demos::start_fix_t& fix = client.get< demos::DemoStart >( ).*g_start_fix;
@@ -742,7 +682,7 @@ namespace p2sr::tests {
 
 		// nothing shows until a demo plays; then the position follows its ticks and the keys drive it.
 		bool controls_follow_the_demo( playback_rig_t& rig, const TempFolder& folder ) {
-			auto& [ client, game, player, commands, controls, registry, state ] = rig;
+			auto& [ client, display, game, player, commands, controls, registry, state ] = rig;
 
 			// a demo with a header: 600 ticks long.
 			const std::string path = write_demo_header( folder, "run.dem", 600 );
@@ -788,7 +728,7 @@ namespace p2sr::tests {
 
 		// a seek back reloads the demo's map, and the run's other side takes over, with the controls staying up.
 		bool controls_outlast_reloads( playback_rig_t& rig, const TempFolder& folder ) {
-			auto& [ client, game, player, commands, controls, registry, state ] = rig;
+			auto& [ client, display, game, player, commands, controls, registry, state ] = rig;
 
 			// a seek back: the game stops the demo
 			// and skips to the tick, its own. the controls stay up through
@@ -837,7 +777,7 @@ namespace p2sr::tests {
 
 		// H hides the whole demo UI and C only the bar; both come back.
 		bool controls_hide_and_show( playback_rig_t& rig ) {
-			auto& [ client, game, player, commands, controls, registry, state ] = rig;
+			auto& [ client, display, game, player, commands, controls, registry, state ] = rig;
 
 			// H fades the whole demo UI
 			// it is back once playback ends.
@@ -925,7 +865,7 @@ namespace p2sr::tests {
 
 		// Escape asks and pauses, Escape again plays on, Enter leaves.
 		bool leave_is_asked_and_answered( playback_rig_t& rig ) {
-			auto& [ client, game, player, commands, controls, registry, state ] = rig;
+			auto& [ client, display, game, player, commands, controls, registry, state ] = rig;
 
 			// no demo: nothing to ask.
 			const bool idle = !controls.ask_leave( ) && !controls.asking( );
@@ -989,7 +929,7 @@ namespace p2sr::tests {
 
 		// the question closes with the demo, and the page asks it as a dialog.
 		bool leave_question_closes_with_the_demo( playback_rig_t& rig ) {
-			auto& [ client, game, player, commands, controls, registry, state ] = rig;
+			auto& [ client, display, game, player, commands, controls, registry, state ] = rig;
 
 			// the question closes with the demo.
 			state.m_demo_playback = false;

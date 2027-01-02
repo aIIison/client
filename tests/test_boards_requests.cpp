@@ -320,7 +320,7 @@ namespace p2sr::tests {
 		bool test_boards_watch_full_disk( ) {
 			boards_rig_t rig;
 
-			if( !start_two_chambers( rig ) )
+			if( !start_two_chambers( rig ) || !rig.start_watching( ) )
 				return false;
 
 			std::string failed;
@@ -329,20 +329,20 @@ namespace p2sr::tests {
 				failed = watch_says( rig, "sp_a1_intro3" );
 			}
 
-			const bool told = failed == "The board didn't send a playable demo" && rig.m_log.m_played.empty( );
+			const bool told = failed == "The board didn't send a playable demo" && rig.played( ).empty( );
 
 			return told && watch_says( rig, "sp_a1_intro3" ).empty( ) &&
-			       rig.m_log.m_played.find( "board_900.dem" ) != std::string::npos;
+			       rig.plays( "board_900.dem", "" );
 		}
 
 		// a demo that is there and still doesn't play: the browser says why.
 		bool test_boards_watch_refused( ) {
 			boards_rig_t rig;
 
-			if( !start_two_chambers( rig ) )
+			if( !start_two_chambers( rig ) || !rig.start_watching( ) )
 				return false;
 
-			rig.m_log.m_problem = "the reason";
+			rig.m_game.m_demo_problem = "the reason";
 
 			return watch_says( rig, "sp_a1_intro3" ) == "the reason";
 		}

@@ -1,8 +1,11 @@
 #include "boards.h"
 
+#include "bridge/engine_bridge.h"
+#include "chamber_watch.h"
 #include "cm_maps.h"
 #include "demo_files/demo_runner.h"
 #include "display_format.h"
+#include "playback.h"
 #include "robot.h"
 #include "text.h"
 #include "ticks.h"
@@ -76,14 +79,15 @@ namespace p2sr::boards {
 	}
 
 	bool Boards::start_watch( std::size_t index, std::int32_t which, std::size_t side, bool own ) {
-		if( downloading( ) || !m_sources.m_leaderboard )
+		if( downloading( ) )
 			return false;
 
 		forget_tries( );
 
-		const map_board_t&                board  = m_boards[ index ];
-		const leaderboard::board_entry_t& entry  = board.m_entries[ static_cast< std::size_t >( which ) ];
-		const board_row_t                 picked = entry_row( entry, which );
+		Leaderboard&                      leaderboard = get< Leaderboard >( );
+		const map_board_t&                board       = m_boards[ index ];
+		const leaderboard::board_entry_t& entry       = board.m_entries[ static_cast< std::size_t >( which ) ];
+		const board_row_t                 picked      = entry_row( entry, which );
 
 		// the run's segments, which only the new boards have. they are asked for
 		// first, so the leaderboard's one worker answers them before the demo.
@@ -91,23 +95,23 @@ namespace p2sr::boards {
 		const bool                   has_segments = board.m_source == leaderboard::source_t::new_boards && timed &&
 		                          timed->m_changelog_id > 0;
 		const board_request_id_t segments =
-		    has_segments ? m_sources.m_leaderboard->request_segments( timed->m_changelog_id ) : invalid_board_request;
+		    has_segments ? leaderboard.request_segments( timed->m_changelog_id ) : invalid_board_request;
 
 		// the demo itself.
-		const board_request_id_t request = m_sources.m_leaderboard->request_demo( entry.m_runners[ side ].m_demo_id,
-		                                                                          board.m_source );
+		const board_request_id_t request = leaderboard.request_demo( entry.m_runners[ side ].m_demo_id,
+		                                                             board.m_source );
 		if( request == invalid_board_request ) {
-			m_sources.m_leaderboard->cancel( segments );
+			leaderboard.cancel( segments );
 			return false;
 		}
 
 		// the segments of the run watched before aren't wanted any more.
-		m_sources.m_leaderboard->cancel( m_watched_fetch );
+		leaderboard.cancel( m_watched_fetch );
 		m_watched_fetch = segments;
 		m_watched_segments.clear( );
 
 		// nor is its partner's demo.
-		m_sources.m_leaderboard->cancel( m_partner_download );
+		leaderboard.cancel( m_partner_download );
 		m_partner_download  = invalid_board_request;
 		m_partner_wanted    = false;
 		m_partner_note[ 0 ] = '\0';
@@ -150,17 +154,14 @@ namespace p2sr::boards {
 		if( result.m_status == board_status_t::cancelled )
 			return;
 
-		const boards_actions_t& actions = m_sources.m_actions;
-
 		if( result.m_status != board_status_t::ok || result.m_demo_path.empty( ) ) {
 			const bool offline = result.m_status == board_status_t::offline;
 
 			// the player's own PB: the demo on this computer stands in.
-			if( m_download_own && actions.m_play_local_pb &&
-			    actions.m_play_local_pb( actions.m_context, cm_maps[ m_download_map ].m_file ) )
-				toast( offline ? "The boards are offline: playing your PB from this computer"
-				               : "The boards didn't send your PB: playing the one from this computer",
-				       toast_t::info );
+			if( m_download_own && get< ChamberWatch >( ).play_local_pb( cm_maps[ m_download_map ].m_file ) )
+				ui( ).toast( offline ? "The boards are offline: playing your PB from this computer"
+				                     : "The boards didn't send your PB: playing the one from this computer",
+				             toast_t::info );
 			else
 				copy_text( m_download_note, offline ? "The demo couldn't be downloaded: the boards are offline"
 				                                    : "The board didn't send a playable demo" );
@@ -182,9 +183,8 @@ namespace p2sr::boards {
 		}
 
 		// play it, and get the partner's side of the run meanwhile.
-		if( !actions.m_play ||
-		    !actions.m_play( actions.m_context, watched.m_path.c_str( ), watched_title( ).c_str( ) ) )
-			copy_text( m_download_note, play_problem_text( actions.m_play_problem, actions.m_context ) );
+		if( !get< ChamberWatch >( ).watch( ).play( watched.m_path.c_str( ), watched_title( ).c_str( ) ) )
+			copy_text( m_download_note, play_problem_text( game( ) ) );
 		else
 			fetch_partner( );
 	}
@@ -227,7 +227,7 @@ namespace p2sr::boards {
 
 	bool Boards::switch_side( const char* path ) {
 		const watched_demo_t* partner = watched_partner( path );
-		if( !partner || !m_sources.m_actions.m_switch )
+		if( !partner )
 			return false;
 
 		++m_revision;
@@ -249,8 +249,7 @@ namespace p2sr::boards {
 		m_partner_note[ 0 ] = '\0';
 		m_watched_side      = 1 - m_watched_side;
 
-		if( m_sources.m_actions.m_switch( m_sources.m_actions.m_context, partner->m_path.c_str( ),
-		                                  watched_title( ).c_str( ) ) )
+		if( get< PlaybackControls >( ).play_other_side( partner->m_path.c_str( ), watched_title( ).c_str( ) ) )
 			return true;
 
 		// it couldn't play, so the first side still does.
@@ -263,7 +262,7 @@ namespace p2sr::boards {
 	void Boards::fetch_partner( ) {
 		const watched_demo_t& partner = m_watched[ 1 - m_watched_side ];
 		if( m_partner_download == invalid_board_request && partner.m_demo > 0 && partner.m_path.empty( ) )
-			m_partner_download = m_sources.m_leaderboard->request_demo( partner.m_demo, m_watched_source );
+			m_partner_download = get< Leaderboard >( ).request_demo( partner.m_demo, m_watched_source );
 	}
 
 	// the partner's demo is in. when the player asked for it already and the run
@@ -299,8 +298,7 @@ namespace p2sr::boards {
 			return;
 
 		// the leaderboard still answers it, as cancelled; poll drops that.
-		if( m_sources.m_leaderboard )
-			m_sources.m_leaderboard->cancel( m_download );
+		get< Leaderboard >( ).cancel( m_download );
 
 		m_download           = invalid_board_request;
 		m_download_note[ 0 ] = '\0';

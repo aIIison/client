@@ -5,6 +5,7 @@
 #include "board_runs.h"
 #include "boards.h"
 #include "checkpoints.h"
+#include "client.h"
 #include "challenge_mode/cm_model.h"
 #include "display_format.h"
 #include "text.h"
@@ -357,10 +358,7 @@ namespace p2sr::boards {
 	// the player's data is imported once per Steam ID, as soon as the game told
 	// who they are. one that wasn't finished goes on.
 	void Boards::first_import( ) {
-		if( !m_sources.m_first_import || m_import.running( ) )
-			return;
-
-		if( !m_sources.m_config || m_imported_setting == invalid_setting )
+		if( !m_imports_first || m_import.running( ) || m_imported_setting == invalid_setting )
 			return;
 
 		if( !imported( ) || import_begun( ) != 0 )
@@ -368,12 +366,11 @@ namespace p2sr::boards {
 	}
 
 	std::int64_t Boards::import_begun( ) const {
-		const Config* config = m_sources.m_config;
-		if( !config || m_begun_setting == invalid_setting || !m_profile[ 0 ] )
+		if( m_begun_setting == invalid_setting || !m_profile[ 0 ] )
 			return 0;
 
 		// "76561198000000042 1798719258"; another player's isn't ours to go on with.
-		const std::string text   = config->text( m_begun_setting );
+		const std::string text   = config( ).text( m_begun_setting );
 		const std::string player = std::string{ m_profile } + " ";
 		if( !starts_with( text, player ) )
 			return 0;
@@ -388,18 +385,17 @@ namespace p2sr::boards {
 
 		const std::int64_t today = now( );
 		const std::string  text  = std::string{ m_profile } + " " + std::to_string( today );
-		if( m_sources.m_config && m_begun_setting != invalid_setting )
-			m_sources.m_config->set_text( m_begun_setting, text.c_str( ) );
+		if( m_begun_setting != invalid_setting )
+			config( ).set_text( m_begun_setting, text.c_str( ) );
 
 		return today;
 	}
 
 	bool Boards::imported( ) const noexcept {
-		const Config* config = m_sources.m_config;
-		if( !config || m_imported_setting == invalid_setting || !m_profile[ 0 ] )
+		if( m_imported_setting == invalid_setting || !m_profile[ 0 ] )
 			return false;
 
-		return std::strcmp( config->text( m_imported_setting ), m_profile ) == 0;
+		return std::strcmp( config( ).text( m_imported_setting ), m_profile ) == 0;
 	}
 
 	bool Boards::import_again( ) {
@@ -413,27 +409,22 @@ namespace p2sr::boards {
 			return true;
 
 		// say why it can't start.
-		if( !on( ) || !m_installed || !m_sources.m_leaderboard )
-			toast( "Switch the leaderboards on to import your times", toast_t::warning );
+		if( !can_ask( ) )
+			ui( ).toast( "Switch the leaderboards on to import your times", toast_t::warning );
 		else if( !m_profile[ 0 ] )
-			toast( "Your times can be imported once the game knows your Steam ID", toast_t::warning );
+			ui( ).toast( "Your times can be imported once the game knows your Steam ID", toast_t::warning );
 		else
-			toast( "Your times can't be imported: the run history isn't available", toast_t::warning );
+			ui( ).toast( "Your times can't be imported: the run history isn't available", toast_t::warning );
 
 		return false;
 	}
 
 	bool Boards::start_import( ) {
-		Store*     store      = m_sources.m_store;
-		const bool boards_on  = m_installed && on( ) && m_sources.m_leaderboard;
-		const bool store_open = store && store->opened( );
-		if( !boards_on || !store_open || !m_profile[ 0 ] )
+		if( !can_ask( ) || !store( ).opened( ) || !m_profile[ 0 ] )
 			return false;
 
-		const std::int64_t interval_ms = m_sources.m_import_interval_ms > 0 ? m_sources.m_import_interval_ms
-		                                                                    : BoardImport::request_interval_ms;
 		cancel_import( );
-		m_import.start( m_profile, m_sources.m_user_data, interval_ms, begin_import( ) );
+		m_import.start( m_profile, client( ).user_data( ).c_str( ), m_import_interval_ms, begin_import( ) );
 		tell_import( );
 		++m_revision;
 
@@ -444,7 +435,7 @@ namespace p2sr::boards {
 		if( m_import.running( ) )
 			++m_revision;
 
-		m_import.cancel( m_sources.m_leaderboard );
+		m_import.cancel( &get< Leaderboard >( ) );
 		tell_import( );
 	}
 
@@ -454,24 +445,22 @@ namespace p2sr::boards {
 			return;
 
 		m_import_share = share;
-		if( !m_sources.m_progress )
-			return;
 
 		const bool        over = share == import_over;
 		const std::string text = over ? "" : m_import.progress_text( "Importing your times" );
-		m_sources.m_progress( m_sources.m_toast_context, text.c_str( ), over ? 0.0f : share );
+		ui( ).progress( text.c_str( ), over ? 0.0f : share );
 	}
 
 	// the import's next request, once its interval passed; its end.
 	void Boards::step_import( Leaderboard& source ) {
-		if( !m_import.running( ) || !m_sources.m_store )
+		if( !m_import.running( ) )
 			return;
 
 		const std::int64_t now_ms = std::chrono::duration_cast< std::chrono::milliseconds >(
 		                                std::chrono::steady_clock::now( ).time_since_epoch( ) )
 		                                .count( );
 
-		const import_state_t state = m_import.step( source, *m_sources.m_store, now_ms );
+		const import_state_t state = m_import.step( source, store( ), now_ms );
 		if( state == import_state_t::running )
 			tell_import( );
 		else
@@ -485,23 +474,22 @@ namespace p2sr::boards {
 		tell_import( );
 
 		if( state == import_state_t::failed ) {
-			toast( "Your times couldn't be imported: the boards can't be reached. The next start tries again",
-			       toast_t::warning );
+			ui( ).toast( "Your times couldn't be imported: the boards can't be reached. The next start tries again",
+			             toast_t::warning );
 
 			return;
 		}
 
-		Config* config = m_sources.m_config;
-		if( config && m_imported_setting != invalid_setting )
-			config->set_text( m_imported_setting, m_import.profile( ) );
+		if( m_imported_setting != invalid_setting )
+			config( ).set_text( m_imported_setting, m_import.profile( ) );
 
-		if( config && m_begun_setting != invalid_setting )
-			config->set_text( m_begun_setting, "" );
+		if( m_begun_setting != invalid_setting )
+			config( ).set_text( m_begun_setting, "" );
 
 		// say what came in.
 		char text[ 128 ];
 		format_import_summary( m_import.pb_count( ), m_import.gold_count( ), m_import.history_count( ), text,
 		                       sizeof( text ) );
-		toast( text, toast_t::success );
+		ui( ).toast( text, toast_t::success );
 	}
 }

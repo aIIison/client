@@ -115,6 +115,9 @@ namespace p2sr {
 		void set_transport( transport_fn_t transport, void* context ) noexcept;
 		void set_clock( clock_fn_t clock, void* context ) noexcept;
 
+		// the time in unix seconds, by that clock.
+		std::int64_t now( ) const;
+
 		// queue a request; invalid_board_request when not installed or the id isn't valid. maps and profiles
 		// are the board's ids (digits).
 		board_request_id_t request_sp_board( const char* map );
@@ -273,7 +276,6 @@ namespace p2sr {
 		// did the board answer at all?
 		static bool answered( const os::http_response_t& response ) noexcept;
 
-		std::int64_t now( ) const;
 		validator_t* validator( const std::string& key );
 		void         remember_validator( const std::string& key, const os::http_response_t& response );
 

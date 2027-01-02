@@ -125,7 +125,6 @@ namespace p2sr::demos {
 		bool play_demo( const demo_t& chosen );
 
 		// what the watch and the game's frames call.
-		bool play_path( const char* path, const char* title );
 
 		// it reads the index and the files' sizes as it opens, and closes when a map runs.
 		void prepare( bool again ) override;

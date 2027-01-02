@@ -111,4 +111,4 @@ are the first 12 hex digits of REA's `ev_...` ids.
   doesn't change while the game runs). `local_steam_id` is that, else the local player's info.
 - The client hands the id to the boards from a frame listener that removes itself once the id is
   known or once a map loads, where the level start's `local_steam_id` takes over
-  (`src/features/boards/boards_client.cpp`).
+  (`src/features/boards/boards.cpp`).
