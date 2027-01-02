@@ -624,7 +624,10 @@ namespace p2sr::tests {
 
 			// that load has no frame, and the index has the chapter's demos already.
 			store.close( );
-			passed = passed && store.open( user.c_str( ) ) && demos::stored_demos( store, "sp_a2_laser_stairs" ).size( ) == 2;
+			passed = passed && store.open( user.c_str( ) ) && demos::stored_demos( store, "sp_a2_laser_stairs" ).size( ) == 1;
+
+			// its last demo only has the finish, and the name of the map that loads.
+			passed = passed && demos::stored_demos( store, "sp_a2_dual_lasers" ).size( ) == 1;
 
 			// the next map is no part of it.
 			play_level( events, recorder, "sp_a2_dual_lasers", 100 );
@@ -632,7 +635,7 @@ namespace p2sr::tests {
 
 			const fs::path chapter = root / "demos" / "fullgame" / "sp_ch2" / "20231114-221322_16-66";
 
-			passed = passed && run_holds( chapter, { "01_sp_a2_laser_intro.dem", "02_sp_a2_laser_stairs.dem", "03_sp_a2_laser_stairs.dem" } ) &&
+			passed = passed && run_holds( chapter, { "01_sp_a2_laser_intro.dem", "02_sp_a2_laser_stairs.dem", "03_sp_a2_dual_lasers.dem" } ) &&
 			         fs::exists( root / "demos" / "sp_a2_intro_20231114-221321_reset.dem" ) &&
 			         fs::exists( root / "demos" / "sp_a2_dual_lasers_20231114-221324_reset.dem" );
 			store.close( );
@@ -985,6 +988,49 @@ namespace p2sr::tests {
 			return file_gone && index_holds( rig, { "sp_a1_intro2_20231114-221322_reset.dem" } );
 		}
 
+		// a coop guest who lost the host is back in the host's run: one folder, which gets its time at the finish, and no
+		// row that leads nowhere.
+		bool test_run_goes_on( ) {
+			recording_rig_t rig{ "demos_run_goes_on" };
+			g_run_clock = 1700000000;
+
+			if( !rig.m_store.open( rig.m_user.c_str( ) ) ||
+			    !rig.m_demos.install( { &rig.m_events, &rig.m_store, &rig.m_recorder, rig.m_user + "/demos", 0,
+			                            []( ) { return g_run_clock; } } ) )
+				return false;
+
+			// two levels, and the host is gone in the second.
+			Events&             events = rig.m_events;
+			timer_start_event_t start{ timer_kind_t::fullgame, "mp_coop_doors", "fullgame:coop_all", 160 };
+			events.dispatch( level_start_event_t{ "mp_coop_start", 100 } );
+			events.dispatch( start );
+			events.dispatch( level_end_event_t{ "mp_coop_start", 600 } );
+			rig.m_recorder.sign_on_new( );
+			rig.m_recorder.full_update( );
+			events.dispatch( level_start_event_t{ "mp_coop_doors", 100 } );
+			rig.m_recorder.engine_stop( );
+			events.dispatch( level_end_event_t{ "mp_coop_doors", 300 } );
+			events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 700 } );
+			rig.m_demos.flush( );
+
+			// a minute later the run is back.
+			g_run_clock += 60;
+			start.m_goes_on = true;
+			events.dispatch( level_start_event_t{ "mp_coop_doors", 100 } );
+			events.dispatch( start );
+			events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 1565, default_interval_per_tick, 1565.0 / 60.0 } );
+			rig.m_demos.flush( );
+
+			const fs::path runs   = rig.m_root / "demos" / "fullgame" / "coop_all";
+			const bool     folder = run_holds( runs, { "20231114-221320_26-08" } ) &&
+			                    run_holds( runs / "20231114-221320_26-08",
+			                               { "01_mp_coop_start.dem", "02_mp_coop_doors.dem", "03_mp_coop_doors.dem" } );
+			const std::string run = "fullgame/coop_all/20231114-221320_26-08/";
+
+			return folder && index_holds( rig, { run + "03_mp_coop_doors.dem", run + "02_mp_coop_doors.dem",
+			                                     run + "01_mp_coop_start.dem" } );
+		}
+
 		// a finished run goes into the index once its folder has its name, so a row never leads to a folder that isn't
 		// there.
 		bool test_run_rows( ) {
@@ -1291,6 +1337,7 @@ namespace p2sr::tests {
 		    { "demos chapter run", test_chapter_run },
 		    { "demos run pb", test_run_pb },
 		    { "demos run through loads", test_run_through_loads },
+		    { "demos run goes on", test_run_goes_on },
 		    { "demos keep setting", test_keep_setting },
 		    { "demos keep follows", test_keep_follows },
 		    { "demos delete a run", test_delete_run },

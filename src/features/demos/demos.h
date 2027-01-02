@@ -300,6 +300,7 @@ namespace p2sr::demos {
 
 		// the game's events, and the setting's change.
 		void on_frame( const frame_event_t& event );
+		void on_map_loaded( const map_loaded_event_t& event );
 		void on_level_start( const level_start_event_t& event );
 		void on_timer_stop( const cm_timer_stop_event_t& event );
 		void on_restart( const restart_event_t& event );

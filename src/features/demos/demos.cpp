@@ -60,6 +60,7 @@ namespace p2sr::demos {
 		// a level's attempt.
 		Events& events = *sources.m_events;
 		events.add_listener< frame_event_t >( member_callback< &Demos::on_frame >, this );
+		events.add_listener< map_loaded_event_t >( member_callback< &Demos::on_map_loaded >, this );
 		events.add_listener< level_start_event_t >( member_callback< &Demos::on_level_start >, this );
 		events.add_listener< cm_timer_stop_event_t >( member_callback< &Demos::on_timer_stop >, this );
 		events.add_listener< restart_event_t >( member_callback< &Demos::on_restart >, this );
@@ -316,8 +317,6 @@ namespace p2sr::demos {
 		if( m_run_files == 0 )
 			return;
 
-		m_run_files = 0;
-
 		// only a run that counts can be the PB.
 		const bool counts = !m_sources.m_run_counts || m_sources.m_run_counts( m_sources.m_context );
 		const bool faster = m_run_previous_pb == no_time || ticks < m_run_previous_pb;
@@ -477,6 +476,12 @@ namespace p2sr::demos {
 		update_index( );
 	}
 
+	// a run's file for this map opens now. one that only takes the run's end closes before the level starts.
+	void Demos::on_map_loaded( const map_loaded_event_t& event ) {
+		if( event.m_map && event.m_map[ 0 ] )
+			m_map = event.m_map;
+	}
+
 	void Demos::on_level_start( const level_start_event_t& event ) {
 		m_finished.clear( );
 		m_in_level = true;
@@ -551,9 +556,16 @@ namespace p2sr::demos {
 		else if( m_run )
 			reset_run( );
 
-		m_run            = true;
-		m_run_category   = event.m_category ? event.m_category : "";
-		m_run_started_at = m_sources.m_unix_time( );
+		m_run          = true;
+		m_run_category = event.m_category ? event.m_category : "";
+
+		// a coop guest's that goes on gets its demos where the ones before it are.
+		if( event.m_goes_on && m_run_files > 0 )
+			m_files.post( [ this ] { m_demo_folder.go_on( ); } );
+		else {
+			m_run_files      = 0;
+			m_run_started_at = m_sources.m_unix_time( );
+		}
 
 		// the recording of the level it starts in, which began before the start rule fired, is its first demo, so no
 		// tick of the run is missing. one that ended before stays a demo of its own.

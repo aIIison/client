@@ -52,6 +52,9 @@ namespace p2sr::demos {
 		// the run is over. a finished one's files move into the folder with its time; ticks < 0 is a reset.
 		void end_run( std::int32_t ticks, bool pb, float interval_per_tick );
 
+		// the run that ended last, as a reset, wasn't over: its folder gets the next ones as well.
+		void go_on( );
+
 		// tries the recordings again that couldn't be moved, as every new one does first.
 		void file_waiting( );
 
@@ -119,6 +122,10 @@ namespace p2sr::demos {
 		// the run that is going: its folder, from its first file on, and its demos in play order.
 		std::string           m_run_folder;
 		std::vector< demo_t > m_run;
+
+		// the one before it, for go_on( ).
+		std::string           m_last_run_folder;
+		std::vector< demo_t > m_last_run;
 
 		std::vector< std::string > m_left;  // recordings of an earlier game, until file_left( )
 		std::vector< waiting_t >   m_waiting;
