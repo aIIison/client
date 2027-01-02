@@ -119,8 +119,8 @@ namespace p2sr::timer {
 	// the label of a compared board run: "AngerySnek (WR)", "Rex (#2)".
 	inline constexpr std::size_t max_compare_label{ 96 };
 
-	// a board run as timer_sources_t::m_board_run answers it. the timer
-	// sets the buffers and capacities; the boards fill the rest.
+	// a board run as boards::Boards::board_run answers it. the timer sets the buffers and capacities; the boards fill
+	// the rest.
 	struct board_run_t {
 		std::int32_t  m_ticks;                       // its time; no_time when unknown
 		char          m_label[ max_compare_label ];  // who, and its place; "" when unknown
@@ -132,57 +132,14 @@ namespace p2sr::timer {
 		std::size_t   m_path_count;  // 0 without one
 	};
 
-	// what the timer does with the game; Timer::install takes it.
-	struct timer_sources_t {
-		Events* m_events;
-		Store*  m_store;
-
-		// wall clock for the attempt's start timestamp only, never for times;
-		// null uses the system clock. the tests pass a fake.
-		std::int64_t ( *m_unix_time )( );
-
-		// compare_setting lives here; null compares against the PB unless
-		// set_comparison( ) picks another.
-		Config* m_config{ };
-
-		// what keeps the setup from counting right now, as run mode's reason bits (features/run); 0 when it is legal.
-		// asked at the start, every frame of the attempt and at its end, so a setting changed for a moment still marks
-		// the attempt. null: every attempt counts (the tests' rigs; the client always connects run mode).
-		std::uint32_t ( *m_not_legal )( void* context ){ };
-
-		// the board run a comparison measures against on a map: the WR, the run chosen on the Board tab, or for
-		// personal_best the player's own, which is the PB when it beats the local one (board_run_t). asking never
-		// waits; false when there is none. null: board runs are unknown.
-		bool ( *m_board_run )( void* context, const char* map, comparison_t comparison, board_run_t& run ){ };
-
-		// the same for comparison_splits, which only shows a comparison: its
-		// fetches must never replace the one m_board_run waits on.
-		// null: m_board_run answers.
-		bool ( *m_view_board_run )( void* context, const char* map, comparison_t comparison, board_run_t& run ){ };
-
-		// the chamber's split triggers: the route while there is no PB.
-		// null: only the PB says it.
-		const triggers::Matcher* m_triggers{ };
-
-		// bumped when what m_board_run answers may have changed (a run's
-		// splits arrived); the timer then asks again. null: asked only at
-		// an attempt's start and when the setting changes.
-		std::uint32_t ( *m_board_revision )( void* context ){ };
-		void* m_context{ };
-	};
-
 	class Timer : public Feature< Timer > {
 	public:
 		Timer( );
-		~Timer( ) override;
 
 		void        install( ) override;
 		void        remove( ) override;
 		void        first_frame( ) override;  // p2sr_compare
 		std::string status( ) const override;
-
-		// listens to the events; false when any listener couldn't be added.
-		bool install( const timer_sources_t& sources );
 
 		// off: no new attempt starts; one already running still ends.
 		void set_enabled( bool enabled ) noexcept override {
@@ -316,19 +273,10 @@ namespace p2sr::timer {
 		}
 
 		// any comparison's splits and final time as the timer would build them now, without picking it, for the
-		// finish screen's Splits tab. a board run is asked for through m_view_board_run, so the timer's own
-		// fetch is left alone. returns the split count.
+		// finish screen's Splits tab. a board run is asked for as a view's, so the timer's own fetch is left alone.
+		// returns the split count.
 		std::size_t comparison_splits( comparison_t comparison, split_t* splits, std::size_t capacity,
 		                               std::int32_t& final_ticks ) const;
-
-		// each coop player's own splits in it (build_player_comparison).
-		const split_t* compare_player_splits( ) const noexcept {
-			return m_compare_players.data( );
-		}
-
-		std::size_t compare_player_count( ) const noexcept {
-			return m_compare_player_count;
-		}
 
 		// a split row's players against the same players in the comparison
 		// (row_players), for the HUD and the finish screen.
@@ -363,8 +311,7 @@ namespace p2sr::timer {
 			return m_revision;
 		}
 
-		// picks the comparison: saved in the setting when there is a config
-		// (its listener reloads it), else applied directly.
+		// picks the comparison, and saves it in the setting.
 		void set_comparison( comparison_t comparison );
 
 		// the player's pick, which comparison( ) is except while a takeover is on.
@@ -383,7 +330,7 @@ namespace p2sr::timer {
 			return m_practice;
 		}
 
-		// every reason (m_not_legal's bits) the setup had at any point of the
+		// every reason (run mode's reason bits) the setup had at any point of the
 		// running (or last) attempt; 0 when it stayed legal throughout.
 		std::uint32_t not_legal( ) const noexcept {
 			return m_not_legal;
@@ -458,8 +405,10 @@ namespace p2sr::timer {
 		void clear( );
 
 		// the local PB, its splits and the golds from the store's cache.
-		void        load_pb( );
-		const char* finish_name( ) const noexcept;
+		void load_pb( );
+
+		// the chamber's split triggers.
+		const triggers::Matcher& matcher( ) const noexcept;
 
 		// the trigger set's split checkpoints, without times; none without a set.
 		std::size_t set_route( split_t* route, std::size_t capacity ) const noexcept;
@@ -488,7 +437,7 @@ namespace p2sr::timer {
 		                                       bool                                     view = false ) const;
 
 		// the comparison's setting row, found or added; its changes reload the comparison.
-		void add_compare_setting( Config& config );
+		void add_compare_setting( );
 
 		// the comparison from the player's pick, or a takeover's WR, and the loaded PB, golds and WR.
 		void load_comparison( );
@@ -497,7 +446,7 @@ namespace p2sr::timer {
 		void end( attempt_result_t result, std::int32_t ticks );
 
 		// the ended attempt and its splits into the store; false when it couldn't open.
-		bool store_attempt( Store& store, attempt_result_t result, std::int32_t ticks );
+		bool store_attempt( attempt_result_t result, std::int32_t ticks );
 
 		// ends the running attempt without a stop: finished with a held
 		// finish when there is one, else reset.
@@ -533,19 +482,18 @@ namespace p2sr::timer {
 		// set_enabled( ): read by the event handlers.
 		std::atomic_bool m_enabled{ true };
 
-		timer_sources_t m_sources{ };
-		timer_state_t   m_state{ timer_state_t::idle };
-		char            m_map[ max_store_map ]{ };
-		std::int32_t    m_start_tick{ };
-		std::int32_t    m_ticks{ };
-		std::int64_t    m_started_at{ };
-		float           m_interval{ default_interval_per_tick };
-		bool            m_practice{ };       // this attempt touched practice mode
-		bool            m_practice_mode{ };  // the mode right now is practice
-		bool            m_golds_shown{ };    // the running (or last) attempt started outside practice: shows_golds( )
-		std::uint32_t   m_not_legal{ };      // every reason this attempt had (counts( ))
-		bool            m_saved{ };          // the last attempt that ended was stored
-		bool            m_coop{ };
+		timer_state_t m_state{ timer_state_t::idle };
+		char          m_map[ max_store_map ]{ };
+		std::int32_t  m_start_tick{ };
+		std::int32_t  m_ticks{ };
+		std::int64_t  m_started_at{ };
+		float         m_interval{ default_interval_per_tick };
+		bool          m_practice{ };       // this attempt touched practice mode
+		bool          m_practice_mode{ };  // the mode right now is practice
+		bool          m_golds_shown{ };    // the running (or last) attempt started outside practice: shows_golds( )
+		std::uint32_t m_not_legal{ };      // every reason this attempt had (counts( ))
+		bool          m_saved{ };          // the last attempt that ended was stored
+		bool          m_coop{ };
 
 		// the attempt follows a coop host (follow_start), and the guest's
 		// own finish waiting for the host's stop; no_time without one.
@@ -573,7 +521,7 @@ namespace p2sr::timer {
 		// what the splits are measured against (load_comparison).
 		setting_id_t                            m_compare_setting{ invalid_setting };
 		bool                                    m_listening{ };
-		comparison_t                            m_chosen{ comparison_t::personal_best };  // without a config
+		comparison_t                            m_chosen{ comparison_t::personal_best };  // while it has no setting
 		bool                                    m_record_only{ };                         // compare_with_record
 		comparison_t                            m_comparison{ comparison_t::personal_best };
 		std::array< split_t, max_store_splits > m_compare_splits{ };
@@ -584,7 +532,7 @@ namespace p2sr::timer {
 		std::int32_t                            m_compare_ticks{ no_time };
 		char                                    m_compare_label[ max_compare_label ]{ "PB" };
 		std::uint32_t                           m_revision{ };
-		std::uint32_t                           m_board_revision{ };  // m_board_revision's answer at the last load
+		std::uint32_t                           m_board_revision{ };  // the boards' at the last load
 
 		// the compared run's path (reserved at install, so loading one never
 		// allocates) and the pace against it.

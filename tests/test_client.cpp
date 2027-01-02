@@ -12,6 +12,7 @@
 #include "coop/coop_lobby_screen.h"
 #include "coop/host_swap.h"
 #include "events.h"
+#include "fake_game/run_mode_test_support.h"
 #include "feature_table.h"
 #include "fps/partner_view.h"
 #include "fullgame/fullgame.h"
@@ -35,7 +36,6 @@
 #include "run/route_line.h"
 #include "run/run_mode.h"
 #include "run/timer.h"
-#include "run_mode_test_support.h"
 #include "screen_input.h"
 #include "settings/feature_settings.h"
 #include "settings/open_settings.h"
@@ -836,24 +836,20 @@ namespace p2sr::tests {
 
 			Client        m_client;
 			game_state_t  m_state{ };
+			FakeGame      m_game{ m_client.game( ), m_state };
 			std::uint64_t m_frame{ };
-			sdk::ConVar   m_cheats{ variable( "sv_cheats", "0", 0.0f ) };
-			sdk::ConVar   m_timescale{ variable( "host_timescale", "1", 1.0f ) };
-			sdk::ConVar   m_fps_max{ variable( "fps_max", "300", 300.0f ) };
 
 			// the notice is a console detail too, where it can be read.
 			bool start( const char* folder ) {
+				m_game.m_takes_commands = false;
+				m_game.m_variables      = { { "sv_cheats", "0" }, { "host_timescale", "1" }, { "fps_max", "300" } };
+
 				if( !m_client.startup( { folder, false } ) )
 					return false;
 
 				m_state.m_interval_per_tick = default_interval_per_tick;
 
-				Config&                                                config = m_client.config( );
-				run_mode::RunMode&                                     badge  = m_client.get< run_mode::RunMode >( );
-				std::array< const sdk::ConVar*, run_mode::rule_count > rules{ &m_fps_max };
-				badge.watch( &m_cheats, &m_timescale );
-				badge.watch_rules( rules.data( ) );
-
+				Config& config = m_client.config( );
 				return config.set_toggle( config.find( "console_details" ), true );
 			}
 
@@ -876,27 +872,24 @@ namespace p2sr::tests {
 				frame( );
 			}
 
+			void blink( const char* variable, const char* value ) {
+				const std::string before = m_game.m_variables[ variable ];
+				m_game.set_variable( variable, value );
+				frame( );
+				m_game.set_variable( variable, before.c_str( ) );
+				frame( );
+			}
+
 			void blink_cheats( ) {
-				m_cheats.m_nValue = 1;
-				frame( );
-				m_cheats.m_nValue = 0;
-				frame( );
+				blink( "sv_cheats", "1" );
 			}
 
 			void blink_timescale( ) {
-				m_timescale.m_fValue = 2.0f;
-				frame( );
-				m_timescale.m_fValue = 1.0f;
-				frame( );
+				blink( "host_timescale", "2" );
 			}
 
 			void blink_fps_max( ) {
-				m_fps_max.m_fValue = 1000.0f;
-				m_client.get< run_mode::RunMode >( ).variable_changed( &m_fps_max );
-				frame( );
-				m_fps_max.m_fValue = 300.0f;
-				m_client.get< run_mode::RunMode >( ).variable_changed( &m_fps_max );
-				frame( );
+				blink( "fps_max", "1000" );
 			}
 
 			// a run starts and plays its first map for 100 ticks.
@@ -1180,16 +1173,16 @@ namespace p2sr::tests {
 				return false;
 
 			// the check, which only comes by itself where something draws.
-			Client&    client    = runs.m_client;
-			auto&      check     = client.get< preflight::PreflightScreen >( );
-			const bool installed = check.install( check.client_sources( ) );
+			Client& client = runs.m_client;
+			auto&   check  = client.get< preflight::PreflightScreen >( );
+			check.ScreenBase::install( );
 
 			// a run on its second map, then the main menu, where sv_cheats is on: something for the check to hold.
 			runs.begin( nullptr );
 			end_level( client.events( ), runs.m_state, runs.m_frame, 200 );
 			load_map( client.events( ), runs.m_state, runs.m_frame, "sp_a1_intro2", 0 );
 			end_level( client.events( ), runs.m_state, runs.m_frame, 50 );
-			runs.m_cheats.m_nValue = 1;
+			runs.m_game.set_variable( "sv_cheats", "1" );
 			runs.frame( );
 
 			const fullgame::Timer& timer     = client.get< fullgame::Timer >( );
@@ -1198,11 +1191,11 @@ namespace p2sr::tests {
 			const bool             failed    = failed_start_keeps_run( client, timer );
 			const bool             ended     = client.get< fullgame::Timer >( ).end_run_after( true ) &&
 			                   timer.state( ) == timer::timer_state_t::idle && timer.ticks( ) == 0;
-			const bool right = installed && waits && cancelled && failed && ended;
+			const bool right = check.installed( ) && waits && cancelled && failed && ended;
 
 			if( !right )
-				std::printf( "  installed=%d waits=%d cancelled=%d failed=%d ended=%d\n", installed, waits, cancelled,
-				             failed, ended );
+				std::printf( "  installed=%d waits=%d cancelled=%d failed=%d ended=%d\n", check.installed( ), waits,
+				             cancelled, failed, ended );
 
 			runs.stop( );
 

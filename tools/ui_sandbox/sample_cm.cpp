@@ -1,7 +1,9 @@
 #include "sample_cm.h"
 
-#include "callback.h"
+#include "../../tests/private_member.h"
 #include "board_maps.h"
+#include "callback.h"
+#include "components.h"
 #include "run/ghost.h"
 #include "sample_coop_lobby.h"
 #include "boards/board_import.h"
@@ -10,7 +12,6 @@
 #include "menus/menu_screen.h"
 #include "sandbox_common.h"
 #include "text.h"
-#include "run/timer.h"
 
 #include <algorithm>
 #include <chrono>
@@ -130,9 +131,14 @@ namespace p2sr::sandbox {
 
 			return avatar_status_t::ready;
 		}
+
+		bool Component::* g_works{ };
+		run_mode::badge_t run_mode::RunMode::* g_badge{ };
 	}
 
-	SampleChambers::SampleChambers( Ui& ui ) : m_ui( ui ) {
+	SampleChambers::SampleChambers( Ui& ui )
+	    : m_ui( ui ), m_game( m_client->game( ), const_cast< game_state_t& >( m_client->game_state( ) ) ) {
+		m_client->available( ).fill( true );
 	}
 
 	SampleChambers::~SampleChambers( ) {
@@ -145,7 +151,7 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	bool SampleChambers::start( Events& events, bool imported, bool long_times ) {
+	bool SampleChambers::start( bool imported, bool long_times ) {
 		// long times: five thousand seconds more on every one.
 		if( long_times )
 			m_longer = 5000.0;
@@ -170,7 +176,7 @@ namespace p2sr::sandbox {
 		else
 			std::printf( "sample store: %u attempts\n", static_cast< unsigned >( total ) );
 
-		return install_parts( events, !imported );
+		return install_parts( !imported );
 	}
 
 	// a store in a temp folder of its own.
@@ -249,12 +255,11 @@ namespace p2sr::sandbox {
 	}
 
 	// the timer and the boards over the store; own_times also gives the boards the player's times.
-	bool SampleChambers::install_parts( Events& events, bool own_times ) {
+	bool SampleChambers::install_parts( bool own_times ) {
 		// the timer, then the features the screen shows as on.
-		timer::timer_sources_t timer_sources{ &events, &m_store, nullptr };
-		timer_sources.m_config = &m_config;
+		m_client->components( ).install( m_timer );
 
-		if( !m_timer.install( timer_sources ) )
+		if( !m_timer.works( ) )
 			return false;
 
 		m_values[ static_cast< std::size_t >( ghost::Ghost::which( ) ) ] = 1;
@@ -268,7 +273,7 @@ namespace p2sr::sandbox {
 		if( !m_boards.install( board_sources ) )
 			return false;
 
-		m_boards.switch_to( true );
+		keep_on( m_boards, boards::Boards::which( ) );
 		m_boards.set_steam_id( std::strtoull( sample_profile, nullptr, 10 ) );
 		fill_boards( own_times );
 
@@ -294,17 +299,58 @@ namespace p2sr::sandbox {
 		return actions;
 	}
 
+	void SampleChambers::keep_on( FeatureBase& feature, feature_t which ) {
+		feature.*g_works                                             = true;
+		m_client->features( )[ static_cast< std::size_t >( which ) ] = 1;
+		feature.switch_to( true );
+	}
+
+	// not with its own install( ), which asks the game's display whether anything can show.
+	bool SampleChambers::install_check( ) {
+		services_t services = services_of( *m_client );
+		services.m_ui       = &m_ui;
+
+		auto& check = m_client->get< preflight::PreflightScreen >( );
+		check.use( services );
+		check.ScreenBase::install( );
+		m_checks = check.installed( );
+
+		return m_checks;
+	}
+
+	bool SampleChambers::set_badge( const run_mode::badge_t& badge ) {
+		run_mode::badge_t& shown = m_client->get< run_mode::RunMode >( ).*g_badge;
+		if( same_badge( shown, badge ) )
+			return false;
+
+		shown = badge;
+		m_client->get< preflight::PreflightScreen >( ).refresh( );
+
+		return true;
+	}
+
+	bool SampleChambers::say_commands( ) {
+		bool cheats_off{ };
+
+		for( const std::string& command : m_game.m_commands ) {
+			say( m_ui, "The game would run %s now", command.c_str( ) );
+			cheats_off = cheats_off || command == "sv_cheats 0";
+		}
+
+		m_game.m_commands.clear( );
+		return cheats_off;
+	}
+
 	SampleCm::SampleCm( Ui& ui ) : m_ui( ui ), m_chambers( ui ) {
 	}
 
 	SampleCm::~SampleCm( ) {
-		m_preflight.remove( );
 		m_screen.remove( );
 	}
 
 	bool SampleCm::start( const std::string& badge, bool imported, const std::string& stats, bool long_times,
 	                      bool loading, bool board, bool press_play ) {
-		if( !m_chambers.start( m_events, imported, long_times ) )
+		if( !m_chambers.start( imported, long_times ) )
 			return false;
 
 		// the screen over them.
@@ -323,10 +369,10 @@ namespace p2sr::sandbox {
 		m_screen.panel( ).show_board( board || stats.empty( ) );
 
 		if( press_play ) {
-			m_cheats   = true;
-			m_modpacks = true;
+			show_setup( true );
 
-			return start_preflight( ) && m_screen.play( ) && m_preflight.holding( );
+			return m_chambers.install_check( ) && m_screen.play( ) &&
+			       m_chambers.client( ).get< preflight::PreflightScreen >( ).holding( );
 		}
 
 		return true;
@@ -351,67 +397,30 @@ namespace p2sr::sandbox {
 		return m_screen.install( sources );
 	}
 
-	// Play goes through the check, as the client's does; its fixes change
-	// the made-up setup.
-	bool SampleCm::start_preflight( ) {
-		preflight::preflight_actions_t actions{ };
-		actions.m_context = this;
-		actions.m_read    = member_callback< &SampleCm::read_setup >;
-		actions.m_fix     = member_callback< &SampleCm::fix_setup >;
-
-		m_preflight.use( { &m_events, nullptr, nullptr, &m_ui } );
-
-		if( !m_preflight.install( { &m_state, actions } ) )
-			return false;
-
-		m_chambers.set_check( &m_preflight );
-
-		return true;
-	}
-
-	void SampleCm::read_setup( preflight::setup_t& setup ) const {
-		feature_flags_t available{ };
-		available.fill( true );
+	void SampleCm::show_setup( bool cheats ) {
+		Client&                client = m_chambers.client( );
 		run_mode::game_setup_t game{ };
-		game.m_cheats     = m_cheats;
-		setup.m_values    = default_features( );
-		setup.m_badge     = run_mode::make_badge( run_mode_t::run, setup.m_values, available, false, m_modpacks, game );
-		setup.m_mode      = run_mode_t::run;
-		setup.m_available = available;
-	}
+		game.m_cheats = cheats;
 
-	bool SampleCm::fix_setup( preflight::fix_t fix, feature_t ) {
-		// each fix changes the made-up setup and says what the game would do.
-		if( fix == preflight::fix_t::cheats ) {
-			// cheats off.
-			m_cheats = false;
-			m_ui.toast( "The game would run sv_cheats 0 now", toast_t::success );
-		}
-
-		else if( fix == preflight::fix_t::modpacks_off ) {
-			m_modpacks = false;
-			m_ui.toast( "The modpacks would come out now", toast_t::success );
-		}
-
-		else
-			return false;
-
-		m_preflight.refresh( );
-
-		return true;
+		m_chambers.set_badge(
+		    run_mode::make_badge( run_mode_t::run, client.features( ), client.available( ), false, true, game ) );
 	}
 
 	void SampleCm::frame( ) {
 		// at the menu.
-		m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
+		m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_chambers.state( ) } );
+
+		if( m_chambers.say_commands( ) )
+			show_setup( false );
 	}
 
 	// without --cm play there is no check, and the start runs at once.
 	bool SampleChambers::play( const char* map ) {
-		if( !m_check )
+		if( !m_checks )
 			return start_chamber( map, nullptr );
 
-		return m_check->start( { member_callback< &SampleChambers::start_chamber >, this, map, nullptr } );
+		auto& check = m_client->get< preflight::PreflightScreen >( );
+		return check.start( { member_callback< &SampleChambers::start_chamber >, this, map, nullptr } );
 	}
 
 	bool SampleChambers::start_chamber( const char* map, const char* ) {
@@ -652,4 +661,9 @@ namespace p2sr::sandbox {
 		m_values[ static_cast< std::size_t >( which ) ] = value;
 		return true;
 	}
+}
+
+namespace p2sr {
+	template struct tests::private_member_t< sandbox::g_works, &Component::m_works >;
+	template struct tests::private_member_t< sandbox::g_badge, &run_mode::RunMode::m_badge >;
 }

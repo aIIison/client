@@ -5,6 +5,7 @@
 
 #include <initializer_list>
 #include <memory>
+#include <string>
 
 namespace p2sr::tests {
 	// a client with a game of its own, for a test of one class or a few. it never starts, so only what start( ) names is in
@@ -15,6 +16,9 @@ namespace p2sr::tests {
 		TestClient( );
 		TestClient( const TestClient& )            = delete;
 		TestClient& operator=( const TestClient& ) = delete;
+
+		// before start( ): the player's folder.
+		void set_user_data( const char* folder );
 
 		// puts these in, in this order, and every feature follows its row: start< Timer, Ghost >( ). before the first frame.
 		// false when one of them couldn't; the client's errors( ) say why.

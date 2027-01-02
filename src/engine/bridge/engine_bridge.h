@@ -487,9 +487,7 @@ namespace p2sr {
 		// name2 isn't saved to the game's config. false when the name has nothing printable.
 		bool name_second_player( const char* name );
 
-		coop_partner_t coop_partner( ) const noexcept {
-			return m_coop.partner( );
-		}
+		coop_partner_t coop_partner( ) const noexcept;
 
 		// the portal gun the local player holds, or in split screen slot's robot (0 blue, 1 orange).
 		// false, out cleared, outside a map or when the fields weren't found.

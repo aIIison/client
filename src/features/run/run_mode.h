@@ -17,10 +17,6 @@
 // run and practice mode: the run badge, which says how legal the setup is and why, and the check every practice tool
 // makes first. what the attempt or run had is remembered, so one with cheats stays not legal after they are set back.
 // game thread only; a frame reads two cvars, the rules' settings only on a change.
-namespace p2sr {
-	class EngineBridge;
-}
-
 namespace p2sr::run_mode {
 	// how legal the setup is.
 	enum class badge_level_t : std::uint8_t {
@@ -185,30 +181,12 @@ namespace p2sr::run_mode {
 
 	class RunMode : public SelfAdding< RunMode, Component > {
 	public:
-		// sv_cheats and host_timescale are read this often: every frame, so a setting changed for a moment still marks
-		// the running attempt; a check is two reads of a cvar. what a run had stays on the badge until it resets or
-		// starts again, a map loads after its end, or the mode switches, which leaves only that Practice was on in it.
-		static constexpr std::uint32_t check_interval_frames{ 1 };
-
-		struct sources_t {
-			Events*       m_events;  // null: no game settings
-			EngineBridge* m_engine;  // null: the same; the console and plugins come from it
-
-			void ( *m_set_mode )( void* context, run_mode_t mode );    // p2sr_mode switches through the client
-			void ( *m_badge )( void* context, const badge_t& badge );  // the badge changed
-			void* m_context;
-
-			bool ( *m_in_lobby )( void* context ){ };  // the coop lobby is open; null: never
-		};
-
 		RunMode( );
-		~RunMode( ) override;
 
 		void install( ) override;
+		void remove( ) override;
 		void follow( ) override;
 		void first_frame( ) override;  // p2sr_mode
-
-		// -- for the rest of the client (run_mode_client.cpp) --
 
 		bool in_run_mode( ) const;
 
@@ -226,52 +204,16 @@ namespace p2sr::run_mode {
 		// a run's timer goes: a challenge mode attempt or a fullgame run, in either mode.
 		bool timer_running( ) const;
 
-		// why an attempt or a fullgame run doesn't count, as reason bits. without run mode nothing vouches for one.
+		// why an attempt or a fullgame run doesn't count, as reason bits, also while the badge is about the other one.
+		// without run mode nothing vouches for one.
 		std::uint32_t attempt_not_legal( ) const noexcept;
 		std::uint32_t fullgame_not_legal( ) const noexcept;
 
-		// a development command asks before it acts (allow_development); the console says when it may not.
+		// a development command asks this before it changes something: true in practice mode. in run mode the console says
+		// that it is off, the attempt or run going on isn't legal, and the command does nothing.
 		bool may_develop( const char* command );
 
-		// -- what it is made of, for the tests too --
-
-		// listens for the first frame, where it starts reading the game's settings, for map loads, where it asks the
-		// bridge about server plugins, and for the timers' starts and ends, which bound what the badge remembers.
-		bool install( const sources_t& sources );
-		void remove( ) override;
-
-		bool installed( ) const noexcept {
-			return m_installed;
-		}
-
-		// the client's mode or features changed: the badge is computed again
-		// and handed to m_badge if it changed.
-		void update( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available );
-
-		// whether an unverified native mod is loaded, and whether a content mod that isn't approved is; the client
-		// connects the mod loader. null: none is.
-		void set_mods_source( bool ( *native )( void* context ), bool ( *content )( void* context ), void* context );
-
-		// whether the run's category allows sv_cheats right now: Solo
-		// Co-op's robot switch needs it, and the rules allow it for that
-		// category only. asked only while sv_cheats is on. null: never.
-		void set_cheats_source( bool ( *allowed )( void* context ), void* context );
-
-		// whether load_uncap holds fps_max at 0 right now, which isn't the player's cap. it can hold it into a map's
-		// first frame. null: never.
-		void set_load_uncap_source( bool ( *lifted )( void* context ), void* context );
-
-		// the game's sv_cheats and host_timescale. the first frame finds
-		// them; tests hand in their own. a null one leaves the badge
-		// unverified, since nothing can vouch for it.
-		void watch( const sdk::ConVar* cheats, const sdk::ConVar* timescale );
-
-		// the server plugins loaded right now; map loads look again.
-		void set_plugins( bool loaded );
-
-		// the first modpack mounted right now that Run mode doesn't allow,
-		// empty for none; the client hands it in whenever the
-		// modpacks change. p2sr_status names it.
+		// the first modpack mounted right now that Run mode doesn't allow, empty for none. p2sr_status names it.
 		void set_unapproved_modpack( const std::string& name );
 
 		const std::string& unapproved_modpack( ) const noexcept {
@@ -282,55 +224,17 @@ namespace p2sr::run_mode {
 			return m_badge;
 		}
 
-		// why the attempt or run of this timer doesn't count, also while the badge is about the other one.
-		std::uint32_t not_counting( timer_kind_t timer ) const noexcept {
-			return counting_reasons( m_runs[ static_cast< std::size_t >( timer ) ].m_reasons );
-		}
-
 		// a game test run (-p2sr_test): not legal for the whole session.
-		void set_test_mode( bool test_mode );
 		bool test_mode( ) const noexcept {
 			return m_game.m_test_mode;
 		}
-
-		// the client is a development build (update_check::dev_build): not
-		// legal for the whole session, since its demos can't be verified.
-		void set_development_build( bool development_build );
-
-		// whether this session started with instant savestates (not legal
-		// for the whole session) and whether the client can restart
-		// the game itself: together they pick the badge's restart offer.
-		void set_instant_savestates( bool session, bool restart_possible );
-
-		// whether a development command's effect is on right now (the
-		// debug drawing, coop_spawn_fix's test); asked when Run mode begins
-		// and when an attempt starts afresh. null: none is.
-		void set_development_source( bool ( *on )( void* context ), void* context );
-		bool development_on( ) const;
-
-		// every development command that changes something asks this before it acts: true in practice mode; in run
-		// mode it prints one line saying the command is off, marks the badge not legal for the attempt or run going
-		// on, and returns false.
-		bool allow_development( const char* command, print_fn_t print, void* context );
-
-		// the rules' variables (rules[], null where the game has none and for the tickrate). the first frame finds
-		// them and has the engine bridge report every change; tests hand in their own. read now, when each one's start
-		// value is kept, and on each change.
-		void watch_rules( const sdk::ConVar* const* variables );
-
-		// a console variable was set: read it again when it is one of rules[].
-		void variable_changed( const sdk::ConVar* variable );
-
-		// the game's seconds per tick, as a map comes in; 0 or less: unknown.
-		void set_tick_interval( float interval );
 
 		// the value of a rules[] entry as last read; 0 when unknown.
 		float rule_value( std::size_t index ) const noexcept {
 			return index < rule_count ? m_rule_values[ index ] : 0.0f;
 		}
 
-		// the value a rules[] entry had when watch_rules( ) first read it;
-		// NaN when unknown.
+		// the value it had when the client first read it; NaN when unknown.
 		float rule_start( std::size_t index ) const noexcept {
 			return index < rule_count ? m_rule_starts[ index ] : ( std::numeric_limits< float >::quiet_NaN )( );
 		}
@@ -343,14 +247,11 @@ namespace p2sr::run_mode {
 		// p2sr_status: the badge and every reason, one line each.
 		void print_status( print_fn_t print, void* context ) const;
 
-	private:
-		// run_mode_client.cpp: what the badge judges a run by besides the game's settings, and who shows it.
-		void judge_runs( );
-		void show_badge( const badge_t& badge );
-
-		// what development commands changed: whether any of it is on, and the end of all of it, their logs too. every
-		// override of theirs belongs in both.
+		// whether anything a development command changed is still on. every override of theirs belongs here and in
+		// end_development( ).
 		bool commands_left_on( ) const;
+
+	private:
 		void end_development( );
 
 		void on_frame( const frame_event_t& event );
@@ -367,6 +268,7 @@ namespace p2sr::run_mode {
 		void forget_ended( );
 		void follow_visit( const game_state_t& state );
 		void refresh( );
+		void show_badge( );
 
 		// an attempt or run of one of the timers: what it had, and the reasons its badge has.
 		struct run_t {
@@ -377,27 +279,17 @@ namespace p2sr::run_mode {
 
 		run_t&        run_of( timer_kind_t timer ) noexcept;
 		run_history_t new_history( ) const;
+		std::uint32_t not_counting( timer_kind_t timer ) const noexcept;
+		void          set_tick_interval( float interval );
 
 		// each setting outside the rules on a line of its own, now or earlier in the run.
 		void print_rules( print_fn_t print, void* context ) const;
 
-		sources_t        m_sources{ };
-		bool             m_installed{ };
-		run_mode_t       m_mode{ run_mode_t::run };
-		feature_values_t m_values{ };
-		feature_flags_t  m_available{ };
-		bool ( *m_unverified_mods )( void* context ){ };
-		bool ( *m_unapproved_content )( void* context ){ };
-		void* m_mods_context{ };
-		bool ( *m_cheats_allowed )( void* context ){ };
-		void* m_cheats_context{ };
-		bool ( *m_load_uncapped )( void* context ){ };
-		void* m_load_uncap_context{ };
-		bool ( *m_development_on )( void* context ){ };
-		void*        m_development_context{ };
+		bool         m_installed{ };
+		run_mode_t   m_mode{ run_mode_t::run };
 		std::string  m_modpack;
 		game_setup_t m_game{ };
-		badge_t      m_badge{ };  // no text yet: the first update always hands one out
+		badge_t      m_badge{ };  // no text yet: the first refresh always hands one out
 
 		// practice that goes with one start (practise_until_menu).
 		enum class visit_t : std::uint8_t {
@@ -416,7 +308,6 @@ namespace p2sr::run_mode {
 
 		// the game's two settings, found on the first frame.
 		bool               m_connected{ };
-		std::uint32_t      m_frames{ };
 		const sdk::ConVar* m_cheats{ };
 		const sdk::ConVar* m_timescale{ };
 

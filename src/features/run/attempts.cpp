@@ -1,7 +1,5 @@
 #include "attempts.h"
 
-#include "callback.h"
-
 #include <algorithm>
 #include <cstdio>
 
@@ -104,13 +102,9 @@ namespace p2sr::attempts {
 		needs< timer::Timer >( );
 	}
 
-	SessionStats::~SessionStats( ) {
-		remove( );
-	}
-
 	void SessionStats::install( ) {
-		if( !install( { &events( ), &get< timer::Timer >( ) } ) )
-			fail( "there is no room for its listeners" );
+		listen< &SessionStats::on_finish >( );
+		listen< &SessionStats::on_reset >( );
 	}
 
 	// as the attempt HUD and the CM browser show them.
@@ -127,32 +121,6 @@ namespace p2sr::attempts {
 		               static_cast< unsigned >( practice.m_attempts - practice.m_finished ) );
 
 		return line;
-	}
-
-	bool SessionStats::install( const session_sources_t& sources ) {
-		if( !sources.m_events || !sources.m_timer )
-			return false;
-
-		remove( );
-		m_sources = sources;
-		m_chambers.clear( );
-
-		Events& events = *m_sources.m_events;
-
-		const bool added =
-		    events.add_listener< timer_finish_event_t >( member_callback< &SessionStats::on_finish >, this ) &&
-		    events.add_listener< timer_reset_event_t >( member_callback< &SessionStats::on_reset >, this );
-		if( !added )
-			remove( );
-
-		return added;
-	}
-
-	void SessionStats::remove( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-
-		m_sources = { };
 	}
 
 	const chamber_session_t* SessionStats::chamber( const char* map, bool practice ) const noexcept {
@@ -172,7 +140,7 @@ namespace p2sr::attempts {
 
 	void SessionStats::end( attempt_result_t result, std::int32_t ticks ) {
 		// the timer records an attempt only on a known map.
-		const timer::Timer& timer = *m_sources.m_timer;
+		const timer::Timer& timer = get< timer::Timer >( );
 		if( !timer.map( )[ 0 ] )
 			return;
 

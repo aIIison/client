@@ -70,17 +70,12 @@ namespace p2sr::attempts {
 	// numbers, and stats_reset_rows.
 	class StatsView {
 	public:
-		struct sources_t {
-			Ui*          m_ui;
-			const Store* m_store;  // may be null: an empty view
-		};
-
 		StatsView( )                             = default;
 		StatsView( const StatsView& )            = delete;
 		StatsView& operator=( const StatsView& ) = delete;
 
-		// false when the UI refused any of it. the model must outlive the binding.
-		bool bind( const sources_t& sources, ui_model_t model );
+		// false when the UI refused any of it. the model must outlive the binding. a null store gives an empty view.
+		bool bind( Ui& ui, const Store* store, ui_model_t model );
 		void unbind( );
 
 		// reads the chamber from the store (read_stats); null for none. the
@@ -92,7 +87,7 @@ namespace p2sr::attempts {
 		}
 
 	private:
-		sources_t    m_sources{ };
+		const Store* m_store{ };
 		stats_view_t m_view{ };
 		std::size_t  m_rows{ 1 };  // stats_view always has its one row
 	};

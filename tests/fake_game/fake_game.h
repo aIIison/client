@@ -1,7 +1,12 @@
 #pragma once
 
+#include "bridge/coop_logic.h"
 #include "game_state.h"
+#include "robot.h"
+#include "tier1/convar.h"
 
+#include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -32,6 +37,12 @@ namespace p2sr::tests {
 		void enter( const char* map );
 		void leave( );
 
+		// the console sets it, and the client hears of it as from the engine.
+		void set_variable( const char* name, const char* value );
+
+		// the variable in the engine's own form; null for none of that name.
+		const sdk::ConVar* variable( const char* name );
+
 		// -- the state --
 
 		game_state_t& m_state;  // the client's own snapshot
@@ -42,15 +53,29 @@ namespace p2sr::tests {
 		bool                       m_takes_commands{ true };
 		std::vector< std::string > m_commands;  // the lines it took, in order
 
+		// its variables, each with its text.
+		std::map< std::string, std::string > m_variables;
+
+		// who hears of a variable that was set.
+		void ( *m_variable_listener )( void* context, const sdk::ConVar* variable ){ };
+		void* m_variable_context{ };
+
 		// -- demos --
 
 		// -- the server and its entities --
+
+		bool m_server_plugins{ };  // one is loaded
 
 		// -- views --
 
 		// -- coop --
 
+		robot_t               m_robot{ };
+		coop_partner_t        m_partner{ };
+		mutable std::uint32_t m_partner_asks{ };
+
 	private:
-		const EngineBridge& m_bridge;
+		const EngineBridge&                  m_bridge;
+		std::map< std::string, sdk::ConVar > m_engine_variables;  // what variable( ) gave, as the engine never moves one
 	};
 }

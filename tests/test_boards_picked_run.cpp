@@ -75,16 +75,15 @@ namespace p2sr::tests {
 				return false;
 
 			// the third run is picked, and the splits compare against it.
-			Events       events;
-			timer::Timer timer;
+			timer::Timer& timer  = rig.m_timer;
 			rig.m_network.m_demo = walking_demo( "sp_a1_intro3" );
 			put_board( rig, "sp_a1_intro3", changelog_board( 20 ) );
 
-			if( !install_timer( rig, events, timer, "sp_a1_intro3" ) || !rig.m_boards.compare( "sp_a1_intro3", 2 ) )
+			if( !rig.start_timer( "sp_a1_intro3" ) || !rig.m_boards.compare( "sp_a1_intro3", 2 ) )
 				return false;
 
 			timer.set_comparison( timer::comparison_t::board_run );
-			timer.remove( );
+			rig.m_client.stop( );
 
 			// the next start, and the chamber's board.
 			if( !restart( rig ) )
@@ -92,7 +91,7 @@ namespace p2sr::tests {
 
 			put_board( rig, "sp_a1_intro3", changelog_board( 20 ) );
 
-			if( !install_timer( rig, events, timer, "sp_a1_intro3" ) )
+			if( !rig.start_timer( "sp_a1_intro3" ) )
 				return false;
 
 			// its splits are worked out from its demo again, for the first attempt.
@@ -102,7 +101,7 @@ namespace p2sr::tests {
 			const bool ready = wait_until( rig.m_boards, [ & ] {
 				return run_splits( rig.m_boards, "sp_a1_intro3", timer::comparison_t::board_run, ticks, splits, 8 ) == 2;
 			} );
-			events.dispatch( cm_timer_start_event_t{ 0 } );
+			rig.m_events.dispatch( cm_timer_start_event_t{ 0 } );
 			const bool compared = ready && text_is( timer.compare_label( ), "runner 3 (#3)" ) &&
 			                      timer.compare_split_count( ) == 2 &&
 			                      timer.compare_ticks( ) == ticks_from_centiseconds( 2002, default_interval_per_tick );

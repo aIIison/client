@@ -2,12 +2,12 @@
 
 #include "coop/coop_lobby_screen.h"
 #include "events.h"
+#include "fake_game/run_mode_test_support.h"
 #include "fullgame/fullgame.h"
 #include "fullgame_test_support.h"
 #include "game_maps.h"
 #include "report_test_support.h"
 #include "run/run_mode.h"
-#include "run_mode_test_support.h"
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
@@ -713,39 +713,28 @@ namespace p2sr::tests {
 			       rig.m_timer.state( ) == timer_state_t::idle;
 		}
 
-		// run mode and the timer both hear of a switch, as from the client.
-		void switch_mode( fullgame_rig_t& rig, run_mode::RunMode& mode, run_mode_t to, run_mode_t from ) {
-			mode.update( to, feature_values_t{ }, all_available( ) );
-			rig.m_events.dispatch( mode_changed_event_t{ to, from } );
-		}
-
 		// a run left open while its player practises on another map is a practice run when it finishes: run mode's badge
 		// and the timer both say so, and it is no PB.
 		bool test_fullgame_practice_elsewhere( ) {
-			const TempFolder  folder{ "fullgame_maps" };
-			fullgame_rig_t    rig;
-			run_mode::RunMode mode;
+			const TempFolder folder{ "fullgame_maps" };
+			fullgame_rig_t   rig;
 
-			run_mode::RunMode::sources_t sources{ };
-			sources.m_events = &rig.m_events;
-
-			if( !rig.install( folder.path( ) ) || !mode.install( sources ) )
+			if( !rig.install( folder.path( ) ) || !rig.m_test_client.start< run_mode::RunMode >( ) )
 				return false;
 
-			mode.update( run_mode_t::run, feature_values_t{ }, all_available( ) );
 			const bool open = at_the_end_of_all( rig );
 
 			// Practice on a workshop map, and Run mode again before the run goes on.
 			to_menu( rig );
 			enter( rig, foreign_maps[ 2 ] );
-			switch_mode( rig, mode, run_mode_t::practice, run_mode_t::run );
+			rig.m_client.apply_mode( run_mode_t::practice );
 			rig.level_end( 6050 );
 			to_menu( rig );
-			switch_mode( rig, mode, run_mode_t::run, run_mode_t::practice );
+			rig.m_client.apply_mode( run_mode_t::run );
 
 			// the last map and its real end.
 			rig.load( "sp_a2_pull_the_rug", 50 );
-			const bool badge = mode.badge( ).has( run_mode::reason_t::practice_earlier );
+			const bool badge = rig.m_client.get< run_mode::RunMode >( ).badge( ).has( run_mode::reason_t::practice_earlier );
 			rig.level_end( 80 );
 			rig.load( "sp_a2_column_blocker", 500 );
 			const bool marked = finished_at( rig, 680 ) && rig.m_timer.practice( ) && !rig.m_timer.counts( );
@@ -755,7 +744,6 @@ namespace p2sr::tests {
 			const bool      stored = rig.flush( folder.path( ) ) &&
 			                    rig.m_store.chamber( "sp_a2_sphere_peek", "fullgame:sp_ch3_bets", stats );
 			const bool no_pb = !stored || stats.m_pb_ticks == no_time;
-			mode.remove( );
 
 			if( !( open && badge && marked && no_pb ) )
 				std::printf( "  open=%d badge=%d marked=%d no_pb=%d\n", open, badge, marked, no_pb );

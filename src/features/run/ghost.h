@@ -192,35 +192,6 @@ namespace p2sr::ghost {
 
 	// -- the feature --
 
-	struct ghost_sources_t {
-		Events* m_events;
-
-		// whether a finished attempt became a PB, which run is the PB, what the splits compare against.
-		const timer::Timer* m_timer;
-		const char*         m_user_data;
-		WorldDraw*          m_draw;  // null: recorded and replayed, never drawn (no UI)
-
-		// the demo of a comparison's board run on a map (the boards' run_demo); in coop, of the player who was that
-		// robot. the first ask starts the download, and path gets the file once it is here. null: only the local
-		// PB's ghost.
-		demo_state_t ( *m_run_demo )( void* context, const char* map, timer::comparison_t comparison, robot_t robot,
-		                              char* path, std::size_t size ){ };
-
-		// whether the WR stands in for the run chosen on a map (the boards' record_stands_in); null: never.
-		bool ( *m_record_stands_in )( void* context, const char* map ){ };
-
-		// the robot the player controls; null: none, as in single player.
-		robot_t ( *m_robot )( void* context ){ };
-
-		// draws the player model in a pose, or takes it away with none.
-		// false when it can't: the figure is drawn. null: never.
-		bool ( *m_model )( void* context, const player_pose_t* pose ){ };
-
-		// moves when a board demo may have arrived; asked once per frame.
-		std::uint32_t ( *m_board_revision )( void* context ){ };
-		void* m_context{ };
-	};
-
 	// off: nothing is drawn, and unless the route line needs the run, nothing recorded or loaded: one branch per frame.
 	class Ghost : public Feature< Ghost > {
 	public:
@@ -231,10 +202,6 @@ namespace p2sr::ghost {
 		void        remove( ) override;
 		void        report( Report& report ) const override;
 		std::string status( ) const override;
-
-		// allocates both buffers, starts the file worker and listens to the
-		// events. false when any of that failed.
-		bool install( const ghost_sources_t& sources );
 
 		// the route line follows the same run: it is recorded and loaded with the ghost off too.
 		void set_needed( bool needed ) noexcept {
@@ -268,39 +235,8 @@ namespace p2sr::ghost {
 			return m_run_revision;
 		}
 
-		// whether the run to race is loaded.
-		bool ghost_ready( ) const noexcept {
-			return m_ghost_ready;
-		}
-
-		// for tests and the status line.
-		std::size_t ghost_samples( ) const noexcept {
-			return m_ghost.size( );
-		}
-
 		// how long the attempt has run, in ticks: the timer's time, which the splits use too. 0 outside one.
 		std::int32_t attempt_ticks( const game_state_t& state ) const noexcept;
-
-		std::size_t recorded_samples( ) const noexcept {
-			return m_record.size( );
-		}
-
-		const ghost_header_t& ghost_header( ) const noexcept {
-			return m_ghost_header;
-		}
-
-		std::uint32_t drawn( ) const noexcept {
-			return m_drawn;
-		}
-
-		// where the ghost was last drawn.
-		const vector_t& shown_position( ) const noexcept {
-			return m_at.m_position;
-		}
-
-		// waits until the worker has nothing left to read or write, then takes
-		// a finished load. tests and shutdown only.
-		void flush( );
 
 	private:
 		struct job_t {
@@ -324,6 +260,8 @@ namespace p2sr::ghost {
 		void on_level_end( const level_end_event_t& event );
 		void on_mode_changed( const mode_changed_event_t& event );
 		void on_frame( const frame_event_t& event );
+
+		bool add_listeners( );
 
 		// a new PB's recording: its file, and the ghost that races from now on.
 		void save_recording( const ghost_header_t& header, bool races );
@@ -364,9 +302,8 @@ namespace p2sr::ghost {
 		}
 
 		std::atomic_bool m_needed{ };  // by the route line
-		ghost_sources_t  m_sources{ };
-		std::string      m_user_data;
 		bool             m_installed{ };
+		WorldDraw*       m_draw{ };  // null without the UI: recorded and replayed, never drawn
 
 		// the attempt being recorded, reserved at install.
 		std::vector< sample_t > m_record;
@@ -386,7 +323,6 @@ namespace p2sr::ghost {
 		route_line::route_t     m_route;
 		std::uint32_t           m_run_revision{ };
 		std::size_t             m_cursor{ };
-		std::uint32_t           m_drawn{ };
 		bool                    m_shown{ };           // the ghost layer holds our shapes
 		sample_t                m_at{ };              // the ghost as last shown
 		float                   m_apart{ -1.0f };     // from the player then, feet to feet; -1 not known
@@ -408,9 +344,7 @@ namespace p2sr::ghost {
 		std::thread                  m_worker;
 		mutable std::mutex           m_mutex;
 		std::condition_variable      m_wake;
-		std::condition_variable      m_idle;
-		std::deque< job_t >          m_jobs;
-		bool                         m_busy{ };
+		std::deque< job_t >          m_jobs;  // the first one is being done
 		bool                         m_stop{ };
 		job_t                        m_loaded;  // a finished load, waiting for the game thread
 		std::atomic_bool             m_load_done{ };

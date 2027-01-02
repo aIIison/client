@@ -1,18 +1,20 @@
 #pragma once
 
+#include "../../tests/fake_game/fake_game.h"
 #include "boards/boards.h"
 #include "challenge_mode/cm_screen.h"
-#include "config.h"
-#include "events.h"
+#include "client.h"
 #include "run/preflight_screen.h"
-#include "store.h"
+#include "run/run_mode.h"
 #include "run/timer.h"
 #include "ui.h"
 
+#include <memory>
 #include <string>
 
 // the sample chambers the chamber panel shows in --cm and --pause: a throwaway store (in a temp folder, deleted on
-// exit) filled with the mockup's chapter 1, and fake boards with the mockup's WRs and ranks.
+// exit) filled with the mockup's chapter 1, and fake boards with the mockup's WRs and ranks. they are in a client that
+// isn't started, over a game that isn't there.
 namespace p2sr::sandbox {
 	struct sample_chamber_t;
 
@@ -23,10 +25,10 @@ namespace p2sr::sandbox {
 		SampleChambers( const SampleChambers& )            = delete;
 		SampleChambers& operator=( const SampleChambers& ) = delete;
 
-		// fills the store and the boards; the timer listens on events. imported: a player new to the client, whose
-		// store holds only what the first start's import brought from the boards: the chambers' board PBs and Portal
-		// Carousel's PB history, no attempts. long_times: every time is an hour or more longer.
-		bool start( Events& events, bool imported = false, bool long_times = false );
+		// fills the store and the boards. imported: a player new to the client, whose store holds only what the first
+		// start's import brought from the boards: the chambers' board PBs and Portal Carousel's PB history, no attempts.
+		// long_times: every time is an hour or more longer.
+		bool start( bool imported = false, bool long_times = false );
 
 		// the panel's actions; the browser adds Play, Practice and Watch.
 		cm::cm_actions_t actions( );
@@ -41,6 +43,15 @@ namespace p2sr::sandbox {
 		// (--cm loading).
 		void answer_after( std::int32_t frames ) noexcept {
 			m_frames_left = frames;
+		}
+
+		Client& client( ) noexcept {
+			return *m_client;
+		}
+
+		// what the client knows of the game, for the sample to fill.
+		game_state_t& state( ) noexcept {
+			return m_game.m_state;
 		}
 
 		Store& store( ) noexcept {
@@ -59,21 +70,24 @@ namespace p2sr::sandbox {
 			return m_ui;
 		}
 
-		// the pre-run check Play goes through (--cm play); null: none.
-		void set_check( preflight::PreflightScreen* check ) noexcept {
-			m_check = check;
-		}
+		// one of the client's classes that a sample put in by hand: its row is on, also after a mode switch.
+		void keep_on( FeatureBase& feature, feature_t which );
 
-		preflight::PreflightScreen* check( ) noexcept {
-			return m_check;
-		}
+		// the pre-run check, which Play goes through from then on (--cm play).
+		bool install_check( );
+
+		// what the check judges: the badge of a made-up setup. true when it changed.
+		bool set_badge( const run_mode::badge_t& badge );
+
+		// says what the check's fixes had the game run since the last frame. true when sv_cheats went off.
+		bool say_commands( );
 
 	private:
 		// start's steps.
 		bool          open_store( );
 		std::uint32_t record_attempts( );
 		void          wait_for_store( bool imported );
-		bool          install_parts( Events& events, bool own_times );
+		bool          install_parts( bool own_times );
 
 		// the fake boards of the chambers above; own_times also gives the
 		// boards the player's times and Portal Carousel's changelog.
@@ -101,17 +115,18 @@ namespace p2sr::sandbox {
 		// conversions into the store, as the import writes them.
 		void import_times( );
 
-		Ui&              m_ui;
-		Config           m_config;
-		Store            m_store;
-		boards::Boards   m_boards;
-		timer::Timer     m_timer;  // adds the Race against setting the panel's dropdown shows
-		feature_values_t m_values{ };
-		std::string      m_folder;
-		double           m_longer{ };  // seconds on top of every time
-		std::int32_t     m_frames_left{ };
-
-		preflight::PreflightScreen* m_check{ };
+		Ui&                       m_ui;
+		std::unique_ptr< Client > m_client{ std::make_unique< Client >( ) };  // half a megabyte, too much for a stack
+		tests::FakeGame           m_game;
+		Config&                   m_config{ m_client->config( ) };
+		Store&                    m_store{ m_client->store( ) };
+		boards::Boards&           m_boards{ m_client->get< boards::Boards >( ) };
+		timer::Timer&             m_timer{ m_client->get< timer::Timer >( ) };  // has the setting of the panel's dropdown
+		feature_values_t          m_values{ };
+		std::string               m_folder;
+		double                    m_longer{ };  // seconds on top of every time
+		std::int32_t              m_frames_left{ };
+		bool                      m_checks{ };  // Play goes through the pre-run check
 	};
 
 	// ui_sandbox --cm: the challenge mode browser over the sample chambers.
@@ -144,21 +159,13 @@ namespace p2sr::sandbox {
 
 	private:
 		bool install_screen( const std::string& stats );
-		bool start_preflight( );
 
-		// the pre-run check's setup and fixes.
-		void read_setup( preflight::setup_t& setup ) const;
-		bool fix_setup( preflight::fix_t fix, feature_t feature );
+		// the pre-run check judges a game with a modpack, and with sv_cheats 1 until a fix (--cm play).
+		void show_setup( bool cheats );
 
 		Ui&            m_ui;
-		Events         m_events;
 		SampleChambers m_chambers;
+		Events&        m_events{ m_chambers.client( ).events( ) };
 		cm::CmScreen   m_screen;
-		game_state_t   m_state{ };
-
-		// the made-up setup the pre-run check reads and fixes (--cm play).
-		preflight::PreflightScreen m_preflight;
-		bool                       m_cheats{ };
-		bool                       m_modpacks{ };
 	};
 }

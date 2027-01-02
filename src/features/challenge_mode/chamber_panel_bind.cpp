@@ -60,7 +60,7 @@ namespace p2sr::cm {
 	bool ChamberPanel::bind_model( ) {
 		model_binder_t bind{ *m_sources.m_ui, m_model, this };
 		bind_runs( bind );
-		bind.also( m_stats.bind( { m_sources.m_ui, m_sources.m_store }, m_model ) );
+		bind.also( m_stats.bind( *m_sources.m_ui, m_sources.m_store, m_model ) );
 		bind_board( bind );
 		bind_events( bind );
 

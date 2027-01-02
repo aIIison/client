@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../tests/fake_game/fake_game.h"
+#include "boards/boards.h"
 #include "boards/playback.h"
 #include "client.h"
 #include "components.h"
@@ -99,6 +101,7 @@ namespace p2sr::sandbox {
 		void record_pb( const char* map, const char* category, std::int32_t ticks, const split_t* splits,
 		                std::size_t count );
 		bool install_timer( );
+		bool set_world_records( );
 		void play_session( );
 		void play_reset( std::int32_t start, std::size_t reached );
 		void play_finish( std::int32_t start, std::int32_t ticks );
@@ -150,14 +153,16 @@ namespace p2sr::sandbox {
 		Store&                  m_store{ m_client.store( ) };
 		attempts::SessionStats& m_attempts{ m_client.get< attempts::SessionStats >( ) };
 		timer::Timer&           m_timer{ m_client.get< timer::Timer >( ) };
+		boards::Boards&         m_boards{ m_client.get< boards::Boards >( ) };
 		fullgame::Timer&        m_fullgame{ m_client.get< fullgame::Timer >( ) };
 		triggers::Matcher&      m_matcher{ m_client.get< triggers::SplitTriggers >( ).matcher( ) };  // --hud coop-long's trigger set
 		coop::Link&             m_link{ m_client.get< coop::Link >( ) };
 		std::string             m_partner_pb;  // the partner's p2sr_coop_pb
 
-		Ui&          m_ui;
-		game_state_t m_state{ };
-		SampledHud   m_hud{ m_state };
+		Ui&             m_ui;
+		game_state_t    m_state{ };
+		tests::FakeGame m_game{ m_client.game( ), m_state };
+		SampledHud      m_hud{ m_state };
 
 		std::vector< std::unique_ptr< Component > > m_components{ make_components( ) };
 

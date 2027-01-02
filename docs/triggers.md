@@ -348,7 +348,7 @@ feet, the same point the triggers match, so the positions replay as they are.
 The boards download the run's demo through the Board tab's Watch path, and a worker
 (`boards::RunReader`) reads and replays it with the map's set (your own file, else the base
 set), so the game thread never reads a file. The result is kept per map and run
-(`boards::RunCache`), and the timer takes it through `timer_sources_t::m_board_run` when an
+(`boards::RunCache`), and the timer takes it through `boards::Boards::board_run` when an
 attempt starts. Recorded runs hold a position every second tick, so a replayed split can be a
 tick off the live one. In the pinned community set only Propulsion Flings
 (`sp_a3_speed_flings`) splits on zones alone, which is why the boards' segments come first;

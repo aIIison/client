@@ -200,16 +200,15 @@ namespace p2sr::attempts {
 		build_stats( input, view );
 	}
 
-	bool StatsView::bind( const sources_t& sources, ui_model_t model ) {
-		if( !sources.m_ui || model == invalid_model )
+	bool StatsView::bind( Ui& ui, const Store* store, ui_model_t model ) {
+		if( model == invalid_model )
 			return false;
 
-		m_sources = sources;
-		m_view    = { };
+		m_store = store;
+		m_view  = { };
 
 		// one row of numbers and the reset map's rows: two of the model's
 		// variables, which a screen has few of (UiBackend::max_variables).
-		Ui& ui = *m_sources.m_ui;
 		return ui.bind_list( model, "stats_view", view_fields, field_count( view_fields ), &m_view,
 		                     sizeof( stats_view_t ), &m_rows ) &&
 		       ui.bind_list( model, "stats_reset_rows", reset_fields, field_count( reset_fields ),
@@ -217,11 +216,11 @@ namespace p2sr::attempts {
 	}
 
 	void StatsView::unbind( ) {
-		m_sources = { };
-		m_view    = { };
+		m_store = nullptr;
+		m_view  = { };
 	}
 
 	void StatsView::show( const char* map, const char* category ) {
-		read_stats( m_sources.m_store, map, category, m_view );
+		read_stats( m_store, map, category, m_view );
 	}
 }

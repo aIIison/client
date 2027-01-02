@@ -5,16 +5,19 @@
 #include "coop/coop_spawn.h"
 #include "events.h"
 #include "fake_command.h"
+#include "fake_game/run_mode_test_support.h"
 #include "feature_table.h"
+#include "fullgame/fullgame.h"
 #include "hud/hud_status.h"
 #include "hud_test_support.h"
 #include "in_game/test_commands.h"
 #include "latency/frame_limiter.h"
 #include "menus/screen_shared.h"
+#include "mod_loader.h"
 #include "modpacks/modpacks.h"
 #include "practice/practice_rows.h"
+#include "private_member.h"
 #include "run/run_mode.h"
-#include "run_mode_test_support.h"
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
@@ -46,6 +49,9 @@ namespace p2sr::tests {
 		using run_mode::restart_offer_t;
 		using run_mode::same_badge;
 		using run_mode::setup_run_status;
+
+		// what this session has all along.
+		game_setup_t RunMode::* g_setup{ };
 
 		bool shows_legal( const badge_t& badge ) {
 			return shows( badge, badge_level_t::legal, "Run is legal" );
@@ -245,57 +251,57 @@ namespace p2sr::tests {
 			       !require_practice( run_mode_t::run, "noclip" ) && require_practice( run_mode_t::practice, "noclip" );
 		}
 
-		// the settings are read on a check: nothing goes out until one changes, and each change shows once.
-		bool settings_show_once( run_rig_t& rig, sdk::ConVar& cheats, sdk::ConVar& timescale ) {
-			const std::size_t before = rig.m_badges;
-			rig.frames( 10 * RunMode::check_interval_frames );
+		// nothing goes out until a setting changes, and each change shows once.
+		bool settings_show_once( run_rig_t& rig ) {
+			const std::size_t before = rig.m_badges.m_count;
+			rig.frames( 10 );
 
-			if( rig.m_badges != before )
+			if( rig.m_badges.m_count != before )
 				return false;
 
-			// sv_cheats 1 shows within one check, once.
-			cheats.m_nValue = 1;
-			rig.frames( RunMode::check_interval_frames );
+			// sv_cheats 1 shows on the next frame, once.
+			rig.m_game.set_variable( "sv_cheats", "1" );
+			rig.frames( 1 );
 
-			if( rig.m_badges != before + 1 || !shows_not_legal( rig.m_run_mode.badge( ) ) )
+			if( rig.m_badges.m_count != before + 1 || !shows_not_legal( rig.m_run_mode.badge( ) ) )
 				return false;
 
-			rig.frames( 5 * RunMode::check_interval_frames );
+			rig.frames( 5 );
 
-			if( rig.m_badges != before + 1 )
+			if( rig.m_badges.m_count != before + 1 )
 				return false;
 
 			// host_timescale 0.5, then back to 1.
-			cheats.m_nValue    = 0;
-			timescale.m_fValue = 0.5f;
-			rig.frames( RunMode::check_interval_frames );
+			rig.m_game.set_variable( "sv_cheats", "0" );
+			rig.m_game.set_variable( "host_timescale", "0.5" );
+			rig.frames( 1 );
 
 			if( !rig.m_run_mode.badge( ).has( reason_t::timescale ) || rig.m_run_mode.badge( ).has( reason_t::cheats ) )
 				return false;
 
-			timescale.m_fValue = 1.0f;
-			rig.frames( RunMode::check_interval_frames );
+			rig.m_game.set_variable( "host_timescale", "1" );
+			rig.frames( 1 );
 
 			return shows_legal( rig.m_run_mode.badge( ) );
 		}
 
 		// a modpack Run mode doesn't allow mounted and taken out again: one badge each way, and p2sr_status names it.
 		bool modpack_shows_once( run_rig_t& rig ) {
-			const std::size_t unmounted = rig.m_badges;
+			const std::size_t unmounted = rig.m_badges.m_count;
 			rig.m_run_mode.set_unapproved_modpack( "textures" );
 			rig.m_run_mode.set_unapproved_modpack( "textures" );
 
 			std::string status;
 			rig.m_run_mode.print_status( &append_line, &status );
 
-			if( rig.m_badges != unmounted + 1 ||
+			if( rig.m_badges.m_count != unmounted + 1 ||
 			    !shows( rig.m_run_mode.badge( ), badge_level_t::unverified, "Unverified modpack" ) ||
 			    status.find( "isn't approved: textures" ) == std::string::npos )
 				return false;
 
 			rig.m_run_mode.set_unapproved_modpack( { } );
 
-			return rig.m_badges == unmounted + 2 && shows_legal( rig.m_run_mode.badge( ) );
+			return rig.m_badges.m_count == unmounted + 2 && shows_legal( rig.m_run_mode.badge( ) );
 		}
 
 		// unverified for the content mod alone, which doesn't keep the run from counting.
@@ -305,18 +311,64 @@ namespace p2sr::tests {
 			       shows( badge, badge_level_t::unverified, "Unverified mods" );
 		}
 
-		// a content mod that isn't approved marks the run, also after a switch from Practice, where the mod was loaded
-		// all along.
-		bool content_mod_shows( run_rig_t& rig ) {
-			bool content = true;
-			rig.m_run_mode.set_mods_source( nullptr, read_flag, &content );
+		// the test mod copied into the client's mods folder.
+		bool install_test_mod( const TempFolder& temp ) {
+			namespace fs            = std::filesystem;
+			const fs::path  target  = fs::u8path( temp.file( "mods/test_mod" ) );
+			const fs::path  library = fs::u8path( P2SR_TEST_MOD_LIBRARY );
+			std::error_code error;
+			fs::create_directories( target, error );
 
-			const std::size_t before = rig.m_badges;
-			const bool        direct = marked_by_content( rig.m_run_mode.badge( ) );
-			rig.m_run_mode.update( run_mode_t::practice, rig.m_values, rig.m_available );
-			rig.m_run_mode.update( run_mode_t::run, rig.m_values, rig.m_available );
+			for( const char* file : { "mod.json", "panel.rml", "counter.rml" } )
+				fs::copy_file( fs::u8path( P2SR_TEST_MOD_FOLDER ) / file, target / file,
+				               fs::copy_options::overwrite_existing, error );
 
-			return direct && marked_by_content( rig.m_run_mode.badge( ) ) && rig.m_badges == before + 2;
+			fs::copy_file( library, target / library.filename( ), fs::copy_options::overwrite_existing, error );
+
+			return !error;
+		}
+
+		// the client starts with the mods of this folder.
+		bool load_mods( run_rig_t& rig, const TempFolder& temp ) {
+			mods::mod_services_t services{ };
+			services.m_events    = &rig.m_events;
+			services.m_user_data = temp.path( );
+
+			const bool loaded = rig.m_client.get< mods::ModLoader >( ).start( services );
+			rig.same_setup( );
+
+			return loaded;
+		}
+
+		// a native mod, then a content mod that isn't approved. that one marks the run also after a switch from Practice,
+		// where the mod was loaded all along.
+		bool mods_show_once( run_rig_t& rig ) {
+			const TempFolder native{ "run_mode_native" };
+			const TempFolder content{ "run_mode_content" };
+			const char*      theme = R"({ "id": "theme", "name": "x", "version": "1.0.0", "author": "a", )"
+			                         R"("api_version": "1.0", "platforms": ["windows", "linux"], )"
+			                         R"("run_status": "allowed", "stylesheets": ["accent.rcss"] })";
+
+			if( !install_test_mod( native ) || !put_file( content.file( "mods/theme/mod.json" ), theme ) ||
+			    !put_file( content.file( "mods/theme/accent.rcss" ), ".button { background-color: #FF9A4D; }" ) )
+				return false;
+
+			const std::size_t before = rig.m_badges.m_count;
+			const bool        marked = load_mods( rig, native ) && rig.m_badges.m_count == before + 1 &&
+			                    rig.m_run_mode.badge( ).has( reason_t::mods );
+
+			// the content mod alone, and through Practice.
+			const bool direct = load_mods( rig, content ) && marked_by_content( rig.m_run_mode.badge( ) );
+			rig.set_mode( run_mode_t::practice );
+			rig.set_mode( run_mode_t::run );
+			const bool back = marked_by_content( rig.m_run_mode.badge( ) ) && rig.m_badges.m_count == before + 4;
+
+			// none any more.
+			rig.m_client.get< mods::ModLoader >( ).stop( );
+			rig.same_setup( );
+
+			return marked && direct && back && rig.m_badges.m_count == before + 5 &&
+			       shows_legal( rig.m_run_mode.badge( ) );
 		}
 
 		// what the frame path costs with nothing changing, in nanoseconds a frame.
@@ -338,76 +390,55 @@ namespace p2sr::tests {
 		bool test_badge_changes( ) {
 			run_rig_t rig;
 
-			if( !rig.install( ) || rig.m_badges != 1 || !shows_legal( rig.m_run_mode.badge( ) ) )
+			if( !rig.install( ) || rig.m_badges.m_count == 0 || !shows_legal( rig.m_run_mode.badge( ) ) )
 				return false;
 
 			// the same setup again hands nothing out.
-			rig.m_run_mode.update( run_mode_t::run, rig.m_values, rig.m_available );
+			const std::size_t first = rig.m_badges.m_count;
+			rig.same_setup( );
 
-			if( rig.m_badges != 1 )
+			if( rig.m_badges.m_count != first )
 				return false;
 
-			// a native mod, then a content mod that isn't approved.
-			bool mods = true;
-			rig.m_run_mode.set_mods_source( read_flag, nullptr, &mods );
-
-			if( rig.m_badges != 2 || !rig.m_run_mode.badge( ).has( reason_t::mods ) )
+			if( !mods_show_once( rig ) )
 				return false;
 
-			if( !content_mod_shows( rig ) )
+			if( !settings_show_once( rig ) )
 				return false;
 
-			const std::size_t unloaded = rig.m_badges;
-			rig.m_run_mode.set_mods_source( nullptr, nullptr, nullptr );
-
-			if( rig.m_badges != unloaded + 1 || !shows_legal( rig.m_run_mode.badge( ) ) )
-				return false;
-
-			// the game's settings.
-			sdk::ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
-			sdk::ConVar timescale = variable( "host_timescale", "1", 1.0f );
-			rig.m_run_mode.watch( &cheats, &timescale );
-
-			if( !settings_show_once( rig, cheats, timescale ) )
-				return false;
-
-			// a plugin.
-			rig.m_run_mode.set_plugins( true );
+			// a plugin, seen as the next map loads.
+			rig.m_game.m_server_plugins = true;
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
 
 			if( !shows_not_legal( rig.m_run_mode.badge( ) ) )
 				return false;
 
-			rig.m_run_mode.set_plugins( false );
+			rig.m_game.m_server_plugins = false;
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
 
 			if( !modpack_shows_once( rig ) )
 				return false;
 
-			// settings that can't be read.
-			rig.m_run_mode.watch( nullptr, &timescale );
-
-			if( !rig.m_run_mode.badge( ).has( reason_t::game_unknown ) )
-				return false;
-
-			rig.m_run_mode.watch( &cheats, &timescale );
-
 			// nothing changing sends nothing, and is cheap.
-			const std::size_t idle        = rig.m_badges;
+			const std::size_t idle        = rig.m_badges.m_count;
 			const double      nanoseconds = frame_cost( rig );
 
-			return rig.m_badges == idle && nanoseconds < 1000.0;
+			return rig.m_badges.m_count == idle && nanoseconds < 1000.0;
 		}
 
-		// stands in for the run's category: whether it allows sv_cheats, and how often it was asked.
-		struct allow_t {
-			bool          m_allowed{ true };
-			std::uint32_t m_asked{ };
-		};
+		// without one of the game's settings nothing vouches for a run.
+		bool test_settings_unreadable( ) {
+			run_rig_t rig;
+			rig.m_game.m_variables.erase( "sv_cheats" );
 
-		bool cheats_allowed( void* context ) {
-			auto& self = *static_cast< allow_t* >( context );
-			++self.m_asked;
+			return rig.install( ) && rig.m_run_mode.badge( ).has( reason_t::game_unknown );
+		}
 
-			return self.m_allowed;
+		// Solo Co-op, which plays with sv_cheats on: its category, and the second player on the same screen.
+		void play_solo_coop( run_rig_t& rig ) {
+			rig.m_client.get< fullgame::Timer >( ).set_category( "solo_c1", true );
+			rig.m_game.m_partner = coop_partner_t::splitscreen;
+			rig.m_game.set_variable( "sv_cheats", "1" );
 		}
 
 		// while the run's category allows sv_cheats (Solo Co-op), it doesn't count against the badge; asked only while
@@ -418,61 +449,56 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
-			sdk::ConVar cheats    = variable( "sv_cheats", "1", 1.0f );
-			sdk::ConVar timescale = variable( "host_timescale", "1", 1.0f );
-			cheats.m_nValue       = 1;
-
 			// allowed: legal.
-			allow_t allow;
-			rig.m_run_mode.set_cheats_source( cheats_allowed, &allow );
-			rig.m_run_mode.watch( &cheats, &timescale );
-			rig.frames( RunMode::check_interval_frames );
-			const bool solo = shows_legal( rig.m_run_mode.badge( ) ) && allow.m_asked > 0;
+			const std::uint32_t& asked = rig.m_game.m_partner_asks;
+			rig.m_game.enter( "mp_coop_doors" );
+			play_solo_coop( rig );
+			rig.frames( 1 );
+			const bool solo = shows_legal( rig.m_run_mode.badge( ) ) && asked > 0;
 
 			// out of the Solo Co-op run, the same sv_cheats isn't legal.
-			allow.m_allowed = false;
-			rig.frames( RunMode::check_interval_frames );
+			rig.m_game.m_partner = coop_partner_t::none;
+			rig.frames( 1 );
 			const bool other = shows_not_legal( rig.m_run_mode.badge( ) );
 
 			// sv_cheats off: never asked.
-			cheats.m_nValue = 0;
-			rig.frames( RunMode::check_interval_frames );
-			const std::uint32_t asked = allow.m_asked;
-			rig.frames( 10 * RunMode::check_interval_frames );
+			rig.m_game.set_variable( "sv_cheats", "0" );
+			rig.frames( 1 );
+			const std::uint32_t before = asked;
+			rig.frames( 10 );
 
-			return solo && other && allow.m_asked == asked && shows_legal( rig.m_run_mode.badge( ) );
+			return solo && other && asked == before && shows_legal( rig.m_run_mode.badge( ) );
 		}
 
 		// Practice for a moment, then Run again.
 		void visit_practice( run_rig_t& rig ) {
-			rig.m_run_mode.update( run_mode_t::practice, rig.m_values, rig.m_available );
+			rig.set_mode( run_mode_t::practice );
 			rig.frames( 2 );
-			rig.m_run_mode.update( run_mode_t::run, rig.m_values, rig.m_available );
+			rig.set_mode( run_mode_t::run );
 			rig.frames( 2 );
 		}
 
 		// a setting on for one frame, then back as it was.
-		void blink( run_rig_t& rig, sdk::ConVar& variable ) {
-			const sdk::ConVar before = variable;
-			variable.m_nValue        = before.m_nValue == 0 ? 1 : 0;
-			variable.m_fValue        = before.m_fValue == 1.0f ? 0.5f : 1.0f;
+		void blink( run_rig_t& rig, const char* variable, const char* value ) {
+			const std::string before = rig.m_game.m_variables[ variable ];
+			rig.m_game.set_variable( variable, value );
 			rig.frames( 1 );
-			variable = before;
+			rig.m_game.set_variable( variable, before.c_str( ) );
 			rig.frames( 3 );
 		}
 
 		// set on and back in an attempt it is remembered until the reset; outside one it is not.
-		bool attempt_remembers( run_rig_t& rig, sdk::ConVar& cheats ) {
+		bool attempt_remembers( run_rig_t& rig ) {
 			const badge_t&            badge = rig.m_run_mode.badge( );
 			const timer_start_event_t cm_start{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 };
 
 			// no attempt going: nothing to remember.
-			blink( rig, cheats );
+			blink( rig, "sv_cheats", "1" );
 			const bool live = shows_legal( badge );
 
 			// on and off in an attempt; a reset forgets it.
 			rig.m_events.dispatch( cm_start );
-			blink( rig, cheats );
+			blink( rig, "sv_cheats", "1" );
 			std::string status;
 			rig.m_run_mode.print_status( &append_line, &status );
 			const bool remembered = shows_not_legal( badge ) && badge.has( reason_t::cheats_earlier ) &&
@@ -488,13 +514,13 @@ namespace p2sr::tests {
 		}
 
 		// a finish keeps it; the next start and a map loaded after a finish forget it.
-		bool finish_keeps_it( run_rig_t& rig, sdk::ConVar& cheats, sdk::ConVar& timescale ) {
+		bool finish_keeps_it( run_rig_t& rig ) {
 			const badge_t&            badge = rig.m_run_mode.badge( );
 			const timer_start_event_t cm_start{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 };
 
 			// a finish keeps it, as the finish panel says; the next start forgets it.
 			rig.m_events.dispatch( cm_start );
-			blink( rig, timescale );
+			blink( rig, "host_timescale", "0.5" );
 			rig.m_events.dispatch(
 			    timer_finish_event_t{ timer_kind_t::challenge_mode, 100, default_interval_per_tick, 100.0 / 60.0 } );
 			const bool finished = shows_not_legal( badge ) && badge.has( reason_t::timescale_earlier );
@@ -502,7 +528,7 @@ namespace p2sr::tests {
 			const bool started = shows_legal( badge );
 
 			// a map loaded after a finish forgets it.
-			blink( rig, cheats );
+			blink( rig, "sv_cheats", "1" );
 			rig.m_events.dispatch(
 			    timer_finish_event_t{ timer_kind_t::challenge_mode, 100, default_interval_per_tick, 100.0 / 60.0 } );
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro4" } );
@@ -516,17 +542,17 @@ namespace p2sr::tests {
 
 		// a fullgame run keeps it across its loads, not from a loading screen. a mode switch forgets it, and Practice is
 		// what the run had from then on.
-		bool fullgame_keeps_it( run_rig_t& rig, sdk::ConVar& cheats ) {
+		bool fullgame_keeps_it( run_rig_t& rig ) {
 			const badge_t& badge         = rig.m_run_mode.badge( );
 			rig.m_state.m_challenge_mode = false;
 			rig.frames( 1 );
 
 			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 0 } );
 			rig.m_state.m_loading = true;
-			blink( rig, cheats );
+			blink( rig, "sv_cheats", "1" );
 			const bool loading    = shows_legal( badge );
 			rig.m_state.m_loading = false;
-			blink( rig, cheats );
+			blink( rig, "sv_cheats", "1" );
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
 			const bool across = shows_not_legal( badge ) && badge.has( reason_t::cheats_earlier );
 
@@ -551,15 +577,11 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
-			sdk::ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
-			sdk::ConVar timescale = variable( "host_timescale", "1", 1.0f );
-			rig.m_run_mode.watch( &cheats, &timescale );
 			rig.m_state.m_challenge_mode = true;
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "sp_a1_intro3" );
 
 			// each step goes on from the one before.
-			return attempt_remembers( rig, cheats ) && finish_keeps_it( rig, cheats, timescale ) &&
-			       fullgame_keeps_it( rig, cheats );
+			return attempt_remembers( rig ) && finish_keeps_it( rig ) && fullgame_keeps_it( rig );
 		}
 
 		// Practice's sv_cheats goes off a frame after the switch to Run, so the attempt going on is marked; the
@@ -570,9 +592,6 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
-			sdk::ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
-			sdk::ConVar timescale = variable( "host_timescale", "1", 1.0f );
-			rig.m_run_mode.watch( &cheats, &timescale );
 			rig.m_state.m_challenge_mode = true;
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "sp_a1_intro3" );
 			const badge_t&            badge = rig.m_run_mode.badge( );
@@ -581,12 +600,12 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( cm_start );
 
 			// sv_cheats goes on in Practice and off just after the switch to Run.
-			rig.m_run_mode.update( run_mode_t::practice, rig.m_values, rig.m_available );
-			cheats.m_nValue = 1;
+			rig.set_mode( run_mode_t::practice );
+			rig.m_game.set_variable( "sv_cheats", "1" );
 			rig.frames( 3 );
-			rig.m_run_mode.update( run_mode_t::run, rig.m_values, rig.m_available );
+			rig.set_mode( run_mode_t::run );
 			rig.frames( 1 );
-			cheats.m_nValue = 0;
+			rig.m_game.set_variable( "sv_cheats", "0" );
 			rig.frames( 3 );
 			const bool marked = badge.has( reason_t::cheats_earlier ) && !badge.has( reason_t::cheats );
 
@@ -606,25 +625,18 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
-			sdk::ConVar cheats    = variable( "sv_cheats", "1", 1.0f );
-			sdk::ConVar timescale = variable( "host_timescale", "1", 1.0f );
-			bool        allowed   = true;
-			rig.m_run_mode.set_cheats_source( read_flag, &allowed );
-			rig.m_run_mode.watch( &cheats, &timescale );
-
 			// a Solo Co-op run starts, with sv_cheats on.
-			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "mp_coop_doors" );
+			rig.m_game.enter( "mp_coop_doors" );
+			play_solo_coop( rig );
 			rig.m_events.dispatch(
 			    timer_start_event_t{ timer_kind_t::fullgame, "mp_coop_start", "fullgame:coop_solo", 0 } );
 			rig.frames( 3 );
 			const bool solo = shows_legal( rig.m_run_mode.badge( ) );
 
 			// between maps the map is gone, so the run isn't Solo Co-op's for a moment.
-			allowed                = false;
 			rig.m_state.m_map[ 0 ] = '\0';
 			rig.m_state.m_loading  = true;
 			rig.frames( 2 );
-			allowed               = true;
 			rig.m_state.m_loading = false;
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "mp_coop_race_2" );
 			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_race_2" } );
@@ -632,7 +644,7 @@ namespace p2sr::tests {
 			const bool loads = shows_legal( rig.m_run_mode.badge( ) );
 
 			// cheats off: nothing was remembered.
-			cheats.m_nValue = 0;
+			rig.m_game.set_variable( "sv_cheats", "0" );
 			rig.frames( 3 );
 
 			return solo && loads && shows_legal( rig.m_run_mode.badge( ) );
@@ -661,7 +673,8 @@ namespace p2sr::tests {
 		bool solo_run_keeps_practice( run_rig_t& rig ) {
 			const badge_t& badge = rig.m_run_mode.badge( );
 
-			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "mp_coop_doors" );
+			rig.m_game.enter( "mp_coop_doors" );
+			play_solo_coop( rig );
 			rig.m_events.dispatch(
 			    timer_start_event_t{ timer_kind_t::fullgame, "mp_coop_doors", "fullgame:solo_c1", 0 } );
 			rig.frames( 3 );
@@ -678,6 +691,8 @@ namespace p2sr::tests {
 			const bool across = shows_earlier_practice( badge );
 			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 100 } );
 			const bool reset = shows_legal( badge );
+			rig.m_game.set_variable( "sv_cheats", "0" );
+			rig.frames( 1 );
 
 			if( !( before && after && across && reset ) )
 				std::printf( "  before=%d after=%d across=%d reset=%d\n", before, after, across, reset );
@@ -721,13 +736,6 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
-			// Solo Co-op's sv_cheats, allowed all along.
-			sdk::ConVar cheats    = variable( "sv_cheats", "1", 1.0f );
-			sdk::ConVar timescale = variable( "host_timescale", "1", 1.0f );
-			bool        allowed   = true;
-			rig.m_run_mode.set_cheats_source( read_flag, &allowed );
-			rig.m_run_mode.watch( &cheats, &timescale );
-
 			visit_practice( rig );
 			const badge_t& badge   = rig.m_run_mode.badge( );
 			const bool     nothing = shows_legal( badge );
@@ -751,9 +759,6 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
-			sdk::ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
-			sdk::ConVar timescale = variable( "host_timescale", "1", 1.0f );
-			rig.m_run_mode.watch( &cheats, &timescale );
 			const badge_t&            badge = rig.m_run_mode.badge( );
 			const timer_start_event_t run{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 0 };
 			const timer_start_event_t attempt{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 };
@@ -772,9 +777,9 @@ namespace p2sr::tests {
 			visit_practice( rig );
 			const bool practised = shows_earlier_practice( badge );
 			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 100 } );
-			const std::size_t badges = rig.m_badges;
+			const std::size_t badges = rig.m_badges.m_count;
 			go_to( rig, "sp_a1_intro3", true );
-			const bool restarted = shows_legal( badge ) && rig.m_badges == badges;
+			const bool restarted = shows_legal( badge ) && rig.m_badges.m_count == badges;
 
 			// a finished attempt keeps it until the next chamber.
 			rig.m_events.dispatch( attempt );
@@ -800,31 +805,16 @@ namespace p2sr::tests {
 			return menu && chamber && practised && restarted && finished && next && left && over;
 		}
 
-		std::uint32_t attempt_reasons( void* context ) {
-			return static_cast< const RunMode* >( context )->not_counting( timer_kind_t::challenge_mode );
-		}
-
 		// the cm timer asks run mode: an attempt with sv_cheats on and off again isn't stored, and the next attempt,
 		// started straight after the finish, isn't marked by what the last one had.
 		bool test_timer_reads_memory( ) {
 			const TempFolder temp{ "run_mode_timer" };
 			run_rig_t        rig;
-			Store            store;
-			timer::Timer     timer;
+			timer::Timer&    timer = rig.m_client.get< timer::Timer >( );
 
-			if( !rig.install( ) || !store.open( temp.path( ) ) )
+			if( !rig.install( ) || !rig.m_client.store( ).open( temp.path( ) ) || !rig.m_client.start< timer::Timer >( ) )
 				return false;
 
-			timer::timer_sources_t sources{ &rig.m_events, &store, nullptr };
-			sources.m_not_legal = attempt_reasons;
-			sources.m_context   = &rig.m_run_mode;
-
-			if( !timer.install( sources ) )
-				return false;
-
-			sdk::ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
-			sdk::ConVar timescale = variable( "host_timescale", "1", 1.0f );
-			rig.m_run_mode.watch( &cheats, &timescale );
 			rig.m_state.m_interval_per_tick = default_interval_per_tick;
 			rig.m_state.m_challenge_mode    = true;
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "sp_a1_intro3" );
@@ -833,9 +823,9 @@ namespace p2sr::tests {
 
 			// an attempt with sv_cheats on for a moment.
 			rig.m_events.dispatch( cm_timer_start_event_t{ 100 } );
-			cheats.m_nValue = 1;
+			rig.m_game.set_variable( "sv_cheats", "1" );
 			rig.frames( 1 );
-			cheats.m_nValue = 0;
+			rig.m_game.set_variable( "sv_cheats", "0" );
 			rig.frames( 3 );
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 300, 200, true } );
 			const bool cheated = timer.state( ) == timer::timer_state_t::finished && !timer.counts( ) &&
@@ -845,11 +835,8 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( cm_timer_start_event_t{ 400 } );
 			rig.frames( 3 );
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 600, 200, true } );
-			const bool clean = timer.counts( ) && timer.saved( ) && shows_legal( rig.m_run_mode.badge( ) );
-			timer.remove( );
-			store.close( );
 
-			return cheated && clean;
+			return cheated && timer.counts( ) && timer.saved( ) && shows_legal( rig.m_run_mode.badge( ) );
 		}
 
 		// p2sr_mode switches and prints the mode and the badge; anything else prints the usage.
@@ -952,7 +939,8 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
-			rig.m_run_mode.set_test_mode( true );
+			( rig.m_run_mode.*g_setup ).m_test_mode = true;
+			rig.same_setup( );
 			std::string status;
 			rig.m_run_mode.print_status( &append_line, &status );
 			const bool tested = rig.m_run_mode.test_mode( ) &&
@@ -991,7 +979,8 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
-			rig.m_run_mode.set_development_build( true );
+			( rig.m_run_mode.*g_setup ).m_development_build = true;
+			rig.same_setup( );
 			std::string status;
 			rig.m_run_mode.print_status( &append_line, &status );
 
@@ -1037,7 +1026,8 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
-			rig.m_run_mode.set_instant_savestates( true, true );
+			( rig.m_run_mode.*g_setup ).m_instant_savestates = true;
+			rig.same_setup( );
 			std::string status;
 			rig.m_run_mode.print_status( &append_line, &status );
 
@@ -1064,6 +1054,11 @@ namespace p2sr::tests {
 			       client.config( ).find( "instant_savestates" ) == invalid_setting;
 		}
 
+		std::string refusal( const char* command ) {
+			return std::string{ "[p2sr] " } + command +
+			       " is a development command and is off in run mode; switch with Run / Practice in the pause menu\n";
+		}
+
 		// a development command in Run mode prints its line, does nothing and marks the attempt; in practice it acts.
 		// one left on from practice marks Run mode as it begins.
 		bool test_development_refused( ) {
@@ -1075,10 +1070,10 @@ namespace p2sr::tests {
 			// refused in Run mode, in a chamber.
 			rig.m_state.m_challenge_mode = true;
 			rig.frames( 1 );
-			std::string printed;
-			const bool  refused = !rig.m_run_mode.allow_development( "p2sr_debug_draw", &append_line, &printed ) &&
-			                     printed == "[p2sr] p2sr_debug_draw is a development command and is off in run mode; "
-			                                "switch with Run / Practice in the pause menu\n" &&
+			console_connect( &keep_console );
+			g_console.clear( );
+			const bool refused = !rig.m_run_mode.may_develop( "p2sr_debug_draw" ) &&
+			                     g_console == refusal( "p2sr_debug_draw" ) &&
 			                     shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run isn't legal" ) &&
 			                     rig.m_run_mode.badge( ).has( reason_t::development ) &&
 			                     rig.m_run_mode.badge( ).m_reasons ==
@@ -1089,19 +1084,22 @@ namespace p2sr::tests {
 			const bool fresh = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run is legal" );
 
 			// practice: it acts, nothing printed.
-			rig.m_run_mode.update( run_mode_t::practice, rig.m_values, rig.m_available );
-			printed.clear( );
-			const bool acts = rig.m_run_mode.allow_development( "p2sr_debug_draw", &append_line, &printed ) &&
-			                  printed.empty( );
+			rig.set_mode( run_mode_t::practice );
+			g_console.clear( );
+			const bool acts = rig.m_run_mode.may_develop( "p2sr_debug_draw" ) && g_console.empty( );
 
-			// still on as Run mode begins, and through a new attempt, until off.
-			bool on = true;
-			rig.m_run_mode.set_development_source( read_flag, &on );
-			rig.m_run_mode.update( run_mode_t::run, rig.m_values, rig.m_available );
+			// one still on as Run mode begins marks it.
+			FrameLimiter& limiter = rig.m_client.get< FrameLimiter >( );
+			limiter.force_pace_interval( 0.010 );
+			rig.set_mode( run_mode_t::run );
 			const bool left_on = rig.m_run_mode.badge( ).has( reason_t::development );
+			console_connect( nullptr );
+
+			// and a new attempt, until it is off.
+			limiter.force_pace_interval( 0.010 );
 			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 } );
 			const bool still = rig.m_run_mode.badge( ).has( reason_t::development );
-			on               = false;
+			limiter.force_pace_interval( 0.0 );
 			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 } );
 			const bool off = !rig.m_run_mode.badge( ).has( reason_t::development );
 
@@ -1115,11 +1113,6 @@ namespace p2sr::tests {
 			callback( fake_command_t{ words }.command( ) );
 
 			return g_console;
-		}
-
-		std::string refusal( const char* command ) {
-			return std::string{ "[p2sr] " } + command +
-			       " is a development command and is off in run mode; switch with Run / Practice in the pause menu\n";
 		}
 
 		// the listeners of p2sr_debug_events and p2sr_debug_pause_trace, besides the client's own.
@@ -1359,23 +1352,6 @@ namespace p2sr::tests {
 			return legal && practice && unknown && restarted && store_has_one_run( temp.path( ), map );
 		}
 
-		// the test mod copied into the client's mods folder.
-		bool install_test_mod( const TempFolder& temp ) {
-			namespace fs            = std::filesystem;
-			const fs::path  target  = fs::u8path( temp.file( "mods/test_mod" ) );
-			const fs::path  library = fs::u8path( P2SR_TEST_MOD_LIBRARY );
-			std::error_code error;
-			fs::create_directories( target, error );
-
-			for( const char* file : { "mod.json", "panel.rml", "counter.rml" } )
-				fs::copy_file( fs::u8path( P2SR_TEST_MOD_FOLDER ) / file, target / file,
-				               fs::copy_options::overwrite_existing, error );
-
-			fs::copy_file( library, target / library.filename( ), fs::copy_options::overwrite_existing, error );
-
-			return !error;
-		}
-
 		// a native mod loaded by the client turns the badge to "unverified mods".
 		bool test_client_mods( ) {
 			const TempFolder temp{ "run_mode_mods" };
@@ -1401,6 +1377,7 @@ namespace p2sr::tests {
 		    { "run_mode_modpacks_badge", &test_modpacks_badge },
 		    { "run_mode_parsing", &test_mode_parsing },
 		    { "run_mode_badge_changes", &test_badge_changes },
+		    { "run_mode_settings_unreadable", &test_settings_unreadable },
 		    { "run_mode_cheats_allowed", &test_cheats_allowed },
 		    { "run_mode_badge_remembers", &test_badge_remembers },
 		    { "run_mode_restart_forgets", &test_restart_forgets },
@@ -1424,6 +1401,8 @@ namespace p2sr::tests {
 		    { "run_mode_client_mods", &test_client_mods },
 		};
 	}
+
+	template struct private_member_t< g_setup, &RunMode::m_game >;
 
 	const add_tests_t add{ tests };
 }

@@ -4,6 +4,7 @@
 #include "text.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <utility>
 
 // every function of EngineBridge that talks to the game, for a program that links this file in place of the real ones
@@ -38,6 +39,32 @@ namespace p2sr::tests {
 
 	void FakeGame::leave( ) {
 		m_state = { };
+	}
+
+	const sdk::ConVar* FakeGame::variable( const char* name ) {
+		const auto found = m_variables.find( name );
+		if( found == m_variables.end( ) )
+			return nullptr;
+
+		const sdk::ConVar empty{ { found->first.c_str( ), "", 0 }, nullptr, nullptr, "", nullptr, 0, 0.0f, 0 };
+		sdk::ConVar&      variable = m_engine_variables.emplace( found->first, empty ).first->second;
+
+		// it has the text that the test or the console set last.
+		std::string& text       = found->second;
+		variable.m_pszString    = text.data( );
+		variable.m_StringLength = static_cast< int >( text.size( ) ) + 1;
+		variable.m_fValue       = std::strtof( text.c_str( ), nullptr );
+		variable.m_nValue       = std::atoi( text.c_str( ) );
+
+		return &variable;
+	}
+
+	void FakeGame::set_variable( const char* name, const char* value ) {
+		m_variables[ name ]            = value;
+		const sdk::ConVar* const found = variable( name );
+
+		if( m_variable_listener )
+			m_variable_listener( m_variable_context, found );
 	}
 }
 
@@ -124,7 +151,8 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::server_plugins_loaded( ) const {
-		return false;
+		const FakeGame* const game = FakeGame::of( *this );
+		return game && game->m_server_plugins;
 	}
 
 	const char* EngineBridge::key_binding( std::int32_t ) const noexcept {
@@ -172,8 +200,9 @@ namespace p2sr {
 		return false;
 	}
 
-	const sdk::ConVar* EngineBridge::find_variable( const char* ) const {
-		return nullptr;
+	const sdk::ConVar* EngineBridge::find_variable( const char* name ) const {
+		FakeGame* const game = FakeGame::of( *this );
+		return game ? game->variable( name ) : nullptr;
 	}
 
 	const char* EngineBridge::console_variable( const char* ) const {
@@ -184,7 +213,13 @@ namespace p2sr {
 		return false;
 	}
 
-	void EngineBridge::set_variable_listener( variable_fn_t, void* ) {
+	void EngineBridge::set_variable_listener( variable_fn_t listener, void* context ) {
+		FakeGame* const game = FakeGame::of( *this );
+		if( !game )
+			return;
+
+		game->m_variable_listener = listener;
+		game->m_variable_context  = context;
 	}
 
 	bool EngineBridge::clear_cheats_flagged( ) {
@@ -510,7 +545,17 @@ namespace p2sr {
 	// -- coop: coop_bridge.cpp --
 
 	robot_t EngineBridge::robot( ) const noexcept {
-		return robot_t::none;
+		const FakeGame* const game = FakeGame::of( *this );
+		return game ? game->m_robot : robot_t::none;
+	}
+
+	coop_partner_t EngineBridge::coop_partner( ) const noexcept {
+		const FakeGame* const game = FakeGame::of( *this );
+		if( !game )
+			return coop_partner_t::none;
+
+		++game->m_partner_asks;
+		return game->m_partner;
 	}
 
 	std::int32_t EngineBridge::controlled_slot( ) const noexcept {

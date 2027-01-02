@@ -7,6 +7,7 @@
 #include "events.h"
 #include "files.h"
 #include "leaderboard.h"
+#include "private_member.h"
 #include "run/timer.h"
 #include "screen_input.h"
 #include "store.h"
@@ -32,6 +33,8 @@
 
 namespace p2sr::tests {
 	namespace {
+		std::size_t timer::Timer::* g_compared_players{ };  // how many splits of players the comparison has
+
 		// picking a run downloads and replays its demo on the worker, and gives the timer its splits.
 		bool compare_replays_the_run( boards_rig_t& rig ) {
 			// every download is a demo that walks through two splits.
@@ -163,13 +166,11 @@ namespace p2sr::tests {
 			rig.m_boards.set_board( "sp_a1_intro3", long_board( 20 ), board_status_t::ok,
 			                        leaderboard::source_t::new_boards, g_board_now );
 
-			Events       events;
-			timer::Timer timer;
-
-			if( !install_timer( rig, events, timer, "sp_a1_intro3" ) )
+			if( !rig.start_timer( "sp_a1_intro3" ) )
 				return false;
 
 			// a run is chosen as the comparison, and replays.
+			timer::Timer& timer = rig.m_timer;
 			rig.m_boards.compare( "sp_a1_intro3", 2 );
 			timer.set_comparison( timer::comparison_t::board_run );
 			std::int32_t ticks{ };
@@ -180,13 +181,11 @@ namespace p2sr::tests {
             } );
 
 			// the next attempt compares against its splits.
-			events.dispatch( cm_timer_start_event_t{ 0 } );
-			const bool compared = ready && timer.comparison( ) == timer::comparison_t::board_run &&
-			                      timer.compare_split_count( ) == 2 && timer.compare_splits( )[ 1 ].m_ticks == 20 &&
-			                      timer.compare_ticks( ) == ticks_from_centiseconds( 2002, default_interval_per_tick );
-			timer.remove( );
+			rig.m_events.dispatch( cm_timer_start_event_t{ 0 } );
 
-			return compared;
+			return ready && timer.comparison( ) == timer::comparison_t::board_run &&
+			       timer.compare_split_count( ) == 2 && timer.compare_splits( )[ 1 ].m_ticks == 20 &&
+			       timer.compare_ticks( ) == ticks_from_centiseconds( 2002, default_interval_per_tick );
 		}
 
 		// the found split's ticks, or -2 when the run has none of that name.
@@ -301,11 +300,7 @@ namespace p2sr::tests {
 		}
 
 		// what the timer compares against, printed when an expectation fails.
-		void print_players( const timer::Timer& timer, std::initializer_list< const timer::row_players_t* > rows ) {
-			for( std::size_t index = 0; index < timer.compare_player_count( ); ++index )
-				std::printf( "    %s %d\n", timer.compare_player_splits( )[ index ].m_name,
-				             timer.compare_player_splits( )[ index ].m_ticks );
-
+		void print_players( std::initializer_list< const timer::row_players_t* > rows ) {
 			for( const timer::row_players_t* row : rows )
 				std::printf( "    [%s] %s %d/%d, %s %d/%d\n", row->m_name, row->m_players[ 0 ].m_split,
 				             row->m_players[ 0 ].m_ticks, row->m_players[ 0 ].m_compare, row->m_players[ 1 ].m_split,
@@ -313,7 +308,8 @@ namespace p2sr::tests {
 		}
 
 		// the WR's splits reach the timer, and an attempt compares each player with the same player.
-		bool doors_wr_compares( boards_rig_t& rig, Events& events, timer::Timer& timer ) {
+		bool doors_wr_compares( boards_rig_t& rig ) {
+			timer::Timer& timer = rig.m_timer;
 			timer.set_comparison( timer::comparison_t::world_record );
 			std::int32_t ticks{ };
 			split_t      splits[ 16 ]{ };
@@ -335,7 +331,7 @@ namespace p2sr::tests {
 			                          at( "Flags Blue" ) == 374;
 
 			// an attempt: Orange first at the ground, then Blue; Blue alone at the end trigger so far.
-			events.dispatch( cm_timer_start_event_t{ 0 } );
+			rig.m_events.dispatch( cm_timer_start_event_t{ 0 } );
 			timer.split( "Ground Orange", 130 );
 			timer.split( "Ground Blue", 139 );
 			timer.split( "Portal", 230 );
@@ -356,22 +352,22 @@ namespace p2sr::tests {
 			const bool ahead = pill_is( flags.m_players[ 0 ], "Flags Blue", no_time, 374 ) &&
 			                   pill_is( flags.m_players[ 1 ], "Flags Orange", no_time, 371 );
 
-			const bool counted = timer.compare_player_count( ) == 6;
+			const bool counted = timer.*g_compared_players == 6;
 
 			if( !( board_splits && both && one && ahead && counted ) ) {
 				std::printf( "  board=%d (%zu) both=%d one=%d ahead=%d counted=%d (%zu)\n", board_splits, count, both,
-				             one, ahead, counted, timer.compare_player_count( ) );
-				print_players( timer, { &ground, &end, &flags } );
+				             one, ahead, counted, timer.*g_compared_players );
+				print_players( { &ground, &end, &flags } );
 			}
 
-			events.dispatch( cm_timer_stop_event_t{ 290, 290, false } );
+			rig.m_events.dispatch( cm_timer_stop_event_t{ 290, 290, false } );
 
 			return board_splits && both && one && ahead && counted;
 		}
 
 		// a run of an older category compares the ground per player and shows the flags muted.
-		bool doors_older_compares( boards_rig_t& rig, Events& events, timer::Timer& timer,
-		                           std::vector< leaderboard::board_entry_t >& board ) {
+		bool doors_older_compares( boards_rig_t& rig, std::vector< leaderboard::board_entry_t >& board ) {
+			timer::Timer&        timer = rig.m_timer;
 			std::int32_t         ticks{ };
 			split_t              splits[ 16 ]{ };
 			timer::row_players_t ground{ };
@@ -391,7 +387,7 @@ namespace p2sr::tests {
 				                         return run_splits( rig.m_boards, "mp_coop_doors",
 				                                            timer::comparison_t::board_run, ticks, splits, 16 ) == 3;
 			                         } );
-			events.dispatch( cm_timer_start_event_t{ 1000 } );
+			rig.m_events.dispatch( cm_timer_start_event_t{ 1000 } );
 			timer.split( "Ground Blue", 1139 );
 			timer.players( "Ground", ground );
 			timer.players( "Flags", flags );
@@ -428,15 +424,11 @@ namespace p2sr::tests {
 			rig.m_boards.set_board( "mp_coop_doors", board, board_status_t::ok, leaderboard::source_t::new_boards,
 			                        g_board_now );
 
-			Events       events;
-			timer::Timer timer;
-
-			if( !install_timer( rig, events, timer, "mp_coop_doors" ) )
+			if( !rig.start_timer( "mp_coop_doors" ) )
 				return false;
 
-			const bool current = doors_wr_compares( rig, events, timer );
-			const bool older   = doors_older_compares( rig, events, timer, board );
-			timer.remove( );
+			const bool current = doors_wr_compares( rig );
+			const bool older   = doors_older_compares( rig, board );
 
 			return current && older;
 		}
@@ -1041,6 +1033,8 @@ namespace p2sr::tests {
 		    { "boards reader takes any number of runs", test_reader_queue },
 		};
 	}
+
+	template struct private_member_t< g_compared_players, &timer::Timer::m_compare_player_count >;
 
 	const add_tests_t add{ tests };
 }

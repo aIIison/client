@@ -8,9 +8,12 @@
 #include "run/timer.h"
 #include "store.h"
 
+#include "fake_game/board_run_test_support.h"
 #include "hud_test_support.h"
+#include "private_member.h"
 #include "test_support.h"
 #include "tests.h"
+#include "timer_test_support.h"
 #include "ui.h"
 
 #include <chrono>
@@ -23,6 +26,8 @@
 
 namespace p2sr::tests {
 	namespace {
+		char ( timer::Timer::*g_compare_label )[ timer::max_compare_label ]{ };
+
 		bool test_hud_speed( ) {
 			constexpr vector_t jumping{ 300.0f, 40.0f, 96.0f };
 			constexpr vector_t falling{ 0.0f, 0.0f, -900.0f };
@@ -63,30 +68,16 @@ namespace p2sr::tests {
 		}
 
 		// a store with a PB of 9.41 split at Entry 1.96 and Button 5.01, a
-		// timer running against it, the session stats counting its attempts
-		// (installed first, as in the client), and the HUD watching them.
+		// timer running against it, the session stats counting its attempts, and the HUD watching them.
 		struct hud_rig_t : hud_world_t {
 			TempFolder              m_folder{ "hud" };
 			Store&                  m_store{ m_client.store( ) };
 			timer::Timer&           m_timer{ m_client.get< timer::Timer >( ) };
 			attempts::SessionStats& m_attempts{ m_client.get< attempts::SessionStats >( ) };
-			std::int32_t            m_world_record{ no_time };
-			const char*             m_record_label{ "" };
 
 			~hud_rig_t( ) {
 				stop( );
-				m_timer.remove( );
-				m_attempts.remove( );
 				m_store.close( );
-			}
-
-			static bool board_run( void* context, const char*, timer::comparison_t comparison,
-			                       timer::board_run_t& run ) {
-				const hud_rig_t& rig = *static_cast< const hud_rig_t* >( context );
-				run.m_ticks          = rig.m_world_record;
-				copy_text( run.m_label, rig.m_record_label );
-
-				return comparison != timer::comparison_t::personal_best;
 			}
 
 			// a store holding one 9.41 PB, then the HUD over it.
@@ -107,13 +98,7 @@ namespace p2sr::tests {
 				if( !m_store.open( folder.c_str( ) ) )
 					return false;
 
-				// the boards' WR is m_world_record, without splits.
-				timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
-				timer_sources.m_config    = &m_config;
-				timer_sources.m_board_run = board_run;
-				timer_sources.m_context   = this;
-
-				if( !m_attempts.install( { &m_events, &m_timer } ) || !m_timer.install( timer_sources ) ||
+				if( !start_timer( m_test_client ) || !m_test_client.start< attempts::SessionStats >( ) ||
 				    !hud_world_t::start( ) )
 					return false;
 
@@ -248,10 +233,12 @@ namespace p2sr::tests {
 
 		bool test_hud_comparison( ) {
 			hud_rig_t rig;
-			rig.m_world_record = 540;  // 9.00
 
 			if( !rig.start( ) || !hud_start_against_best_segments( rig ) )
 				return false;
+
+			// the boards' WR is a 9.00 without splits.
+			set_board_runs( rig.m_client, "sp_a1_intro2", { { "Kendal", 540 } } );
 
 			// best segments: Entry 1.66, Button 1.66 + 3.05 = 4.71, Exit 9.11.
 			// Button's segment (2.95) beats its gold, Entry's doesn't.
@@ -272,7 +259,7 @@ namespace p2sr::tests {
 			// switched to the WR mid-attempt: no split times, so a dash.
 			rig.m_timer.set_comparison( timer::comparison_t::world_record );
 			rig.frame( );
-			const bool world = compares( timer, "WR", "9.00" ) &&
+			const bool world = compares( timer, "Kendal (WR)", "9.00" ) &&
 			                   std::strcmp( rows[ 0 ].m_delta, "\xE2\x80\x94" ) == 0 && !rows[ 0 ].m_ahead &&
 			                   !rows[ 0 ].m_behind && rows[ 1 ].m_gold && !rows[ 2 ].m_target &&
 			                   std::strcmp( rows[ 2 ].m_time, "\xE2\x80\x94" ) == 0 && rows[ 2 ].m_delta[ 0 ] == '\0' &&
@@ -311,21 +298,28 @@ namespace p2sr::tests {
 			                            { "Rex (of old) (#12)", "Rex (of old)", "(#12)" },
 			                            { "blue & orange (WR)", "blue & orange", "(WR)" },
 			                            { "Rex(2)", "Rex(2)", "" },
-			                            { "Rex (who runs this a lot)", "Rex (who runs this a lot)", "" },
-			                            { "", "WR", "" } };
+			                            { "Rex (who runs this a lot)", "Rex (who runs this a lot)", "" } };
+
+			hud_rig_t rig;
+
+			if( !rig.start( ) || !hud_start_against_best_segments( rig ) )
+				return false;
+
+			// no run of the boards is known: only what it is.
+			const hud::TimerElement& timer = rig.get< hud::TimerElement >( );
+			rig.m_timer.set_comparison( timer::comparison_t::world_record );
+			rig.frame( );
+
+			if( std::strcmp( timer.comparison_name( ), "WR" ) != 0 || timer.comparison_place( )[ 0 ] )
+				return false;
 
 			for( const label_t& label : labels ) {
-				hud_rig_t rig;
-				rig.m_world_record = 540;
-				rig.m_record_label = label.m_label;
-
-				if( !rig.start( ) || !hud_start_against_best_segments( rig ) )
-					return false;
-
+				// the HUD reads the label again once the comparison has changed.
+				rig.m_timer.set_comparison( timer::comparison_t::personal_best );
 				rig.m_timer.set_comparison( timer::comparison_t::world_record );
+				copy_text( rig.m_timer.*g_compare_label, label.m_label );
 				rig.frame( );
 
-				const hud::TimerElement& timer = rig.get< hud::TimerElement >( );
 				if( std::strcmp( timer.comparison_name( ), label.m_name ) != 0 ||
 				    std::strcmp( timer.comparison_place( ), label.m_place ) != 0 ) {
 					std::printf( "  %s: %s %s\n", label.m_label, timer.comparison_name( ), timer.comparison_place( ) );
@@ -573,6 +567,8 @@ namespace p2sr::tests {
 		    { "hud cost", test_hud_cost },
 		};
 	}
+
+	template struct private_member_t< g_compare_label, &timer::Timer::m_compare_label >;
 
 	const add_tests_t add{ tests };
 }

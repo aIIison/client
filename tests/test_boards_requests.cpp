@@ -75,10 +75,10 @@ namespace p2sr::tests {
 		}
 
 		// a frame of the game on Ricochet, with the other chamber in the browser: what that one says about its WR.
-		std::string frame_of_both( boards_rig_t& rig, Events& events ) {
+		std::string frame_of_both( boards_rig_t& rig ) {
 			game_state_t state{ };
 			copy_text( state.m_map, "sp_a2_ricochet" );
-			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			rig.m_events.dispatch( frame_event_t{ 0, 0.0f, &state } );
 
 			const std::string note = show_board( rig, "sp_a1_intro3" );
 			rig.m_boards.poll( );
@@ -90,17 +90,15 @@ namespace p2sr::tests {
 		// for each.
 		bool test_boards_two_chambers( ) {
 			boards_rig_t rig;
-			Events       events;
-			timer::Timer timer;
 
-			if( !start_two_chambers( rig ) || !install_timer( rig, events, timer, "sp_a2_ricochet" ) )
+			if( !start_two_chambers( rig ) || !rig.start_timer( "sp_a2_ricochet" ) )
 				return false;
 
 			rig.m_network.m_slow = true;
-			timer.set_comparison( timer::comparison_t::world_record );
+			rig.m_timer.set_comparison( timer::comparison_t::world_record );
 
 			for( int frame = 0; frame < 200; ++frame ) {
-				frame_of_both( rig, events );
+				frame_of_both( rig );
 				std::this_thread::sleep_for( std::chrono::milliseconds{ 1 } );
 			}
 
@@ -108,11 +106,11 @@ namespace p2sr::tests {
 			rig.m_network.m_slow = false;
 
 			const bool both = wait_until( rig.m_boards, [ & ] {
-				return frame_of_both( rig, events ) == demo_splits && timer.compare_split_count( ) == 4;
+				return frame_of_both( rig ) == demo_splits && rig.m_timer.compare_split_count( ) == 4;
 			} );
 
 			// everything that went out, once the worker has stopped.
-			timer.remove( );
+			rig.m_client.stop( );
 			rig.m_leaderboard.remove( );
 
 			const int  requests = rig.m_network.m_requests;

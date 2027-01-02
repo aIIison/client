@@ -26,6 +26,7 @@
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
+#include "timer_test_support.h"
 
 #include <cstdio>
 #include <cstring>
@@ -109,7 +110,8 @@ namespace p2sr::tests {
 			const std::string file      = "sp_a1_intro3_20261202-120000_0-66.dem";
 			std::error_code   error;
 			fs::create_directories( fs::u8path( demos ), error );
-			Store store;
+			TestClient client;
+			Store&     store = client.store( );
 
 			if( !write_file( demos + "/" + file, walking_demo( "sp_a1_intro3" ) ) ||
 			    !write_file( demos + "/credits.dem", walking_demo( "sp_a5_credits" ) ) ||
@@ -123,12 +125,10 @@ namespace p2sr::tests {
 				return false;
 
 			// a timer and the watcher on it.
-			Events            events;
-			timer::Timer      timer;
+			timer::Timer&     timer = client.get< timer::Timer >( );
 			demos::WatchedRun watched;
 
-			if( !timer.install( { &events, &store, nullptr } ) ||
-			    !watched.install( { &timer, &store, demos, user_data } ) )
+			if( !start_timer( client ) || !watched.install( { &timer, &store, demos, user_data } ) )
 				return false;
 
 			// only a run's demo that exists is watched.
@@ -142,7 +142,7 @@ namespace p2sr::tests {
 			// playback: without the run's own timer in the demo, its time (40)
 			// ends with the last position (29), so the first tick is the run's
 			// 11th, as a board run's replay has it.
-			demo_playback_t playback{ events };
+			demo_playback_t playback{ client.events( ) };
 			playback.start( "sp_a1_intro3" );
 			playback.play( 500 );
 			const bool started = timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == 11 &&
@@ -159,7 +159,7 @@ namespace p2sr::tests {
 
 			// nothing was stored.
 			watched.remove( );
-			timer.remove( );
+			client.stop( );
 			store.close( );
 			chamber_stats_t stats{ };
 
@@ -300,18 +300,17 @@ namespace p2sr::tests {
 			if( !write_recorded_run( user_data, file ) )
 				return false;
 
-			Store store;
+			TestClient client;
+			Store&     store = client.store( );
 
 			if( !store.open( user_data.c_str( ) ) )
 				return false;
 
 			// a timer and the watcher on it.
-			Events            events;
-			timer::Timer      timer;
+			timer::Timer&     timer = client.get< timer::Timer >( );
 			demos::WatchedRun watched;
 
-			if( !timer.install( { &events, &store, nullptr } ) ||
-			    !watched.install( { &timer, &store, demos, user_data } ) )
+			if( !start_timer( client ) || !watched.install( { &timer, &store, demos, user_data } ) )
 				return false;
 
 			const bool armed = watched.watch( ( demos + "/" + file ).c_str( ) ) && timer.watching( ) &&
@@ -321,7 +320,7 @@ namespace p2sr::tests {
 			// playback: the first tick is the run's 11th (test_watched_run); the
 			// splits come at the recorded times with their deltas, a seek back
 			// takes them back and one ahead again.
-			demo_playback_t playback{ events };
+			demo_playback_t playback{ client.events( ) };
 			playback.start( "sp_a1_intro3" );
 			playback.play( 500 );
 			playback.play( 515 );
@@ -335,7 +334,7 @@ namespace p2sr::tests {
 			                  std::strcmp( timer.splits( )[ 1 ].m_split.m_name, "Exit" ) == 0 &&
 			                  timer.splits( )[ 1 ].m_split.m_ticks == 31 && timer.splits( )[ 1 ].m_pb_delta == -4;
 			watched.remove( );
-			timer.remove( );
+			client.stop( );
 
 			if( !( armed && door && back && done ) )
 				std::printf( "  armed=%d door=%d back=%d done=%d splits=%u\n", armed, door, back, done,
@@ -531,22 +530,22 @@ namespace p2sr::tests {
 			    !write_board_pbs( user_data ) )
 				return false;
 
-			Store store;
+			TestClient client;
+			Store&     store = client.store( );
 
 			if( !store.open( user_data.c_str( ) ) )
 				return false;
 
 			// the watcher asks the board about the single player run first.
 			board_run_t       run{ solo_path, 40, { { "Board - Door", 21 }, { "Board - Exit", 10 }, { "Board - End", 9 } } };
-			Events            events;
-			timer::Timer      timer;
+			timer::Timer&     timer = client.get< timer::Timer >( );
 			demos::WatchedRun watched;
 
-			if( !timer.install( { &events, &store, nullptr } ) ||
+			if( !start_timer( client ) ||
 			    !watched.install( { &timer, &store, demos, user_data, nullptr, &board_run, &run } ) )
 				return false;
 
-			demo_playback_t playback{ events };
+			demo_playback_t playback{ client.events( ) };
 			const bool      solo = board_solo_replayed( timer, watched, playback, solo_path, unknown );
 
 			// then the board holds the coop run.
@@ -558,7 +557,7 @@ namespace p2sr::tests {
 			                      { "Doors - End", 60 } } };
 			const bool coop = board_coop_replayed( timer, watched, playback, coop_path );
 			watched.remove( );
-			timer.remove( );
+			client.stop( );
 
 			return solo && coop;
 		}

@@ -1,10 +1,11 @@
 #include "run/timer.h"
 
+#include "boards/boards.h"
 #include "callback.h"
 #include "checkpoints.h"
 #include "find_or_add.h"
 #include "text.h"
-#include "triggers/triggers.h"
+#include "triggers/split_triggers.h"
 
 #include <algorithm>
 
@@ -19,23 +20,22 @@ namespace p2sr::timer {
 		m_gold_count           = 0;
 		m_finish_gold          = no_time;
 
-		const Store* store = m_sources.m_store;
-		if( !store || !m_map[ 0 ] )
+		if( !m_map[ 0 ] )
 			return;
 
 		// the chamber's times, then the splits and golds.
 		chamber_stats_t stats{ };
-		if( store->chamber( m_map, cm_category, stats ) ) {
+		if( store( ).chamber( m_map, cm_category, stats ) ) {
 			m_local_pb_ticks     = stats.m_local_pb_ticks;
 			m_stored_board_ticks = stats.m_board_pb_ticks;
 		}
 
-		m_local_pb_split_count = store->pb_splits( m_map, cm_category, m_local_pb_splits.data( ),
-		                                           m_local_pb_splits.size( ) );
-		m_gold_count           = store->gold_splits( m_map, cm_category, m_golds.data( ), m_golds.size( ) );
+		m_local_pb_split_count = store( ).pb_splits( m_map, cm_category, m_local_pb_splits.data( ),
+		                                             m_local_pb_splits.size( ) );
+		m_gold_count           = store( ).gold_splits( m_map, cm_category, m_golds.data( ), m_golds.size( ) );
 
 		// the finish's gold is no split's: it counts, but never lists.
-		const split_t* finish = find_split( m_golds.data( ), m_gold_count, finish_name( ) );
+		const split_t* finish = find_split( m_golds.data( ), m_gold_count, matcher( ).finish_name( ) );
 		if( finish ) {
 			m_finish_gold = finish->m_ticks;
 			const auto at = m_golds.begin( ) + ( finish - m_golds.data( ) );
@@ -47,8 +47,8 @@ namespace p2sr::timer {
 		improve_golds( m_local_pb_splits.data( ), m_local_pb_split_count, m_local_pb_ticks );
 	}
 
-	const char* Timer::finish_name( ) const noexcept {
-		return m_sources.m_triggers ? m_sources.m_triggers->finish_name( ) : "Finish";
+	const triggers::Matcher& Timer::matcher( ) const noexcept {
+		return get< triggers::SplitTriggers >( ).matcher( );
 	}
 
 	std::size_t Timer::set_route( split_t* route, std::size_t capacity ) const noexcept {
@@ -56,8 +56,7 @@ namespace p2sr::timer {
 		const char*                             names[ max_store_splits ]{ };
 		std::array< split_t, max_store_splits > splits{ };
 
-		const std::size_t count = m_sources.m_triggers ? m_sources.m_triggers->split_names( names, max_store_splits )
-		                                               : 0;
+		const std::size_t count = matcher( ).split_names( names, max_store_splits );
 		for( std::size_t index = 0; index < count; ++index ) {
 			copy_text( splits[ index ].m_name, names[ index ] );
 			splits[ index ].m_ticks = no_time;
@@ -94,9 +93,8 @@ namespace p2sr::timer {
 		std::int32_t board     = m_stored_board_ticks;
 		std::size_t  own_count = 0;
 
-		const bool can_ask = m_sources.m_board_run && m_map[ 0 ];
-		const bool known   = can_ask &&
-		                   m_sources.m_board_run( m_sources.m_context, m_map, comparison_t::personal_best, own );
+		const bool known = m_map[ 0 ] &&
+		                   get< boards::Boards >( ).board_run( m_map, comparison_t::personal_best, own );
 
 		if( known && own.m_ticks != no_time ) {
 			board     = own.m_ticks;
@@ -137,7 +135,7 @@ namespace p2sr::timer {
 	}
 
 	void Timer::load_route( ) {
-		m_route_revision = m_sources.m_triggers ? m_sources.m_triggers->revision( ) : 0;
+		m_route_revision = matcher( ).revision( );
 		std::array< split_t, max_store_splits > pb{ };
 
 		const std::size_t pb_count  = fold_checkpoints( m_pb_splits.data( ), m_pb_split_count, pb.data( ), pb.size( ) );
@@ -167,7 +165,7 @@ namespace p2sr::timer {
 
 	// -- what the splits are measured against --
 
-	void Timer::add_compare_setting( Config& config ) {
+	void Timer::add_compare_setting( ) {
 		setting_info_t info{ };
 		info.m_name         = compare_setting;
 		info.m_owner        = "client";
@@ -180,9 +178,9 @@ namespace p2sr::timer {
 		info.m_choice_count = comparison_count;
 
 		// the config may have it from an earlier install.
-		m_compare_setting = find_or_add( config, info );
+		m_compare_setting = find_or_add( config( ), info );
 		m_listening       = m_compare_setting != invalid_setting &&
-		              config.add_listener( member_callback< &Timer::on_setting >, this );
+		              config( ).add_listener( member_callback< &Timer::on_setting >, this );
 	}
 
 	void Timer::on_setting( setting_id_t setting ) {
@@ -195,22 +193,22 @@ namespace p2sr::timer {
 			return;
 
 		// saved in the setting, whose listener reloads the comparison.
-		if( m_sources.m_config && m_compare_setting != invalid_setting ) {
-			m_sources.m_config->set_text( m_compare_setting, comparison_id( comparison ) );
+		if( m_compare_setting != invalid_setting ) {
+			config( ).set_text( m_compare_setting, comparison_id( comparison ) );
 			return;
 		}
 
-		// without a config it is applied directly.
+		// the config had no room for it: it is applied directly.
 		m_chosen = comparison;
 		load_comparison( );
 	}
 
 	comparison_t Timer::chosen_comparison( ) const {
-		if( !m_sources.m_config || m_compare_setting == invalid_setting )
+		if( m_compare_setting == invalid_setting )
 			return m_chosen;
 
 		comparison_t chosen{ comparison_t::personal_best };
-		comparison_named( m_sources.m_config->text( m_compare_setting ), chosen );
+		comparison_named( config( ).text( m_compare_setting ), chosen );
 
 		return chosen;
 	}
@@ -228,9 +226,12 @@ namespace p2sr::timer {
 	                                              bool                                     view ) const {
 		// the board run as the boards know it now; asking never waits.
 		const bool board = comparison == comparison_t::world_record || comparison == comparison_t::board_run;
-		const auto ask   = view && m_sources.m_view_board_run ? m_sources.m_view_board_run : m_sources.m_board_run;
-		const bool asks  = board && ask && m_map[ 0 ];
-		const bool known = asks && ask( m_sources.m_context, m_map, comparison, run );
+		bool       known = false;
+
+		if( board && m_map[ 0 ] ) {
+			boards::Boards& from = get< boards::Boards >( );
+			known                = view ? from.view_run( m_map, comparison, run ) : from.board_run( m_map, comparison, run );
+		}
 
 		if( !known ) {
 			run.m_ticks       = no_time;
@@ -294,8 +295,7 @@ namespace p2sr::timer {
 		run.m_path           = m_path.data( );
 		run.m_path_capacity  = m_path.size( );
 
-		if( m_sources.m_board_revision )
-			m_board_revision = m_sources.m_board_revision( m_sources.m_context );
+		m_board_revision = get< boards::Boards >( ).runs_revision( );
 
 		std::array< split_t, max_store_splits > checkpoints{ };
 		const comparison_source_t               source = comparison_source( chosen, run, checkpoints );

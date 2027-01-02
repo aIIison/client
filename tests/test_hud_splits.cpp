@@ -10,6 +10,7 @@
 #include "store.h"
 #include "hud_test_support.h"
 #include "test_support.h"
+#include "timer_test_support.h"
 #include "run/timer.h"
 #include "ticks.h"
 #include "triggers/split_triggers.h"
@@ -37,7 +38,6 @@ namespace p2sr::tests {
 			~partner_rig_t( ) {
 				stop( );
 				m_link.remove( );
-				m_timer.remove( );
 				m_store.close( );
 			}
 
@@ -82,8 +82,7 @@ namespace p2sr::tests {
 				link.m_set_setting     = []( void*, const char*, const char* ) { return true; };
 				link.m_partner_setting = partner_setting;
 
-				if( !m_timer.install( { &m_events, &m_store, nullptr } ) || ( with_link && !m_link.install( link ) ) ||
-				    !hud_world_t::start( ) )
+				if( !start_timer( m_test_client ) || ( with_link && !m_link.install( link ) ) || !hud_world_t::start( ) )
 					return false;
 
 				m_link.switch_to( with_link );
@@ -236,17 +235,15 @@ namespace p2sr::tests {
 
 			~route_rig_t( ) {
 				stop( );
-				m_timer.remove( );
+				m_client.store( ).close( );
 			}
 
-			// store: where the PB comes from; none, no comparison.
-			bool start( Store* store = nullptr ) {
+			// folder: where the PB comes from; none, no comparison.
+			bool start( const char* folder = nullptr ) {
 				m_state.m_interval_per_tick = default_interval_per_tick;
 				m_state.m_challenge_mode    = true;
-				timer::timer_sources_t timer{ &m_events, store, nullptr };
-				timer.m_triggers = &m_matcher;
 
-				return m_timer.install( timer ) && hud_world_t::start( );
+				return ( !folder || m_client.store( ).open( folder ) ) && start_timer( m_test_client ) && hud_world_t::start( );
 			}
 
 			// a map loads with this set (none: nullptr) and its level starts.
@@ -429,14 +426,11 @@ namespace p2sr::tests {
 			store.record_attempt( pb, splits, 4 );
 			store.close( );
 
-			if( !store.open( folder.path( ) ) )
-				return false;
-
 			bool passed = false;
 			{
 				route_rig_t rig;
 
-				if( !rig.start( &store ) )
+				if( !rig.start( folder.path( ) ) )
 					return false;
 
 				const triggers::trigger_set_t chamber =
@@ -474,7 +468,6 @@ namespace p2sr::tests {
 					             first.m_blue.m_text, first.m_orange.m_text );
 			}
 
-			store.close( );
 			return passed;
 		}
 
@@ -527,7 +520,6 @@ namespace p2sr::tests {
 			~guest_rig_t( ) {
 				stop( );
 				m_matcher.remove( );
-				m_timer.remove( );
 				m_store.close( );
 			}
 
@@ -535,7 +527,7 @@ namespace p2sr::tests {
 				if( !m_store.open( m_folder.path( ) ) || !record_guest_pb( m_store, m_folder ) )
 					return false;
 
-				if( !m_timer.install( { &m_events, &m_store, nullptr } ) ||
+				if( !start_timer( m_test_client ) ||
 				    !m_matcher.install( m_events, triggers::timer_listener( m_timer ) ) ||
 				    !m_matcher.set( guest_trigger_set( ), true, "cm" ) || !hud_world_t::start( ) )
 					return false;

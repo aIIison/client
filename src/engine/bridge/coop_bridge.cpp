@@ -248,6 +248,10 @@ namespace p2sr {
 		return second ? robot_t::orange : robot_t::blue;
 	}
 
+	coop_partner_t EngineBridge::coop_partner( ) const noexcept {
+		return m_coop.partner( );
+	}
+
 	bool EngineBridge::set_player_fade( std::int32_t player, bool shown ) noexcept {
 		return !m_hooks_removed && m_level.loaded( ) && m_player_fade.set( player, shown );
 	}

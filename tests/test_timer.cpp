@@ -1,4 +1,5 @@
 #include "events.h"
+#include "fake_game/board_run_test_support.h"
 #include "run/run_mode.h"
 #include "run/timer.h"
 #include "store.h"
@@ -6,6 +7,7 @@
 #include "tests.h"
 #include "text.h"
 #include "timer_test_support.h"
+#include "triggers/split_triggers.h"
 #include "triggers/triggers.h"
 
 #include <cstdio>
@@ -146,8 +148,8 @@ namespace p2sr::tests {
 		}
 
 		bool test_timer_run( ) {
-			TempFolder folder{ "timer" };
-			rig_t      rig;
+			TempFolder  folder{ "timer" };
+			timer_rig_t rig;
 
 			if( !rig.install( folder.path( ) ) )
 				return false;
@@ -208,7 +210,7 @@ namespace p2sr::tests {
 		}
 
 		// no history: no sum of best until the finish, whose splits are it.
-		bool sums_first_attempt( rig_t& rig, const char* folder ) {
+		bool sums_first_attempt( timer_rig_t& rig, const char* folder ) {
 			// no sum and no golds yet.
 			rig.start( 1000 );
 			if( !( rig.m_timer.chamber_sum_of_best( ) == no_time && rig.m_timer.gold_count( ) == 0 ) )
@@ -231,11 +233,11 @@ namespace p2sr::tests {
 		}
 
 		// cheats on: a faster a is marked, but sets no gold.
-		bool marks_cheated_split( rig_t& rig, const char* folder ) {
+		bool marks_cheated_split( timer_rig_t& rig, const char* folder ) {
 			const timer::live_split_t* splits = rig.m_timer.splits( );
 
 			// a faster a with cheats on.
-			rig.m_not_legal = 1;
+			rig.m_client.game( ).set_variable( "sv_cheats", "1" );
 			rig.start( 3000 );
 			rig.m_timer.split( "a", 3200 );
 			if( !( rig.m_timer.gold_count( ) == 2 && splits[ 0 ].m_new_gold &&
@@ -243,14 +245,15 @@ namespace p2sr::tests {
 				return false;
 
 			rig.stop( 3900, 900, true );
-			rig.m_not_legal = 0;
+			rig.m_client.game( ).set_variable( "sv_cheats", "0" );
+			rig.frame( 3901 );
 
 			return rig.flush( folder );
 		}
 
 		// a counts again at 2.50 (a gold against its 3.00), b 4.00 against its gold 3.50, and the
 		// sum of best is 8.50, with the 2.50 from b to the finish. the PB's b is its gold.
-		bool sets_counting_gold( rig_t& rig, const char* folder ) {
+		bool sets_counting_gold( timer_rig_t& rig, const char* folder ) {
 			const timer::live_split_t* splits = rig.m_timer.splits( );
 
 			// the faster a counts now.
@@ -272,8 +275,8 @@ namespace p2sr::tests {
 		// a first attempt with no history, one that doesn't count (its golds
 		// never are), and one that sets a gold, which is stored.
 		bool test_timer_sum_of_best( ) {
-			TempFolder folder{ "timer" };
-			rig_t      rig;
+			TempFolder  folder{ "timer" };
+			timer_rig_t rig;
 
 			if( !rig.install( folder.path( ) ) )
 				return false;
@@ -297,8 +300,8 @@ namespace p2sr::tests {
 		// attempts the right way; a start without a stop is the same attempt
 		// counted from zero again.
 		bool test_timer_endings( ) {
-			TempFolder folder{ "timer" };
-			rig_t      rig;
+			TempFolder  folder{ "timer" };
+			timer_rig_t rig;
 
 			if( !rig.install( folder.path( ) ) )
 				return false;
@@ -326,8 +329,8 @@ namespace p2sr::tests {
 
 			// switching to practice mid-run keeps the run from becoming a PB.
 			rig.start( 1000 );
-			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			rig.set_mode( run_mode_t::practice );
+			rig.set_mode( run_mode_t::run );
 			rig.stop( 1100, 100, true );
 			if( !( rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 100 &&
 			       rig.m_timer.practice( ) && !rig.m_timer.counts( ) && !rig.m_timer.saved( ) ) )
@@ -397,22 +400,6 @@ namespace p2sr::tests {
 			       timer::finish_segment( run, 2, 950 ) == 400;
 		}
 
-		struct set_run_t {
-			split_t m_splits[ 5 ];
-		};
-
-		bool set_board_run( void* context, const char*, timer::comparison_t comparison, timer::board_run_t& run ) {
-			const auto* board = static_cast< set_run_t* >( context );
-
-			if( comparison != timer::comparison_t::personal_best )
-				return false;
-
-			run.m_ticks = 1097;
-			give_splits( run, board->m_splits, 5 );
-
-			return true;
-		}
-
 		// stores a board gold for each split of Lasers, the finish's ("End") among them.
 		bool import_set_golds( Store& store, const char* folder ) {
 			const split_t segments[]{ { "Ground", 135 }, { "Mid Room", 418 }, { "Stairs", 400 }, { "End Trigger", 54 }, { "Flags", 70 }, { "End", 1 } };
@@ -476,46 +463,32 @@ namespace p2sr::tests {
 			std::string             error;
 			const std::string       text =
 			    read_text( fixture_path( "../src/features/triggers/base/mp_coop_laser_2.triggers.json" ) );
-			triggers::Matcher matcher;
+			timer_rig_t        rig;
+			triggers::Matcher& matcher = rig.m_client.get< triggers::SplitTriggers >( ).matcher( );
 
 			if( !triggers::read_set( text.data( ), text.size( ), set, error ) ||
 			    !matcher.set( set, true, timer::cm_category ) )
 				return false;
 
-			Store store;
-			if( !import_set_golds( store, folder.path( ) ) )
+			if( !import_set_golds( rig.m_store, folder.path( ) ) || !rig.install( folder.path( ) ) )
 				return false;
 
-			// the WR's board segments, matched by name: no Ground, no Flags.
-			// the WR's board segments, matched by name: no Ground, no Flags.
-			set_run_t              own{ { { "Mid Room Blue", 518 },
-			                              { "Mid Room Orange", 562 },
-			                              { "Stairs", 970 },
-			                              { "End Trigger Blue", 1005 },
-			                              { "End Trigger Orange", 1026 } } };
-			Events                 events;
-			timer::timer_sources_t sources{ &events, &store, nullptr };
-			sources.m_board_run = set_board_run;
-			sources.m_triggers  = &matcher;
-			sources.m_context   = &own;
+			// the player's own board run is the PB, its segments matched by name: no Ground, no Flags.
+			set_board_runs( rig.m_client.client( ), "mp_coop_laser_2",
+			                { { "you",
+			                    1097,
+			                    { { "Mid Room Blue", 518 },
+			                      { "Mid Room Orange", 562 },
+			                      { "Stairs", 970 },
+			                      { "End Trigger Blue", 1005 },
+			                      { "End Trigger Orange", 1026 } } } } );
 
-			// the timer reads the board run as the PB.
-			timer::Timer timer;
-
-			if( !store.open( folder.path( ) ) || !timer.install( sources ) )
-				return false;
-
-			events.dispatch( map_loaded_event_t{ "mp_coop_laser_2" } );
-			if( !keeps_set_route( timer ) )
-				return false;
-
-			timer.remove( );
-
-			return true;
+			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_laser_2" } );
+			return keeps_set_route( rig.m_timer );
 		}
 
 		// an attempt with splits a and b, on disk when it returns.
-		bool attempt_stored( rig_t& rig, const char* folder, std::int32_t start, std::int32_t length, bool finished ) {
+		bool attempt_stored( timer_rig_t& rig, const char* folder, std::int32_t start, std::int32_t length, bool finished ) {
 			rig.start( start );
 			rig.m_timer.split( "a", start + length / 3 );
 			rig.m_timer.split( "b", start + length / 2 );
@@ -525,7 +498,7 @@ namespace p2sr::tests {
 		}
 
 		// intro 3's PB, attempt count and golds of a and b as stored.
-		bool stored_is( rig_t& rig, std::int32_t pb, std::uint32_t attempts, std::int32_t a, std::int32_t b ) {
+		bool stored_is( timer_rig_t& rig, std::int32_t pb, std::uint32_t attempts, std::int32_t a, std::int32_t b ) {
 			chamber_stats_t stats{ };
 			split_t         golds[ max_store_splits ]{ };
 
@@ -538,8 +511,8 @@ namespace p2sr::tests {
 		// a practice attempt changes no gold, PB or history, however
 		// fast; the same attempt in run mode does.
 		bool test_timer_practice_golds( ) {
-			TempFolder folder{ "timer" };
-			rig_t      rig;
+			TempFolder  folder{ "timer" };
+			timer_rig_t rig;
 
 			if( !rig.install( folder.path( ) ) )
 				return false;
@@ -551,46 +524,41 @@ namespace p2sr::tests {
 				return false;
 
 			// faster in practice, finished or not: nothing changes.
-			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			rig.set_mode( run_mode_t::practice );
 			if( !( attempt_stored( rig, folder.path( ), 2000, 300, true ) &&
 			       attempt_stored( rig, folder.path( ), 3000, 300, false ) && stored_is( rig, 600, 1, 200, 100 ) ) )
 				return false;
 
 			// the same in run mode counts.
-			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			rig.set_mode( run_mode_t::run );
 
 			return attempt_stored( rig, folder.path( ), 4000, 300, true ) && stored_is( rig, 300, 2, 100, 50 );
 		}
 
 		// starts an attempt and takes its splits a and b.
-		void take_two_splits( rig_t& rig, std::int32_t start ) {
+		void take_two_splits( timer_rig_t& rig, std::int32_t start ) {
 			rig.start( start );
 			rig.m_timer.split( "a", start + 100 );
 			rig.m_timer.split( "b", start + 150 );
 		}
 
-		bool golds_shown( rig_t& rig ) {
+		bool golds_shown( timer_rig_t& rig ) {
 			const timer::live_split_t& a = rig.m_timer.splits( )[ 0 ];
 
 			return rig.m_timer.shows_golds( ) && a.m_gold != no_time && rig.m_timer.chamber_sum_of_best( ) != no_time;
 		}
 
-		bool golds_hidden( rig_t& rig ) {
+		bool golds_hidden( timer_rig_t& rig ) {
 			const timer::live_split_t& a = rig.m_timer.splits( )[ 0 ];
 
 			return !rig.m_timer.shows_golds( ) && !a.m_new_gold && a.m_gold == no_time &&
 			       rig.m_timer.chamber_sum_of_best( ) == no_time;
 		}
 
-		void change_mode( rig_t& rig, run_mode_t mode ) {
-			const run_mode_t from = mode == run_mode_t::run ? run_mode_t::practice : run_mode_t::run;
-			rig.m_events.dispatch( mode_changed_event_t{ mode, from } );
-		}
-
 		// practice hides the golds until the next attempt, and saves none.
-		bool hides_practice_golds( rig_t& rig, const char* folder ) {
+		bool hides_practice_golds( timer_rig_t& rig, const char* folder ) {
 			// running.
-			change_mode( rig, run_mode_t::practice );
+			rig.set_mode( run_mode_t::practice );
 			take_two_splits( rig, 2000 );
 			if( !( golds_hidden( rig ) ) )
 				return false;
@@ -604,12 +572,12 @@ namespace p2sr::tests {
 				return false;
 
 			// back in run mode.
-			change_mode( rig, run_mode_t::run );
+			rig.set_mode( run_mode_t::run );
 			return golds_hidden( rig );
 		}
 
 		// the mode an attempt started in holds until the next one.
-		bool keeps_starting_mode( rig_t& rig, const char* folder ) {
+		bool keeps_starting_mode( timer_rig_t& rig, const char* folder ) {
 			take_two_splits( rig, 3000 );
 			if( !( golds_shown( rig ) && rig.m_timer.splits( )[ 0 ].m_gold == 200 &&
 			       rig.m_timer.splits( )[ 0 ].m_new_gold ) )
@@ -621,7 +589,7 @@ namespace p2sr::tests {
 
 			// to practice mid-attempt: the attempt started in run mode.
 			take_two_splits( rig, 4000 );
-			change_mode( rig, run_mode_t::practice );
+			rig.set_mode( run_mode_t::practice );
 			if( !( golds_shown( rig ) ) )
 				return false;
 
@@ -629,7 +597,7 @@ namespace p2sr::tests {
 
 			// to run mid-attempt: hidden until the next attempt starts.
 			take_two_splits( rig, 5000 );
-			change_mode( rig, run_mode_t::run );
+			rig.set_mode( run_mode_t::run );
 			if( !( golds_hidden( rig ) ) )
 				return false;
 
@@ -646,8 +614,8 @@ namespace p2sr::tests {
 		// practice shows no golds, time save or sum of best; run mode does. the mode an attempt starts in
 		// decides until the next one starts.
 		bool test_timer_practice_shows_no_golds( ) {
-			TempFolder folder{ "timer" };
-			rig_t      rig;
+			TempFolder  folder{ "timer" };
+			timer_rig_t rig;
 
 			if( !rig.install( folder.path( ) ) )
 				return false;
@@ -655,11 +623,11 @@ namespace p2sr::tests {
 			rig.load( "sp_a1_intro3" );
 
 			// before any attempt, the mode now decides.
-			change_mode( rig, run_mode_t::practice );
+			rig.set_mode( run_mode_t::practice );
 			if( !( !rig.m_timer.shows_golds( ) ) )
 				return false;
 
-			change_mode( rig, run_mode_t::run );
+			rig.set_mode( run_mode_t::run );
 			if( !( rig.m_timer.shows_golds( ) ) )
 				return false;
 
@@ -674,12 +642,16 @@ namespace p2sr::tests {
 			return hides_practice_golds( rig, folder.path( ) ) && keeps_starting_mode( rig, folder.path( ) );
 		}
 
+		bool had_reason( const timer::Timer& timer, run_mode::reason_t reason ) {
+			return ( timer.not_legal( ) & run_mode::reason_bit( reason ) ) != 0;
+		}
+
 		// the legality gate: an attempt counts only when the setup was
 		// legal from its start to its end. one that wasn't, even for a single
 		// frame, is never stored: no PB, no gold, no finished attempt.
 		bool test_timer_legality( ) {
-			TempFolder folder{ "timer" };
-			rig_t      rig;
+			TempFolder  folder{ "timer" };
+			timer_rig_t rig;
 
 			if( !rig.install( folder.path( ) ) )
 				return false;
@@ -687,33 +659,33 @@ namespace p2sr::tests {
 			rig.load( "sp_a1_intro3" );
 
 			// cheats on for one frame in the middle, off again before the end.
-			constexpr std::uint32_t cheats    = run_mode::reason_bit( run_mode::reason_t::cheats );
-			constexpr std::uint32_t timescale = run_mode::reason_bit( run_mode::reason_t::timescale );
+			FakeGame& game = rig.m_client.game( );
 			rig.start( 100 );
 			rig.m_timer.split( "a", 150 );
-			rig.m_not_legal = cheats;
+			game.set_variable( "sv_cheats", "1" );
 			rig.frame( 200 );
-			rig.m_not_legal = 0;
+			game.set_variable( "sv_cheats", "0" );
 			rig.frame( 250 );
 			rig.stop( 300, 200, true );
 			if( !( rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 200 &&
-			       !rig.m_timer.counts( ) && !rig.m_timer.saved( ) && rig.m_timer.not_legal( ) == cheats ) )
+			       !rig.m_timer.counts( ) && !rig.m_timer.saved( ) &&
+			       had_reason( rig.m_timer, run_mode::reason_t::cheats ) ) )
 				return false;
 
 			// illegal from the start.
-			rig.m_not_legal = timescale;
+			game.set_variable( "host_timescale", "0.5" );
 			rig.start( 400 );
-			rig.m_not_legal = 0;
+			game.set_variable( "host_timescale", "1" );
 			rig.stop( 500, 100, true );
-			if( !( !rig.m_timer.counts( ) && rig.m_timer.not_legal( ) == timescale ) )
+			if( !( !rig.m_timer.counts( ) && had_reason( rig.m_timer, run_mode::reason_t::timescale ) &&
+			       !had_reason( rig.m_timer, run_mode::reason_t::cheats ) ) )
 				return false;
 
 			// illegal only as it ends, with no frame in between.
 			rig.start( 600 );
-			rig.m_not_legal = cheats | timescale;
+			rig.m_client.get< run_mode::RunMode >( ).may_develop( "p2sr_debug_draw" );
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 600, 90, true } );
-			rig.m_not_legal = 0;
-			if( !( !rig.m_timer.counts( ) && rig.m_timer.not_legal( ) == ( cheats | timescale ) ) )
+			if( !( !rig.m_timer.counts( ) && rig.m_timer.not_legal( ) == run_mode::reason_bit( run_mode::reason_t::development ) ) )
 				return false;
 
 			// a legal attempt after them starts clean, counts and is the PB.
@@ -741,8 +713,8 @@ namespace p2sr::tests {
 		// session and the chamber. a store that isn't open is said plainly,
 		// and the timer never claims it saved an attempt into one.
 		bool test_timer_history( ) {
-			TempFolder folder{ "timer" };
-			rig_t      rig;
+			TempFolder  folder{ "timer" };
+			timer_rig_t rig;
 
 			if( !rig.install( folder.path( ) ) )
 				return false;
@@ -833,30 +805,27 @@ namespace p2sr::tests {
 			return passed;
 		}
 
-		// no events without install, none after remove, and a timer without
-		// a store still times.
+		// it listens once, none after remove, and a timer whose store isn't open still times.
 		bool test_timer_lifecycle( ) {
-			Events       events;
-			timer::Timer timer;
+			TestClient client;
+			Events&    events = client.events( );
 
-			// install needs events, and listens once.
-			if( timer.install( { nullptr, nullptr, nullptr } ) || !timer.install( { &events, nullptr, nullptr } ) ||
-			    events.listener_count( event_t::frame ) != 1 )
+			if( !client.start< timer::Timer >( ) || events.listener_count( event_t::frame ) != 1 )
 				return false;
 
 			// a second of a run without a store.
-			game_state_t state{ };
-			state.m_tick = 10;
+			auto& timer                   = client.get< timer::Timer >( );
+			client.game( ).m_state.m_tick = 10;
 			events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
 			events.dispatch( cm_timer_start_event_t{ 10 } );
-			state.m_tick = 70;
-			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
+			client.game( ).m_state.m_tick = 70;
+			client.frame( );
 			if( !( timer.ticks( ) == 60 && std::strcmp( timer.map( ), "mp_coop_doors" ) == 0 &&
 			       timer.interval_per_tick( ) == default_interval_per_tick ) )
 				return false;
 
 			// removed, it hears nothing.
-			timer.remove( );
+			client.stop( );
 			events.dispatch( cm_timer_start_event_t{ 100 } );
 
 			return events.listener_count( event_t::frame ) == 0 && timer.state( ) == timer::timer_state_t::idle;
@@ -865,23 +834,21 @@ namespace p2sr::tests {
 		// the CM timer reports its start, trigger splits, resets and finish,
 		// with the time before a reset zeroes it.
 		bool test_timer_events( ) {
-			Events         events;
-			timer::Timer   timer;
+			timer_rig_t    rig;
 			timer_events_t seen;
-			game_state_t   state{ };
 
 			// listen to what the timer sends.
-			if( !timer.install( { &events, nullptr, nullptr } ) )
+			if( !rig.install( ) )
 				return false;
 
+			Events& events = rig.m_events;
 			seen.listen( events );
 
 			// a run with a split, a restart, then a finished one.
 			events.dispatch( map_loaded_event_t{ "sp_a2_laser_intro" } );
 			events.dispatch( cm_timer_start_event_t{ 100 } );
-			timer.split( "door", 400 );
-			state.m_tick = 450;
-			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
+			rig.m_timer.split( "door", 400 );
+			rig.frame( 450 );
 			events.dispatch( restart_event_t{ "sp_a2_laser_intro", 450 } );
 			events.dispatch( cm_timer_start_event_t{ 500 } );
 			events.dispatch( cm_timer_stop_event_t{ 1100, 600, true } );

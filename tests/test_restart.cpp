@@ -11,8 +11,8 @@
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
-#include "run/timer.h"
 #include "ticks.h"
+#include "timer_test_support.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -62,12 +62,13 @@ namespace p2sr::tests {
 
 		// the client's parts restart needs, with commands collected instead of run.
 		struct rig_t {
-			Events                     m_events;
-			Store                      m_store;
-			Config                     m_config;
-			timer::Timer               m_timer;
+			TestClient                 m_client;
+			Events&                    m_events{ m_client.events( ) };
+			Store&                     m_store{ m_client.store( ) };
+			Config&                    m_config{ m_client.config( ) };
+			timer::Timer&              m_timer{ m_client.get< timer::Timer >( ) };
 			Restart                    m_restart;
-			game_state_t               m_state{ };
+			game_state_t&              m_state{ m_client.game( ).m_state };
 			std::vector< std::string > m_commands;
 			std::vector< std::string > m_toasts;
 			bool                       m_instant{ };  // the level's start is kept
@@ -107,8 +108,8 @@ namespace p2sr::tests {
 				sources.m_taken_over         = taken_over;
 				sources.m_taken_over_context = this;
 
-				return m_store.open( folder ) && m_config.load( folder ) &&
-				       m_timer.install( { &m_events, &m_store, nullptr } ) && m_restart.install( sources );
+				return m_store.open( folder ) && m_config.load( folder ) && start_timer( m_client ) &&
+				       m_restart.install( sources );
 			}
 
 			void frames( std::int32_t from, std::int32_t to ) {
@@ -468,13 +469,14 @@ namespace p2sr::tests {
 
 		// the parts the fullgame reset needs, with what it does collected.
 		struct reset_rig_t {
-			Events                     m_events;
-			Store                      m_store;
-			Config                     m_config;
-			timer::Timer               m_timer;
+			TestClient                 m_client;
+			Events&                    m_events{ m_client.events( ) };
+			Store&                     m_store{ m_client.store( ) };
+			Config&                    m_config{ m_client.config( ) };
+			timer::Timer&              m_timer{ m_client.get< timer::Timer >( ) };
 			fullgame::Timer            m_fullgame;
 			Restart                    m_restart;
-			game_state_t               m_state{ };
+			game_state_t&              m_state{ m_client.game( ).m_state };
 			std::vector< std::string > m_commands;
 			std::vector< std::string > m_started;
 			std::vector< std::string > m_loaded;
@@ -581,10 +583,8 @@ namespace p2sr::tests {
 				sources.m_toast              = collect_toast;
 				sources.m_toast_context      = this;
 
-				return m_store.open( folder ) && m_config.load( folder ) &&
-				       m_timer.install( { &m_events, &m_store, nullptr } ) &&
-				       m_fullgame.install( { &m_events, &m_store, &m_config, nullptr } ) &&
-				       m_restart.install( sources ) &&
+				return m_store.open( folder ) && m_config.load( folder ) && start_timer( m_client ) &&
+				       m_fullgame.install( { &m_events, &m_store, &m_config, nullptr } ) && m_restart.install( sources ) &&
 				       m_events.add_listener< timer_reset_event_t >( count_reset, this );
 			}
 		};

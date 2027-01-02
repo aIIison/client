@@ -113,7 +113,7 @@ namespace p2sr::fullgame {
 		// the lists, and the card's stats.
 		bind.list( "categories", category_fields, m_view.m_categories.data( ), m_view.m_category_count );
 		bind.list( "starts", start_fields, m_view.m_starts.data( ), m_view.m_start_count );
-		bind.also( m_stats.bind( { &ui( ), m_sources.m_store }, model( ) ) );
+		bind.also( m_stats.bind( ui( ), m_sources.m_store, model( ) ) );
 
 		bind_runs( bind );
 		bind_board( bind );

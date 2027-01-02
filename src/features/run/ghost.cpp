@@ -4,7 +4,6 @@
 #include "bridge/engine_bridge.h"
 #include "callback.h"
 #include "client.h"
-#include "client_callbacks.h"
 #include "cm_maps.h"
 #include "demo_files/demo_runner.h"
 #include "demos/demos.h"
@@ -29,14 +28,6 @@ namespace p2sr::ghost {
 		// a time beats the best one when there is none yet, or it is faster.
 		bool beats( std::int32_t ticks, std::int32_t best ) noexcept {
 			return best == no_time || ticks < best;
-		}
-
-		// the demo of the board run it races.
-		demo_state_t board_demo( void* client, const char* map, timer::comparison_t comparison, robot_t robot, char* path,
-		                         std::size_t size ) {
-			boards::Boards& boards = static_cast< Client* >( client )->get< boards::Boards >( );
-
-			return demo_state( boards.run_demo( map, comparison, robot, path, size ) );
 		}
 	}
 
@@ -72,27 +63,34 @@ namespace p2sr::ghost {
 	}
 
 	void Ghost::install( ) {
-		ghost_sources_t sources{ };
-		sources.m_context = &client( );
+		// both buffers up front, so that recording and replay never allocate, and the file worker.
+		try {
+			m_record.reserve( max_samples );
+			m_ghost.reserve( max_samples );
+			m_worker = std::thread( &Ghost::work, this );
+		} catch( const std::exception& ) {
+			fail( "there is no memory for its buffers or its file worker" );
+			return;
+		}
 
-		// what it follows, and where it draws.
-		sources.m_events    = &events( );
-		sources.m_timer     = &get< timer::Timer >( );
-		sources.m_user_data = client( ).user_data( ).c_str( );
-		sources.m_draw      = get< GameDisplay >( ).draws_world( ) ? &game( ).world_draw( ) : nullptr;
+		m_installed = true;
+		m_draw      = get< GameDisplay >( ).draws_world( ) ? &game( ).world_draw( ) : nullptr;
 
-		// the player it stands beside, and the model it wears.
-		sources.m_robot = engine_callback< &EngineBridge::robot >;
-		sources.m_model = engine_callback< &EngineBridge::show_ghost_model >;
+		if( !add_listeners( ) )
+			fail( "there is no room for its listeners" );
+	}
 
-		// the run the splits compare against, unless it is the local PB; and whether that is the WR, in place of a
-		// chosen run its board doesn't have.
-		sources.m_run_demo         = &board_demo;
-		sources.m_board_revision   = component_callback< &boards::Boards::runs_revision >;
-		sources.m_record_stands_in = component_callback< &boards::Boards::record_stands_in >;
+	// for itself, not with listen( ): it hears them while it is off too, for the route line.
+	bool Ghost::add_listeners( ) {
+		Events& events = this->events( );
 
-		if( !install( sources ) )
-			fail( "there is no memory for its buffers or no room for its listeners" );
+		return events.add_listener< map_loaded_event_t >( member_callback< &Ghost::on_map_loaded >, this ) &&
+		       events.add_listener< cm_timer_start_event_t >( member_callback< &Ghost::on_start >, this ) &&
+		       events.add_listener< cm_timer_stop_event_t >( member_callback< &Ghost::on_stop >, this ) &&
+		       events.add_listener< restart_event_t >( member_callback< &Ghost::on_restart >, this ) &&
+		       events.add_listener< level_end_event_t >( member_callback< &Ghost::on_level_end >, this ) &&
+		       events.add_listener< mode_changed_event_t >( member_callback< &Ghost::on_mode_changed >, this ) &&
+		       events.add_listener< frame_event_t >( member_callback< &Ghost::on_frame >, this );
 	}
 
 	std::string Ghost::status( ) const {
@@ -102,58 +100,11 @@ namespace p2sr::ghost {
 		return std::string{ "ghost: " } + text + game( ).ghost_model_note( );
 	}
 
-	bool Ghost::install( const ghost_sources_t& sources ) {
-		if( m_installed || !sources.m_events || !sources.m_user_data )
-			return false;
-
-		// both buffers up front: recording and replay never allocate.
-		try {
-			m_record.reserve( max_samples );
-			m_ghost.reserve( max_samples );
-		} catch( const std::bad_alloc& ) {
-			m_record = { };
-			m_ghost  = { };
-
-			return false;
-		}
-
-		// our own copy of the folder's name, then the file worker.
-		m_sources             = sources;
-		m_user_data           = sources.m_user_data;
-		m_sources.m_user_data = m_user_data.c_str( );
-		m_stop                = false;
-
-		try {
-			m_worker = std::thread( &Ghost::work, this );
-		} catch( const std::system_error& ) {
-			return false;
-		}
-
-		// listen to the attempt's events, all of them or none.
-		Events& events = *sources.m_events;
-		m_installed    = true;
-
-		const bool added =
-		    events.add_listener< map_loaded_event_t >( member_callback< &Ghost::on_map_loaded >, this ) &&
-		    events.add_listener< cm_timer_start_event_t >( member_callback< &Ghost::on_start >, this ) &&
-		    events.add_listener< cm_timer_stop_event_t >( member_callback< &Ghost::on_stop >, this ) &&
-		    events.add_listener< restart_event_t >( member_callback< &Ghost::on_restart >, this ) &&
-		    events.add_listener< level_end_event_t >( member_callback< &Ghost::on_level_end >, this ) &&
-		    events.add_listener< mode_changed_event_t >( member_callback< &Ghost::on_mode_changed >, this ) &&
-		    events.add_listener< frame_event_t >( member_callback< &Ghost::on_frame >, this );
-		if( !added ) {
-			remove( );
-			return false;
-		}
-
-		return true;
-	}
-
 	void Ghost::remove( ) {
 		if( !m_installed )
 			return;
 
-		m_sources.m_events->remove_listeners( this );
+		events( ).remove_listeners( this );
 		hide( );
 
 		// queued writes still land: a PB set just before quitting keeps its ghost.
@@ -164,15 +115,14 @@ namespace p2sr::ghost {
 
 		m_wake.notify_all( );
 
-		if( m_worker.joinable( ) )
-			m_worker.join( );
+		m_worker.join( );
 
+		m_stop        = false;
 		m_installed   = false;
 		m_recording   = false;
 		m_ghost_ready = false;
 		m_record.clear( );
 		m_ghost.clear( );
-		m_jobs.clear( );
 	}
 
 	void Ghost::report( Report& report ) const {
@@ -211,20 +161,18 @@ namespace p2sr::ghost {
 
 	// one job at a time, in the order they were posted.
 	void Ghost::work( ) {
+		std::unique_lock lock{ m_mutex };
+
 		for( ;; ) {
 			// wait for the next job; stopping still does those left.
-			job_t job;
-			{
-				std::unique_lock lock{ m_mutex };
-				m_wake.wait( lock, [ this ] { return m_stop || !m_jobs.empty( ); } );
+			m_wake.wait( lock, [ this ] { return m_stop || !m_jobs.empty( ); } );
 
-				if( m_jobs.empty( ) )
-					return;
+			if( m_jobs.empty( ) )
+				return;
 
-				job = std::move( m_jobs.front( ) );
-				m_jobs.pop_front( );
-				m_busy = true;
-			}
+			// it stays in the queue while it is done, without the lock.
+			job_t& job = m_jobs.front( );
+			lock.unlock( );
 
 			if( job.m_write )
 				save_ghost( job );
@@ -238,25 +186,18 @@ namespace p2sr::ghost {
 			if( races )
 				build_route( job.m_samples.data( ), job.m_samples.size( ), job.m_route );
 
-			if( job.m_write && !job.m_error.empty( ) ) {
-				const std::lock_guard lock{ m_mutex };
+			lock.lock( );
+
+			if( job.m_write && !job.m_error.empty( ) )
 				copy_text( m_problem, job.m_error.c_str( ) );
-			}
 
 			// the game thread takes it from here (take_loaded).
 			if( races ) {
-				const std::lock_guard lock{ m_mutex };
 				m_loaded = std::move( job );
 				m_load_done.store( true, std::memory_order_release );
 			}
 
-			// done: flush( ) may be waiting for this.
-			{
-				const std::lock_guard lock{ m_mutex };
-				m_busy = false;
-			}
-
-			m_idle.notify_all( );
+			m_jobs.pop_front( );
 		}
 	}
 
@@ -353,16 +294,6 @@ namespace p2sr::ghost {
 		++m_run_revision;
 	}
 
-	void Ghost::flush( ) {
-		{
-			std::unique_lock lock{ m_mutex };
-			m_idle.wait( lock, [ this ] { return m_jobs.empty( ) && !m_busy; } );
-		}
-
-		if( m_load_done.load( std::memory_order_acquire ) )
-			take_loaded( );
-	}
-
 	// -- which run races --
 
 	// the chamber's ghost file loads on the worker; the newest request wins.
@@ -371,7 +302,7 @@ namespace p2sr::ghost {
 		m_race = race_t::local_pb;
 
 		job_t job;
-		job.m_path = ghost_path( m_user_data.c_str( ), m_map, timer::cm_category, m_robot );
+		job.m_path = ghost_path( client( ).user_data( ).c_str( ), m_map, timer::cm_category, m_robot );
 		copy_text( job.m_header.m_map, m_map );
 		job.m_serial = m_load_serial.fetch_add( 1, std::memory_order_relaxed ) + 1;
 		post( std::move( job ) );
@@ -392,22 +323,23 @@ namespace p2sr::ghost {
 	// splits compare against, from its demo, or the local PB's file.
 	// each loads once.
 	void Ghost::pick_ghost( ) {
-		const timer::Timer* timer = m_sources.m_timer;
-		if( !timer || std::strcmp( timer->map( ), m_map ) != 0 )
+		const timer::Timer& timer = get< timer::Timer >( );
+		if( std::strcmp( timer.map( ), m_map ) != 0 )
 			return;
 
-		race_t       race  = race_for( timer->comparison( ), timer->pb_from_board( ) );
+		boards::Boards& boards = get< boards::Boards >( );
+
+		race_t       race  = race_for( timer.comparison( ), timer.pb_from_board( ) );
 		demo_state_t state = demo_state_t::unknown;
 		char         path[ 512 ]{ };
 
 		// the WR that stands in for the chosen run races under its own name.
-		if( race == race_t::board_run && m_sources.m_record_stands_in &&
-		    m_sources.m_record_stands_in( m_sources.m_context, m_map ) )
+		if( race == race_t::board_run && boards.record_stands_in( m_map ) )
 			race = race_t::world_record;
 
-		if( race != race_t::local_pb && m_sources.m_run_demo )
-			state = m_sources.m_run_demo( m_sources.m_context, m_map, race_comparison( race ), m_robot, path,
-			                              sizeof( path ) );
+		// the first ask starts the download. in coop it is the demo of the player who was that robot.
+		if( race != race_t::local_pb )
+			state = demo_state( boards.run_demo( m_map, race_comparison( race ), m_robot, path, sizeof( path ) ) );
 
 		// the board run is the PB but has no demo to race (yet): the local
 		// PB's ghost races meanwhile.
@@ -447,7 +379,7 @@ namespace p2sr::ghost {
 		job.m_robot           = m_robot;
 		job.m_path            = path;
 		job.m_header.m_source = ghost_source_t::demo;
-		job.m_header.m_ticks  = race == race_t::board_pb ? timer->pb_ticks( ) : timer->compare_ticks( );
+		job.m_header.m_ticks  = race == race_t::board_pb ? timer.pb_ticks( ) : timer.compare_ticks( );
 		copy_text( job.m_header.m_map, m_map );
 		copy_text( job.m_header.m_category, timer::cm_category );
 		job.m_serial = m_load_serial.fetch_add( 1, std::memory_order_relaxed ) + 1;
@@ -505,14 +437,11 @@ namespace p2sr::ghost {
 
 		// did it beat the client's own PB? the timer's listener ran first: it holds this attempt's time and
 		// still the PB from before it. an attempt that doesn't count is never a PB.
-		const timer::Timer* timer   = m_sources.m_timer;
-		bool                counted = event.m_finished && !m_practice && timer;
+		const timer::Timer& timer = get< timer::Timer >( );
 
-		if( counted )
-			counted = timer->state( ) == timer::timer_state_t::finished && timer->counts( ) &&
-			          timer->ticks( ) == event.m_ticks;
-
-		const bool local_pb = counted && beats( event.m_ticks, timer->local_pb_ticks( ) );
+		const bool counted = event.m_finished && !m_practice && timer.state( ) == timer::timer_state_t::finished &&
+		                     timer.counts( ) && timer.ticks( ) == event.m_ticks;
+		const bool local_pb = counted && beats( event.m_ticks, timer.local_pb_ticks( ) );
 
 		// the recording of an attempt that controlled both robots is nobody's.
 		if( !local_pb || m_record.empty( ) || m_robots_mixed ) {
@@ -522,7 +451,7 @@ namespace p2sr::ghost {
 
 		// it races from now on while the ghost races the PB, unless the player's board run, still faster, is
 		// the ghost. the WR or a chosen run stays.
-		const bool beats_board = m_race == race_t::board_pb && beats( event.m_ticks, timer->pb_ticks( ) );
+		const bool beats_board = m_race == race_t::board_pb && beats( event.m_ticks, timer.pb_ticks( ) );
 		const bool races       = m_race == race_t::local_pb || beats_board;
 
 		ghost_header_t header{ };
@@ -546,7 +475,7 @@ namespace p2sr::ghost {
 		job_t job;
 		job.m_write  = true;
 		job.m_races  = races;
-		job.m_path   = ghost_path( m_user_data.c_str( ), m_map, timer::cm_category, m_robot );
+		job.m_path   = ghost_path( client( ).user_data( ).c_str( ), m_map, timer::cm_category, m_robot );
 		job.m_header = header;
 
 		try {
@@ -605,16 +534,15 @@ namespace p2sr::ghost {
 			take_loaded( );
 
 		// each robot has a ghost of its own.
-		const robot_t robot = m_sources.m_robot ? m_sources.m_robot( m_sources.m_context ) : robot_t::none;
+		const robot_t robot = game( ).robot( );
 		if( robot != m_robot )
 			set_robot( robot );
 
 		// which run races: worked out again only when the timer's comparison or PB or a board demo moved. a ghost
 		// racing now keeps racing to the end of the attempt; one still missing (its demo was downloading) joins the
 		// attempt as soon as it is there. with the route line on, in Practice, both change at once.
-		const std::uint32_t board_revision =
-		    m_sources.m_board_revision ? m_sources.m_board_revision( m_sources.m_context ) : 0;
-		const std::uint32_t timer_revision = m_sources.m_timer ? m_sources.m_timer->revision( ) : 0;
+		const std::uint32_t board_revision = get< boards::Boards >( ).runs_revision( );
+		const std::uint32_t timer_revision = get< timer::Timer >( ).revision( );
 
 		const bool route_shows = m_needed.load( std::memory_order_relaxed ) && m_practice_mode;
 		const bool stays       = m_recording && m_ghost_ready && !route_shows;
@@ -633,17 +561,19 @@ namespace p2sr::ghost {
 
 	std::int32_t Ghost::attempt_ticks( const game_state_t& state ) const noexcept {
 		// a coop guest's starts at the host's tick, a savestate takes it back, and a watched demo's run seeks.
-		const timer::Timer* timer = m_sources.m_timer;
-		if( timer && timer->state( ) == timer::timer_state_t::running )
-			return timer->ticks( );
+		const timer::Timer& timer = get< timer::Timer >( );
+		if( timer.state( ) == timer::timer_state_t::running )
+			return timer.ticks( );
 
 		return m_recording ? state.m_tick - m_start_tick : 0;
 	}
 
 	void Ghost::frame( const game_state_t& state, float frame_time ) {
-		const timer::Timer* timer    = m_sources.m_timer;
-		const bool          counting = timer && timer->state( ) == timer::timer_state_t::running;
-		if( !m_recording && !( counting && timer->watching( ) ) ) {
+		const timer::Timer& timer = get< timer::Timer >( );
+
+		// an attempt, or a demo's run that is watched.
+		const bool watched = timer.state( ) == timer::timer_state_t::running && timer.watching( );
+		if( !m_recording && !watched ) {
 			hide( );
 			return;
 		}
@@ -660,7 +590,7 @@ namespace p2sr::ghost {
 		}
 
 		// is there a ghost of this map, and somewhere to draw it?
-		if( !m_ghost_ready || !m_sources.m_draw || std::strcmp( m_ghost_header.m_map, m_map ) != 0 ) {
+		if( !m_ghost_ready || !m_draw || std::strcmp( m_ghost_header.m_map, m_map ) != 0 ) {
 			hide( );
 			return;
 		}
@@ -679,10 +609,10 @@ namespace p2sr::ghost {
 		vector_t          trail[ trail_points ];
 		const std::size_t trail_count = find_trail( trail );
 		const float       opacity     = fade( state.m_player, position );
-		m_sources.m_draw->clear( draw_layer_t::ghost );
+		m_draw->clear( draw_layer_t::ghost );
 
 		if( opacity > 0.0f )
-			draw_trail( *m_sources.m_draw, position, trail, trail_count, opacity, m_race );
+			draw_trail( *m_draw, position, trail, trail_count, opacity, m_race );
 
 		// it moves as it did over the last step of the trail.
 		vector_t velocity{ };
@@ -700,18 +630,17 @@ namespace p2sr::ghost {
 		sample.m_airborne        = in_air( m_ghost.data( ), m_ghost.size( ), m_cursor );
 		const player_pose_t pose = ghost_pose( sample, velocity, m_clock * m_interval, opacity, m_race );
 
-		m_modelled = m_sources.m_model && m_sources.m_model( m_sources.m_context, &pose );
+		m_modelled = game( ).show_ghost_model( &pose );
 		if( !m_modelled && opacity > 0.0f )
-			draw_figure( *m_sources.m_draw, position, angles, sample.m_ducked, opacity, m_race );
+			draw_figure( *m_draw, position, angles, sample.m_ducked, opacity, m_race );
 
 		// which run it is, over its head.
 		m_labelled = label_shown( m_labelled, opacity );
 		if( m_labelled )
-			draw_label( *m_sources.m_draw, position, sample.m_ducked, m_race );
+			draw_label( *m_draw, position, sample.m_ducked, m_race );
 
 		m_at    = { tick, position, angles };
 		m_shown = true;
-		++m_drawn;
 	}
 
 	// one sample per tick of the local player; frames that repeat a tick
@@ -767,11 +696,11 @@ namespace p2sr::ghost {
 
 	// off, between attempts or on another map: the layer is cleared once.
 	void Ghost::hide( ) noexcept {
-		if( m_shown && m_sources.m_draw )
-			m_sources.m_draw->clear( draw_layer_t::ghost );
+		if( m_shown )
+			m_draw->clear( draw_layer_t::ghost );
 
 		if( m_shown && m_modelled )
-			m_sources.m_model( m_sources.m_context, nullptr );
+			game( ).show_ghost_model( nullptr );
 
 		m_shown    = false;
 		m_modelled = false;
@@ -814,7 +743,7 @@ namespace p2sr::ghost {
 		// where it is, while it shows.
 		char drawing[ 160 ]{ };
 
-		if( !m_sources.m_draw )
+		if( !m_draw )
 			copy_text( drawing, "; not drawn: no UI" );
 		else if( m_shown ) {
 			// how far from the player it is, for the game tests.

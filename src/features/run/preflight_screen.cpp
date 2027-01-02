@@ -1,13 +1,29 @@
 #include "preflight_screen.h"
 
 #include "callback.h"
+#include "client.h"
+#include "client_callbacks.h"
+#include "console.h"
+#include "coop/coop_link.h"
+#include "game_display.h"
+#include "loading/game_restart.h"
+#include "match_lobby.h"
+#include "menus/game_menu.h"
+#include "menus/pause_screen.h"
+#include "mod_loader.h"
+#include "modpacks/modpacks.h"
+#include "rules.h"
+#include "run_mode.h"
 #include "screen_input.h"
 #include "text.h"
+#include "workshop/workshop_finish.h"
 
 #include <cstddef>
 #include <cstdio>
+#include <string>
+#include <vector>
 
-// the pre-run check on screen: its lines and fixes, and the start it holds.
+// the pre-run check on screen: the setup it judges, its lines and fixes, and the start it holds.
 namespace p2sr::preflight {
 	namespace {
 		const ui_field_t line_fields[]{
@@ -18,21 +34,53 @@ namespace p2sr::preflight {
 		    { "when", ui_value_t::text, offsetof( line_t, m_when ), sizeof( line_t::m_when ) },
 		    { "can_fix", ui_value_t::toggle, offsetof( line_t, m_can_fix ), 0 },
 		};
+
+		// a loaded mod that keeps a run from showing as verified.
+		bool marks_runs( const mods::mod_status_t& mod ) {
+			return mod.m_loaded && mods::unverified( mod );
+		}
+
+		// p2sr_preflight: the pre-run check's lines (tests/game/preflight.cfg).
+		void print_command( const sdk::CCommand& ) {
+			g_client.get< PreflightScreen >( ).print( &console_print_line, nullptr );
+		}
 	}
 
 	PreflightScreen::PreflightScreen( ) : Screen{ "preflight" } {
 	}
 
-	PreflightScreen::~PreflightScreen( ) {
-		remove( );
-	}
+	// any run badge opens it, and it comes up by itself before a Run mode start with problems.
+	void PreflightScreen::install( ) {
+		// it works without the main menu, so it looks for itself whether it can show.
+		const std::string problem = get< GameDisplay >( ).ui_problem( "screens/preflight/preflight.rml" );
 
-	bool PreflightScreen::install( const sources_t& sources ) {
-		remove( );
-		m_sources = sources;
+		if( !problem.empty( ) ) {
+			fail( problem );
+			return;
+		}
 
 		Screen::install( );
-		return installed( );
+		if( !installed( ) )
+			return;
+
+		// a click on any screen's run badge opens it.
+		g_badge_click.m_open    = component_callback< &PreflightScreen::open >;
+		g_badge_click.m_context = &client( );
+		g_badge_click.m_restart = component_callback< &game_restart::GameRestart::restart >;
+	}
+
+	void PreflightScreen::first_frame( ) {
+		game( ).add_command( "p2sr_preflight",
+		                     "Print the pre-run check: what keeps an attempt from counting or from showing as verified.",
+		                     &print_command );
+	}
+
+	void PreflightScreen::remove( ) {
+		// no badge opens it any more.
+		if( works( ) )
+			g_badge_click = { };
+
+		Screen::remove( );
 	}
 
 	void PreflightScreen::bind_values( model_binder_t& bind ) {
@@ -54,15 +102,6 @@ namespace p2sr::preflight {
 		bind.event< &PreflightScreen::key >( "key" );
 	}
 
-	void PreflightScreen::remove( ) {
-		// no badge opens it any more.
-		if( works( ) )
-			g_badge_click = { };
-
-		Screen::remove( );
-		m_sources = { };
-	}
-
 	bool PreflightScreen::open( ) {
 		if( showing( ) )
 			read_again( );
@@ -74,9 +113,8 @@ namespace p2sr::preflight {
 		read_again( );
 
 		// what closes it again: another map, or the game going on.
-		const preflight_actions_t& actions = m_sources.m_actions;
-		m_in_map                           = map_running( );
-		m_pause_seen                       = !actions.m_paused || actions.m_paused( actions.m_context );
+		m_in_map     = map_running( );
+		m_pause_seen = get< menu::GameMenu >( ).over_pause( );
 	}
 
 	// the lines as they are now, the first fix focused.
@@ -89,23 +127,30 @@ namespace p2sr::preflight {
 
 	// the held start goes, and the game runs again if the check paused it.
 	void PreflightScreen::closing( ) {
-		const preflight_actions_t& actions = m_sources.m_actions;
-		const bool                 paused  = m_paused_game;
-		m_paused_game                      = false;
-		m_held                             = { };
-		m_gate                             = false;
-		m_play_focused                     = false;
+		const bool paused = m_paused_game;
+		m_paused_game     = false;
+		m_held            = { };
+		m_gate            = false;
+		m_play_focused    = false;
 
-		if( paused && actions.m_resume )
-			actions.m_resume( actions.m_context );
+		if( paused )
+			get< menu::GameMenu >( ).resume_game( );
 	}
 
 	bool PreflightScreen::map_running( ) const noexcept {
-		const game_state_t* state = m_sources.m_state;
-		return state && state->m_map[ 0 ] != '\0' && !state->m_loading;
+		const game_state_t& state = client( ).game_state( );
+		return state.m_map[ 0 ] != '\0' && !state.m_loading;
+	}
+
+	bool PreflightScreen::paused_below( ) const {
+		return get< pause::PauseScreen >( ).showing( ) || get< workshop::FinishScreen >( ).holding( );
 	}
 
 	// -- a start the check holds --
+
+	bool PreflightScreen::start_checked( decltype( start_t::m_run ) run, const char* target, const char* extra ) {
+		return start( { run, &client( ), target, extra } );
+	}
 
 	bool PreflightScreen::start( const start_t& start ) {
 		if( !start.m_run )
@@ -130,13 +175,10 @@ namespace p2sr::preflight {
 	}
 
 	bool PreflightScreen::hold( const start_t& start ) {
-		const preflight_actions_t& actions = m_sources.m_actions;
-
-		// in a running map the game pauses under it first, unless the pause menu already holds it.
-		const bool menu = actions.m_menu_up && actions.m_menu_up( actions.m_context );
-
-		if( map_running( ) && !menu ) {
-			if( !actions.m_pause || !actions.m_pause( actions.m_context ) )
+		// in a running map the game pauses under it first, unless the pause menu already holds it. where it can't pause,
+		// the start runs.
+		if( map_running( ) && !paused_below( ) ) {
+			if( !get< menu::GameMenu >( ).pause_game( ) )
 				return false;
 
 			m_paused_game = true;
@@ -189,7 +231,6 @@ namespace p2sr::preflight {
 		if( index < 0 || static_cast< std::size_t >( index ) >= m_count || !m_lines[ index ].m_can_fix )
 			return false;
 
-		// a setting outside the rules gets its value; anything else is the client's to do.
 		const bool fixed = carry_out( m_lines[ index ] );
 		if( !fixed )
 			ui( ).toast( "That couldn't be fixed from here", toast_t::warning );
@@ -211,20 +252,6 @@ namespace p2sr::preflight {
 		publish( );
 
 		return fixed;
-	}
-
-	bool PreflightScreen::carry_out( const line_t& line ) const {
-		const preflight_actions_t& actions = m_sources.m_actions;
-		const auto                 fix     = static_cast< fix_t >( line.m_fix );
-
-		const bool known_rule = line.m_rule >= 0 && static_cast< std::size_t >( line.m_rule ) < run_mode::rule_count;
-		if( fix == fix_t::rule_value && known_rule ) {
-			const char* name = run_mode::rules[ line.m_rule ].m_name;
-			return actions.m_set_variable && actions.m_set_variable( actions.m_context, name, line.m_value );
-		}
-
-		const feature_t feature = line.m_feature >= 0 ? static_cast< feature_t >( line.m_feature ) : no_feature;
-		return actions.m_fix && actions.m_fix( actions.m_context, fix, feature );
 	}
 
 	// -- the keyboard and the focus --
@@ -299,12 +326,8 @@ namespace p2sr::preflight {
 	}
 
 	void PreflightScreen::read( bool run_goes_on ) {
-		// ask the client for the setup.
-		setup_t                    setup{ };
-		const preflight_actions_t& actions = m_sources.m_actions;
-		if( actions.m_read )
-			actions.m_read( actions.m_context, setup );
-
+		setup_t setup{ };
+		read_setup( setup );
 		setup.m_run_goes_on = run_goes_on;
 
 		// its lines, in their two groups.
@@ -370,10 +393,9 @@ namespace p2sr::preflight {
 	// ending under the pause menu, or the game resuming, closes it. a pause
 	// the check asked for counts once the game took it.
 	void PreflightScreen::frame( const frame_event_t& event ) {
-		const preflight_actions_t& actions = m_sources.m_actions;
-		const bool                 in_map  = event.m_state && map_started( event );
+		const bool in_map = event.m_state && map_started( event );
+		const bool paused = get< menu::GameMenu >( ).over_pause( );
 
-		const bool paused = !actions.m_paused || actions.m_paused( actions.m_context );
 		if( paused )
 			m_pause_seen = true;
 
@@ -386,5 +408,154 @@ namespace p2sr::preflight {
 			m_paused_game = false;
 
 		close( );
+	}
+
+	// -- what it judges: what the badge reads, plus what waits for the next start --
+
+	void PreflightScreen::read_setup( setup_t& setup ) const {
+		const run_mode::RunMode& mode = get< run_mode::RunMode >( );
+
+		// the mode, the features and what the badge shows.
+		setup.m_badge          = mode.badge( );
+		setup.m_mode           = client( ).mode( );
+		setup.m_values         = client( ).features( );
+		setup.m_available      = client( ).available( );
+		setup.m_development_on = mode.commands_left_on( );
+
+		// the mods and modpacks.
+		read_mods( setup );
+		read_modpacks( setup );
+
+		// the host's client clears the session's cheat mark at a level start; a host without the
+		// client leaves it to its guest.
+		const bool guest       = client( ).game_state( ).m_coop_role == coop_role_t::guest;
+		const bool host_clears = get< coop::Link >( ).host_leads_mode( );
+
+		setup.m_session_marked = guest && !host_clears && get< MatchLobby >( ).cheat_marked( );
+
+		// the game's settings the rules name: now, and as this start found them.
+		for( std::size_t index = 0; index < run_mode::rule_count; ++index ) {
+			setup.m_rule_values[ index ] = mode.rule_value( index );
+			setup.m_rule_starts[ index ] = mode.rule_start( index );
+		}
+	}
+
+	// whether every unverified mod is switched off already, so gone from the next start.
+	void PreflightScreen::read_mods( setup_t& setup ) const {
+		bool any_unverified{ };
+		bool any_enabled{ };
+
+		// which unverified mods run now, and is one of them still switched on?
+		for( const mods::mod_status_t& mod : get< mods::ModLoader >( ).mods( ) ) {
+			if( !marks_runs( mod ) )
+				continue;
+
+			any_unverified = true;
+			any_enabled    = any_enabled || mod.m_enabled;
+		}
+
+		setup.m_mods_next_off = any_unverified && !any_enabled;
+	}
+
+	// the modpack Run mode doesn't allow. switched off, its sounds still stay until the map ends.
+	void PreflightScreen::read_modpacks( setup_t& setup ) const {
+		const modpacks::Modpacks& modpacks   = get< modpacks::Modpacks >( );
+		const std::string&        unapproved = get< run_mode::RunMode >( ).unapproved_modpack( );
+
+		// is it still switched on?
+		bool switched_on{ };
+
+		for( const modpacks::pack_info_t& pack : modpacks.packs( ) )
+			switched_on = switched_on || ( pack.m_name == unapproved && pack.m_enabled );
+
+		// then it stays, unless modpacks are off altogether.
+		const bool stays = modpacks.enabled( ) && switched_on;
+
+		copy_text( setup.m_modpack, unapproved );
+		setup.m_modpacks_leaving = !unapproved.empty( ) && !stays;
+	}
+
+	// -- the fixes --
+
+	bool PreflightScreen::carry_out( const line_t& line ) {
+		const auto fix = static_cast< fix_t >( line.m_fix );
+
+		// a setting outside the rules is set as the console would.
+		const bool known_rule = line.m_rule >= 0 && static_cast< std::size_t >( line.m_rule ) < run_mode::rule_count;
+		if( fix == fix_t::rule_value && known_rule ) {
+			char command[ 64 ];
+			std::snprintf( command, sizeof( command ), "%s %g", run_mode::rules[ line.m_rule ].m_name,
+			               static_cast< double >( line.m_value ) );
+
+			return client( ).run_command( command );
+		}
+
+		const feature_t feature = line.m_feature >= 0 ? static_cast< feature_t >( line.m_feature ) : no_feature;
+		return apply_fix( fix, feature );
+	}
+
+	bool PreflightScreen::apply_fix( fix_t fix, feature_t feature ) {
+		switch( fix ) {
+		case fix_t::run_mode:
+			get< run_mode::RunMode >( ).play_in_run_mode( );
+
+			return get< run_mode::RunMode >( ).in_run_mode( );
+
+		case fix_t::cheats:
+			return client( ).run_command( "sv_cheats 0" );
+
+		case fix_t::timescale:
+			return client( ).run_command( "host_timescale 1" );
+
+		case fix_t::feature_off:
+			return client( ).set_feature( feature, 0 );
+
+		case fix_t::mods_off:
+			return switch_mods_off( );
+
+		case fix_t::modpacks_off:
+			return switch_modpacks_off( );
+
+		case fix_t::restart:
+			return get< game_restart::GameRestart >( ).restart( false );
+
+		default:
+			return false;
+		}
+	}
+
+	bool PreflightScreen::switch_mods_off( ) {
+		bool any_off{ };
+
+		for( const mods::mod_status_t& mod : get< mods::ModLoader >( ).mods( ) ) {
+			if( !marks_runs( mod ) || mod.m_switch == invalid_setting )
+				continue;
+
+			const bool switched = config( ).set_toggle( mod.m_switch, false );
+			any_off             = any_off || switched;
+		}
+
+		return any_off;
+	}
+
+	bool PreflightScreen::switch_modpacks_off( ) {
+		modpacks::Modpacks&        modpacks = get< modpacks::Modpacks >( );
+		std::vector< std::string > names;
+
+		// take the names first: switching one off may change the list.
+		for( const modpacks::pack_info_t& pack : modpacks.packs( ) ) {
+			if( pack.m_enabled && !modpacks::run_allowed( pack ) )
+				names.push_back( pack.m_name );
+		}
+
+		// then switch them off.
+		bool any_off{ };
+
+		for( const std::string& name : names ) {
+			const bool switched = modpacks.set_pack_enabled( name, false );
+			any_off             = any_off || switched;
+		}
+
+		return any_off;
 	}
 }
