@@ -7,7 +7,7 @@
 
 // the coop connection element: the link to the partner as the engine's own net channel measures it
 // (EngineBridge::coop_connection), so a player can tell lag from a misplay. nothing is sent to the partner to measure
-// it. what it shows of a connection is worked out on plain data, so the tests feed it connections.
+// it.
 namespace p2sr::hud {
 	// how often the element reads the channel while it shows: the engine's
 	// numbers are averages already, and a number that changed every frame
@@ -75,14 +75,6 @@ namespace p2sr::hud {
 	class ConnectionElement : public HudElement< ConnectionElement > {
 	public:
 		ConnectionElement( );
-
-		const connection_view_t& view( ) noexcept {
-			return m_monitor.view( );
-		}
-
-	protected:
-		// the link to the partner now, read every connection_sample_seconds while the element shows.
-		virtual coop_connection_t connection( ) const;
 
 	private:
 		// outside coop, in a demo of it and in split screen there is no channel to a partner.

@@ -215,15 +215,20 @@ namespace p2sr::tests {
 				return false;
 
 			hud::HudRegistry& registry = rig.m_hud.registry( );
-			auto&             place    = static_cast< FedPosition& >( rig.get< hud::PositionElement >( ) );
+			auto&             place    = rig.get< hud::PositionElement >( );
+			FakeGame&         game     = rig.m_test_client.game( );
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
 			rig.m_state.m_player.m_known    = true;
 			rig.m_state.m_player.m_position = { 100.0f, -200.5f, 0.03125f };
-			const std::size_t position      = rig.find( "position" );
-			const bool        shown         = registry.set_visible( position, true );
+
+			constexpr vector_t eyes{ 0.0f, 0.0f, 64.0f };
+			game.m_eye_offset = eyes;
+
+			const std::size_t position = rig.find( "position" );
+			const bool        shown    = registry.set_visible( position, true );
 			rig.settle( );
 			const bool origin = shown && std::strcmp( place.text( 2 ), "0.03" ) == 0 &&
-			                    place.m_eye_reads == 0;
+			                    game.m_eye_reads == 0;
 
 			// the eye: read each frame it shows.
 			const std::size_t point = registry.options( position ).find( "point" );
@@ -232,33 +237,33 @@ namespace p2sr::tests {
 			rig.frame( );
 			const bool eye = set && std::strcmp( place.text( 0 ), "100.00" ) == 0 &&
 			                 std::strcmp( place.text( 1 ), "-200.50" ) == 0 &&
-			                 std::strcmp( place.text( 2 ), "64.03" ) == 0 && place.m_eye_reads == 2;
+			                 std::strcmp( place.text( 2 ), "64.03" ) == 0 && game.m_eye_reads == 2;
 			const bool saved = std::strstr( stored_text( registry, "cm", "position" ).c_str( ), "point=eye" ) !=
 			                   nullptr;
 
 			// ducked: the offset follows; unknown: an em dash.
-			place.m_eye.m_z = 28.0f;
+			game.m_eye_offset->m_z = 28.0f;
 			rig.frame( );
 			const bool ducked = std::strcmp( place.text( 2 ), "28.03" ) == 0;
-			place.m_eye_known = false;
+			game.m_eye_offset.reset( );
 			rig.frame( );
 			const bool unknown = std::strcmp( place.text( 2 ), "\xE2\x80\x94" ) == 0;
 
 			// hidden: no reads; back to the origin: none either.
-			place.m_eye_known          = true;
-			const std::uint32_t reads  = place.m_eye_reads;
-			const bool          hidden = registry.set_visible( position, false );
+			game.m_eye_offset         = eyes;
+			const std::int32_t reads  = game.m_eye_reads;
+			const bool         hidden = registry.set_visible( position, false );
 			rig.settle( );
-			const bool no_hidden = hidden && place.m_eye_reads == reads;
+			const bool no_hidden = hidden && game.m_eye_reads == reads;
 			const bool back      = registry.set_visible( position, true ) && registry.set_value( position, point, 0 );
 			rig.settle( );
 			const bool feet = back && std::strcmp( place.text( 2 ), "0.03" ) == 0 &&
-			                  place.m_eye_reads == reads;
+			                  game.m_eye_reads == reads;
 
 			if( !( origin && eye && saved && ducked && unknown && no_hidden && feet ) )
-				std::printf( "origin=%d eye=%d (%s %u) saved=%d ducked=%d unknown=%d no_hidden=%d feet=%d (%s %u)\n",
-				             origin, eye, place.text( 2 ), place.m_eye_reads, saved, ducked, unknown,
-				             no_hidden, feet, place.text( 2 ), place.m_eye_reads );
+				std::printf( "origin=%d eye=%d (%s %d) saved=%d ducked=%d unknown=%d no_hidden=%d feet=%d (%s %d)\n",
+				             origin, eye, place.text( 2 ), game.m_eye_reads, saved, ducked, unknown,
+				             no_hidden, feet, place.text( 2 ), game.m_eye_reads );
 
 			return origin && eye && saved && ducked && unknown && no_hidden && feet;
 		}

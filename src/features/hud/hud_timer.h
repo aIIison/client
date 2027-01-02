@@ -81,7 +81,7 @@ namespace p2sr::hud {
 		void level_started( const char* map ) override;
 		void report( Report& report ) const override;
 
-		// -- as last shown, for the console's commands and the tests --
+		// -- as last shown, for the console's commands --
 
 		const char* time_text( ) const noexcept {
 			return m_time;
@@ -91,41 +91,13 @@ namespace p2sr::hud {
 			return m_delta;
 		}
 
-		// the coop partner's pace under this player's; "" without one.
-		const char* partner_delta_text( ) const noexcept {
-			return m_partner ? m_partner_delta : "";
-		}
-
 		// what is compared, "PB", "AngerySnek (WR)" or "Rex", and its final time; "" without one.
 		const char* comparison_text( ) const noexcept {
 			return m_comparison;
 		}
 
-		// the same as the document shows it: "AngerySnek" and "(WR)".
-		const char* comparison_name( ) const noexcept {
-			return m_comparison_name;
-		}
-
-		const char* comparison_place( ) const noexcept {
-			return m_comparison_place;
-		}
-
 		const char* comparison_time_text( ) const noexcept {
 			return m_comparison_time;
-		}
-
-		// the chamber's sum of best with this attempt's golds
-		// (Timer::chamber_sum_of_best); "—" without a gold for every split.
-		const char* sum_of_best_text( ) const noexcept {
-			return m_sum_of_best;
-		}
-
-		std::size_t split_count( ) const noexcept {
-			return m_row_count;
-		}
-
-		const split_row_t* splits( ) const noexcept {
-			return m_rows.data( );
 		}
 
 		// the splits in a line: each row's name, then " x" when reached or " -" when not, and "*" on the next to reach:

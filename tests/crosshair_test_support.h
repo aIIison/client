@@ -2,69 +2,57 @@
 
 // the crosshair in a game made here.
 
+#include "bridge/engine_bridge.h"
 #include "config.h"
-#include "demos/demo_stamps.h"
-#include "events.h"
+#include "fake_game/fake_display.h"
+#include "fake_game/test_client.h"
 #include "hud/crosshair.h"
-#include "hud/crosshair_shapes.h"
-#include "ui.h"
+#include "private_member.h"
+#include "settings/open_settings.h"
 #include "world/world_draw.h"
 
-#include <memory>
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <string>
+#include <vector>
 
 namespace p2sr::tests {
 	using crosshair::Crosshair;
-	using crosshair::crosshair_sources_t;
 	using crosshair::quickhud_state_t;
 
+	// -- what Settings and the crosshair show --
+
+	inline char ( settings::SettingsScreen::*g_preview )[ 64 ]{ };
+	inline std::int32_t settings::SettingsScreen::* g_preview_width{ };
+
+	using picture_row_t = Crosshair::picture_row_view_t;
+
+	inline std::array< picture_row_t, ( crosshair::max_picture_layers + 2 ) * crosshair::split_slots > Crosshair::* g_picture_rows{ };
+	inline std::size_t Crosshair::* g_picture_row_count{ };
+
+	template struct private_member_t< g_preview, &settings::SettingsScreen::m_preview >;
+	template struct private_member_t< g_preview_width, &settings::SettingsScreen::m_preview_width >;
+	template struct private_member_t< g_picture_rows, &Crosshair::m_rows >;
+	template struct private_member_t< g_picture_row_count, &Crosshair::m_row_count >;
+
 	struct crosshair_rig_t {
-		Events                       m_events;
-		Config                       m_config;
-		game_state_t                 m_state{ };
-		std::unique_ptr< WorldDraw > m_draw{ std::make_unique< WorldDraw >( ) };
-		quickhud_state_t             m_gun{ };         // slot 0's, or the local player's
-		quickhud_state_t             m_second_gun{ };  // split screen's slot 1
-		unsigned                     m_slots_read{ };  // a bit for each slot read
-		bool                         m_game_draws{ true };
-		bool                         m_second_draws{ true };  // split screen's slot 1's HUD
-		bool                         m_views[ 2 ]{ };         // split screen: each slot's view on the screen
-		std::int32_t                 m_centres[ 2 ][ 2 ]{ };  // and its centre
-		std::int32_t                 m_controlled{ };
-		bool                         m_quickinfo{ true };
-		int                          m_gun_reads{ };
-		int                          m_stock_changes{ };
-		int                          m_settings_asked{ };  // how often Settings was asked whether it is open
-		float                        m_height{ 1080.0f };
-		std::string                  m_preview;
-		std::int32_t                 m_preview_width{ };
-		int                          m_previews{ };
-		Ui*                          m_ui{ };
-		const char*                  m_user_data{ };
-		demos::DemoStamps*           m_stamps{ };  // the demo that hears of loaded pictures
-		Crosshair                    m_crosshair;
+		TestClient    m_client;
+		FakeDisplay   m_display{ m_client.client( ) };
+		FakeGame&     m_game{ m_client.game( ) };
+		game_state_t& m_state{ m_game.m_state };
+		Config&       m_config{ m_client.config( ) };
+		WorldDraw&    m_draw{ m_client.client( ).game( ).world_draw( ) };
+		Crosshair&    m_crosshair{ m_client.get< Crosshair >( ) };
 
+		crosshair_rig_t( ) {
+			set_window_height( 1080.0f );
+		}
+
+		// with both rows off.
 		bool install( ) {
-			crosshair_sources_t sources{ };
-			sources.m_events          = &m_events;
-			sources.m_config          = &m_config;
-			sources.m_draw            = m_draw.get( );
-			sources.m_portal_gun      = read_portal_gun;
-			sources.m_game_draws      = read_game_draws;
-			sources.m_view_centre     = read_view_centre;
-			sources.m_controlled_slot = read_controlled_slot;
-			sources.m_quickinfo       = read_quickinfo;
-			sources.m_stock_changed   = count_stock_change;
-			sources.m_window_height   = read_window_height;
-			sources.m_pictures_loaded = record_pictures;
-			sources.m_set_preview     = set_preview;
-			sources.m_settings_open   = read_settings_open;
-
-			sources.m_context   = this;
-			sources.m_ui        = m_ui;
-			sources.m_user_data = m_user_data;
-
-			return m_crosshair.install( sources );
+			switch_rows( false, false );
+			return m_client.start< Crosshair, crosshair::CustomQuickhud >( );
 		}
 
 		// the client's own styles, which most tests are about; the game's are the default.
@@ -73,65 +61,36 @@ namespace p2sr::tests {
 			       m_config.set_text( m_config.find( crosshair::quickhud_style_setting ), "brackets" );
 		}
 
-		// -- the game, as the crosshair asks it --
+		// the two rows in Settings.
+		void switch_rows( bool crosshair, bool indicator ) {
+			feature_values_t& rows = m_client.client( ).features( );
 
-		static bool read_portal_gun( void* context, std::int32_t slot, quickhud_state_t& out ) {
-			auto* rig = static_cast< crosshair_rig_t* >( context );
-			out       = slot == 1 ? rig->m_second_gun : rig->m_gun;
-			++rig->m_gun_reads;
-			rig->m_slots_read |= 1u << slot;
-
-			return true;
+			rows[ static_cast< std::size_t >( Crosshair::which( ) ) ]                 = crosshair;
+			rows[ static_cast< std::size_t >( crosshair::CustomQuickhud::which( ) ) ] = indicator;
+			m_client.client( ).apply_enabled_state( );
 		}
 
-		static bool read_game_draws( void* context, std::int32_t slot ) {
-			auto* rig = static_cast< crosshair_rig_t* >( context );
-			return slot == 1 ? rig->m_second_draws : rig->m_game_draws;
-		}
-
-		static bool read_view_centre( void* context, std::int32_t slot, std::int32_t& x, std::int32_t& y ) {
-			auto* rig = static_cast< crosshair_rig_t* >( context );
-			x         = rig->m_centres[ slot ][ 0 ];
-			y         = rig->m_centres[ slot ][ 1 ];
-
-			return rig->m_views[ slot ];
-		}
-
-		static std::int32_t read_controlled_slot( void* context ) {
-			return static_cast< crosshair_rig_t* >( context )->m_controlled;
-		}
-
-		static bool read_quickinfo( void* context ) {
-			return static_cast< crosshair_rig_t* >( context )->m_quickinfo;
-		}
-
-		static void count_stock_change( void* context ) {
-			++static_cast< crosshair_rig_t* >( context )->m_stock_changes;
-		}
-
-		static void record_pictures( void* context, const char* setting ) {
-			if( demos::DemoStamps* const stamps = static_cast< crosshair_rig_t* >( context )->m_stamps )
-				stamps->write_pictures( setting );
-		}
-
-		static bool read_settings_open( void* context ) {
-			++static_cast< crosshair_rig_t* >( context )->m_settings_asked;
-			return false;
-		}
-
-		static float read_window_height( void* context ) {
-			return static_cast< crosshair_rig_t* >( context )->m_height;
-		}
-
-		static void set_preview( void* context, const char* source, std::int32_t width ) {
-			auto* rig            = static_cast< crosshair_rig_t* >( context );
-			rig->m_preview       = source;
-			rig->m_preview_width = width;
-			++rig->m_previews;
+		void set_window_height( float height ) {
+			m_game.m_view = { { }, height * 16.0f / 9.0f, height };
 		}
 
 		void frame( ) {
-			m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
+			m_client.frame( );
+		}
+
+		// the preview's source, as Settings shows it, and how wide it is there.
+		std::string preview( ) const {
+			return m_client.get< settings::OpenSettings >( ).screen( ).*g_preview;
+		}
+
+		std::int32_t preview_width( ) const {
+			return m_client.get< settings::OpenSettings >( ).screen( ).*g_preview_width;
+		}
+
+		// the pictures that the HUD's document draws now.
+		std::vector< picture_row_t > picture_rows( ) const {
+			const auto& rows = m_crosshair.*g_picture_rows;
+			return { rows.begin( ), rows.begin( ) + static_cast< std::ptrdiff_t >( m_crosshair.*g_picture_row_count ) };
 		}
 	};
 }

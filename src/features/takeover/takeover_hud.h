@@ -14,13 +14,14 @@ namespace p2sr::takeover {
 
 		TakeoverHud( );
 
-		bool join( Ui& ui, hud::Hud& hud ) override;
 		void remove( ) override;
 
 		// every frame while the run plays: only what changed is formatted.
 		void show( const takeover_view_t& view );
 
 	private:
+		bool join( ) override;
+
 		bool held( const hud::hud_frame_t& ) const override {
 			return !m_line;
 		}

@@ -14,11 +14,6 @@ namespace p2sr::hud {
 			m_jumps.clear( );
 		}
 
-		// as shown, for the tests.
-		const char* text( ) const noexcept {
-			return m_sync.m_text;
-		}
-
 	private:
 		void comes_on( ) override {
 			m_jumps.clear( );

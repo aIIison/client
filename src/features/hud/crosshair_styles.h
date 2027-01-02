@@ -4,7 +4,7 @@
 
 // what the chosen styles make of the crosshair's and the portal indicator's settings: whether each shows at all, whether
 // the client or the game draws it, and which of its settings do anything then. Settings shows only those
-// (settings_layout.cpp). pure on the Config, for the tests.
+// (settings_layout.cpp).
 namespace p2sr::crosshair {
 	// the switches: off, neither the game's nor the client's shows.
 	bool crosshair_shown( const Config& config ) noexcept;

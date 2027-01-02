@@ -855,13 +855,12 @@ namespace p2sr::tests {
 
 		// what the HUD chip pushes for a badge.
 		std::uint64_t badge_pushes( hud_world_t& world, const char* text, badge_level_t level ) {
-			auto&               status = world.get< hud::StatusElement >( );
-			const std::uint64_t before = status.pushes( );
+			const std::uint64_t before = world.pushes_of< hud::StatusElement >( );
 
-			status.set_badge( text, level );
+			world.get< hud::StatusElement >( ).set_badge( text, level );
 			world.frame( );
 
-			return status.pushes( ) - before;
+			return world.pushes_of< hud::StatusElement >( ) - before;
 		}
 
 		// the HUD chip pushes the badge only when it changes.
@@ -871,17 +870,16 @@ namespace p2sr::tests {
 			if( !world.start( ) )
 				return false;
 
-			auto& status             = world.get< hud::StatusElement >( );
 			world.m_state.m_map[ 0 ] = 'x';
 
 			// the same badge twice pushes its text and level once.
 			const bool once = badge_pushes( world, "Run is legal", badge_level_t::legal ) > 0 &&
 			                  badge_pushes( world, "Run is legal", badge_level_t::legal ) == 0 &&
-			                  std::strcmp( status.text( ), "Run is legal" ) == 0;
+			                  shown( "status", "status" ) == "Run is legal";
 
 			// another one pushes again.
 			const bool changed = badge_pushes( world, "Practice", badge_level_t::practice ) == 2 &&
-			                     std::strcmp( status.text( ), "Practice" ) == 0;
+			                     shown( "status", "status" ) == "Practice";
 
 			// every level reaches the chip as the class every badge takes.
 			bool levels = true;
@@ -889,7 +887,7 @@ namespace p2sr::tests {
 			for( const badge_level_t level : { badge_level_t::legal, badge_level_t::unverified,
 			                                   badge_level_t::not_legal, badge_level_t::practice } ) {
 				badge_pushes( world, "Run", level );
-				levels = levels && std::strcmp( status.level( ), level_class( level ) ) == 0;
+				levels = levels && shown( "status", "status_level" ) == level_class( level );
 			}
 
 			return once && changed && levels;

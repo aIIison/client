@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <iterator>
 #include <memory>
+#include <string>
 
 namespace p2sr::tests {
 	namespace {
@@ -197,7 +198,7 @@ namespace p2sr::tests {
 		// the preview as it is shown; empty when the page would stretch it.
 		image_t shown_preview( const crosshair_rig_t& rig ) {
 			image_t image{ };
-			if( !find_ui_image( rig.m_preview.c_str( ), image ) || image.m_width != rig.m_preview_width )
+			if( !find_ui_image( rig.preview( ).c_str( ), image ) || image.m_width != rig.preview_width( ) )
 				return { };
 
 			return image;
@@ -233,29 +234,29 @@ namespace p2sr::tests {
 			if( !rig->install( ) || !config.set_toggle( indicator, false ) )
 				return false;
 
-			rig->m_crosshair.set_enabled( true, true );
+			rig->switch_rows( true, true );
 
 			// its picture is no larger than it has to be, so that a dragged slider draws little.
-			const bool stock = drawn_width( *rig ) == 21 && rig->m_preview_width == 22;
+			const bool stock = drawn_width( *rig ) == 21 && rig->preview_width( ) == 22;
 			config.set_integer( pixels, 42 );
 			const bool sized = drawn_width( *rig ) == 41;
 
 			// the game's crosshair stays as it is at 0, whatever the window.
-			rig->m_height = 2160.0f;
+			rig->set_window_height( 2160.0f );
 			config.set_integer( pixels, 0 );
 			config.set_toggle( config.find( resolution_setting ), true );
 			const bool left_alone = drawn_width( *rig ) == 21;
 
 			// 2 in the middle and each way a gap of 3, an arm of 6 and an outline of 1: twice as large, then not.
 			config.set_text( config.find( style_setting ), "classic" );
-			const bool scaled = drawn_width( *rig ) == 44;
-			const int  before = rig->m_previews;
+			const bool        scaled = drawn_width( *rig ) == 44;
+			const std::string before = rig->preview( );
 			rig->frame( );
-			const bool still = rig->m_previews == before;
-			rig->m_height    = 1080.0f;
+			const bool still = rig->preview( ) == before;
+			rig->set_window_height( 1080.0f );
 			rig->frame( );
-			const bool follows = rig->m_previews == before + 1 && drawn_width( *rig ) == 22;
-			rig->m_crosshair.remove( );
+			const bool follows = rig->preview( ) != before && drawn_width( *rig ) == 22;
+			rig->m_client.stop( );
 
 			if( !( stock && sized && left_alone && scaled && still && follows ) )
 				std::printf( "\n  stock=%d sized=%d left alone=%d scaled=%d still=%d follows=%d\n", stock, sized, left_alone,
@@ -271,26 +272,26 @@ namespace p2sr::tests {
 			Config&            config = rig->m_config;
 			const setting_id_t pixels = config.add( { pixels_row, "client", section, "Size", "", setting_type_t::integer,
 			                                          21.0, 0.0, 256.0, nullptr } );
-			rig->m_height             = 2160.0f;
+			rig->set_window_height( 2160.0f );
 			if( !rig->install( ) || !config.set_toggle( config.find( resolution_setting ), true ) )
 				return false;
 
 			// twice as large as at 1080p, beside a shape too.
 			constexpr int stock_width{ 2 * static_cast< int >( stock_indicator_reach ) };
-			const bool    scaled = rig->m_preview_width == 2 * stock_width;
+			const bool    scaled = rig->preview_width( ) == 2 * stock_width;
 			config.set_text( config.find( style_setting ), "classic" );
-			const bool beside = rig->m_preview_width == 2 * stock_width;
+			const bool beside = rig->preview_width( ) == 2 * stock_width;
 
 			// at 0 the game draws it at its stock size, whatever the crosshair is.
 			config.set_integer( pixels, 0 );
-			const bool left_alone = rig->m_preview_width == stock_width;
+			const bool left_alone = rig->preview_width( ) == stock_width;
 
 			// the page has no room for more than 372 of 900 dp.
 			config.set_text( config.find( style_setting ), crosshair::stock_choice );
 			config.set_integer( pixels, 256 );
 			const image_t large = shown_preview( *rig );
 			const bool    cut   = large.m_width > large.m_height && large.m_height >= 892 && large.m_height <= 894;
-			rig->m_crosshair.remove( );
+			rig->m_client.stop( );
 
 			if( !( scaled && beside && left_alone && cut ) )
 				std::printf( "\n  scaled=%d beside=%d left alone=%d cut=%d (%d by %d)\n", scaled, beside, left_alone, cut,

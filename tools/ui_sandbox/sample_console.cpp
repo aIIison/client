@@ -145,7 +145,7 @@ namespace p2sr::sandbox {
 	}
 
 	SampleConsole::SampleConsole( Client& client, tests::FakeGame& game )
-	    : m_client( client ), m_game( game ), m_display( client ), m_console( client.get< console::Console >( ) ) {
+	    : m_client( client ), m_game( game ), m_console( client.get< console::Console >( ) ) {
 	}
 
 	SampleConsole::~SampleConsole( ) {

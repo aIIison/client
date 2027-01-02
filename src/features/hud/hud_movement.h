@@ -6,8 +6,7 @@
 #include <cstdint>
 
 // what hud_jump_stats.h and hud_strafe_sync.h show: each jump's speed gain, distance and height, and how much of the time
-// in the air the view turned the way the strafe key pushed. worked out from the game state's ticks. pure functions and
-// plain data, so the tests feed it recorded ticks.
+// in the air the view turned the way the strafe key pushed. worked out from the game state's ticks.
 namespace p2sr::hud {
 	// a strafe key counts as held past this share of the analog side move.
 	inline constexpr float strafe_dead_zone{ 0.1f };

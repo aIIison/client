@@ -165,10 +165,6 @@ namespace p2sr::hud {
 		option_values_t values( std::size_t index ) const noexcept;
 		option_values_t values( std::size_t index, layout_id_t layout ) const noexcept;
 
-		// what the UI's style and the element's m_apply were last handed: the
-		// values shown, the defaults for a bad index.
-		option_values_t applied( std::size_t index ) const noexcept;
-
 		// one option in the selected layout, saved like a placement and
 		// shown; or every value in any layout, for the editor's Cancel.
 		// false for a bad index or a value the option doesn't take.
@@ -220,14 +216,6 @@ namespace p2sr::hud {
 		// the same for the elements in the top right corner: they move down, clear of the game's own connection
 		// warning (docs/re/coop.md, "Connection warning") while it shows.
 		void set_lowered( bool lowered );
-
-		bool lowered( ) const noexcept {
-			return m_drop.m_out;
-		}
-
-		float drop( ) const noexcept {
-			return m_drop.m_share;
-		}
 
 		// an element kept hidden whatever the layout says, while its owner
 		// has nothing to show (the fullgame timer while it is off).

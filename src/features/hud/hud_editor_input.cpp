@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 // the HUD editor's mouse and keys: elements dragged, resized and nudged into place.
 // Setting the editor up and its frames are in hud_editor.cpp.
@@ -140,10 +141,11 @@ namespace p2sr::hud {
 
 	layout_t HudEditor::place_of( std::size_t index, const box_t& box ) const noexcept {
 		// back where it is saved, was before the last change, or was when the editor opened?
-		const layouts_t& before = m_undo.empty( ) ? m_saved : m_undo.back( ).m_layouts;
+		const layouts_t&   before = m_undo.empty( ) ? m_saved : m_undo.back( ).m_layouts;
+		const std::string& id     = registry( ).element( index )->m_id;
 
 		for( const layouts_t* layouts : { &m_now, &before, &m_saved } ) {
-			const saved_t* element = find( *layouts, registry( ).element( index )->m_id );
+			const saved_t* element = find( *layouts, id );
 			if( !element )
 				continue;
 
@@ -264,11 +266,11 @@ namespace p2sr::hud {
 		const char*           id     = registry( ).element( index )->m_id.c_str( );
 		m_live                       = place_of( index, box );
 		registry( ).show( index, m_live, true );
-		m_sources.m_ui->set_hud_element_style( id, registry( ).scale( ) * static_cast< float >( size ) / 100.0f,
-		                                       opacity_of( values ), panel_of( values ) );
+		ui( ).set_hud_element_style( id, registry( ).scale( ) * static_cast< float >( size ) / 100.0f,
+		                             opacity_of( values ), panel_of( values ) );
 
 		// the frame with it, without a tween.
-		const double now = m_sources.m_hud->clock( );
+		const double now = get< Hud >( ).clock( );
 		m_sizes[ frame ].m_width.settle( box.m_width, now );
 		m_sizes[ frame ].m_height.settle( box.m_height, now );
 		m_items[ frame ].m_left   = box.m_x;
@@ -303,7 +305,7 @@ namespace p2sr::hud {
 			return;
 
 		// the frame grows or shrinks as much as the element.
-		const double  now  = m_sources.m_hud->clock( );
+		const double  now  = get< Hud >( ).clock( );
 		const float   grow = scale / scale_before;
 		frame_size_t& size = m_sizes[ static_cast< std::size_t >( at ) ];
 		size.m_width.tween( size.m_width.m_to * grow, now );

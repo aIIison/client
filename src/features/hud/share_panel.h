@@ -65,12 +65,6 @@ namespace p2sr::share {
 			const char*  m_user_data;  // null: no files
 			bool         m_unnamed;    // an import has no name of its own: the panel asks for none
 
-			// the clipboard and the file manager; null for the OS's
-			// (os/shell.h). the tests hand in their own.
-			bool ( *m_copy )( const char* text );
-			bool ( *m_paste )( std::string& text );
-			bool ( *m_show_folder )( const char* path );
-
 			panel_actions_t m_actions;
 		};
 
@@ -147,25 +141,14 @@ namespace p2sr::share {
 			return m_summary;
 		}
 
-		// the last code made, for the tests.
-		const std::string& code( ) const noexcept {
-			return m_code;
-		}
-
-		// for the tests: their own clipboard in place of the bound one, so a
-		// test run never changes the player's.
-		void set_clipboard( bool ( *copy )( const char* text ), bool ( *paste )( std::string& text ) ) noexcept {
-			m_sources.m_copy  = copy;
-			m_sources.m_paste = paste;
-		}
-
 	private:
 		// the document's events.
 		void on_share( const char* const* arguments, std::size_t count );
 		void on_rename( const char* const* arguments, std::size_t count );
 		void on_file( std::int32_t index );
 
-		bool make_code( );
+		// what the editor shows, as a code; false once it said why not.
+		bool make_code( std::string& code );
 		void drop( );
 		void list_files( );
 		void say( const std::string& text, bool failed );
@@ -173,7 +156,6 @@ namespace p2sr::share {
 
 		sources_t                            m_sources{ };
 		bool                                 m_bound{ };
-		std::string                          m_code;
 		std::array< std::string, max_files > m_paths;
 
 		// bound values.

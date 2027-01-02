@@ -9,8 +9,7 @@
 #include <string>
 
 // a HUD element's options, saved with each layout: the common ones (size, opacity, background) and the element's own
-// small table. every value is a whole number: a toggle 0 or 1, a choice the index of its pick, a number itself. pure
-// functions, so the tests cover them without a UI.
+// small table. every value is a whole number: a toggle 0 or 1, a choice the index of its pick, a number itself.
 namespace p2sr::hud {
 	enum class option_type_t : std::int32_t {
 		toggle,

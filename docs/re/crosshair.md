@@ -234,7 +234,7 @@ the #957 hook already returns, and the `hud_quickinfo` console variable by name.
   `hud_quickinfo_swap` (`0x10a082a4`) swaps which side is which colour.
 - **What the client does:** the crosshair and portal indicator draw only while the #957 hook says
   yes and the game isn't paused; the portal indicator also needs the portal gun able to fire a side
-  (as before) and `hud_quickinfo` on, read through `crosshair_sources_t::m_quickinfo`, never set.
+  (as before) and `hud_quickinfo` on, which is only read (`Crosshair::quickinfo_on`).
   Neither function checks a zoom, so zooming keeps both (not checked in game).
 - **Observed in game** (Windows, hidden runs): `tests/game/crosshair_held_object.cfg` (a cube
   picked up and dropped in sp_a1_intro2: the hook says no while it's held, the stock dots and the

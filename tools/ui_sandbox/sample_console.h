@@ -1,6 +1,5 @@
 #pragma once
 
-#include "../../tests/fake_game/fake_display.h"
 #include "../../tests/fake_game/fake_game.h"
 #include "client.h"
 #include "console/console.h"
@@ -48,13 +47,12 @@ namespace p2sr::sandbox {
 			hover,
 		};
 
-		Client&            m_client;
-		tests::FakeGame&   m_game;
-		tests::FakeDisplay m_display;
-		ConsoleLog         m_log;
-		console::Console&  m_console;
-		std::uint32_t      m_frames{ };
-		bool               m_drag{ };  // --console drag
-		edge_t             m_edge{ edge_t::none };
+		Client&           m_client;
+		tests::FakeGame&  m_game;
+		ConsoleLog        m_log;
+		console::Console& m_console;
+		std::uint32_t     m_frames{ };
+		bool              m_drag{ };  // --console drag
+		edge_t            m_edge{ edge_t::none };
 	};
 }

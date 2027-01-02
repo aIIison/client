@@ -28,8 +28,6 @@ namespace p2sr::hud {
 		    { "key_use", sdk::IN_USE },
 		};
 		static_assert( sizeof( shown_keys ) / sizeof( shown_keys[ 0 ] ) == key_count, "a button for each key" );
-		static_assert( shown_keys[ key_jump ].m_button == sdk::IN_JUMP && shown_keys[ key_use ].m_button == sdk::IN_USE,
-		               "key_jump and key_use are those keys" );
 
 		// Settings had one hold for every layout before: a value the player set there moves into each layout that has
 		// the option's default.
@@ -99,12 +97,13 @@ namespace p2sr::hud {
 			value( shown_keys[ index ].m_name, m_keys[ index ] );
 	}
 
-	bool InputsElement::join( Ui& ui, Hud& hud ) {
-		if( !HudElement::join( ui, hud ) )
+	bool InputsElement::join( ) {
+		if( !HudElement::join( ) )
 			return false;
 
-		if( hud.registry( ).migrating( ) )
-			move_hold( config( ), hud.registry( ) );
+		HudRegistry& registry = get< Hud >( ).registry( );
+		if( registry.migrating( ) )
+			move_hold( config( ), registry );
 
 		return true;
 	}

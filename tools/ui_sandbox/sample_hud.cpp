@@ -53,56 +53,10 @@ namespace p2sr::sandbox {
 			return { entry };
 		}
 
-		// the eye is a standing player's.
-		class SamplePosition : public hud::PositionElement {
-			bool eye_offset( vector_t& offset ) const override {
-				offset = { 0.0f, 0.0f, 64.0f };
-				return true;
-			}
-		};
-
-		// a good link to the partner.
-		class SampleConnection : public hud::ConnectionElement {
-			coop_connection_t connection( ) const override {
-				return { coop_link_t::online, 0.042f, 0.0f, 0.0f };
-			}
-		};
-
-		// latencies that waver with the sample's frames; to_present: to the present alone, and no render time.
-		class SamplePerformance : public hud::PerformanceElement {
-		public:
-			SamplePerformance( const std::uint64_t& frame, const bool& to_present )
-			    : m_frame( frame ), m_to_present( to_present ) {
-			}
-
-		private:
-			std::size_t take_latencies( bool delay, bool render, latency_reading_t* out, std::size_t max ) override {
-				// under two frames from the input to the screen (one to the
-				// present), wavering, and late after the hitch every two seconds.
-				std::size_t  count{ };
-				const double frame = static_cast< double >( m_frame );
-
-				if( delay && count < max ) {
-					const float ms = ( m_to_present ? 0.9f : 1.6f ) * 1000.0f / 60.0f + 2.0f +
-					                 static_cast< float >( std::sin( frame * 0.37 ) * 0.9 ) +
-					                 ( m_frame % 120 == 61 ? 14.0f : 0.0f );
-					out[ count++ ] = { ms, m_to_present ? latency_kind_t::to_present : latency_kind_t::to_screen };
-				}
-
-				// the driver's times come 16 frames at once.
-				const bool driver = render && !m_to_present && m_frame % 16 == 0;
-
-				for( std::size_t index = 0; driver && index < 16 && count < max; ++index )
-					out[ count++ ] = {
-					    5.8f + static_cast< float >( std::sin( ( frame - static_cast< double >( index ) ) * 0.21 ) * 0.6 ),
-					    latency_kind_t::render };
-
-				return count;
-			}
-
-			const std::uint64_t& m_frame;
-			const bool&          m_to_present;
-		};
+		// what plays and is measured nowhere but in the game.
+		hud::Performance hud::PerformanceElement::* g_performance{ };
+		demos::DemoValues boards::PlaybackControls::* g_demo_values{ };
+		std::vector< demos::demo_moment_t > demos::DemoValues::* g_moments{ };
 
 		// a single player run's first maps, Portal Gun in three demos (two reloads), its second playing.
 		std::size_t list_run( void*, boards::list_demo_t* demos, std::size_t capacity, std::size_t& current ) {
@@ -141,24 +95,18 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	SampleHud::SampleHud( Ui& ui ) : m_ui( ui ) {
-		m_components[ hud::PositionElement::entry( ).m_place ]   = std::make_unique< SamplePosition >( );
-		m_components[ hud::ConnectionElement::entry( ).m_place ] = std::make_unique< SampleConnection >( );
-		m_components[ hud::PerformanceElement::entry( ).m_place ] =
-		    std::make_unique< SamplePerformance >( m_frame, m_present );
+	SampleHud::SampleHud( Client& client, tests::FakeGame& game ) : m_client( client ), m_game( game ) {
 	}
 
 	SampleHud::~SampleHud( ) {
 		// removed in the reverse of the order they were installed in.
 		m_playback.remove( );
-		m_editor.remove( );
 
-		for( const std::unique_ptr< Component >& component : m_components ) {
+		for( Component* const component : m_client.components( ).in_order( ) ) {
 			if( hud::HudElementBase* const element = component->as_hud_element( ) )
 				element->remove( );
 		}
 
-		m_hud.remove( );
 		m_fullgame.remove( );
 		m_link.remove( );
 		m_boards.remove( );
@@ -385,23 +333,27 @@ namespace p2sr::sandbox {
 		return m_partner_pb.c_str( );
 	}
 
-	// every element on the sandbox's own screen; the layouts decide where each shows.
+	// every element, also those whose feature doesn't run here; the layouts decide where each shows.
 	bool SampleHud::install_hud( ) {
-		services_t services = services_of( m_client );
-		services.m_ui       = &m_ui;
-
 		m_client.components( ).install( m_fullgame );
-
-		if( !m_fullgame.works( ) || !m_hud.install( services, nullptr ) )
+		if( !m_fullgame.works( ) )
 			return false;
 
-		bool joined = true;
+		// a standing player's eyes, and a good link to the partner.
+		m_game.m_eye_offset = vector_t{ 0.0f, 0.0f, 64.0f };
+		m_game.m_connection = { coop_link_t::online, 0.042f, 0.0f, 0.0f };
 
-		for( const std::unique_ptr< Component >& component : m_components ) {
-			component->use( services );
+		m_client.components( ).install( m_hud );
+		m_hud.switch_to( true );
+		bool joined = m_hud.works( );
 
-			if( hud::HudElementBase* const element = component->as_hud_element( ) )
-				joined = element->join( m_ui, m_hud ) && joined;
+		for( Component* const component : m_client.components( ).in_order( ) ) {
+			hud::HudElementBase* const element = component->as_hud_element( );
+			if( !element )
+				continue;
+
+			element->HudElementBase::install( );
+			joined = element->problem( ).empty( ) && joined;
 		}
 
 		return joined;
@@ -433,7 +385,7 @@ namespace p2sr::sandbox {
 			view.m_note  = "Mouse smoothing is on: the snap may land a little off";
 		}
 
-		element< viewsnaps::ViewsnapHud >( ).show( view );
+		m_client.get< viewsnaps::ViewsnapHud >( ).show( view );
 	}
 
 	// --hud takeover: the run plays up to a portal; covered: it still hurries there.
@@ -447,7 +399,7 @@ namespace p2sr::sandbox {
 		// the fourth try there.
 		view.m_tries    = 3;
 		view.m_best_gap = -14;
-		element< takeover::TakeoverHud >( ).show( view );
+		m_client.get< takeover::TakeoverHud >( ).show( view );
 	}
 
 	// --hud subtitles: lines of ours, a quarter of a second a word.
@@ -468,7 +420,7 @@ namespace p2sr::sandbox {
 		const subtitles::SpokenLine plain{ subtitles::parse_subtitle( "<clr:255,201,4>Defective Turret: Is anyone there?" ), {} };
 
 		subtitles::line_view_t views[ 2 ]{ { 1, &timed, timed.at( 1.4f ) }, { 2, &plain, {} } };
-		element< subtitles::SubtitleHud >( ).show( views, state == "subtitles-two" ? 2 : 1 );
+		m_client.get< subtitles::SubtitleHud >( ).show( views, state == "subtitles-two" ? 2 : 1 );
 	}
 
 	// the badge and its mode. --hud practice and takeover: practice mode, which the badge says too.
@@ -478,7 +430,7 @@ namespace p2sr::sandbox {
 		const std::string       badge_state = badge.empty( ) && practice ? "practice" : badge;
 		const run_mode_t        mode        = sample_mode( badge_state );
 		const run_mode::badge_t shown       = sample_badge( badge_state, mode );
-		element< hud::StatusElement >( ).set_badge( shown.m_text, shown.m_level );
+		m_client.get< hud::StatusElement >( ).set_badge( shown.m_text, shown.m_level );
 
 		if( mode == run_mode_t::practice )
 			m_events.dispatch( mode_changed_event_t{ mode, run_mode_t::run } );
@@ -634,7 +586,7 @@ namespace p2sr::sandbox {
 		}
 
 		// named as the demo the bar says is playing.
-		m_playback.set_demo( nullptr, m_maps ? "Run 4/12" : "Portal Carousel" );
+		m_playback.set_demo( "sample.dem", m_maps ? "Run 4/12" : "Portal Carousel" );
 		m_state.m_demo_playback  = true;
 		m_state.m_demo_recording = false;
 
@@ -670,6 +622,7 @@ namespace p2sr::sandbox {
 		const float  jitter =
 		    static_cast< float >( std::sin( frame * 0.9 ) * 0.0008 + std::sin( frame * 0.11 ) * 0.0025 );
 		const float frame_time = 1.0f / 60.0f + jitter + ( m_frame % 120 == 60 ? 0.018f : 0.0f );
+		add_latencies( );
 		m_events.dispatch( frame_event_t{ m_frame, frame_time, &m_state } );
 
 		drive_editor( );
@@ -688,6 +641,40 @@ namespace p2sr::sandbox {
 		// a scroll-wheel jump every one and a half seconds: one command,
 		// one frame, which the HUD keeps lit for hud_inputs_hold.
 		m_state.m_player.m_buttons_seen = m_state.m_player.m_buttons | ( m_frame % 90 == 0 ? sdk::IN_JUMP : 0u );
+
+		if( !m_demo )
+			return;
+
+		// a demo's player does the same.
+		demos::demo_moment_t moment{ };
+		moment.m_position                    = m_state.m_player.m_position;
+		moment.m_velocity                    = m_state.m_player.m_velocity;
+		moment.m_angles                      = m_state.m_player.m_angles;
+		moment.m_buttons                     = m_state.m_player.m_buttons;
+		moment.m_buttons_seen                = m_state.m_player.m_buttons_seen;
+		m_playback.*g_demo_values.*g_moments = { moment };
+	}
+
+	// latencies that waver with the frames; --hud present: to the present alone, and no render time.
+	void SampleHud::add_latencies( ) {
+		hud::Performance& performance = m_client.get< hud::PerformanceElement >( ).*g_performance;
+		const double      frame       = static_cast< double >( m_frame );
+
+		// under two frames from the input to the screen (one to the
+		// present), wavering, and late after the hitch every two seconds.
+		const float delay = ( m_present ? 0.9f : 1.6f ) * 1000.0f / 60.0f + 2.0f +
+		                    static_cast< float >( std::sin( frame * 0.37 ) * 0.9 ) +
+		                    ( m_frame % 120 == 61 ? 14.0f : 0.0f );
+		performance.add_latency( { delay, m_present ? latency_kind_t::to_present : latency_kind_t::to_screen } );
+
+		// the driver's times come 16 frames at once.
+		if( m_present || m_frame % 16 != 0 )
+			return;
+
+		for( std::int32_t back = 0; back < 16; ++back ) {
+			const float render = 5.8f + static_cast< float >( std::sin( ( frame - back ) * 0.21 ) * 0.6 );
+			performance.add_latency( { render, latency_kind_t::render } );
+		}
 	}
 
 	// what happens to a demo's layout as its frames go by.
@@ -798,4 +785,7 @@ namespace p2sr::sandbox {
 
 namespace p2sr {
 	template struct tests::private_member_t< sandbox::g_runs, &boards::Boards::m_runs >;
+	template struct tests::private_member_t< sandbox::g_performance, &hud::PerformanceElement::m_performance >;
+	template struct tests::private_member_t< sandbox::g_demo_values, &boards::PlaybackControls::m_values >;
+	template struct tests::private_member_t< sandbox::g_moments, &demos::DemoValues::m_moments >;
 }

@@ -34,28 +34,6 @@ namespace p2sr::hud {
 			m_level_new = true;
 		}
 
-		// -- as last shown, for the tests --
-
-		const char* session_best_text( ) const noexcept {
-			return m_session_best;
-		}
-
-		const char* finished_text( ) const noexcept {
-			return m_finished;
-		}
-
-		std::int32_t resets( ) const noexcept {
-			return m_resets;
-		}
-
-		std::size_t reset_row_count( ) const noexcept {
-			return m_row_count;
-		}
-
-		const reset_row_t* reset_rows( ) const noexcept {
-			return m_rows.data( );
-		}
-
 	private:
 		// practice has one layout for both, so it would count nothing on a map played out of challenge mode.
 		bool held( const hud_frame_t& frame ) const override {

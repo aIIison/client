@@ -672,10 +672,6 @@ namespace p2sr::hud {
 		return index < m_elements.size( ) ? table( m_elements[ index ] ) : option_table_t{ };
 	}
 
-	option_values_t HudRegistry::applied( std::size_t index ) const noexcept {
-		return index < m_elements.size( ) ? m_elements[ index ].m_applied : default_values( { } );
-	}
-
 	option_values_t HudRegistry::values( std::size_t index ) const noexcept {
 		return values( index, m_layout );
 	}

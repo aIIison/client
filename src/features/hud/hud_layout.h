@@ -8,7 +8,7 @@
 #include <string>
 
 // where a HUD element sits, and the HUD layout editor's geometry: anchors, snapping with guides, clamping and hit
-// testing. Pure functions on plain numbers, so the tests cover them without a UI.
+// testing.
 namespace p2sr::hud {
 	enum class anchor_t : std::int32_t {
 		top_left,

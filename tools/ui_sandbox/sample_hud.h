@@ -39,23 +39,9 @@
 // present:     the input delay to the present alone, as without the client's Vulkan layer, and no render time.
 // clang-format on
 namespace p2sr::sandbox {
-	// a demo's player is the sample's own.
-	class SampledHud : public hud::Hud {
-	public:
-		explicit SampledHud( const game_state_t& state ) : m_state( state ) {
-		}
-
-	private:
-		player_state_t demo_player( ) const override {
-			return m_state.m_player;
-		}
-
-		const game_state_t& m_state;
-	};
-
 	class SampleHud {
 	public:
-		explicit SampleHud( Ui& ui );
+		SampleHud( Client& client, tests::FakeGame& game );
 		~SampleHud( );
 		SampleHud( const SampleHud& )            = delete;
 		SampleHud& operator=( const SampleHud& ) = delete;
@@ -124,6 +110,7 @@ namespace p2sr::sandbox {
 
 		// tick's steps; the editor's are in sample_hud_editor.cpp.
 		void move_player( );
+		void add_latencies( );
 		void drive_demo( );
 		void show_bottom_elements( );
 		void drive_editor( );
@@ -142,13 +129,8 @@ namespace p2sr::sandbox {
 
 		const char* partner_setting( const char* name ) const;
 
-		template < typename element_t >
-		element_t& element( ) const {
-			return static_cast< element_t& >( *m_components[ element_t::entry( ).m_place ] );
-		}
-
-		// a client that isn't started: the elements read its timers, its store and so on, which the sample fills.
-		Client                  m_client;
+		// the elements read this client's timers, its store and so on, which the sample fills.
+		Client&                 m_client;
 		Events&                 m_events{ m_client.events( ) };
 		Store&                  m_store{ m_client.store( ) };
 		attempts::SessionStats& m_attempts{ m_client.get< attempts::SessionStats >( ) };
@@ -159,27 +141,26 @@ namespace p2sr::sandbox {
 		coop::Link&             m_link{ m_client.get< coop::Link >( ) };
 		std::string             m_partner_pb;  // the partner's p2sr_coop_pb
 
-		Ui&             m_ui;
-		game_state_t    m_state{ };
-		tests::FakeGame m_game{ m_client.game( ), m_state };
-		SampledHud      m_hud{ m_state };
+		Ui&              m_ui{ m_client.ui( ) };
+		tests::FakeGame& m_game;
+		game_state_t&    m_state{ m_game.m_state };
 
-		std::vector< std::unique_ptr< Component > > m_components{ make_components( ) };
+		hud::Hud&                 m_hud{ m_client.get< hud::Hud >( ) };
+		hud::HudEditor&           m_editor{ m_client.get< hud::HudEditor >( ) };
+		boards::PlaybackControls& m_playback{ m_client.get< boards::PlaybackControls >( ) };
 
-		hud::HudEditor           m_editor;
-		boards::PlaybackControls m_playback;
-		bool                     m_edit{ };
-		bool                     m_grow{ };
-		bool                     m_clean{ };         // --hud clean
-		bool                     m_no_bar{ };        // --hud nobar
-		bool                     m_leave{ };         // --hud leave or leave-clean
-		bool                     m_maps{ };          // --hud maps
-		bool                     m_demo{ };          // --hud demo, nobar, clean, leave or maps
-		bool                     m_present{ };       // --hud present
-		bool                     m_fullgame_run{ };  // --hud fullgame: the game's tick moves on
-		std::string              m_edit_state;
-		std::string              m_select{ "timer" };  // --hud-editor options: the element selected
-		std::string              m_folder;
-		std::uint64_t            m_frame{ };
+		bool          m_edit{ };
+		bool          m_grow{ };
+		bool          m_clean{ };         // --hud clean
+		bool          m_no_bar{ };        // --hud nobar
+		bool          m_leave{ };         // --hud leave or leave-clean
+		bool          m_maps{ };          // --hud maps
+		bool          m_demo{ };          // --hud demo, nobar, clean, leave or maps
+		bool          m_present{ };       // --hud present
+		bool          m_fullgame_run{ };  // --hud fullgame: the game's tick moves on
+		std::string   m_edit_state;
+		std::string   m_select{ "timer" };  // --hud-editor options: the element selected
+		std::string   m_folder;
+		std::uint64_t m_frame{ };
 	};
 }

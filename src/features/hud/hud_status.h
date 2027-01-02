@@ -13,17 +13,6 @@ namespace p2sr::hud {
 		// chip says "Demo" instead, in practice's colours: the badge is about the game being played.
 		void set_badge( const char* text, run_mode::badge_level_t level );
 
-		// -- as last shown, for the tests --
-
-		const char* text( ) const noexcept {
-			return m_text;
-		}
-
-		// "legal", "unverified", "not-legal" or "practice".
-		const char* level( ) const noexcept {
-			return m_level;
-		}
-
 	private:
 		void update( const hud_frame_t& frame ) override;
 

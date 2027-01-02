@@ -10,7 +10,7 @@
 
 // a HUD layout as a share (hud/share_code.h): its name, then every element of one layout by id with its placement and
 // options, so a round trip gives back the same layout. Importing sets the elements it names into a layout and leaves
-// the others alone. Pure functions on the registry, so the tests cover them without a UI.
+// the others alone.
 namespace p2sr::hud {
 	// the payload format this build writes and reads.
 	inline constexpr std::int32_t share_version{ 1 };

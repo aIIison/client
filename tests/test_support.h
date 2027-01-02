@@ -244,19 +244,6 @@ namespace p2sr::tests {
 		return true;
 	}
 
-	// a clipboard of the tests' own.
-	inline std::string g_clipboard;
-
-	inline bool fake_copy( const char* text ) {
-		g_clipboard = text ? text : "";
-		return true;
-	}
-
-	inline bool fake_paste( std::string& text ) {
-		text = g_clipboard;
-		return !text.empty( );
-	}
-
 	// a server that can't be reached.
 	inline os::http_response_t offline_fetch( void*, const os::http_request_t& ) {
 		os::http_response_t response;

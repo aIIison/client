@@ -126,7 +126,7 @@ namespace p2sr::sandbox {
 		const bool drag = m_edit_state == "drag";
 
 		const bool holds = drag || m_edit_state == "top";
-		const bool ready = m_editor.selected( ) < 0 && m_frame >= 20;
+		const bool ready = m_editor.option_count( ) == 0 && m_frame >= 20;
 
 		// only those two states, and only once.
 		if( !holds || !ready )
@@ -179,7 +179,8 @@ namespace p2sr::sandbox {
 		m_edit_state = state;
 
 		// the editor over the sample run.
-		if( !m_editor.install( { &m_ui, &m_events, &m_hud, nullptr } ) )
+		m_client.components( ).install( m_editor );
+		if( !m_editor.works( ) )
 			return false;
 
 		m_state.m_demo_recording = true;

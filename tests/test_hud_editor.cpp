@@ -3,6 +3,7 @@
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
 #include "hud/hud_layout.h"
+#include "menus/menu_screen.h"
 #include "screen_input.h"
 #include "ui.h"
 #include "hud_test_support.h"
@@ -20,39 +21,41 @@ namespace p2sr::tests {
 			       box.m_y + box.m_height <= 900.01f;
 		}
 
-		// the editor costs nothing closed: frames never reach it; open, it
-		// measures every frame and shows sample values; closed again, nothing.
+		// the editor costs nothing closed: it has no frames, and what the UI measures never reaches it. open, it follows
+		// every frame and shows sample values; closed again, nothing.
 		bool test_editor_closed_cost( ) {
 			editor_rig_t rig;
 
 			if( !rig.start( ) )
 				return false;
 
-			for( int frame = 0; frame < 10; ++frame )
-				rig.frame( );
-
-			const bool closed = rig.m_measured.m_calls == 0 && !rig.m_editor.showing( ) && !rig.m_hud.preview( );
+			rig.settle( );
+			const std::size_t chip   = rig.find( "hud_value_chip" );
+			const bool        closed = rig.m_editor.item_count( ) == 0 && !rig.m_editor.showing( ) && !rig.preview( );
 
 			const bool opened = rig.open( ) && rig.m_editor.showing( ) &&
-			                    rig.m_ui.showing( hud::HudEditor::screen_id ) && rig.m_hud.preview( );
-			const std::uint32_t before = rig.m_measured.m_calls;
+			                    rig.m_ui.showing( hud::HudEditor::screen_id ) && rig.preview( );
 			rig.frame( );
-			const bool sample = rig.get< hud::TimerElement >( ).split_count( ) == 3;
+			const bool sample = split_rows( ).count( ) == 3;
 
-			// a frame for each element shown.
-			const bool measuring = rig.m_measured.m_calls > before &&
+			// a frame for each element shown, as large as the UI draws it now.
+			const float width = rig.box( chip ).m_width;
+			rig.m_held_scale  = 1.5f;
+			rig.settle( );
+			const bool measuring = near_to( rig.box( chip ).m_width, width * 1.5f ) &&
 			                       rig.m_editor.item_count( ) == rig.shown_count( ) &&
 			                       rig.shown_count( ) == editor_rig_t::shown_by_default;
 
 			rig.m_editor.done( );
-			const std::uint32_t after = rig.m_measured.m_calls;
+			rig.m_held_scale = 2.0f;
+			rig.settle( );
 
-			for( int frame = 0; frame < 10; ++frame )
-				rig.frame( );
+			const bool quiet = near_to( rig.box( chip ).m_width, width * 1.5f ) && !rig.preview( ) &&
+			                   !rig.m_editor.showing( ) && !rig.m_ui.showing( hud::HudEditor::screen_id );
 
-			const bool quiet = rig.m_measured.m_calls == after && !rig.m_hud.preview( ) &&
-			                   rig.m_closed == 1 && rig.m_saved &&
-			                   !rig.m_ui.showing( hud::HudEditor::screen_id );
+			if( !( closed && opened && sample && measuring && quiet ) )
+				std::printf( "  closed=%d opened=%d sample=%d measuring=%d quiet=%d\n", closed, opened, sample, measuring,
+				             quiet );
 
 			return closed && opened && sample && measuring && quiet;
 		}
@@ -72,22 +75,22 @@ namespace p2sr::tests {
 
 			// grab its middle, drag towards the right edge, 5 px short of it.
 			editor.press( start.m_x + 120.0f, start.m_y + 50.0f );
-			const bool grabbed = editor.dragging( ) && editor.selected( ) == static_cast< std::int32_t >( chip );
+			const bool grabbed = rig.dragging( ) && rig.selected( ) == static_cast< std::int32_t >( chip );
 			editor.move( 1600.0f - 5.0f - 120.0f, 400.0f, false );
 			const hud::box_t snapped = rig.box( chip );
-			const bool       snap    = near_to( snapped.m_x + snapped.m_width, 1600.0f ) && editor.guide_count( ) >= 1 &&
-			                  editor.guides( )[ 0 ].m_vertical && near_to( editor.guides( )[ 0 ].m_position, 1600.0f );
+			const bool       snap    = near_to( snapped.m_x + snapped.m_width, 1600.0f ) && rig.guides( ).count( ) >= 1 &&
+			                  rig.guides( )[ 0 ].m_vertical && near_to( rig.guides( )[ 0 ].m_position, 1600.0f );
 
 			// with Alt, 5 px short stays 5 px short; past the edge stays on screen.
 			editor.move( 1600.0f - 5.0f - 120.0f, 400.0f, true );
-			const bool free = near_to( rig.box( chip ).m_x + 240.0f, 1595.0f ) && editor.guide_count( ) == 0;
+			const bool free = near_to( rig.box( chip ).m_x + 240.0f, 1595.0f ) && rig.guides( ).count( ) == 0;
 			editor.move( 2400.0f, -300.0f, true );
 			const bool inside = near_to( rig.box( chip ).m_x, 1360.0f ) && near_to( rig.box( chip ).m_y, 0.0f );
 
 			// dropped at the top right: saved anchored there, the right edge on the screen's.
 			editor.release( 2400.0f, -300.0f, true );
 			const hud::layout_t saved   = rig.m_hud.registry( ).layout( chip );
-			const bool          dropped = !editor.dragging( ) && editor.guide_count( ) == 0 &&
+			const bool          dropped = !rig.dragging( ) && rig.guides( ).count( ) == 0 &&
 			                     saved.m_anchor == hud::anchor_t::top_right && near_to( saved.m_x, 0.0f, 0.0001f ) &&
 			                     near_to( saved.m_y, 0.0f, 0.0001f ) &&
 			                     std::strncmp( stored_text( rig.m_hud.registry( ), "cm", "hud_value_chip" ).c_str( ),
@@ -103,7 +106,7 @@ namespace p2sr::tests {
 
 			// a click on nothing selects nothing and drags nothing.
 			editor.press( 800.0f, 450.0f );
-			const bool empty = editor.selected( ) == -1 && !editor.dragging( );
+			const bool empty = rig.selected( ) == -1 && !rig.dragging( );
 
 			return grabbed && snap && free && inside && dropped && nudge && empty;
 		}
@@ -131,10 +134,10 @@ namespace p2sr::tests {
 				return false;
 
 			// the hidden element has no frame, and a press where it would be finds nothing.
-			const bool listed = !rig.m_editor.item( rig.find( "attempt" ) ) && rig.m_editor.item( chip ) &&
-			                    rig.m_editor.item( chip )->m_measured;
+			const bool listed = !rig.item( rig.find( "attempt" ) ) && rig.item( chip ) &&
+			                    rig.item( chip )->m_measured;
 			rig.m_editor.select( static_cast< std::int32_t >( rig.find( "attempt" ) ) );
-			const bool unselected = rig.m_editor.selected( ) == -1;
+			const bool unselected = rig.selected( ) == -1;
 
 			// drag the chip so its left edge lands 4 px off the speed element's.
 			const hud::box_t target = rig.box( speed );
@@ -143,9 +146,9 @@ namespace p2sr::tests {
 			rig.m_editor.move( target.m_x + 4.0f + 10.0f, 500.0f, false );
 			bool guide = false;
 
-			for( std::size_t index = 0; index < rig.m_editor.guide_count( ); ++index )
-				guide = guide || ( rig.m_editor.guides( )[ index ].m_vertical &&
-				                   near_to( rig.m_editor.guides( )[ index ].m_position, target.m_x ) );
+			for( std::size_t index = 0; index < rig.guides( ).count( ); ++index )
+				guide = guide || ( rig.guides( )[ index ].m_vertical &&
+				                   near_to( rig.guides( )[ index ].m_position, target.m_x ) );
 
 			const bool aligned = near_to( rig.box( chip ).m_x, target.m_x ) && guide;
 			rig.m_editor.release( target.m_x + 4.0f + 10.0f, 500.0f, false );
@@ -160,11 +163,11 @@ namespace p2sr::tests {
 			rig.m_editor.key( ui_key::down, true );
 			rig.m_editor.key( ui_key::del, false );
 			const bool moved = !near_to( registry.layout( timer ).m_y, before.m_y, 0.0001f ) &&
-			                   !registry.visible( timer ) && rig.m_editor.selected( ) == -1 &&
-			                   !rig.m_editor.item( timer )->m_shown;
+			                   !registry.visible( timer ) && rig.selected( ) == -1 &&
+			                   !rig.item( timer )->m_shown;
 			rig.m_editor.cancel( );
 			const hud::layout_t after     = registry.layout( timer );
-			const bool          cancelled = !rig.m_editor.showing( ) && rig.m_closed == 1 && !rig.m_saved &&
+			const bool          cancelled = !rig.m_editor.showing( ) &&
 			                       after.m_anchor == before.m_anchor && near_to( after.m_x, before.m_x, 0.0001f ) &&
 			                       near_to( after.m_y, before.m_y, 0.0001f ) && registry.visible( timer ) &&
 			                       !registry.visible( rig.find( "attempt" ) );
@@ -176,7 +179,7 @@ namespace p2sr::tests {
 			rig.m_editor.key( ui_key::enter, false );
 			const bool all = again && registry.layout( timer ).m_anchor == hud::anchor_t::top_left &&
 			                 near_to( registry.layout( timer ).m_x, 0.025f ) &&
-			                 !registry.visible( rig.find( "attempt" ) ) && rig.m_closed == 2 && rig.m_saved;
+			                 !registry.visible( rig.find( "attempt" ) ) && !rig.m_editor.showing( );
 
 			return listed && unselected && aligned && reset && moved && cancelled && all;
 		}
@@ -278,9 +281,9 @@ namespace p2sr::tests {
 
 			// the timer is hidden there, its frame faded out; added (and so
 			// selected) and nudged, there only.
-			const bool hidden_there = !rig.m_editor.item( timer )->m_shown;
+			const bool hidden_there = !rig.item( timer )->m_shown;
 			const bool added        = editor.set_shown( timer, true ) &&
-			                   editor.selected( ) == static_cast< std::int32_t >( timer );
+			                   rig.selected( ) == static_cast< std::int32_t >( timer );
 			rig.frame( );
 			editor.key( ui_key::down, true );
 			const hud::placement_t full   = registry.placement( timer, layout_id_t::fullgame );
@@ -463,15 +466,15 @@ namespace p2sr::tests {
 			hud::HudRegistry& registry = rig.m_hud.registry( );
 			const std::size_t timer    = rig.find( "timer" );
 			rig.m_editor.select( static_cast< std::int32_t >( rig.find( "hud_value_chip" ) ) );
-			const bool mod = rig.m_editor.options_shown( ) && rig.m_editor.option_count( ) == hud::common_option_count;
+			const bool mod = rig.editor_shows( "options_shown" ) && rig.m_editor.option_count( ) == hud::common_option_count;
 
 			rig.m_editor.select( static_cast< std::int32_t >( timer ) );
 			const hud::option_table_t table = registry.options( timer );
 
-			const bool listed = rig.m_editor.options_shown( ) && rig.m_editor.option_count( ) == table.count( ) &&
-			                    std::strcmp( rig.m_editor.options( )[ 0 ].m_heading, "Look" ) == 0 &&
-			                    std::strcmp( rig.m_editor.options( )[ 0 ].m_value, "100%" ) == 0 &&
-			                    std::strcmp( rig.m_editor.options( )[ hud::common_option_count ].m_heading,
+			const bool listed = rig.editor_shows( "options_shown" ) && rig.m_editor.option_count( ) == table.count( ) &&
+			                    std::strcmp( rig.options( )[ 0 ].m_heading, "Look" ) == 0 &&
+			                    std::strcmp( rig.options( )[ 0 ].m_value, "100%" ) == 0 &&
+			                    std::strcmp( rig.options( )[ hud::common_option_count ].m_heading,
 			                                 "Content" ) == 0;
 
 			rig.m_editor.step_option( hud::option_size, 1 );
@@ -484,19 +487,20 @@ namespace p2sr::tests {
 			                     near_to( rig.box( timer ).m_width, 288.0f ) &&
 			                     registry.values( timer )[ decimals ] == 0 &&
 			                     registry.values( timer )[ table.find( "pace" ) ] == 0 &&
-			                     std::strcmp( rig.m_editor.options( )[ hud::option_size ].m_value, "120%" ) == 0;
+			                     std::strcmp( rig.options( )[ hud::option_size ].m_value, "120%" ) == 0;
 
 			// an option pressed is marked focused, so the panel scrolls it into
 			// view; another selection clears it and moves the serial,
 			// which scrolls the panel back to its top.
-			const std::int32_t serial = rig.m_editor.options_serial( );
+			const auto        serial = [] { return shown( hud::HudEditor::model_name, "options_serial" ); };
+			const std::string before = serial( );
 			rig.m_editor.focus_option( table.count( ) - 1 );
-			const bool focused = rig.m_editor.options( )[ table.count( ) - 1 ].m_focused &&
-			                     !rig.m_editor.options( )[ 0 ].m_focused && rig.m_editor.options_serial( ) == serial;
+			const bool focused = rig.options( )[ table.count( ) - 1 ].m_focused &&
+			                     !rig.options( )[ 0 ].m_focused && serial( ) == before;
 			rig.m_editor.select( -1 );
-			const bool cleared = rig.m_editor.options_serial( ) != serial;
+			const bool cleared = serial( ) != before;
 			rig.m_editor.select( static_cast< std::int32_t >( timer ) );
-			const bool unfocused = !rig.m_editor.options( )[ table.count( ) - 1 ].m_focused;
+			const bool unfocused = !rig.options( )[ table.count( ) - 1 ].m_focused;
 
 			rig.m_editor.cancel( );
 			const bool cancelled = registry.values( timer ) == hud::default_values( table );
@@ -537,8 +541,8 @@ namespace p2sr::tests {
 			rig.m_editor.select( static_cast< std::int32_t >( status ) );
 			rig.settle( );
 			const hud::box_t small = rig.box( status );
-			const bool       chips = same_box( small, rig.measured( status ) ) && rig.m_editor.bar_bottom( );
-			rig.m_measured.m_held  = 1.0f;
+			const bool       chips = same_box( small, rig.measured( status ) ) && rig.editor_shows( "bar_bottom" );
+			rig.m_held_scale       = 1.0f;
 
 			for( int step = 0; step < 5; ++step )
 				rig.m_editor.step_option( hud::option_size, 1 );
@@ -547,13 +551,13 @@ namespace p2sr::tests {
 			rig.frame( );
 			const hud::box_t between = rig.box( status );
 			const hud::box_t end     = rig.measured( status );
-			rig.m_measured.m_held    = 0.0f;
+			rig.m_held_scale         = 0.0f;
 			rig.settle( );
 			const bool grown = same_box( start, small ) && between.m_width > small.m_width &&
 			                   between.m_width < end.m_width &&
 			                   near_to( between.m_x + between.m_width, end.m_x + end.m_width ) &&
 			                   near_to( between.m_y, end.m_y ) && same_box( rig.box( status ), end ) &&
-			                   near_to( end.m_width, 360.0f ) && rig.m_editor.bar_bottom( );
+			                   near_to( end.m_width, 360.0f ) && rig.editor_shows( "bar_bottom" );
 
 			if( !( fits && chips && grown ) )
 				std::printf( "fits=%d chips=%d grown=%d\n", fits, chips, grown );
@@ -633,6 +637,8 @@ namespace p2sr::tests {
 			for( int step = 0; step < 5; ++step )
 				editor.step_option( hud::option_size, 1 );
 
+			// the UI drew it larger by now, and its frame still tweens there.
+			rig.measure( );
 			const hud::box_t tweening = rig.box( chip );
 			const hud::box_t target   = rig.measured( chip );
 
@@ -659,6 +665,41 @@ namespace p2sr::tests {
 			return grabbed && direct && dropped;
 		}
 
+		// the main menu makes room for the editor, and comes back after Done and after Cancel.
+		bool test_editor_covered_screens( ) {
+			editor_rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			rig.m_ui.open( menu::MenuScreen::screen_id );
+
+			const bool opened = rig.m_editor.edit_layout( ) && !rig.m_ui.showing( menu::MenuScreen::screen_id );
+			rig.m_editor.done( );
+			const bool after_done = !rig.m_editor.showing( ) && rig.m_ui.showing( menu::MenuScreen::screen_id );
+
+			const bool again = rig.m_editor.edit_layout( ) && !rig.m_ui.showing( menu::MenuScreen::screen_id );
+			rig.m_editor.cancel( );
+			const bool after_cancel = !rig.m_editor.showing( ) && rig.m_ui.showing( menu::MenuScreen::screen_id );
+
+			return opened && after_done && again && after_cancel;
+		}
+
+		// where the HUD couldn't start there is nothing to edit: the editor says so, and the main menu stays.
+		bool test_editor_without_hud( ) {
+			TestClient client;  // it has no display
+			Ui&        ui = client.ui( );
+
+			client.start< hud::Hud, hud::HudEditor >( );
+			ui.open( menu::MenuScreen::screen_id );
+
+			hud::HudEditor& editor = client.get< hud::HudEditor >( );
+			const bool      opened = editor.edit_layout( );
+
+			return !client.get< hud::Hud >( ).works( ) && !opened && !editor.showing( ) &&
+			       !ui.showing( hud::HudEditor::screen_id ) && ui.showing( menu::MenuScreen::screen_id );
+		}
+
 		constexpr test_t tests[]{
 		    { "editor_closed_cost", test_editor_closed_cost },
 		    { "editor_drag", test_editor_drag },
@@ -669,6 +710,8 @@ namespace p2sr::tests {
 		    { "editor_frames", test_editor_frames },
 		    { "editor_on_screen", test_editor_on_screen },
 		    { "editor_drag_direct", test_editor_drag_direct },
+		    { "editor_covered_screens", test_editor_covered_screens },
+		    { "editor_without_hud", test_editor_without_hud },
 		};
 	}
 

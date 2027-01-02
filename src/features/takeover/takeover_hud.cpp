@@ -22,14 +22,14 @@ namespace p2sr::takeover {
 	}
 
 	// the cover is no element to place in the layouts: it fills the screen.
-	bool TakeoverHud::join( Ui& ui, hud::Hud& hud ) {
-		if( !HudElement::join( ui, hud ) )
+	bool TakeoverHud::join( ) {
+		if( !HudElement::join( ) )
 			return false;
 
-		m_cover_added = ui.add_hud_element( cover_id, cover_document );
+		m_cover_added = ui( ).add_hud_element( cover_id, cover_document );
 
 		if( m_cover_added )
-			ui.set_hud_element_visible( cover_id, false );
+			ui( ).set_hud_element_visible( cover_id, false );
 
 		return m_cover_added;
 	}

@@ -396,10 +396,10 @@ namespace p2sr::sandbox {
 		// Keys & mouse at its row, waiting for a key.
 		use_feature_rows( );
 
+		start_crosshair_preview( );
 		add_heading_buttons( );
 		add_row_buttons( );
 		add_import_rows( );
-		start_crosshair_preview( );
 
 		// --set: what the player chose; the crosshair's own settings are folded in by now.
 		for( const auto& [ name, value ] : m_options.m_set ) {
@@ -597,32 +597,18 @@ namespace p2sr::sandbox {
 
 	// the real Crosshair feature over the sample rows, which builds the preview beside them.
 	void Sandbox::start_crosshair_preview( ) {
-		// the preview reads the sandbox's config and draws its own crosshair.
-		crosshair::crosshair_sources_t sources{ };
-		sources.m_events        = &m_crosshair_events;
-		sources.m_config        = &m_config;
-		sources.m_draw          = &m_crosshair_draw;
-		sources.m_portal_gun    = []( void*, std::int32_t, crosshair::quickhud_state_t& ) { return false; };
-		sources.m_window_height = member_callback< &Sandbox::window_height >;
-		sources.m_set_preview   = member_callback< &Sandbox::set_crosshair_preview >;
-		sources.m_context       = this;
-		sources.m_ui            = &m_ui;
+		// the window the crosshair's size is for.
+		m_game.m_view.emplace( ).m_height = static_cast< float >( m_options.m_height );
 
 		// --scaling: smooth or point.
 		if( !m_options.m_scaling.empty( ) &&
 		    !m_config.set_text( m_config.find( crosshair::scaling_setting ), m_options.m_scaling.c_str( ) ) )
 			std::printf( "--scaling takes no %s\n", m_options.m_scaling.c_str( ) );
 
-		if( !m_crosshair.install( sources ) )
+		m_client.components( ).install( m_crosshair );
+
+		if( !m_crosshair.works( ) )
 			std::printf( "the Crosshair feature couldn't start\n" );
-	}
-
-	float Sandbox::window_height( ) const {
-		return static_cast< float >( m_options.m_height );
-	}
-
-	void Sandbox::set_crosshair_preview( const char* source, std::int32_t width ) {
-		m_settings.set_preview( source, width );
 	}
 
 	// -- row menus and values by place --

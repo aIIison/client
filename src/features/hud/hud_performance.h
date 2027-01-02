@@ -9,7 +9,7 @@
 
 // the HUD's performance overlay: the frame rate and time, the input delay and render time, and graphs of them. frames
 // go into fixed rings, so a frame allocates nothing; the numbers are worked out perf_refresh_seconds apart, and only
-// those that changed are formatted. all but the element itself is plain logic, so the tests cover it without a game.
+// those that changed are formatted.
 namespace p2sr::hud {
 	// frames looked back over at most: the stats window at up to about 800 FPS.
 	inline constexpr std::size_t max_frames{ 4096 };
@@ -243,11 +243,6 @@ namespace p2sr::hud {
 			return m_row;
 		}
 
-		// numbers formatted so far, so the tests can see a still overlay formats nothing.
-		std::uint64_t formats( ) const noexcept {
-			return m_formats;
-		}
-
 	private:
 		void numbers( const perf_view_t& view ) noexcept;
 		void graphs( const perf_view_t& view ) noexcept;
@@ -289,16 +284,15 @@ namespace p2sr::hud {
 			return m_performance;
 		}
 
-	protected:
-		// the frames' latencies since the last call, max at most: those to time from now on, the input delay and the
-		// render time. with neither the source times nothing any more.
-		virtual std::size_t take_latencies( bool delay, bool render, latency_reading_t* out, std::size_t max );
-
 	private:
 		void comes_on( ) override;
 		void goes_off( ) override;
 		void update( const hud_frame_t& frame ) override;
 		void measure_latency( bool delay, bool render );
+
+		// the frames' latencies since the last call, max at most: those to time from now on, the input delay and the
+		// render time. with neither the source times nothing any more.
+		std::size_t take_latencies( bool delay, bool render, latency_reading_t* out, std::size_t max );
 
 		Performance m_performance;
 		perf_view_t m_view{ };

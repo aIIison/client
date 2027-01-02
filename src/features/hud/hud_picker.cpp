@@ -51,7 +51,6 @@ namespace p2sr::hud {
 		m_groups.clear( );
 		m_group_of.assign( m_entries.size( ), 0 );
 		m_position.clear( );
-		m_on_count = 0;
 
 		for( std::size_t index = 0; index < m_entries.size( ); ++index ) {
 			const picker_entry_t& entry = m_entries[ index ];
@@ -66,14 +65,12 @@ namespace p2sr::hud {
 			if( m_groups.empty( ) || m_entries[ m_groups.back( ).m_first ].m_source != entry.m_source )
 				m_groups.push_back( { index, 0, 0 } );
 
-			// count it, in its group and overall.
+			// count it in its group.
 			group_t& group = m_groups.back( );
 			++group.m_count;
 
-			if( entry.m_on ) {
+			if( entry.m_on )
 				++group.m_on;
-				++m_on_count;
-			}
 
 			m_group_of[ index ] = m_groups.size( ) - 1;
 		}
@@ -91,7 +88,6 @@ namespace p2sr::hud {
 		m_entries[ index ].m_on = on;
 		group_t& group          = m_groups[ m_group_of[ index ] ];
 		group.m_on              = on ? group.m_on + 1 : group.m_on - 1;
-		m_on_count              = on ? m_on_count + 1 : m_on_count - 1;
 		fill( );
 
 		return true;

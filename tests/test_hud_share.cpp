@@ -270,21 +270,28 @@ namespace p2sr::tests {
 			return bad && good;
 		}
 
-		// export copies the edited layout's code under a name it needs.
+		// what the one file in the shared folder holds.
+		std::string shared_code( const editor_rig_t& rig ) {
+			const std::vector< share::file_t > files = share::list_files( rig.m_client.user_data( ).c_str( ),
+			                                                              share::kind_t::hud_layout, 2 );
+
+			return files.size( ) == 1 ? read_text( files[ 0 ].m_path ) : "";
+		}
+
+		// export gives the edited layout's code under a name it needs. (it is saved, not copied: the clipboard is the
+		// player's.)
 		bool share_export_works( editor_rig_t& rig ) {
 			using hud::layout_id_t;
 			share::SharePanel& panel = rig.m_editor.share_panel( );
 
-			// export: the name starts from the layout's, the code goes on the clipboard.
-			g_clipboard.clear( );
+			// export: the name starts from the layout's, the code goes into the shared folder.
 			rig.m_editor.open_picker( );
 			const bool exported = panel.act( "toggle" ) && panel.mode( ) == share::panel_mode_t::exporting &&
-			                      !rig.m_editor.picker_open( ) &&
-			                      std::strcmp( panel.name( ), "Challenge mode layout" ) == 0 && panel.act( "copy" ) &&
-			                      g_clipboard == panel.code( ) && !panel.failed( ) &&
-			                      g_clipboard.rfind( "p2sr.hud.1.", 0 ) == 0;
+			                      !rig.editor_shows( "picker_shown" ) &&
+			                      std::strcmp( panel.name( ), "Challenge mode layout" ) == 0 && panel.act( "save" ) &&
+			                      !panel.failed( ) && shared_code( rig ).rfind( "p2sr.hud.1.", 0 ) == 0;
 			panel.set_name( " " );
-			const bool unnamed = !panel.act( "copy" ) && panel.failed( ) &&
+			const bool unnamed = !panel.act( "save" ) && panel.failed( ) &&
 			                     std::strcmp( panel.note( ), "Give it a name first." ) == 0;
 
 			if( !( exported && unnamed ) )
@@ -301,11 +308,11 @@ namespace p2sr::tests {
 
 			// a newer code and a broken one: said why, nothing changes.
 			panel.act( "import" );
-			g_clipboard      = "p2sr.hud.9.whatever";
-			const bool newer = !panel.act( "paste" ) && panel.failed( ) &&
+			const bool newer = !panel.load( "p2sr.hud.9.whatever" ) && panel.failed( ) &&
 			                   std::strstr( panel.note( ), "newer version" ) && !panel.ready( );
-			g_clipboard       = share::encode( share::kind_t::hud_layout, hud::share_version, "Name\ntimer nonsense\n" );
-			const bool broken = !panel.act( "paste" ) && panel.failed( ) &&
+			const std::string nonsense = share::encode( share::kind_t::hud_layout, hud::share_version,
+			                                            "Name\ntimer nonsense\n" );
+			const bool        broken   = !panel.load( nonsense ) && panel.failed( ) &&
 			                    std::strstr( panel.note( ), "can't be read" ) && !panel.ready( ) &&
 			                    hud::same_placement( registry.placement( timer, layout_id_t::challenge_mode ), before );
 			const bool keep_none = !panel.act( "keep" );
@@ -316,20 +323,20 @@ namespace p2sr::tests {
 			return newer && broken && keep_none;
 		}
 
-		// the Share panel copies the layout's code and previews a pasted one at once; Close puts it back,
+		// the Share panel gives the layout's code and previews somebody's at once; Close puts it back,
 		// Import keeps it and Cancel undoes that too. a bad code changes nothing.
 		bool test_editor_share( ) {
 			using hud::layout_id_t;
+			TempFolder   folder{ "editor_share" };
 			editor_rig_t rig;
 
-			if( !rig.start( ) || !rig.open( ) )
+			if( !rig.start( folder.path( ) ) || !rig.open( ) )
 				return false;
 
-			hud::HudRegistry&  registry = rig.m_hud.registry( );
-			share::SharePanel& panel    = rig.m_editor.share_panel( );
-			panel.set_clipboard( fake_copy, fake_paste );
-			const std::size_t      timer  = rig.find( "timer" );
-			const hud::placement_t before = registry.placement( timer, layout_id_t::challenge_mode );
+			hud::HudRegistry&      registry = rig.m_hud.registry( );
+			share::SharePanel&     panel    = rig.m_editor.share_panel( );
+			const std::size_t      timer    = rig.find( "timer" );
+			const hud::placement_t before   = registry.placement( timer, layout_id_t::challenge_mode );
 
 			const bool exports = share_export_works( rig );
 
@@ -340,11 +347,12 @@ namespace p2sr::tests {
 					element.m_setting = "1 bottom_right -0.02 -0.05";
 			}
 
-			g_clipboard = share::encode( share::kind_t::hud_layout, hud::share_version, hud::write_shared( theirs ) );
+			const std::string code = share::encode( share::kind_t::hud_layout, hud::share_version,
+			                                        hud::write_shared( theirs ) );
 
 			// import: previewed at once, Close puts the timer back.
 			panel.act( "import" );
-			const bool previewed = panel.act( "paste" ) && panel.ready( ) &&
+			const bool previewed = panel.load( code ) && panel.ready( ) &&
 			                       std::strcmp( panel.name( ), "Bottom timer" ) == 0 &&
 			                       registry.placement( timer, layout_id_t::challenge_mode ).m_layout.m_anchor ==
 			                           hud::anchor_t::bottom_right &&
@@ -357,8 +365,7 @@ namespace p2sr::tests {
 			const bool strict = share_refuses_bad_codes( rig, timer, before );
 
 			// a layout has a name: Import refuses an empty one.
-			g_clipboard = share::encode( share::kind_t::hud_layout, hud::share_version, hud::write_shared( theirs ) );
-			panel.act( "paste" );
+			panel.load( code );
 			panel.set_name( " " );
 			const bool named = !panel.act( "keep" ) && panel.ready( ) &&
 			                   std::strcmp( panel.note( ), "Give it a name first." ) == 0;
@@ -379,12 +386,10 @@ namespace p2sr::tests {
 				std::printf( "  exports=%d previewed=%d dropped=%d strict=%d named=%d kept=%d cancelled=%d note=%s\n", exports,
 				             previewed, dropped, strict, named, kept, cancelled, panel.note( ) );
 
-			g_clipboard.clear( );
-
 			return exports && previewed && dropped && strict && named && kept && cancelled;
 		}
 
-		// pastes someone else's layout, the timer at the bottom right, into the Share panel: previewed.
+		// gives the Share panel someone else's layout, the timer at the bottom right: previewed.
 		bool preview_theirs( editor_rig_t& rig, const char* name ) {
 			hud::shared_layout_t theirs = hud::share_layout( rig.m_hud.registry( ), rig.m_editor.layout( ), name );
 			for( hud::shared_element_t& element : theirs.m_elements ) {
@@ -393,9 +398,10 @@ namespace p2sr::tests {
 			}
 
 			share::SharePanel& panel = rig.m_editor.share_panel( );
-			g_clipboard              = share::encode( share::kind_t::hud_layout, hud::share_version, hud::write_shared( theirs ) );
 
-			return panel.act( "import" ) && panel.act( "paste" ) && panel.ready( );
+			return panel.act( "import" ) &&
+			       panel.load( share::encode( share::kind_t::hud_layout, hud::share_version, hud::write_shared( theirs ) ) ) &&
+			       panel.ready( );
 		}
 
 		// an import kept is one step for Undo, which gives back the layout and its name, and what was edited over the
@@ -463,8 +469,7 @@ namespace p2sr::tests {
 			if( !rig.start( ) || !rig.open( ) )
 				return false;
 
-			hud::HudEditor& editor = rig.m_editor;
-			editor.share_panel( ).set_clipboard( fake_copy, fake_paste );
+			hud::HudEditor&   editor = rig.m_editor;
 			const std::string before = layouts_text( rig.m_hud.registry( ) );
 
 			const bool one_step = import_is_one_step( rig );
@@ -473,14 +478,13 @@ namespace p2sr::tests {
 			// Cancel over a preview closes at once; over an import kept it asks.
 			const bool previewed = preview_theirs( rig, "Theirs" );
 			editor.request_cancel( );
-			const bool at_once = previewed && rig.m_closed == 1 && layouts_text( rig.m_hud.registry( ) ) == before;
+			const bool at_once = previewed && !editor.showing( ) && layouts_text( rig.m_hud.registry( ) ) == before;
 
 			const bool kept = rig.open( ) && preview_theirs( rig, "Theirs" ) && editor.share_panel( ).act( "keep" );
 			editor.request_cancel( );
-			const bool asks = kept && editor.asking( ) && rig.m_closed == 1;
+			const bool asks = kept && editor.asking( ) && editor.showing( );
 			editor.cancel( );
 			const bool discarded = layouts_text( rig.m_hud.registry( ) ) == before;
-			g_clipboard.clear( );
 
 			if( !( one_step && waits && at_once && asks && discarded ) )
 				std::printf( "  one_step=%d waits=%d at_once=%d asks=%d discarded=%d\n", one_step, waits, at_once, asks,

@@ -129,9 +129,9 @@ namespace p2sr::tests {
 			rig.m_state.m_tick = 1438;
 			rig.frame( );
 			const hud::TimerElement& timer = rig.get< hud::TimerElement >( );
-			const hud::split_row_t*  rows  = timer.splits( );
+			const auto               rows  = split_rows( );
 
-			return timer.split_count( ) == 3 && std::strcmp( rows[ 0 ].m_name, "Entry" ) == 0 &&
+			return rows.count( ) == 3 && std::strcmp( rows[ 0 ].m_name, "Entry" ) == 0 &&
 			       std::strcmp( rows[ 0 ].m_time, "1.91" ) == 0 && std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 &&
 			       rows[ 0 ].m_ahead && std::strcmp( rows[ 1 ].m_delta, "-0.15" ) == 0 && rows[ 2 ].m_current &&
 			       rows[ 2 ].m_target && std::strcmp( rows[ 2 ].m_time, "9.41" ) == 0 &&
@@ -185,7 +185,7 @@ namespace p2sr::tests {
 			// the status chip shows the run badge it is handed.
 			status.set_badge( "Practice", run_mode::badge_level_t::practice );
 			rig.frame( );
-			const bool practice = std::strcmp( status.text( ), "Practice" ) == 0;
+			const bool practice = tests::shown( "status", "status" ) == "Practice";
 
 			// back to the menu hides it again.
 			rig.m_state.m_map[ 0 ] = '\0';
@@ -243,9 +243,9 @@ namespace p2sr::tests {
 			// best segments: Entry 1.66, Button 1.66 + 3.05 = 4.71, Exit 9.11.
 			// Button's segment (2.95) beats its gold, Entry's doesn't.
 			const hud::TimerElement& timer = rig.get< hud::TimerElement >( );
-			const hud::split_row_t*  rows  = timer.splits( );
+			const auto               rows  = split_rows( );
 			const bool               best  = compares( timer, "Best segments", "9.11" ) &&
-			                  timer.split_count( ) == 3 && std::strcmp( rows[ 0 ].m_delta, "+0.25" ) == 0 &&
+			                  rows.count( ) == 3 && std::strcmp( rows[ 0 ].m_delta, "+0.25" ) == 0 &&
 			                  rows[ 0 ].m_behind && !rows[ 0 ].m_gold &&
 			                  std::strcmp( rows[ 1 ].m_delta, "+0.15" ) == 0 && rows[ 1 ].m_gold &&
 			                  std::strcmp( rows[ 2 ].m_time, "9.11" ) == 0 && rows[ 2 ].m_delta[ 0 ] == '\0' &&
@@ -306,11 +306,10 @@ namespace p2sr::tests {
 				return false;
 
 			// no run of the boards is known: only what it is.
-			const hud::TimerElement& timer = rig.get< hud::TimerElement >( );
 			rig.m_timer.set_comparison( timer::comparison_t::world_record );
 			rig.frame( );
 
-			if( std::strcmp( timer.comparison_name( ), "WR" ) != 0 || timer.comparison_place( )[ 0 ] )
+			if( timer_shows( "comparison_name" ) != "WR" || !timer_shows( "comparison_place" ).empty( ) )
 				return false;
 
 			for( const label_t& label : labels ) {
@@ -320,9 +319,11 @@ namespace p2sr::tests {
 				copy_text( rig.m_timer.*g_compare_label, label.m_label );
 				rig.frame( );
 
-				if( std::strcmp( timer.comparison_name( ), label.m_name ) != 0 ||
-				    std::strcmp( timer.comparison_place( ), label.m_place ) != 0 ) {
-					std::printf( "  %s: %s %s\n", label.m_label, timer.comparison_name( ), timer.comparison_place( ) );
+				const std::string name  = timer_shows( "comparison_name" );
+				const std::string place = timer_shows( "comparison_place" );
+
+				if( name != label.m_name || place != label.m_place ) {
+					std::printf( "  %s: %s %s\n", label.m_label, name.c_str( ), place.c_str( ) );
 					return false;
 				}
 			}
@@ -360,7 +361,7 @@ namespace p2sr::tests {
 		bool hud_gold_stays_unlit( hud_rig_t& rig ) {
 			const std::size_t         index = rig.find( "timer" );
 			const hud::option_table_t table = rig.m_hud.registry( ).options( index );
-			const hud::split_row_t*   rows  = rig.get< hud::TimerElement >( ).splits( );
+			const auto                rows  = split_rows( );
 
 			// a new attempt with the option off.
 			const bool off = rig.m_hud.registry( ).set_value( index, table.find( "gold_flash" ), 0 );
@@ -388,16 +389,13 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( cm_timer_start_event_t{ 1000 } );
 			rig.m_state.m_tick = 1000;
 			rig.frame( );
-			const hud::TimerElement& timer = rig.get< hud::TimerElement >( );
-			const hud::split_row_t*  rows  = timer.splits( );
-			const bool               ahead = timer.split_count( ) == 3 &&
-			                   std::strcmp( timer.sum_of_best_text( ), "9.41" ) == 0 && !rows[ 0 ].m_flash;
+			const auto rows  = split_rows( );
+			const bool ahead = rows.count( ) == 3 && timer_shows( "sum_of_best" ) == "9.41" && !rows[ 0 ].m_flash;
 
 			// Entry in 1.91: a gold, lit up; the sum of best takes its 0.05.
 			rig.m_timer.split( "Entry", 1115 );
 			rig.frame( );
-			const bool gold = rows[ 0 ].m_gold && rows[ 0 ].m_flash &&
-			                  std::strcmp( timer.sum_of_best_text( ), "9.36" ) == 0;
+			const bool gold = rows[ 0 ].m_gold && rows[ 0 ].m_flash && timer_shows( "sum_of_best" ) == "9.36";
 
 			// Button 22 ticks slower than its gold: no light.
 			rig.m_timer.split( "Button", 1320 );
@@ -426,7 +424,7 @@ namespace p2sr::tests {
 				std::printf( "  ahead=%d gold=%d slower=%d still_lit=%d faded=%d still=%d options=%d unlit=%d "
 				             "delta=%s/%s sum=%s frames=%u\n",
 				             ahead, gold, slower, still_lit, faded, still, options, unlit, rows[ 0 ].m_delta,
-				             rows[ 1 ].m_delta, timer.sum_of_best_text( ), frames );
+				             rows[ 1 ].m_delta, timer_shows( "sum_of_best" ).c_str( ), frames );
 
 			return ahead && gold && slower && still_lit && faded && still && options && unlit;
 		}
@@ -481,19 +479,19 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 1000 } );
 			rig.show( "attempt" );
 			rig.frame( );
-			const hud::AttemptElement& attempt = rig.get< hud::AttemptElement >( );
-			const bool                 fresh   = std::strcmp( attempt.finished_text( ), "\xE2\x80\x94" ) == 0 &&
-			                   attempt.resets( ) == 0 &&
-			                   std::strcmp( attempt.session_best_text( ), "\xE2\x80\x94" ) == 0;
+
+			const auto shows = []( const char* finished, const char* resets ) {
+				return shown( "attempt", "finished" ) == finished && shown( "attempt", "resets" ) == resets;
+			};
+			const bool fresh = shows( "\xE2\x80\x94", "0" ) && shown( "attempt", "session_best" ) == "\xE2\x80\x94";
 
 			// a reset on the way to Button, then a finish in 10.00.
 			rig.m_events.dispatch( cm_timer_start_event_t{ 1000 } );
 			rig.m_timer.split( "Entry", 1115 );
 			rig.m_events.dispatch( restart_event_t{ "sp_a1_intro2", 1200 } );
 			rig.frame( );
-			const hud::reset_row_t* rows  = attempt.reset_rows( );
-			const bool              reset = std::strcmp( attempt.finished_text( ), "0 of 1" ) == 0 &&
-			                   attempt.resets( ) == 1 && attempt.reset_row_count( ) == 1 &&
+			const auto rows  = shown_rows< hud::reset_row_t >( "attempt", "reset_rows" );
+			const bool reset = shows( "0 of 1", "1" ) && rows.count( ) == 1 &&
 			                   std::strcmp( rows[ 0 ].m_name, "Button" ) == 0 && rows[ 0 ].m_count == 1;
 
 			// nothing new counted: nothing pushed.
@@ -504,23 +502,20 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( cm_timer_start_event_t{ 2000 } );
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 2600, 600, true } );
 			rig.frame( );
-			const bool finished = std::strcmp( attempt.finished_text( ), "1 of 2" ) == 0 &&
-			                      std::strcmp( attempt.session_best_text( ), "10.00" ) == 0;
+			const bool finished = shown( "attempt", "finished" ) == "1 of 2" && shown( "attempt", "session_best" ) == "10.00";
 
 			// practice mode shows its own numbers, and run's come back after.
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
 			rig.frame( );
-			const bool practice = std::strcmp( attempt.finished_text( ), "\xE2\x80\x94" ) == 0 &&
-			                      attempt.resets( ) == 0 && attempt.reset_row_count( ) == 0;
+			const bool practice = shows( "\xE2\x80\x94", "0" ) && rows.count( ) == 0;
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
 			rig.frame( );
 
-			const bool run = std::strcmp( attempt.finished_text( ), "1 of 2" ) == 0 &&
-			                 attempt.resets( ) == 1;
+			const bool run = shows( "1 of 2", "1" );
 			if( !( fresh && reset && idle && finished && practice && run ) )
 				std::printf( "  fresh=%d reset=%d idle=%d finished=%d practice=%d run=%d finished=%s best=%s\n", fresh,
-				             reset, idle, finished, practice, run, attempt.finished_text( ),
-				             attempt.session_best_text( ) );
+				             reset, idle, finished, practice, run, shown( "attempt", "finished" ).c_str( ),
+				             shown( "attempt", "session_best" ).c_str( ) );
 
 			return fresh && reset && idle && finished && practice && run;
 		}

@@ -127,15 +127,15 @@ namespace p2sr::tests {
 			rig.run( );
 
 			const hud::TimerElement& timer = rig.get< hud::TimerElement >( );
-			const hud::split_row_t*  rows  = timer.splits( );
+			const auto               rows  = split_rows( );
 
-			const bool splits = timer.split_count( ) == 3 && std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 &&
+			const bool splits = rows.count( ) == 3 && std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 &&
 			                    rows[ 0 ].m_partner && std::strcmp( rows[ 0 ].m_partner_delta, "+0.08" ) == 0 &&
 			                    rows[ 0 ].m_partner_behind && !rows[ 0 ].m_partner_ahead && rows[ 1 ].m_partner &&
 			                    std::strcmp( rows[ 1 ].m_partner_delta, "-0.47" ) == 0 && rows[ 1 ].m_partner_ahead &&
 			                    !rows[ 2 ].m_partner && rows[ 2 ].m_partner_delta[ 0 ] == '\0';
 			const bool pace = std::strcmp( timer.delta_text( ), "-0.15" ) == 0 &&
-			                  std::strcmp( timer.partner_delta_text( ), "-0.47" ) == 0;
+			                  timer_shows( "partner" ) == "1" && timer_shows( "partner_delta" ) == "-0.47";
 
 			// an unchanged frame pushes only the time.
 			const std::uint64_t before = rig.pushes( );
@@ -144,34 +144,43 @@ namespace p2sr::tests {
 			const bool idle = rig.pushes( ) == before + 1;
 			if( !( splits && pace && idle ) )
 				std::printf( "  splits=%d pace=%d idle=%d partner=%s/%s pace=%s\n", splits, pace, idle,
-				             rows[ 0 ].m_partner_delta, rows[ 1 ].m_partner_delta, timer.partner_delta_text( ) );
+				             rows[ 0 ].m_partner_delta, rows[ 1 ].m_partner_delta,
+				             timer_shows( "partner_delta" ).c_str( ) );
 
 			return splits && pace && idle;
+		}
+
+		// a run to Button, on a HUD that shows its three splits and nothing of a partner. says how many values it pushed.
+		bool runs_without_partner( coop_partner_t partner, bool with_link, std::uint64_t& pushes ) {
+			partner_rig_t rig;
+			rig.m_partner = partner;
+
+			if( !rig.start( with_link ) )
+				return false;
+
+			rig.run( );
+
+			const auto rows = split_rows( );
+			bool       none = timer_shows( "partner" ) == "0" && rows.count( ) == 3;
+
+			for( std::size_t index = 0; index < rows.count( ); ++index )
+				none = none && !rows[ index ].m_partner;
+
+			pushes = rig.pushes( );
+
+			return none;
 		}
 
 		// without a linked partner (a stock partner, or no link at all) no
 		// row shows one, and the HUD does exactly the work it does without
 		// the coop link.
 		bool test_partner_delta_hidden( ) {
-			partner_rig_t stock;
-			stock.m_partner = coop_partner_t::stock;
-			partner_rig_t alone;
+			// one after the other, as both would draw on the same screen.
+			std::uint64_t stock{ };
+			std::uint64_t alone{ };
 
-			if( !stock.start( true ) || !alone.start( false ) )
-				return false;
-
-			stock.run( );
-			alone.run( );
-
-			const hud::TimerElement& with    = stock.get< hud::TimerElement >( );
-			const hud::TimerElement& without = alone.get< hud::TimerElement >( );
-
-			bool none = with.partner_delta_text( )[ 0 ] == '\0' && without.partner_delta_text( )[ 0 ] == '\0';
-
-			for( std::size_t index = 0; index < with.split_count( ); ++index )
-				none = none && !with.splits( )[ index ].m_partner;
-
-			return none && with.split_count( ) == 3 && stock.pushes( ) == alone.pushes( );
+			return runs_without_partner( coop_partner_t::stock, true, stock ) &&
+			       runs_without_partner( coop_partner_t::p2sr, false, alone ) && stock == alone;
 		}
 
 		// a challenge mode demo shows that HUD although playback doesn't report the mode: time, splits
@@ -200,7 +209,7 @@ namespace p2sr::tests {
 			const bool entry = std::strcmp( timer.time_text( ), "1.83" ) == 0 &&
 			                   std::strcmp( timer.delta_text( ), "-0.13" ) == 0 &&
 			                   std::strcmp( line, "Entry x, Button -*, Exit -" ) == 0 &&
-			                   std::strcmp( timer.splits( )[ 0 ].m_delta, "-0.13" ) == 0;
+			                   std::strcmp( split_rows( )[ 0 ].m_delta, "-0.13" ) == 0;
 
 			rig.frame( 2600 );
 			timer.format_splits( line, sizeof( line ) );
@@ -321,7 +330,7 @@ namespace p2sr::tests {
 			const triggers::trigger_set_t next  = route_set( { "Gate" } );
 			const bool                    moved = rig.load( "sp_next", &next ) && rig.rows( ) == "Gate -";
 
-			const bool bare = rig.load( "sp_bare", nullptr ) && rig.m_element.split_count( ) == 0;
+			const bool bare = rig.load( "sp_bare", nullptr ) && split_rows( ).count( ) == 0;
 			if( !( loaded && started && hit && restarted && moved && bare ) )
 				std::printf( "  loaded=%d started=%d hit=%d restarted=%d moved=%d bare=%d rows=%s\n", loaded, started,
 				             hit, restarted, moved, bare, rig.rows( ).c_str( ) );
@@ -350,7 +359,7 @@ namespace p2sr::tests {
 				return view.m_shown && view.m_reached == reached && std::strcmp( view.m_text, text ) == 0;
 			};
 
-			const hud::split_row_t& ground = rig.m_element.splits( )[ 0 ];
+			const hud::split_row_t& ground = split_rows( )[ 0 ];
 
 			const bool first = rig.rows( ) == "Ground -*, Portal -" && pill( ground.m_blue, false, "\xE2\x80\x94" ) &&
 			                   pill( ground.m_orange, true, "\xE2\x80\x94" );
@@ -359,7 +368,7 @@ namespace p2sr::tests {
 
 			const bool both = rig.rows( ) == "Ground x, Portal -*" && pill( ground.m_blue, true, "\xE2\x80\x94" ) &&
 			                  pill( ground.m_orange, true, "\xE2\x80\x94" ) &&
-			                  !rig.m_element.splits( )[ 1 ].m_blue.m_shown && !rig.m_element.splits( )[ 1 ].m_orange.m_shown;
+			                  !split_rows( )[ 1 ].m_blue.m_shown && !split_rows( )[ 1 ].m_orange.m_shown;
 			if( !( loaded && first && both ) )
 				std::printf( "  loaded=%d first=%d both=%d rows=%s blue=%s orange=%s\n", loaded, first, both,
 				             rig.rows( ).c_str( ), ground.m_blue.m_text, ground.m_orange.m_text );
@@ -438,11 +447,11 @@ namespace p2sr::tests {
 				                 "Exit Blue", "Exit Orange", "End Trigger Blue", "End Trigger Orange" } );
 				const bool              loaded = rig.load( "sp_route", &chamber );
 				const std::string       before = rig.rows( );
-				const hud::split_row_t& first  = rig.m_element.splits( )[ 0 ];
+				const hud::split_row_t& first  = split_rows( )[ 0 ];
 				const bool              ahead  = loaded && before == "Ground -, Exit -" && first.m_target &&
 				                   std::strcmp( first.m_time, "2.00" ) == 0 && first.m_delta[ 0 ] == '\0' &&
-				                   rig.m_element.splits( )[ 1 ].m_target &&
-				                   std::strcmp( rig.m_element.splits( )[ 1 ].m_time, "8.66" ) == 0;
+				                   split_rows( )[ 1 ].m_target &&
+				                   std::strcmp( split_rows( )[ 1 ].m_time, "8.66" ) == 0;
 
 				const std::int32_t start = rig.m_tick;
 				rig.m_events.dispatch( cm_timer_start_event_t{ start } );
@@ -450,7 +459,7 @@ namespace p2sr::tests {
 				rig.m_timer.split( "Ground Orange", start + 130 );
 				rig.m_timer.split( "Button Stick Blue", start + 200 );
 				rig.frame( );
-				const hud::split_row_t& stick = rig.m_element.splits( )[ 1 ];
+				const hud::split_row_t& stick = split_rows( )[ 1 ];
 
 				const bool reached = rig.rows( ) == "Ground x, Button Stick -*, Exit -" && !first.m_target &&
 				                     std::strcmp( first.m_time, "2.16" ) == 0 &&
@@ -459,7 +468,7 @@ namespace p2sr::tests {
 				                     std::strcmp( first.m_orange.m_text, "+0.16" ) == 0 && !stick.m_target &&
 				                     std::strcmp( stick.m_time, "\xE2\x80\x94" ) == 0 && stick.m_delta[ 0 ] == '\0' &&
 				                     stick.m_blue.m_reached && !stick.m_orange.m_reached &&
-				                     rig.m_element.splits( )[ 2 ].m_target;
+				                     split_rows( )[ 2 ].m_target;
 
 				passed = ahead && reached;
 				if( !passed )
@@ -551,10 +560,6 @@ namespace p2sr::tests {
 
 				hud_world_t::frame( 1.0f / 60.0f );
 			}
-
-			bool key( std::size_t index ) const {
-				return get< hud::InputsElement >( ).key( index );
-			}
 		};
 
 		// ScoreboardTempUpdate's finish: the guest's timer stops on it and no key stays lit.
@@ -572,7 +577,7 @@ namespace p2sr::tests {
 
 			return rig.m_timer.state( ) == timer::timer_state_t::finished &&
 			       std::strcmp( rig.m_element.time_text( ), "9.00" ) == 0 &&
-			       std::strcmp( rig.m_element.delta_text( ), "-0.41" ) == 0 && !rig.key( 0 );
+			       std::strcmp( rig.m_element.delta_text( ), "-0.41" ) == 0 && !key_lit( "key_forward" );
 		}
 
 		// a coop guest has no server players: the HUD runs on the client's entity, its button commands and
@@ -603,7 +608,7 @@ namespace p2sr::tests {
 			rig.m_buttons.command( 0, jump, false, "112" );
 			rig.m_events.dispatch( cm_timer_start_event_t{ 1000 } );
 			rig.frame( 1001 );
-			const bool moving = shown_speed( rig.m_hud ) == 500 && rig.key( 0 ) && rig.key( hud::key_jump ) &&
+			const bool moving = shown_speed( rig.m_hud ) == 500 && key_lit( "key_forward" ) && key_lit( "key_jump" ) &&
 			                    timer.state( ) == timer::timer_state_t::running;
 
 			// the networked position reaches the Entry zone at 1.92.
@@ -611,10 +616,10 @@ namespace p2sr::tests {
 			const bool before               = std::strcmp( element.time_text( ), "1.90" ) == 0 && timer.split_count( ) == 0;
 			rig.m_state.m_player.m_position = { 100.0f, 0.0f, 5.0f };
 			rig.frame( 1115 );
-			const bool split = timer.split_count( ) == 1 && element.split_count( ) >= 1 &&
-			                   std::strcmp( element.splits( )[ 0 ].m_name, "Entry" ) == 0 &&
-			                   std::strcmp( element.splits( )[ 0 ].m_delta, "-0.05" ) == 0 &&
-			                   element.splits( )[ 0 ].m_ahead && std::strcmp( element.delta_text( ), "-0.05" ) == 0;
+			const auto rows  = split_rows( );
+			const bool split = timer.split_count( ) == 1 && rows.count( ) >= 1 &&
+			                   std::strcmp( rows[ 0 ].m_name, "Entry" ) == 0 &&
+			                   std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 && rows[ 0 ].m_ahead && std::strcmp( element.delta_text( ), "-0.05" ) == 0;
 
 			const bool finished = guest_finishes( rig );
 
