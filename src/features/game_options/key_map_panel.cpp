@@ -41,10 +41,10 @@ namespace p2sr::game_options {
 	}
 
 	const custom_actions::action_t* KeyMapScreen::own_action( const key_job_t& job ) const noexcept {
-		if( job.m_source != key_source_t::action || !m_model.custom_actions( ) )
+		if( job.m_source != key_source_t::action )
 			return nullptr;
 
-		const custom_actions::action_t* const action    = m_model.custom_actions( )->find( job.m_action );
+		const custom_actions::action_t* const action    = m_model.custom_actions( ).find( job.m_action );
 		const bool                            made_here = !action || single_command( *action ) || does_nothing( *action );
 
 		return made_here ? nullptr : action;
@@ -190,7 +190,7 @@ namespace p2sr::game_options {
 		const std::string* command = &job.m_command;
 
 		if( job.m_source == key_source_t::action ) {
-			const custom_actions::action_t* const action = m_model.custom_actions( )->find( job.m_action );
+			const custom_actions::action_t* const action = m_model.custom_actions( ).find( job.m_action );
 			command                                      = action ? single_command( *action ) : nullptr;
 		}
 
@@ -214,9 +214,6 @@ namespace p2sr::game_options {
 
 	// the robot and the maps it is only for, and what becomes of the key's usual job there.
 	void KeyMapScreen::show_place( const key_job_t& job, job_view_t& view ) {
-		if( !m_model.custom_actions( ) )
-			return;
-
 		std::vector< std::int32_t > line;
 
 		for( std::size_t index = 0; index < std::size( settings::condition_names ); ++index ) {
@@ -422,11 +419,11 @@ namespace p2sr::game_options {
 		m_open = -1;
 
 		const bound_key_t* const key = chosen_key( );
-		if( !key || !m_model.custom_actions( ) )
+		if( !key )
 			return;
 
 		// a game command that got an action has the newest one.
-		const auto&         actions = m_model.custom_actions( )->actions( );
+		const auto&         actions = m_model.custom_actions( ).actions( );
 		const std::uint32_t newest  = actions.empty( ) ? 0 : actions.back( ).m_id;
 		const std::uint32_t action  = old.m_action != 0 ? old.m_action : newest;
 		const std::string   name    = m_map.name_of( old ).m_label;

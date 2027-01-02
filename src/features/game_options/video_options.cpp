@@ -1,5 +1,8 @@
 #include "game_options_model.h"
 
+#include "bridge/engine_bridge.h"
+#include "client.h"
+#include "game_options_screen.h"
 #include "option_table.h"
 
 #include <cmath>
@@ -121,9 +124,41 @@ namespace p2sr::game_options {
 		return set_video_mode( m_trial_from.m_width, m_trial_from.m_height, m_trial_from.m_display );
 	}
 
+	bool GameOptionsModel::video_mode( video_mode_t& mode ) const {
+		const EngineBridge& game = m_screen.client( ).game( );
+		bool                windowed{ };
+		bool                borderless{ };
+
+		// does the material system know it?
+		if( game.video_mode( mode.m_width, mode.m_height, windowed, borderless ) ) {
+			if( !windowed )
+				mode.m_display = display_mode_t::fullscreen;
+			else if( borderless )
+				mode.m_display = display_mode_t::borderless;
+			else
+				mode.m_display = display_mode_t::windowed;
+
+			return true;
+		}
+
+		// without it (p2sr_status says why), the screen's size.
+		view_matrix_t matrix{ };
+		float         width{ };
+		float         height{ };
+
+		if( !game.view( matrix, width, height ) )
+			return false;
+
+		mode.m_width   = static_cast< std::int32_t >( width );
+		mode.m_height  = static_cast< std::int32_t >( height );
+		mode.m_display = display_mode_t::unknown;
+
+		return true;
+	}
+
 	void GameOptionsModel::read_video( ) {
 		video_mode_t mode{ 0, 0, display_mode_t::unknown };
-		const bool   read = m_sources.m_video_mode && m_sources.m_video_mode( m_sources.m_context, mode );
+		const bool   read = video_mode( mode );
 		m_video_known     = read && mode.m_width > 0 && mode.m_height > 0;
 		m_video           = mode;
 		if( mode.m_display != display_mode_t::unknown )

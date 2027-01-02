@@ -204,15 +204,8 @@ namespace p2sr::custom_actions {
 			return;
 
 		// the game let go of the bind's first command; the client lets go of the rest.
-		game_options::held_sources_t sources{ };
-
-		sources.m_binding = engine_callback< &EngineBridge::key_binding >;
-		sources.m_command = member_callback< &Client::run_command >;
-		sources.m_context = &client( );
-
-		const CommandWatch::SourceScope from{ game( ).command_watch( ),
-		                                      { command_origin_t::release, code } };
-		game_options::release_key( sources, code );
+		const CommandWatch::SourceScope from{ game( ).command_watch( ), { command_origin_t::release, code } };
+		game_options::release_key( game( ), code );
 	}
 
 	// the Action commands the key's press or release ran through the custom actions that have it, its bind and

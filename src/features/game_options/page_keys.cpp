@@ -1,5 +1,6 @@
 #include "game_options_screen.h"
 
+#include "custom_actions/custom_actions_page.h"
 #include "screen_input.h"
 
 // the keyboard and the mouse on Keys & mouse: the focus, which goes from the key rows on to Settings' own, what a key
@@ -12,7 +13,7 @@ namespace p2sr::game_options {
 		}
 
 		// a field's keys are its own, and so are the search's.
-		if( m_settings->take_field_key( key ) || busy( ) || m_settings->match_key( key ) )
+		if( settings( ).take_field_key( key ) || busy( ) || settings( ).match_key( key ) )
 			return;
 
 		// the picture has its own keys.
@@ -31,7 +32,7 @@ namespace p2sr::game_options {
 
 	// whether a bar or a capture has the keys.
 	bool GameOptionsScreen::busy( ) const noexcept {
-		return m_model.capturing( ) || m_settings->values( ).showing( ) || m_settings->places( ).showing( );
+		return m_model.capturing( ) || settings( ).values( ).showing( ) || settings( ).places( ).showing( );
 	}
 
 	// Escape ends what is open first, then leaves the page.
@@ -40,15 +41,15 @@ namespace p2sr::game_options {
 			m_model.cancel_capture( );
 			publish( );
 		}
-		else if( m_settings->values( ).showing( ) )
-			m_settings->values( ).close( );
-		else if( m_settings->places( ).showing( ) )
-			m_settings->places( ).close( );
-		else if( m_settings->search( ).searching( ) )
-			m_settings->end_search( );
+		else if( settings( ).values( ).showing( ) )
+			settings( ).values( ).close( );
+		else if( settings( ).places( ).showing( ) )
+			settings( ).places( ).close( );
+		else if( settings( ).search( ).searching( ) )
+			settings( ).end_search( );
 		else if( map_shown( ) && m_key_map.escape( ) )
 			return;
-		else if( !m_owners.m_actions_escape || !m_owners.m_actions_escape( m_owners.m_context ) )
+		else if( !get< custom_actions::CustomActionsPage >( ).escape( ) )
 			close( );
 	}
 
@@ -77,7 +78,7 @@ namespace p2sr::game_options {
 
 		// the others act on the focused row: Settings on its own.
 		if( settings_focused( ) ) {
-			m_settings->page_row_key( key, shift );
+			settings( ).page_row_key( key, shift );
 			return;
 		}
 
@@ -98,7 +99,7 @@ namespace p2sr::game_options {
 	// a key row loses its keys; one without any goes back to the game's.
 	void GameOptionsScreen::clear_focused( ) {
 		const auto option = static_cast< std::size_t >( m_focus );
-		m_settings->forget_page_undo( );
+		settings( ).forget_page_undo( );
 		if( !m_model.clear_key( option ) )
 			m_model.reset( option );
 	}
@@ -106,12 +107,12 @@ namespace p2sr::game_options {
 	// -- the focus --
 
 	bool GameOptionsScreen::settings_focused( ) const noexcept {
-		return m_settings->page_model( ).focused( ) != invalid_setting;
+		return settings( ).page_model( ).focused( ) != invalid_setting;
 	}
 
 	// the keys go on from the row the search opened: one of Settings' own, or a key row.
 	void GameOptionsScreen::take_highlight( ) {
-		m_settings->take_highlight( );
+		settings( ).take_highlight( );
 		if( m_highlight < 0 )
 			return;
 
@@ -126,16 +127,16 @@ namespace p2sr::game_options {
 	void GameOptionsScreen::move_focus( std::int32_t direction ) {
 		// on Settings' rows, and back up from the first of them.
 		if( settings_focused( ) ) {
-			if( m_settings->move_page_focus( direction ) || direction > 0 || m_map_view )
+			if( settings( ).move_page_focus( direction ) || direction > 0 || m_map_view )
 				return;
 
-			m_settings->focus_page_row( invalid_setting, false );
+			settings( ).focus_page_row( invalid_setting, false );
 			m_focus = -1;
 		}
 
 		// the picture has the keys, so the list starts with the settings.
 		if( m_map_view ) {
-			m_settings->page_focus_edge( -direction );
+			settings( ).page_focus_edge( -direction );
 			return;
 		}
 
@@ -146,7 +147,7 @@ namespace p2sr::game_options {
 		// past the last key row.
 		if( m_focus_shown && m_focus == before && direction > 0 ) {
 			m_focus = -1;
-			m_settings->page_focus_edge( -1 );
+			settings( ).page_focus_edge( -1 );
 		}
 
 		m_focus_shown = true;
@@ -158,9 +159,9 @@ namespace p2sr::game_options {
 		m_focus       = -1;
 
 		if( last )
-			m_settings->page_focus_edge( 1 );
+			settings( ).page_focus_edge( 1 );
 		else if( m_map_view )
-			m_settings->page_focus_edge( -1 );
+			settings( ).page_focus_edge( -1 );
 		else
 			focus_section( key_section );
 
@@ -175,14 +176,14 @@ namespace p2sr::game_options {
 
 		const std::size_t count = *m_model.row_count( );
 		m_highlight             = -1;
-		m_settings->highlight_page_row( invalid_setting );
+		settings( ).highlight_page_row( invalid_setting );
 
 		const bool rows = section == key_section && !m_map_view;
 		m_focus         = rows ? next_focus( m_model.rows( ), count, -1, focus_first ) : -1;
 
-		m_settings->focus_page_row( invalid_setting, false );
+		settings( ).focus_page_row( invalid_setting, false );
 		if( section != key_section )
-			m_settings->focus_page_section( section - first_settings_section );
+			settings( ).focus_page_section( section - first_settings_section );
 	}
 
 	// -- the mouse on a row --
@@ -195,8 +196,8 @@ namespace p2sr::game_options {
 		if( m_highlight != option )
 			m_highlight = -1;
 
-		m_settings->highlight_page_row( invalid_setting );
-		m_settings->focus_page_row( invalid_setting, false );
+		settings( ).highlight_page_row( invalid_setting );
+		settings( ).focus_page_row( invalid_setting, false );
 		m_focus       = option;
 		m_focus_shown = false;
 		publish( );
@@ -216,13 +217,13 @@ namespace p2sr::game_options {
 
 	// the next section scrolls into view; past the page's ends Settings' pages around it.
 	void GameOptionsScreen::turn( std::int32_t direction ) {
-		const std::int32_t section = m_settings->subsection( m_handle ) + direction;
+		const std::int32_t section = settings( ).subsection( m_handle ) + direction;
 		if( section < 0 || section > action_section( ) ) {
-			m_settings->turn_from( page_id, direction );
+			settings( ).turn_from( page_id, direction );
 			return;
 		}
 
-		m_settings->set_subsection( m_handle, section );
+		settings( ).set_subsection( m_handle, section );
 		focus_section( section );
 		m_focus_shown = true;
 		publish( );

@@ -1,6 +1,9 @@
 #include "game_options_model.h"
 
+#include "bridge/engine_bridge.h"
 #include "callback.h"
+#include "client.h"
+#include "game_options_screen.h"
 #include "option_table.h"
 #include "settings/setting_binds.h"
 #include "settings/settings_keys.h"
@@ -232,18 +235,17 @@ namespace p2sr::game_options {
 			setting = pair.m_name;
 
 		// an option of the pages, a Settings row, or the bare name.
-		const std::size_t option      = find( setting.c_str( ) );
-		const char*       label       = nullptr;
-		const char*       description = nullptr;
+		const Config&         config = m_screen.client( ).config( );
+		const std::size_t     option = find( setting.c_str( ) );
+		const setting_info_t* info   = config.info( config.find( setting.c_str( ) ) );
+		const char*           label  = info ? info->m_label : setting.c_str( );
+
 		if( valid( option ) )
 			label = options[ option ].m_label;
-		else if( m_sources.m_setting_text &&
-		         !m_sources.m_setting_text( m_sources.m_context, setting.c_str( ), label, description ) )
-			label = nullptr;
 
 		std::string does = values ? settings::values_label( kind, pair ) : settings::bind_kind_label( kind );
 		does[ 0 ]        = lowercase( does[ 0 ] );
-		std::snprintf( row.m_label, sizeof( row.m_label ), "%s: %s", label ? label : setting.c_str( ), does.c_str( ) );
+		std::snprintf( row.m_label, sizeof( row.m_label ), "%s: %s", label, does.c_str( ) );
 	}
 
 	// -- reading the binds --
@@ -252,12 +254,14 @@ namespace p2sr::game_options {
 		return m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
 	}
 
+	custom_actions::CustomActions& GameOptionsModel::custom_actions( ) const noexcept {
+		return m_screen.client( ).get< custom_actions::CustomActions >( );
+	}
+
 	void GameOptionsModel::read_custom_actions( ) {
 		m_custom_action_count = 0;
-		if( !m_sources.m_actions )
-			return;
 
-		for( const custom_actions::action_t& action : m_sources.m_actions->actions( ) ) {
+		for( const custom_actions::action_t& action : custom_actions( ).actions( ) ) {
 			custom_action_row_t& row = m_custom_actions[ m_custom_action_count++ ];
 			row                      = { };
 			copy_text( row.m_command, custom_actions::action_bind( action.m_id ) );
@@ -266,12 +270,11 @@ namespace p2sr::game_options {
 	}
 
 	void GameOptionsModel::read_binds( ) {
-		m_binds = { };
-		if( !m_sources.m_binding )
-			return;
+		const EngineBridge& game = m_screen.client( ).game( );
+		m_binds                  = { };
 
 		for( std::int32_t code = 1; code < bind_code_end; ++code )
-			set_bind( m_binds, code, m_sources.m_binding( m_sources.m_context, code ) );
+			set_bind( m_binds, code, game.key_binding( code ) );
 
 		read_setting_binds( );
 		read_custom_actions( );
@@ -279,11 +282,8 @@ namespace p2sr::game_options {
 	}
 
 	void GameOptionsModel::read_bound_keys( ) {
-		const std::vector< custom_actions::action_t > none;
-
-		const auto& actions = m_sources.m_actions ? m_sources.m_actions->actions( ) : none;
-
-		m_bound_keys = bound_keys( m_binds, actions, member_callback< &GameOptionsModel::key_text >, this );
+		m_bound_keys = bound_keys( m_binds, custom_actions( ).actions( ), member_callback< &GameOptionsModel::key_text >,
+		                           this );
 		if( m_bound_keys.size( ) > max_bound_keys )
 			m_bound_keys.resize( max_bound_keys );
 	}
@@ -318,10 +318,12 @@ namespace p2sr::game_options {
 		// a game option's section by the layout, else the Settings row's.
 		const settings::layout_section_t* shown   = nullptr;
 		const char*                       section = nullptr;
+		const Config&                     config  = m_screen.client( ).config( );
+
 		if( settings::find_layout_row( setting.c_str( ), &shown ) )
 			section = shown->m_label;
-		else if( m_sources.m_setting_section )
-			section = m_sources.m_setting_section( m_sources.m_context, setting.c_str( ) );
+		else if( const setting_info_t* const info = config.info( config.find( setting.c_str( ) ) ) )
+			section = settings::section_label( settings::shown_section( *info ) );
 
 		return section && section[ 0 ] ? section : "Settings";
 	}
@@ -440,14 +442,16 @@ namespace p2sr::game_options {
 	// a custom action that works in one place gets the key for itself there; any other command goes on its bind.
 	bool GameOptionsModel::give_key( std::int32_t code, const char* command ) {
 		std::uint32_t id{ };
-		if( !m_sources.m_actions || !custom_actions::parse_action_bind( command, id ) )
+		if( !custom_actions::parse_action_bind( command, id ) )
 			return also_bind( code, command );
 
-		const custom_actions::action_t* const action = m_sources.m_actions->find( id );
+		custom_actions::CustomActions&        actions = custom_actions( );
+		const custom_actions::action_t* const action  = actions.find( id );
+
 		if( !action || action->m_place.empty( ) )
 			return also_bind( code, command );
 
-		return m_sources.m_actions->add_key( id, code );
+		return actions.add_key( id, code );
 	}
 
 	// and off again, wherever the command is.
@@ -456,8 +460,7 @@ namespace p2sr::game_options {
 			return take_off( code, command );
 
 		std::uint32_t id{ };
-		return m_sources.m_actions && custom_actions::parse_action_bind( command, id ) &&
-		       m_sources.m_actions->remove_key( id, code );
+		return custom_actions::parse_action_bind( command, id ) && custom_actions( ).remove_key( id, code );
 	}
 
 	// whether a key has the command: on its bind, or as the custom action's own.
@@ -466,10 +469,10 @@ namespace p2sr::game_options {
 			return true;
 
 		std::uint32_t id{ };
-		if( !m_sources.m_actions || !custom_actions::parse_action_bind( command, id ) )
+		if( !custom_actions::parse_action_bind( command, id ) )
 			return false;
 
-		const custom_actions::action_t* const action = m_sources.m_actions->find( id );
+		const custom_actions::action_t* const action = custom_actions( ).find( id );
 		return action && std::find( action->m_keys.begin( ), action->m_keys.end( ), code ) != action->m_keys.end( );
 	}
 
@@ -613,19 +616,19 @@ namespace p2sr::game_options {
 
 	// the actions that have the key and the "Key does..." steps on it: to another key, or away for sdk::KEY_NONE.
 	bool GameOptionsModel::move_actions( const bound_key_t& key, std::int32_t code ) {
-		custom_actions::CustomActions* const actions = m_sources.m_actions;
-		bool                                 done    = true;
+		custom_actions::CustomActions& actions = custom_actions( );
+		bool                           done    = true;
 
 		for( const key_job_t& job : key.m_jobs ) {
 			if( job.m_own_key ) {
-				done = actions->remove_key( job.m_action, key.m_code ) && done;
+				done = actions.remove_key( job.m_action, key.m_code ) && done;
 
 				if( code != sdk::KEY_NONE )
-					done = actions->add_key( job.m_action, code ) && done;
+					done = actions.add_key( job.m_action, code ) && done;
 			}
 
 			if( job.m_source == key_source_t::remap && code != sdk::KEY_NONE )
-				done = actions->set_remap_key( job.m_action, job.m_step, code ) && done;
+				done = actions.set_remap_key( job.m_action, job.m_step, code ) && done;
 		}
 
 		if( code != sdk::KEY_NONE )
@@ -634,7 +637,7 @@ namespace p2sr::game_options {
 		// a step taken away moves the ones after it, so the last goes first.
 		for( auto job = key.m_jobs.rbegin( ); job != key.m_jobs.rend( ); ++job ) {
 			if( job->m_source == key_source_t::remap )
-				done = actions->remove_step( job->m_action, job->m_step ) && done;
+				done = actions.remove_step( job->m_action, job->m_step ) && done;
 		}
 
 		return done;
@@ -690,12 +693,12 @@ namespace p2sr::game_options {
 		if( !command || !command[ 0 ] )
 			return false;
 
-		bool found{ };
+		const EngineBridge& game = m_screen.client( ).game( );
+		bool                found{ };
+
 		for( std::int32_t code = 1; code < bind_code_end; ++code ) {
-			// read the engine's bind when it is there: Keys & mouse may never have opened, so m_binds can still
-			// be empty.
-			const char* current = m_sources.m_binding ? m_sources.m_binding( m_sources.m_context, code )
-			                                          : command_on( code );
+			// the engine's own bind: Keys & mouse may never have opened, so m_binds can still be empty.
+			const char* const current = game.key_binding( code );
 			if( !settings::bind_has( current, command ) )
 				continue;
 

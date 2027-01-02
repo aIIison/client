@@ -1,19 +1,44 @@
 #include "sample_custom_actions.h"
 
-#include "callback.h"
+#include "../../tests/private_member.h"
+#include "files.h"
 #include "game_options/game_options_screen.h"
 #include "settings/settings_keys.h"
 
+#include <algorithm>
 #include <iterator>
+#include <vector>
+
+namespace p2sr::tests {
+	namespace {
+		// what the step search lists, and the picture of the keys.
+		std::vector< custom_actions::pick_row_t > custom_actions::CustomActionsPage::* g_picks{ };
+		std::size_t custom_actions::CustomActionsPage::* g_pick_count{ };
+		game_options::KeyMapScreen game_options::GameOptionsScreen::* g_key_map{ };
+	}
+
+	template struct private_member_t< g_picks, &custom_actions::CustomActionsPage::m_picks >;
+	template struct private_member_t< g_pick_count, &custom_actions::CustomActionsPage::m_pick_count >;
+	template struct private_member_t< g_key_map, &game_options::GameOptionsScreen::m_key_map >;
+}
 
 namespace p2sr::sandbox {
-	SampleCustomActions::SampleCustomActions( Ui& ui, Config& config, SampleGameOptions& options )
-	    : m_ui( ui ), m_config( config ), m_options( options ) {
+	SampleCustomActions::SampleCustomActions( Client& client, SampleGameOptions& options )
+	    : m_client( client ), m_options( options ), m_actions( client.get< custom_actions::CustomActions >( ) ),
+	      m_page( client.get< custom_actions::CustomActionsPage >( ) ) {
+	}
+
+	SampleCustomActions::~SampleCustomActions( ) {
+		m_page.remove( );
+		m_actions.remove( );
 	}
 
 	bool SampleCustomActions::prepare( ) {
-		if( !m_actions.install( m_config ) )
-			return false;
+		// without the actions that the last run left.
+		remove_file( m_client.user_data( ) + "/" + custom_actions::CustomActions::file_name );
+
+		m_actions.install( );
+		m_page.install( );
 
 		// a zoom while held, a crouch toggle and a quieter coop, the first two on keys.
 		const std::uint32_t zoom   = m_actions.add( "Crouch zoom" );
@@ -23,14 +48,13 @@ namespace p2sr::sandbox {
 		const bool          held   = add_zoom( zoom ) && add_crouch_toggle( crouch );
 		const bool          added  = held && add_quiet_music( quiet ) && add_scroll_jump( scroll );
 
-		m_options.set_custom_actions( &m_actions );
 		m_options.add_bind( "MOUSE4", custom_actions::action_bind( zoom ).c_str( ) );
 		m_options.add_bind( "c", custom_actions::action_bind( crouch ).c_str( ) );
 
 		// a Settings row's key, for Your keys.
 		m_options.add_bind( "g", "p2sr_toggle fullgame_chapter_splits" );
 
-		return added && install_page( );
+		return added && m_actions.problem( ).empty( ) && m_page.problem( ).empty( );
 	}
 
 	bool SampleCustomActions::add_zoom( std::uint32_t id ) {
@@ -67,8 +91,6 @@ namespace p2sr::sandbox {
 	}
 
 	bool SampleCustomActions::start( const std::string& state ) {
-		set_owners( );
-
 		if( state == "keys" )
 			return show_keys( );
 
@@ -86,62 +108,6 @@ namespace p2sr::sandbox {
 			return show_remap( state == "remap" );
 
 		return true;
-	}
-
-	bool SampleCustomActions::install_page( ) {
-		// the page over the sample actions, with the made-up keys.
-		custom_actions::page_sources_t sources{ };
-		sources.m_ui      = &m_ui;
-		sources.m_actions = &m_actions;
-		sources.m_context = this;
-		sources.m_rows    = member_callback< &SampleCustomActions::step_rows >;
-		sources.m_keys    = member_callback< &SampleCustomActions::key_labels >;
-		sources.m_capture = member_callback< &SampleCustomActions::capture_key >;
-		sources.m_unbind  = member_callback< &SampleCustomActions::clear_key >;
-
-		sources.m_set_condition = member_callback< &SampleCustomActions::set_condition >;
-
-		return m_page.install( sources );
-	}
-
-	std::vector< custom_actions::step_row_t > SampleCustomActions::step_rows( ) {
-		return custom_actions::step_rows( m_config, m_options.screen( ).model( ) );
-	}
-
-	std::string SampleCustomActions::key_labels( const char* command ) {
-		return m_options.screen( ).model( ).key_labels_of( command );
-	}
-
-	bool SampleCustomActions::capture_key( const char* command ) {
-		return m_options.screen( ).capture_setting_bind( command );
-	}
-
-	bool SampleCustomActions::set_condition( std::uint32_t action, settings::condition_t condition ) {
-		return m_options.screen( ).set_action_condition( action, condition );
-	}
-
-	bool SampleCustomActions::clear_key( const char* command ) {
-		return m_options.screen( ).clear_setting_bind( command );
-	}
-
-	// as the client joins them (GameOptionsScreen::install).
-	void SampleCustomActions::set_owners( ) {
-		using custom_actions::CustomActionsPage;
-
-		game_options::owners_t owners{ };
-		owners.m_context        = this;
-		owners.m_setting        = member_callback< &SampleCustomActions::setting_named >;
-		owners.m_action_entries = member_callback< &SampleCustomActions::m_page, &CustomActionsPage::search_entries >;
-		owners.m_show_action    = member_callback< &SampleCustomActions::m_page, &CustomActionsPage::show_action >;
-		owners.m_actions_opened = member_callback< &SampleCustomActions::m_page, &CustomActionsPage::refresh >;
-		owners.m_actions_escape = member_callback< &SampleCustomActions::m_page, &CustomActionsPage::escape >;
-		owners.m_action_steps   = member_callback< &SampleCustomActions::m_page, &CustomActionsPage::steps_text >;
-
-		m_options.screen( ).set_owners( owners );
-	}
-
-	setting_id_t SampleCustomActions::setting_named( const char* name ) const {
-		return m_config.find( name );
 	}
 
 	// a runner's keys, three of them different in challenge mode and one in coop, with X chosen.
@@ -193,7 +159,7 @@ namespace p2sr::sandbox {
 		if( !page.open( ) )
 			return false;
 
-		page.key_map( ).select_key( settings::key_named( "x" ) );
+		( page.*tests::g_key_map ).select_key( settings::key_named( "x" ) );
 
 		return true;
 	}
@@ -221,12 +187,12 @@ namespace p2sr::sandbox {
 		m_page.open_picker( );
 		m_page.search( "a" );
 
-		for( std::size_t index = 0; index < m_page.pick_count( ); ++index ) {
-			if( m_page.picks( )[ index ].m_refused ) {
-				m_page.pick( static_cast< std::size_t >( m_page.picks( )[ index ].m_index ) );
-				break;
-			}
-		}
+		const auto& picks   = m_page.*tests::g_picks;
+		const auto  end     = picks.begin( ) + static_cast< std::ptrdiff_t >( m_page.*tests::g_pick_count );
+		const auto  refused = std::find_if( picks.begin( ), end, []( const auto& pick ) { return pick.m_refused; } );
+
+		if( refused != end )
+			m_page.pick( static_cast< std::size_t >( refused->m_index ) );
 	}
 
 	// the "Key does..." step: waiting for its key on the scrolling action, then (search) the search of what the
@@ -242,7 +208,11 @@ namespace p2sr::sandbox {
 		m_page.search( "key" );
 
 		// a remap step needs a key picked; a search looks for the second one.
-		if( m_page.pick_count( ) == 0 || !m_page.pick( static_cast< std::size_t >( m_page.picks( )[ 0 ].m_index ) ) )
+		if( m_page.*tests::g_pick_count == 0 )
+			return false;
+
+		const auto first = static_cast< std::size_t >( ( m_page.*tests::g_picks )[ 0 ].m_index );
+		if( !m_page.pick( first ) )
 			return false;
 
 		if( !search )

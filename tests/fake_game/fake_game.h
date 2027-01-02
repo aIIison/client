@@ -1,5 +1,6 @@
 #pragma once
 
+#include "bridge/command_watch.h"
 #include "bridge/coop_logic.h"
 #include "game_state.h"
 #include "robot.h"
@@ -45,6 +46,14 @@ namespace p2sr::tests {
 		int         m_flags;
 	};
 
+	// what the material system says of its window.
+	struct fake_video_mode_t {
+		std::int32_t m_width;
+		std::int32_t m_height;
+		bool         m_windowed;
+		bool         m_borderless;
+	};
+
 	// the game as a test wants it: set what it answers, and read what it was asked. a bridge that has none says that no
 	// game is there. one field for each answer, added when a test needs it, in the block of its area.
 	class FakeGame {
@@ -67,6 +76,9 @@ namespace p2sr::tests {
 		// the console runs the lines it took: one with a variable's name and a value sets it, bind and unbind change a key.
 		void run_commands( );
 
+		// one line of them.
+		void run_line( const std::string& line );
+
 		// the variable in the engine's own form; null for none of that name.
 		const sdk::ConVar* variable( const char* name );
 
@@ -78,8 +90,10 @@ namespace p2sr::tests {
 
 		sdk::ICvar*                m_cvar{ };  // the engine's, null while it isn't there
 		bool                       m_takes_commands{ true };
-		std::vector< std::string > m_commands;        // the lines it took, in order
-		mods::ModConsole*          m_mod_console{ };  // takes the mods' commands and cvars; null: nothing does
+		std::vector< std::string > m_commands;         // the lines it took, in order
+		command_asker_t            m_asker;            // what asked for the last one
+		bool                       m_runs_at_once{ };  // it runs each as it takes it, and keeps it in m_commands
+		mods::ModConsole*          m_mod_console{ };   // takes the mods' commands and cvars; null: nothing does
 
 		// its variables, each with its text.
 		std::map< std::string, std::string > m_variables;
@@ -101,6 +115,8 @@ namespace p2sr::tests {
 		std::vector< std::string > m_argument_lines;
 
 		ConsoleLog* m_log{ };  // its output, null while nothing catches it
+
+		std::optional< fake_video_mode_t > m_video_mode;
 
 		// -- demos and files --
 

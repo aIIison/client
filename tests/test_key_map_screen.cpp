@@ -6,7 +6,6 @@
 #include "settings/settings_keys.h"
 #include "tests.h"
 #include "text.h"
-#include "ui.h"
 
 #include <cstdint>
 #include <cstring>
@@ -16,27 +15,27 @@
 // the key map's screen: each way to change a key, by mouse and by keyboard alone, its search, and waiting for a key.
 namespace p2sr::tests {
 	namespace {
-		using game_options::KeyMapScreen;
 		using game_options::map_place_t;
 
 		namespace map_control = game_options::map_control;
 
+		// where the keyboard's focus is, and the sentence under what the key does.
+		std::int32_t KeyMapScreen::* g_control{ };
+		char ( KeyMapScreen::*g_help )[ 160 ]{ };
+
 		// the map over a made-up game with two keys, as the page keeps it.
 		struct map_page_t {
-			fake_game_t                   m_game;
-			custom_actions::CustomActions m_actions;
-			GameOptionsModel              m_model;
-			Ui                            m_ui;
-			KeyMapScreen                  m_map{ m_model };
-			std::uint32_t                 m_edited{ };  // the action its editor opened for
-			named_checks_t                m_check;
+			TestClient                     m_client;
+			FakeGame&                      m_game{ m_client.game( ) };
+			custom_actions::CustomActions& m_actions{ m_client.get< custom_actions::CustomActions >( ) };
+			GameOptionsModel&              m_model{ m_client.get< GameOptionsScreen >( ).model( ) };
+			KeyMapScreen                   m_map{ m_model };
+			std::uint32_t                  m_edited{ };  // the action its editor opened for
+			named_checks_t                 m_check;
 
 			map_page_t( ) {
-				m_game.m_binds = { { key( "f" ), "+use" }, { key( "SPACE" ), "+jump" } };
-
-				sources_t sources = m_game.sources( );
-				sources.m_actions = &m_actions;
-				m_model.set_sources( sources );
+				m_game.m_keys         = { { key( "f" ), "+use" }, { key( "SPACE" ), "+jump" } };
+				m_game.m_runs_at_once = true;
 				m_model.refresh( );
 
 				KeyMapScreen::page_t page{ };
@@ -48,7 +47,7 @@ namespace p2sr::tests {
 					static_cast< map_page_t* >( context )->m_edited = action;
 				};
 
-				m_check( m_map.install( m_ui, page ), "installed" );
+				m_check( m_map.install( m_client.ui( ), page ), "installed" );
 				m_map.opened( );
 				m_map.publish( );
 			}
@@ -59,7 +58,7 @@ namespace p2sr::tests {
 			}
 
 			std::string bound( const char* name ) {
-				return m_game.m_binds[ key( name ) ];
+				return m_game.m_keys[ key( name ) ];
 			}
 
 			// an action's place in the list, as it is filtered now.
@@ -76,7 +75,7 @@ namespace p2sr::tests {
 
 			// what the picture says on the chosen key.
 			std::string chosen_job( ) const {
-				return m_map.keys( )[ m_map.chosen( ) ].m_job;
+				return ( m_map.*g_keys )[ m_map.chosen( ) ].m_job;
 			}
 		};
 
@@ -129,12 +128,12 @@ namespace p2sr::tests {
 			map.act( job + map_control::open );
 			map.act( job + blue_chip );
 			page.m_check( page.bound( "f" ).empty( ), "no bind left" );
-			page.m_check( map.job_count( ) == 1 && map.jobs( )[ 0 ].m_open, "still open" );
-			page.m_check( std::strcmp( map.jobs( )[ 0 ].m_place, "Blue" ) == 0, "only for Blue" );
+			page.m_check( map.*g_job_count == 1 && ( map.*g_jobs )[ 0 ].m_open, "still open" );
+			page.m_check( std::strcmp( ( map.*g_jobs )[ 0 ].m_place, "Blue" ) == 0, "only for Blue" );
 
 			// a toggle there.
 			map.act( job + toggle );
-			page.m_check( map.jobs( )[ 0 ].m_open && map.jobs( )[ 0 ].m_mode == 1, "a toggle" );
+			page.m_check( ( map.*g_jobs )[ 0 ].m_open && ( map.*g_jobs )[ 0 ].m_mode == 1, "a toggle" );
 
 			// off its place it is a bind again.
 			map.act( job + toggle + 1 );
@@ -160,7 +159,7 @@ namespace p2sr::tests {
 
 		std::size_t index_of( const KeyMapScreen& map, const char* name ) {
 			std::size_t index = 0;
-			while( std::strcmp( map.keys( )[ index ].m_label, name ) != 0 )
+			while( std::strcmp( ( map.*g_keys )[ index ].m_label, name ) != 0 )
 				++index;
 
 			return index;
@@ -198,7 +197,7 @@ namespace p2sr::tests {
 			map.click_key( index_of( map, "F" ) );
 			map.click_action( page.action( "+duck" ) );
 			page.m_check( page.bound( "f" ) == "+duck" && page.chosen_job( ) == "Duck", "ducks instead" );
-			page.m_check( map.keys( )[ map.chosen( ) ].m_flash != 0, "lights up" );
+			page.m_check( ( map.*g_keys )[ map.chosen( ) ].m_flash != 0, "lights up" );
 
 			// beside it with Add another, once.
 			map.act( map_control::add );
@@ -210,7 +209,7 @@ namespace p2sr::tests {
 
 			// the x of its job.
 			map.act( map_control::job_stride + map_control::remove );
-			page.m_check( page.bound( "f" ).empty( ) && map.job_count( ) == 0, "removed" );
+			page.m_check( page.bound( "f" ).empty( ) && map.*g_job_count == 0, "removed" );
 
 			// step by step it is as it was.
 			while( page.m_model.undo( ) )
@@ -263,10 +262,10 @@ namespace p2sr::tests {
 			map_page_t    page;
 			KeyMapScreen& map = page.m_map;
 
-			page.m_game.m_binds[ key( "r" ) ] = "p2sr_restart";
+			page.m_game.m_keys[ key( "r" ) ] = "p2sr_restart";
 			page.m_model.refresh( );
 
-			const auto says_restart = [ &map ]( ) { return std::strstr( map.help( ), "Restarts the level" ) != nullptr; };
+			const auto says_restart = [ &map ]( ) { return std::strstr( map.*g_help, "Restarts the level" ) != nullptr; };
 
 			// in the list, on what the key does.
 			map.select_key( key( "r" ) );
@@ -311,7 +310,7 @@ namespace p2sr::tests {
 			map_page_t    page;
 			KeyMapScreen& map = page.m_map;
 
-			const auto dimmed = [ &map ]( const char* name ) { return map.keys( )[ index_of( map, name ) ].m_dimmed; };
+			const auto dimmed = [ &map ]( const char* name ) { return ( map.*g_keys )[ index_of( map, name ) ].m_dimmed; };
 
 			map.search_actions( "jump" );
 			page.m_check( !dimmed( "Space" ) && dimmed( "F" ), "Space jumps" );
@@ -339,10 +338,10 @@ namespace p2sr::tests {
 			// down past the last row, on the first job.
 			map.select_key( key( "SPACE" ) );
 			page.press( ui_key::down );
-			page.m_check( map.control( ) == map_control::job_stride, "on the job's More" );
+			page.m_check( map.*g_control == map_control::job_stride, "on the job's More" );
 
 			page.m_check( map.escape( ), "Esc comes back" );
-			page.m_check( map.control( ) == map_control::none && !map.escape( ), "and then leaves the page" );
+			page.m_check( map.*g_control == map_control::none && !map.escape( ), "and then leaves the page" );
 
 			return page.m_check.m_passed;
 		}
@@ -367,13 +366,13 @@ namespace p2sr::tests {
 			settings::set_keyboard( layout.data( ), layout.size( ) );
 
 			// the UI keeps a pointer to the list, so that may not move.
-			const auto* const before = page.m_map.keys( ).data( );
+			const auto* const before = ( page.m_map.*g_keys ).data( );
 			page.m_map.opened( );
 			page.m_map.publish( );
 
-			page.m_check( page.m_map.keys( ).data( ) == before, "the list stays where it is" );
+			page.m_check( ( page.m_map.*g_keys ).data( ) == before, "the list stays where it is" );
 			page.m_check( page.m_map.chosen_code( ) == key( "w" ), "the same key is chosen" );
-			page.m_check( std::string{ page.m_map.keys( )[ page.m_map.chosen( ) ].m_label } == "Z",
+			page.m_check( std::string{ ( page.m_map.*g_keys )[ page.m_map.chosen( ) ].m_label } == "Z",
 			              "with its new name" );
 
 			settings::set_keyboard( nullptr, 0 );
@@ -395,6 +394,9 @@ namespace p2sr::tests {
 		    { "key map screen later layout", test_later_layout },
 		};
 	}
+
+	template struct private_member_t< g_control, &KeyMapScreen::m_control >;
+	template struct private_member_t< g_help, &KeyMapScreen::m_help >;
 
 	const add_tests_t add{ tests };
 }

@@ -34,6 +34,7 @@
 #include "settings/about_rows.h"
 #include "update_check/update_check.h"
 #include "settings/feature_settings.h"
+#include "settings/menu_sounds.h"
 #include "settings/open_settings.h"
 #include "sample_chat.h"
 #include "sample_console.h"
@@ -427,7 +428,7 @@ namespace p2sr::sandbox {
 
 		// the menu sounds' settings: the sandbox logs each sound
 		// the UI plays instead of playing it.
-		settings::MenuSounds m_menu_sounds;
+		settings::MenuSounds& m_menu_sounds{ m_client.get< settings::MenuSounds >( ) };
 
 		// who plays: the main menu's player card, and the profile box in the other screens' top bars.
 		SamplePlayer m_player;

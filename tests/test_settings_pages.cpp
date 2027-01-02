@@ -1,5 +1,6 @@
 #include "callback.h"
 #include "config.h"
+#include "game_display.h"
 #include "game_options/game_options_model.h"
 #include "game_options_test_support.h"
 #include "latency_rows.h"
@@ -118,14 +119,18 @@ namespace p2sr::tests {
 		    "about_licence",
 		};
 
+		// the client's work on the game's picture, and whether it is in.
+		DisplayAdjustments GameDisplay::* g_adjustments{ };
+		bool DisplayAdjustments::* g_installed{ };
+
 		// settings as the client has them, with every row it could show; and the game's options.
 		struct all_rows_t {
-			fake_client_t    m_client;
-			Config           m_config;
-			FeatureSettings  m_features;
-			LatencyRows      m_latency;
-			fake_game_t      m_game;
-			GameOptionsModel m_options;
+			fake_client_t     m_client;
+			options_bench_t   m_bench;
+			Config&           m_config{ m_bench.m_client.config( ) };
+			FeatureSettings   m_features;
+			LatencyRows       m_latency;
+			GameOptionsModel& m_options{ m_bench.m_model };
 
 			bool install( ) {
 				FeatureSettings::sources_t sources = m_client.sources( );
@@ -142,9 +147,10 @@ namespace p2sr::tests {
 
 				// a game with every option.
 				for( std::size_t option = 0; option < GameOptionsModel::option_count( ); ++option )
-					m_game.m_variables[ m_options.name_of( option ) ] = 1.0f;
+					m_bench.m_game.m_variables[ m_options.name_of( option ) ] = "1";
 
-				m_options.set_sources( m_game.sources( ) );
+				// Intensity is the client's own, there once it works on the game's picture.
+				m_bench.m_client.get< GameDisplay >( ).*g_adjustments.*g_installed = true;
 				m_options.refresh( );
 
 				return added;
@@ -487,6 +493,9 @@ namespace p2sr::tests {
 		    { "settings rows elsewhere are found", test_rows_elsewhere },
 		};
 	}
+
+	template struct private_member_t< g_adjustments, &GameDisplay::m_adjustments >;
+	template struct private_member_t< g_installed, &DisplayAdjustments::m_installed >;
 
 	const add_tests_t add{ tests };
 }

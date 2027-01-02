@@ -8,7 +8,7 @@
 
 // a key's job for a place: a custom action with an "Only in" and a key of its own. there it takes the place of the
 // key's normal job (the game's bind), unless it runs too; anywhere else the key does what it always does. nothing of
-// it is in the game's config: the key hook keeps the press from the game. portable; game thread only.
+// it is in the game's config: the key hook keeps the press from the game. game thread only.
 namespace p2sr::custom_actions {
 	struct action_t;
 

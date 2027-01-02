@@ -1,11 +1,19 @@
 #include "custom_actions.h"
 
-#include "callback.h"
+#include "bridge/engine_bridge.h"
+#include "client.h"
+#include "client_callbacks.h"
+#include "demos/demo_stamps.h"
 #include "find_or_add.h"
 #include "files.h"
+#include "game_options/game_options_screen.h"
 #include "game_options/old_keys.h"
 #include "json.h"
+#include "settings/feature_settings.h"
+#include "settings/held_values.h"
+#include "settings/open_settings.h"
 #include "settings/settings_keys.h"
+#include "step_rows.h"
 #include "text.h"
 
 #include <algorithm>
@@ -16,6 +24,8 @@
 
 // the custom actions: their file, their edits, and what a key press does with one.
 namespace p2sr::custom_actions {
+	using game_options::GameOptionsScreen;
+
 	// the modes and kinds as the file words them.
 	namespace {
 		struct mode_name_t {
@@ -76,6 +86,14 @@ namespace p2sr::custom_actions {
 		// "-duck" for "+duck".
 		std::string release_of( const std::string& command ) {
 			return "-" + command.substr( 1 );
+		}
+
+		// who asks the console for a step's command: its action, or the client while none runs.
+		command_asker_t asker_of( std::uint32_t action ) noexcept {
+			if( action == 0 )
+				return { command_origin_t::client };
+
+			return { command_origin_t::action, static_cast< std::int32_t >( action ) };
 		}
 
 		// whether the action can take one more step, as its file holds it.
@@ -338,25 +356,6 @@ namespace p2sr::custom_actions {
 
 	// -- installing --
 
-	void CustomActions::set_targets( const targets_t& targets ) noexcept {
-		m_targets = targets;
-
-		KeyRemaps::sources_t remaps{ };
-		remaps.m_run     = member_callback< &CustomActions::run_command >;
-		remaps.m_active  = member_callback< &CustomActions::follow_filter >;
-		remaps.m_context = this;
-		m_remaps.set_sources( remaps );
-	}
-
-	void CustomActions::run_command( std::uint32_t id, const char* command ) {
-		const std::uint32_t before = std::exchange( m_running, id );
-
-		if( m_targets.m_command )
-			m_targets.m_command( m_targets.m_context, command );
-
-		m_running = before;
-	}
-
 	CustomActions::CustomActions( ) : SelfAdding{ "custom_actions", stage_t::settings } {
 	}
 
@@ -364,9 +363,7 @@ namespace p2sr::custom_actions {
 		remove( );
 	}
 
-	bool CustomActions::install( Config& config, const std::string& folder ) {
-		remove( );
-
+	void CustomActions::install( ) {
 		// the setting that held the list before.
 		setting_info_t old{ };
 		old.m_name        = list_setting;
@@ -376,11 +373,25 @@ namespace p2sr::custom_actions {
 		old.m_description = "Where the actions were kept before custom_actions.json.";
 		old.m_type        = setting_type_t::text;
 
-		const setting_id_t setting = find_or_add( config, old );
-		if( setting == invalid_setting )
-			return false;
+		const setting_id_t setting = find_or_add( config( ), old );
 
-		m_path = folder.empty( ) ? std::string{ } : folder + "/" + file_name;
+		if( setting == invalid_setting ) {
+			fail( "the config refused their setting" );
+			return;
+		}
+
+		read( setting );
+
+		// a number's two values, once chosen, wait for their key on Keys & mouse.
+		get< settings::OpenSettings >( ).screen( ).set_value_capture(
+		    component_callback< &GameOptionsScreen::capture_setting_bind >, &client( ) );
+	}
+
+	void CustomActions::read( setting_id_t old_list ) {
+		// without a folder the list lives in memory only.
+		const std::string& folder = client( ).user_data( );
+		m_path                    = folder.empty( ) ? std::string{ } : folder + "/" + file_name;
+
 		std::string      text;
 		const own_file_t found = m_path.empty( ) ? own_file_t::missing : read_own_file( m_path, text );
 		if( found == own_file_t::locked )
@@ -394,20 +405,17 @@ namespace p2sr::custom_actions {
 			if( !parse_actions( text.c_str( ), m_actions ) )
 				move_aside( m_path );
 		}
-		else if( parse_actions( config.text( setting ), m_actions ) && !m_actions.empty( ) ) {
+		else if( parse_actions( config( ).text( old_list ), m_actions ) && !m_actions.empty( ) ) {
 			// once: the list the setting held moves to the file, then the setting goes.
 			if( !m_path.empty( ) && !write_file_durable( m_path, actions_text( m_actions ) ) )
-				return true;
+				return;
 		}
 
-		if( !m_path.empty( ) && !m_read_only && config.text( setting )[ 0 ] )
-			config.reset( setting );
+		if( !m_path.empty( ) && !m_read_only && config( ).text( old_list )[ 0 ] )
+			config( ).reset( old_list );
 
-		++m_serial;
-		follow_filter( m_remaps.active( ) );
+		follow_filter( );
 		find_ready( );
-
-		return true;
 	}
 
 	void CustomActions::remove( ) {
@@ -427,8 +435,7 @@ namespace p2sr::custom_actions {
 	}
 
 	bool CustomActions::changed( ) {
-		++m_serial;
-		follow_filter( m_remaps.active( ) );
+		follow_filter( );
 		find_ready( );
 		write( );
 
@@ -695,10 +702,35 @@ namespace p2sr::custom_actions {
 		return changed( );
 	}
 
+	// -- its steps --
+
+	bool CustomActions::read_step( const step_t& step, std::string& value ) {
+		return custom_actions::read_step( config( ), get< GameOptionsScreen >( ).model( ), step, value );
+	}
+
+	bool CustomActions::write_step( const step_t& step, const char* value ) {
+		const CommandWatch::SourceScope from{ game( ).command_watch( ), asker_of( m_running ) };
+
+		return custom_actions::write_step( config( ), get< settings::OpenSettings >( ).screen( ).model( ),
+		                                   get< GameOptionsScreen >( ).model( ), step, value );
+	}
+
+	bool CustomActions::run_step_command( const char* command ) {
+		const CommandWatch::SourceScope from{ game( ).command_watch( ), asker_of( m_running ) };
+
+		return game( ).run_command( command );
+	}
+
+	void CustomActions::run_command( std::uint32_t id, const char* command ) {
+		const std::uint32_t before = std::exchange( m_running, id );
+		run_step_command( command );
+		m_running = before;
+	}
+
 	// -- a key press --
 
 	bool CustomActions::holds( const action_t& action ) const {
-		return !m_targets.m_here || works_here( action.m_place, m_targets.m_here( m_targets.m_context ) );
+		return works_here( action.m_place, get< settings::FeatureSettings >( ).here( ) );
 	}
 
 	// each step through its row's own way in; keep: it goes back later.
@@ -718,7 +750,7 @@ namespace p2sr::custom_actions {
 				if( held && key != sdk::KEY_NONE )
 					command += " " + std::to_string( key );
 
-				const bool sent = m_targets.m_command && m_targets.m_command( m_targets.m_context, command.c_str( ) );
+				const bool sent = run_step_command( command.c_str( ) );
 
 				// only a "+" command has something to let go of.
 				if( sent && held )
@@ -732,6 +764,7 @@ namespace p2sr::custom_actions {
 
 			if( step.m_kind == step_kind_t::key_remap ) {
 				m_remaps.add( action.m_id, settings::key_named( step.m_row.c_str( ) ), step.m_value );
+				follow_filter( );
 				active.m_remapped = true;
 				continue;
 			}
@@ -747,29 +780,25 @@ namespace p2sr::custom_actions {
 
 	// a row that refused (locked, practice_only in Run mode) holds nothing: false.
 	bool CustomActions::set_value( const step_t& step, std::uint32_t id, bool keep ) {
-		if( !m_targets.m_write )
-			return false;
-
 		std::string before;
-		const bool  can_hold = m_targets.m_held && m_targets.m_sent && m_targets.m_read;
-		const bool  held     = keep && can_hold && m_targets.m_read( m_targets.m_context, step, before );
 
-		if( !held )
-			return m_targets.m_write( m_targets.m_context, step, step.m_value.c_str( ) );
+		if( !keep || !read_step( step, before ) )
+			return write_step( step, step.m_value.c_str( ) );
 
 		// the player's own value is kept while the action has it.
-		const settings::held_kind_t kind = step.m_kind == step_kind_t::option ? settings::held_kind_t::option
-		                                                                      : settings::held_kind_t::row;
+		const settings::held_kind_t kind   = step.m_kind == step_kind_t::option ? settings::held_kind_t::option
+		                                                                        : settings::held_kind_t::row;
+		settings::HeldValues&       values = get< settings::HeldValues >( );
 		std::string                 sent;
 
-		const settings::HeldValues::change_t change = m_targets.m_held->begin( id, kind, step.m_row.c_str( ) );
+		const settings::HeldValues::change_t change = values.begin( id, kind, step.m_row.c_str( ) );
 
-		const bool set = m_targets.m_write( m_targets.m_context, step, step.m_value.c_str( ) );
+		const bool set = write_step( step, step.m_value.c_str( ) );
 
 		if( set )
-			m_targets.m_sent( m_targets.m_context, step, sent );
+			sent_text( config( ), get< GameOptionsScreen >( ).model( ), step, sent );
 
-		m_targets.m_held->end( change, sent );
+		values.end( change, sent );
 
 		return set;
 	}
@@ -781,11 +810,13 @@ namespace p2sr::custom_actions {
 
 		m_running = id;
 
-		if( m_targets.m_held )
-			m_targets.m_held->release( id );
+		get< settings::HeldValues >( ).release( id );
 
-		if( active->m_remapped )
+		if( active->m_remapped ) {
 			m_remaps.remove( id );
+			follow_filter( );
+		}
+
 		if( !active->m_game_action.empty( ) )
 			run_command( id, release_of( active->m_game_action ).c_str( ) );
 
@@ -802,9 +833,6 @@ namespace p2sr::custom_actions {
 
 	void CustomActions::tell( const action_t& action, pressed_t result, const trigger_t& trigger,
 	                          std::uint32_t refused ) {
-		if( !m_targets.m_ran )
-			return;
-
 		run_t run;
 		run.m_action  = &action;
 		run.m_result  = result;
@@ -818,12 +846,12 @@ namespace p2sr::custom_actions {
 
 				done.m_refused = ( refused >> index & 1u ) != 0;
 
-				if( step.m_kind == step_kind_t::setting && m_targets.m_sent )
-					m_targets.m_sent( m_targets.m_context, step, done.m_now );
+				if( step.m_kind == step_kind_t::setting )
+					sent_text( config( ), get< GameOptionsScreen >( ).model( ), step, done.m_now );
 			}
 		}
 
-		m_targets.m_ran( m_targets.m_context, run );
+		get< demos::DemoStamps >( ).action_ran( action.m_id, run_text( run ) );
 	}
 
 	pressed_t CustomActions::press( std::uint32_t id, bool pressed, std::int32_t key ) {

@@ -1,6 +1,7 @@
 #include "custom_actions_page.h"
 
 #include "elements/number_steps.h"
+#include "game_options/game_options_screen.h"
 #include "settings/settings_keys.h"
 #include "text.h"
 
@@ -10,7 +11,7 @@ namespace p2sr::custom_actions {
 	// -- the editor's controls --
 
 	bool CustomActionsPage::rename( const char* name ) {
-		const bool done = m_editing && m_sources.m_actions->rename( m_editing, name );
+		const bool done = m_editing && get< CustomActions >( ).rename( m_editing, name );
 
 		// a refused name (empty) shows the old one again.
 		publish( );
@@ -18,7 +19,7 @@ namespace p2sr::custom_actions {
 	}
 
 	bool CustomActionsPage::set_mode( std::int32_t mode ) {
-		const bool done = m_editing && m_sources.m_actions->set_mode( m_editing, static_cast< mode_t >( mode ) );
+		const bool done = m_editing && get< CustomActions >( ).set_mode( m_editing, static_cast< mode_t >( mode ) );
 		publish( );
 
 		return done;
@@ -29,8 +30,10 @@ namespace p2sr::custom_actions {
 	}
 
 	bool CustomActionsPage::set_key( ) {
-		return m_editing && m_sources.m_capture &&
-		       m_sources.m_capture( m_sources.m_context, action_bind( m_editing ).c_str( ) );
+		if( !m_editing )
+			return false;
+
+		return get< game_options::GameOptionsScreen >( ).capture_setting_bind( action_bind( m_editing ).c_str( ) );
 	}
 
 	bool CustomActionsPage::toggle_step( std::size_t index ) {
@@ -42,7 +45,7 @@ namespace p2sr::custom_actions {
 		const step_row_t* row  = row_of( step );
 		const bool        off  = step.m_value == "1";
 		const bool        done = row && row->m_value_kind == value_kind_t::toggle &&
-		                  m_sources.m_actions->set_step_value( m_editing, index, off ? "0" : "1" );
+		                  get< CustomActions >( ).set_step_value( m_editing, index, off ? "0" : "1" );
 		publish( );
 
 		return done;
@@ -58,7 +61,7 @@ namespace p2sr::custom_actions {
 		bool              done{ };
 		if( row && row->m_value_kind != value_kind_t::game_action ) {
 			const std::string value = stepped_value( *row, step.m_value, steps.m_count );
-			done                    = m_sources.m_actions->set_step_value( m_editing, index, value.c_str( ) );
+			done                    = get< CustomActions >( ).set_step_value( m_editing, index, value.c_str( ) );
 		}
 
 		publish( );
@@ -81,7 +84,7 @@ namespace p2sr::custom_actions {
 			if( row->m_whole )
 				number = std::round( number );
 
-			done = m_sources.m_actions->set_step_value( m_editing, index, settings::value_text( number ).c_str( ) );
+			done = get< CustomActions >( ).set_step_value( m_editing, index, settings::value_text( number ).c_str( ) );
 		}
 
 		publish( );
@@ -89,7 +92,7 @@ namespace p2sr::custom_actions {
 	}
 
 	bool CustomActionsPage::remove_step( std::size_t index ) {
-		const bool done = m_editing && m_sources.m_actions->remove_step( m_editing, index );
+		const bool done = m_editing && get< CustomActions >( ).remove_step( m_editing, index );
 		m_note[ 0 ]     = '\0';
 		publish( );
 
@@ -106,7 +109,7 @@ namespace p2sr::custom_actions {
 		m_query[ 0 ] = '\0';
 		m_note[ 0 ]  = '\0';
 		publish_picks( );
-		m_sources.m_ui->dirty_all( m_model );
+		ui( ).dirty_all( m_model );
 	}
 
 	void CustomActionsPage::close_picker( ) {
@@ -115,14 +118,14 @@ namespace p2sr::custom_actions {
 		m_note[ 0 ] = '\0';
 
 		if( m_model != invalid_model )
-			m_sources.m_ui->dirty_all( m_model );
+			ui( ).dirty_all( m_model );
 	}
 
 	void CustomActionsPage::search( const char* query ) {
 		copy_text( m_query, query ? query : "" );
 		publish_picks( );
-		m_sources.m_ui->dirty( m_model, "picks" );
-		m_sources.m_ui->dirty( m_model, "more" );
+		ui( ).dirty( m_model, "picks" );
+		ui( ).dirty( m_model, "more" );
 	}
 
 	bool CustomActionsPage::pick( std::size_t index ) {
@@ -141,9 +144,9 @@ namespace p2sr::custom_actions {
 			step = { step_kind_t::key_remap, settings::engine_key_name( m_remap_key ), row.m_row };
 
 		const char* why = nullptr;
-		if( !m_sources.m_actions->add_step( m_editing, step, &why ) ) {
+		if( !get< CustomActions >( ).add_step( m_editing, step, &why ) ) {
 			copy_text( m_note, why ? why : "" );
-			m_sources.m_ui->dirty( m_model, "note" );
+			ui( ).dirty( m_model, "note" );
 
 			return false;
 		}
@@ -162,7 +165,7 @@ namespace p2sr::custom_actions {
 		m_remap_key     = 0;
 		m_note[ 0 ]     = '\0';
 		copy_text( m_prompt, "Press the key, mouse button or wheel to remap. Esc cancels." );
-		m_sources.m_ui->dirty_all( m_model );
+		ui( ).dirty_all( m_model );
 	}
 
 	// the key a "Key does..." step waited for: Esc ends it, a key the engine can't remap says so, any
@@ -173,7 +176,7 @@ namespace p2sr::custom_actions {
 
 		if( code == sdk::KEY_ESCAPE ) {
 			end_remap( );
-			m_sources.m_ui->dirty_all( m_model );
+			ui( ).dirty_all( m_model );
 
 			return false;
 		}
@@ -190,7 +193,7 @@ namespace p2sr::custom_actions {
 		m_note[ 0 ]     = '\0';
 		copy_text( m_prompt, std::string{ "What should " } + name + " do instead?" );
 		publish_picks( );
-		m_sources.m_ui->dirty_all( m_model );
+		ui( ).dirty_all( m_model );
 
 		return true;
 	}

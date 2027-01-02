@@ -1,5 +1,6 @@
 #include "key_remaps.h"
 
+#include "custom_actions.h"
 #include "report.h"
 #include "settings/settings_keys.h"
 
@@ -10,51 +11,36 @@
 // which keys are remapped now, and what a remapped key runs.
 namespace p2sr::custom_actions {
 	void KeyRemaps::run( const remap_t& remap, bool pressed ) const {
-		if( !m_sources.m_run )
-			return;
-
 		// "+jump" and "-jump", then the key's code, as the engine sends a bind's.
 		const std::string command = ( pressed ? "+" : "-" ) + remap.m_action.substr( 1 ) + " " +
 		                            std::to_string( remap.m_code );
-		m_sources.m_run( m_sources.m_context, remap.m_owner, command.c_str( ) );
+		m_actions.run_command( remap.m_owner, command.c_str( ) );
 	}
 
 	void KeyRemaps::add( std::uint32_t owner, std::int32_t code, const std::string& action ) {
 		if( code <= 0 || action.size( ) < 2 || action[ 0 ] != '+' )
 			return;
 
-		const bool was_active = active( );
-
 		remap_t remap{ };
 		remap.m_owner  = owner;
 		remap.m_code   = code;
 		remap.m_action = action;
 		m_remaps.push_back( remap );
-		if( !was_active && m_sources.m_active )
-			m_sources.m_active( m_sources.m_context, true );
 	}
 
 	void KeyRemaps::remove( std::uint32_t owner ) {
-		const bool was_active = active( );
+		// what it holds is let go of, then its remaps go.
 		for( const remap_t& remap : m_remaps ) {
 			if( remap.m_owner == owner && remap.m_down )
 				run( remap, false );
 		}
 
-		m_remaps.erase( std::remove_if( m_remaps.begin( ), m_remaps.end( ),
-		                                [ owner ]( const remap_t& remap ) { return remap.m_owner == owner; } ),
-
-		                // what it holds is let go of, then its remaps go.
-		                m_remaps.end( ) );
-		if( was_active && !active( ) && m_sources.m_active )
-			m_sources.m_active( m_sources.m_context, false );
+		const auto owned = [ owner ]( const remap_t& remap ) { return remap.m_owner == owner; };
+		m_remaps.erase( std::remove_if( m_remaps.begin( ), m_remaps.end( ), owned ), m_remaps.end( ) );
 	}
 
 	void KeyRemaps::clear( ) {
-		const bool was_active = active( );
 		m_remaps.clear( );
-		if( was_active && m_sources.m_active )
-			m_sources.m_active( m_sources.m_context, false );
 	}
 
 	bool KeyRemaps::overridden( std::size_t index ) const noexcept {

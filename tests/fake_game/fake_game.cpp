@@ -1,5 +1,6 @@
 #include "fake_game.h"
 
+#include "../private_member.h"
 #include "bridge/engine_bridge.h"
 #include "cfg_text.h"
 #include "settings/settings_keys.h"
@@ -16,6 +17,9 @@ namespace p2sr::tests {
 	namespace {
 		std::vector< FakeGame* > games;
 
+		// what a command that the client sends now comes from.
+		command_asker_t CommandWatch::* g_asker{ };
+
 		// bind "F" "+jump", or unbind "F".
 		void run_bind( std::map< std::int32_t, std::string >& keys, const std::string& line ) {
 			for( const cfg_command_t& command : split_cfg( line ) ) {
@@ -28,6 +32,8 @@ namespace p2sr::tests {
 			}
 		}
 	}
+
+	template struct private_member_t< g_asker, &CommandWatch::m_source >;
 
 	FakeGame::~FakeGame( ) {
 		games.erase( std::remove( games.begin( ), games.end( ), this ), games.end( ) );
@@ -56,20 +62,22 @@ namespace p2sr::tests {
 	}
 
 	void FakeGame::run_commands( ) {
-		for( const std::string& line : m_commands ) {
-			run_bind( m_keys, line );
+		// what hears of a variable may send new lines: they wait for the next time.
+		for( const std::string& line : std::exchange( m_commands, { } ) )
+			run_line( line );
+	}
 
-			const std::size_t space    = line.find( ' ' );
-			const auto        variable = m_variables.find( line.substr( 0, space ) );
-			if( space == std::string::npos || variable == m_variables.end( ) )
-				continue;
+	void FakeGame::run_line( const std::string& line ) {
+		run_bind( m_keys, line );
 
-			std::string& text = variable->second;
-			text              = line.substr( space + 1 );
-			text.erase( std::remove( text.begin( ), text.end( ), '"' ), text.end( ) );
-		}
+		const std::size_t space = line.find( ' ' );
+		const std::string name  = line.substr( 0, space );
+		if( space == std::string::npos || m_variables.count( name ) == 0 )
+			return;
 
-		m_commands.clear( );
+		std::string value = line.substr( space + 1 );
+		value.erase( std::remove( value.begin( ), value.end( ), '"' ), value.end( ) );
+		set_variable( name.c_str( ), value.c_str( ) );
 	}
 
 	const sdk::ConVar* FakeGame::variable( const char* name ) {
@@ -206,8 +214,18 @@ namespace p2sr {
 		return nullptr;
 	}
 
-	bool EngineBridge::video_mode( std::int32_t&, std::int32_t&, bool&, bool& ) const noexcept {
-		return false;
+	bool EngineBridge::video_mode( std::int32_t& width, std::int32_t& height, bool& windowed,
+	                               bool& borderless ) const noexcept {
+		const FakeGame* const game = FakeGame::of( *this );
+		if( !game || !game->m_video_mode )
+			return false;
+
+		width      = game->m_video_mode->m_width;
+		height     = game->m_video_mode->m_height;
+		windowed   = game->m_video_mode->m_windowed;
+		borderless = game->m_video_mode->m_borderless;
+
+		return true;
 	}
 
 	bool EngineBridge::console_visible( ) const noexcept {
@@ -227,6 +245,11 @@ namespace p2sr {
 			return false;
 
 		game->m_commands.emplace_back( command );
+		game->m_asker = command_watch( ).*tests::g_asker;
+
+		if( game->m_runs_at_once )
+			game->run_line( command );
+
 		return true;
 	}
 

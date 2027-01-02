@@ -48,29 +48,6 @@ namespace p2sr::custom_actions {
 		char         m_where[ 72 ];
 	};
 
-	struct page_sources_t {
-		Ui*            m_ui;
-		CustomActions* m_actions;
-
-		// every row a step can set, read as the page opens (step_rows over the game options).
-		std::vector< step_row_t > ( *m_rows )( void* context );
-
-		// the keys bound to a command, as the engine names them ("F, Mouse
-		// 4"); empty for none. null: none shown.
-		std::string ( *m_keys )( void* context, const char* command );
-
-		// goes to the action's row on the key map, waiting for a key.
-		bool ( *m_capture )( void* context, const char* command );
-
-		// where an action works, with its keys going along (the key map).
-		bool ( *m_set_condition )( void* context, std::uint32_t action, settings::condition_t condition );
-
-		// takes a deleted action's bind off every key. may be null.
-		bool ( *m_unbind )( void* context, const char* command );
-
-		void* m_context;
-	};
-
 	class CustomActionsPage : public SelfAdding< CustomActionsPage, Component > {
 	public:
 		static constexpr const char* model_name{ "custom_actions" };
@@ -81,12 +58,9 @@ namespace p2sr::custom_actions {
 		CustomActionsPage( );
 		~CustomActionsPage( ) override;
 
+		// makes the data model, which the page's document binds (screens/game_options/custom_actions.rml): before that
+		// loads.
 		void install( ) override;
-
-		// makes the data model, which the page's document binds
-		// (screens/game_options/custom_actions.rml): before that loads.
-		// false when the UI refused it.
-		bool install( const page_sources_t& sources );
 		void remove( ) override;
 
 		// reads the rows and the keys again and shows the list, as the page opens.
@@ -133,50 +107,7 @@ namespace p2sr::custom_actions {
 		// Escape ends the step search, then a confirm, then the editor. false when none was open.
 		bool escape( );
 
-		// the action being edited; 0 for none.
-		std::uint32_t editing( ) const noexcept {
-			return m_editing;
-		}
-
-		const char* note( ) const noexcept {
-			return m_note;
-		}
-
-		const action_row_t* rows( ) const noexcept {
-			return m_rows.data( );
-		}
-
-		std::size_t row_count( ) const noexcept {
-			return m_count;
-		}
-
-		const step_view_t* steps( ) const noexcept {
-			return m_steps.data( );
-		}
-
-		std::size_t step_count( ) const noexcept {
-			return m_step_count;
-		}
-
-		const pick_row_t* picks( ) const noexcept {
-			return m_picks.data( );
-		}
-
-		std::size_t pick_count( ) const noexcept {
-			return m_pick_count;
-		}
-
-		settings::RowMenu& menu( ) noexcept {
-			return m_menu;
-		}
-
 	private:
-		// every row a step can set, and an action's keys, as Keys & mouse has them (custom_actions_client.cpp).
-		std::vector< step_row_t > client_rows( );
-		std::string               key_labels( const char* command );
-
-		// custom_actions_editor.cpp: changing the open action, its steps and its key.
-
 		bool bind_model( );
 		void bind_events( model_binder_t& bind );
 		void captured( const char* const* arguments, std::size_t count );
@@ -205,12 +136,10 @@ namespace p2sr::custom_actions {
 		const action_t*   edited( ) const noexcept;
 		const step_row_t* row_of( const step_t& step ) const noexcept;
 
-		page_sources_t            m_sources{ };
 		ui_model_t                m_model{ invalid_model };
 		settings::RowMenu         m_menu;
 		std::vector< step_row_t > m_step_rows;
-		std::uint32_t             m_editing{ };
-		std::uint32_t             m_serial{ };  // the actions' serial the list shows
+		std::uint32_t             m_editing{ };  // the action being edited; 0 for none
 
 		// fixed tables, made at install and never resized, so the UI's pointers to them stay valid.
 		std::vector< action_row_t > m_rows;

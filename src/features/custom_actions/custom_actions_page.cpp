@@ -13,6 +13,8 @@
 
 // Custom actions on Keys & mouse: the list, what its editor shows, and Escape.
 namespace p2sr::custom_actions {
+	using game_options::GameOptionsScreen;
+
 	namespace {
 		// the tables as the screen reads them.
 		const ui_field_t action_fields[]{
@@ -52,42 +54,29 @@ namespace p2sr::custom_actions {
 	// -- installing --
 
 	CustomActionsPage::CustomActionsPage( ) : SelfAdding{ "custom_actions_page", stage_t::menus } {
-		needs< game_options::GameOptionsScreen >( );
+		needs< GameOptionsScreen >( );
 	}
 
 	CustomActionsPage::~CustomActionsPage( ) {
 		remove( );
 	}
 
-	bool CustomActionsPage::install( const page_sources_t& sources ) {
-		if( m_model != invalid_model )
-			return true;
-
-		if( !sources.m_ui || !sources.m_actions || !sources.m_rows )
-			return false;
-
-		m_sources = sources;
-
+	void CustomActionsPage::install( ) {
 		// the tables the UI points at, at their full size.
 		m_rows.assign( CustomActions::max_actions, action_row_t{ } );
 		m_steps.assign( CustomActions::max_steps, step_view_t{ } );
 		m_picks.assign( max_picks, pick_row_t{ } );
 
-		Ui& ui  = *sources.m_ui;
-		m_model = ui.create_model( model_name );
+		m_model = ui( ).create_model( model_name );
 
-		if( m_model == invalid_model )
-			return false;
+		if( m_model == invalid_model || !bind_model( ) )
+			fail( "the UI refused their data" );
 
-		const bool bound = bind_model( );
 		publish( );
-
-		return bound;
 	}
 
 	bool CustomActionsPage::bind_model( ) {
-		Ui&            ui = *m_sources.m_ui;
-		model_binder_t bind{ ui, m_model, this };
+		model_binder_t bind{ ui( ), m_model, this };
 
 		// the lists.
 		bind.list( "actions", action_fields, m_rows.data( ), m_count );
@@ -111,7 +100,7 @@ namespace p2sr::custom_actions {
 		bind_events( bind );
 
 		set_menu_source( );
-		bind.also( m_menu.bind( ui, m_model ) );
+		bind.also( m_menu.bind( ui( ), m_model ) );
 
 		return bind.m_bound;
 	}
@@ -162,12 +151,12 @@ namespace p2sr::custom_actions {
 	}
 
 	settings::condition_t CustomActionsPage::condition_of( setting_id_t action ) const {
-		const action_t* found = m_sources.m_actions->find( action );
+		const action_t* found = get< CustomActions >( ).find( action );
 		return found ? found->m_place.m_where : settings::only_in::anywhere;
 	}
 
 	bool CustomActionsPage::set_condition( setting_id_t action, settings::condition_t condition ) {
-		const bool done = m_sources.m_set_condition( m_sources.m_context, action, condition );
+		const bool done = get< GameOptionsScreen >( ).set_action_condition( action, condition );
 		publish( );
 
 		return done;
@@ -186,18 +175,20 @@ namespace p2sr::custom_actions {
 		entry.m_keywords    = "custom actions bind";
 		add( sink, entry );
 
-		entry.m_keywords = nullptr;
+		const std::vector< action_t >& actions = get< CustomActions >( ).actions( );
+		entry.m_keywords                       = nullptr;
+
 		for( std::size_t index = 0; index < m_count; ++index ) {
 			entry.m_label       = m_rows[ index ].m_name;
 			entry.m_description = m_rows[ index ].m_summary;
-			entry.m_item        = static_cast< std::int32_t >( m_sources.m_actions->actions( )[ index ].m_id );
+			entry.m_item        = static_cast< std::int32_t >( actions[ index ].m_id );
 			add( sink, entry );
 		}
 	}
 
 	void CustomActionsPage::remove( ) {
 		if( m_model != invalid_model )
-			m_sources.m_ui->destroy_model( m_model );
+			ui( ).destroy_model( m_model );
 
 		m_model   = invalid_model;
 		m_count   = 0;
@@ -208,14 +199,16 @@ namespace p2sr::custom_actions {
 		if( m_model == invalid_model )
 			return;
 
-		m_step_rows = m_sources.m_rows( m_sources.m_context );
+		// as the page has them. the game isn't read again: a bind just sent is only queued there, so that would bring
+		// back the key from before the edit.
+		m_step_rows = step_rows( config( ), get< GameOptionsScreen >( ).model( ) );
 		publish( );
 	}
 
 	// -- showing the list and the editor --
 
 	const action_t* CustomActionsPage::edited( ) const noexcept {
-		return m_editing ? m_sources.m_actions->find( m_editing ) : nullptr;
+		return m_editing ? get< CustomActions >( ).find( m_editing ) : nullptr;
 	}
 
 	const step_row_t* CustomActionsPage::row_of( const step_t& step ) const noexcept {
@@ -227,8 +220,7 @@ namespace p2sr::custom_actions {
 			return;
 
 		// an action that was removed is no longer edited.
-
-		const std::vector< action_t >& actions = m_sources.m_actions->actions( );
+		const std::vector< action_t >& actions = get< CustomActions >( ).actions( );
 		if( !edited( ) )
 			m_editing = 0;
 
@@ -256,10 +248,9 @@ namespace p2sr::custom_actions {
 		if( m_confirm >= static_cast< std::int32_t >( m_count ) )
 			m_confirm = -1;
 
-		m_full   = actions.size( ) >= CustomActions::max_actions;
-		m_serial = m_sources.m_actions->serial( );
+		m_full = actions.size( ) >= CustomActions::max_actions;
 		publish_editor( );
-		m_sources.m_ui->dirty_all( m_model );
+		ui( ).dirty_all( m_model );
 	}
 
 	void CustomActionsPage::show_row( const action_t& action, action_row_t& row ) const {
@@ -267,15 +258,13 @@ namespace p2sr::custom_actions {
 		copy_text( row.m_name, action.m_name );
 		copy_text( row.m_summary, summary_of( action ) );
 
-		std::string keys;
-		if( m_sources.m_keys )
-			keys = m_sources.m_keys( m_sources.m_context, action_bind( action.m_id ).c_str( ) );
-
+		const std::string bind = action_bind( action.m_id );
+		const std::string keys = get< GameOptionsScreen >( ).model( ).key_labels_of( bind.c_str( ) );
 		copy_text( row.m_keys, keys.empty( ) ? "Not bound" : keys.c_str( ) );
 	}
 
 	std::string CustomActionsPage::steps_text( std::uint32_t id ) const {
-		const action_t* const action = m_sources.m_actions->find( id );
+		const action_t* const action = get< CustomActions >( ).find( id );
 		return action ? steps_of( *action ) : std::string{ };
 	}
 
@@ -441,7 +430,7 @@ namespace p2sr::custom_actions {
 	// -- the list's buttons --
 
 	bool CustomActionsPage::add( ) {
-		CustomActions&      actions = *m_sources.m_actions;
+		CustomActions&      actions = get< CustomActions >( );
 		const std::uint32_t id      = actions.add( actions.free_name( "New action" ).c_str( ) );
 		if( !id )
 			return false;
@@ -455,7 +444,7 @@ namespace p2sr::custom_actions {
 	}
 
 	bool CustomActionsPage::edit( std::size_t index ) {
-		const std::vector< action_t >& actions = m_sources.m_actions->actions( );
+		const std::vector< action_t >& actions = get< CustomActions >( ).actions( );
 		if( index >= actions.size( ) )
 			return false;
 
@@ -471,11 +460,11 @@ namespace p2sr::custom_actions {
 	}
 
 	bool CustomActionsPage::duplicate( std::size_t index ) {
-		const std::vector< action_t >& actions = m_sources.m_actions->actions( );
+		const std::vector< action_t >& actions = get< CustomActions >( ).actions( );
 		if( index >= actions.size( ) )
 			return false;
 
-		const std::uint32_t id = m_sources.m_actions->duplicate( actions[ index ].m_id );
+		const std::uint32_t id = get< CustomActions >( ).duplicate( actions[ index ].m_id );
 		if( id )
 			m_editing = id;
 
@@ -486,23 +475,22 @@ namespace p2sr::custom_actions {
 	}
 
 	bool CustomActionsPage::ask_delete( std::size_t index ) {
-		const std::vector< action_t >& actions = m_sources.m_actions->actions( );
+		const std::vector< action_t >& actions = get< CustomActions >( ).actions( );
 		if( index >= actions.size( ) )
 			return false;
 
 		// the first press asks, the second deletes the action and its keys.
 		if( m_confirm != static_cast< std::int32_t >( index ) ) {
 			m_confirm = static_cast< std::int32_t >( index );
-			m_sources.m_ui->dirty( m_model, "confirm" );
+			ui( ).dirty( m_model, "confirm" );
 
 			return false;
 		}
 
 		const std::uint32_t id = actions[ index ].m_id;
-		if( m_sources.m_unbind )
-			m_sources.m_unbind( m_sources.m_context, action_bind( id ).c_str( ) );
+		get< GameOptionsScreen >( ).clear_setting_bind( action_bind( id ).c_str( ) );
 
-		const bool done = m_sources.m_actions->erase( id );
+		const bool done = get< CustomActions >( ).erase( id );
 		m_confirm       = -1;
 		publish( );
 
@@ -512,13 +500,13 @@ namespace p2sr::custom_actions {
 	void CustomActionsPage::cancel_delete( ) {
 		m_confirm = -1;
 		if( m_model != invalid_model )
-			m_sources.m_ui->dirty( m_model, "confirm" );
+			ui( ).dirty( m_model, "confirm" );
 	}
 
 	// -- opening an action, and Escape --
 
 	bool CustomActionsPage::show_action( std::int32_t id ) {
-		const std::vector< action_t >& actions = m_sources.m_actions->actions( );
+		const std::vector< action_t >& actions = get< CustomActions >( ).actions( );
 		const auto                     wanted  = static_cast< std::uint32_t >( id );
 		if( id == 0 || m_editing == wanted )
 			return true;

@@ -1,9 +1,14 @@
 #include "custom_actions.h"
 
+#include "demos/demo_stamps.h"
 #include "demos/recorded_commands.h"
+#include "report.h"
+#include "settings/feature_settings.h"
 #include "settings/row_places.h"
 #include "settings/settings_keys.h"
 
+#include <algorithm>
+#include <cstdio>
 #include <string_view>
 #include <utility>
 
@@ -219,24 +224,40 @@ namespace p2sr::custom_actions {
 	}
 
 	void CustomActions::find_ready( ) {
-		const settings::here_t anywhere{ };
-		const settings::here_t here = m_targets.m_here ? m_targets.m_here( m_targets.m_context ) : anywhere;
-
+		demos::DemoStamps&                  demos  = get< demos::DemoStamps >( );
+		const settings::here_t&             here   = get< settings::FeatureSettings >( ).here( );
 		const std::vector< ready_action_t > before = std::exchange( m_ready, ready_actions( m_actions, here ) );
-
-		if( !m_targets.m_ready )
-			return;
 
 		for( const ready_action_t& gone : before ) {
 			if( !with_id( m_ready, gone.m_id ) )
-				m_targets.m_ready( m_targets.m_context, { gone.m_id, not_ready_text } );
+				demos.action_ran( gone.m_id, not_ready_text );
 		}
 
 		for( const ready_action_t& now : m_ready ) {
 			const ready_action_t* const old = with_id( before, now.m_id );
 
 			if( !old || old->m_text != now.m_text )
-				m_targets.m_ready( m_targets.m_context, now );
+				demos.action_ran( now.m_id, now.m_text );
 		}
+	}
+
+	// the actions that are on, and how many could run. what each of those does, and what one did as it ran, are records
+	// of their own (docs/verification.md, 0x83).
+	void CustomActions::report( Report& report ) const {
+		// room for the most there can be, each with its comma.
+		char        ids[ max_actions * 11 + 1 ]{ };
+		std::size_t size{ };
+
+		for( const active_t& active : m_active ) {
+			const int written = std::snprintf( ids + size, sizeof( ids ) - size, size ? ",%u" : "%u", active.m_id );
+			size              = std::min( size + static_cast< std::size_t >( written ), sizeof( ids ) - 1 );
+		}
+
+		report.state( "custom_actions", m_active.empty( ) ? "none" : "active" );
+		report.value( "count", static_cast< int >( m_active.size( ) ) );
+		report.value( "actions", ids );
+		report.value( "can_run", static_cast< int >( m_ready.size( ) ) );
+
+		m_remaps.report( report );
 	}
 }

@@ -1,6 +1,10 @@
 #include "game_options_model.h"
 
+#include "bridge/engine_bridge.h"
+#include "client.h"
 #include "elements/number_steps.h"
+#include "game_options_screen.h"
+#include "kept_options.h"
 #include "option_table.h"
 #include "settings/row_steps.h"
 #include "text.h"
@@ -55,9 +59,6 @@ namespace p2sr::game_options {
 		}
 
 		return focus;
-	}
-
-	GameOptionsModel::GameOptionsModel( const sources_t& sources ) : m_sources( sources ) {
 	}
 
 	std::size_t GameOptionsModel::option_count( ) noexcept {
@@ -154,6 +155,8 @@ namespace p2sr::game_options {
 	// -- reading the options --
 
 	void GameOptionsModel::read( ) {
+		Client& client = m_screen.client( );
+
 		for( std::size_t index = 0; index < options_size; ++index ) {
 			const option_t& option = options[ index ];
 			value_t&        value  = m_values[ index ];
@@ -163,8 +166,8 @@ namespace p2sr::game_options {
 				value.m_present = true;
 			else if( option.m_special == special_t::resolution || option.m_special == special_t::display )
 				value.m_present = m_video_known;
-			else if( m_sources.m_variable )
-				value.m_present = m_sources.m_variable( m_sources.m_context, option.m_variable, value.m_value );
+			else
+				value.m_present = client.variable_value( option.m_variable, value.m_value );
 		}
 	}
 
@@ -209,7 +212,7 @@ namespace p2sr::game_options {
 	// -- setting an option --
 
 	bool GameOptionsModel::run( const char* command ) {
-		return m_sources.m_command && m_sources.m_command( m_sources.m_context, command );
+		return m_screen.client( ).run_command( command );
 	}
 
 	bool GameOptionsModel::apply( std::size_t index, float value ) {
@@ -226,8 +229,9 @@ namespace p2sr::game_options {
 
 		// the command runs later in the frame, so the row shows what was sent.
 		m_values[ index ].m_value = value;
-		if( m_sources.m_changed )
-			m_sources.m_changed( m_sources.m_context, option.m_variable, value );
+
+		// an option the game forgets is kept at once, not only at the next level start.
+		m_screen.client( ).get< KeptOptions >( ).option_changed( option.m_variable, value );
 
 		return true;
 	}
@@ -503,40 +507,5 @@ namespace p2sr::game_options {
 
 		keep_undo( before, "Restored the defaults" );
 		return done;
-	}
-
-	// -- the game test's check --
-
-	std::size_t GameOptionsModel::mismatches( ) const {
-		// the options that are plain variables.
-		std::size_t count{ };
-		for( std::size_t index = 0; index < options_size; ++index ) {
-			const option_t& option = options[ index ];
-			const bool      video  = option.m_special == special_t::resolution || option.m_special == special_t::display;
-			if( !m_values[ index ].m_present || option.m_kind == option_kind_t::key || video )
-				continue;
-
-			float      now{ };
-			const bool known = m_sources.m_variable &&
-			                   m_sources.m_variable( m_sources.m_context, option.m_variable, now );
-			if( !known || !same( now, m_values[ index ].m_value ) )
-				++count;
-		}
-
-		// the video mode.
-		video_mode_t mode{ 0, 0, display_mode_t::unknown };
-		const bool   known = m_video_known && m_sources.m_video_mode &&
-		                   m_sources.m_video_mode( m_sources.m_context, mode );
-		if( known && ( mode.m_width != m_video.m_width || mode.m_height != m_video.m_height ) )
-			++count;
-
-		// the binds.
-		for( std::int32_t code = 1; m_sources.m_binding && code < bind_code_end; ++code ) {
-			const char* now = m_sources.m_binding( m_sources.m_context, code );
-			if( std::strcmp( now ? now : "", command_on( code ) ) != 0 )
-				++count;
-		}
-
-		return count;
 	}
 }

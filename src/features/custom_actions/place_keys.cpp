@@ -1,6 +1,8 @@
 #include "place_keys.h"
 
 #include "custom_actions.h"
+#include "key_runs.h"
+#include "settings/feature_settings.h"
 
 #include <algorithm>
 
@@ -93,16 +95,14 @@ namespace p2sr::custom_actions {
 	}
 
 	bool CustomActions::press_key( std::int32_t code, std::vector< std::uint32_t >& ran ) {
-		if( m_targets.m_playing && !m_targets.m_playing( m_targets.m_context ) )
+		if( !get< KeyRuns >( ).playing( ) )
 			return false;
 
 		// a press whose release never came ends first.
 		release_key( code, ran );
 
 		// does an action have this key here?
-		const settings::here_t anywhere{ };
-		const settings::here_t here   = m_targets.m_here ? m_targets.m_here( m_targets.m_context ) : anywhere;
-		const key_ruling_t     ruling = rule_key( m_actions, code, here );
+		const key_ruling_t ruling = rule_key( m_actions, code, get< settings::FeatureSettings >( ).here( ) );
 
 		if( ruling.m_actions.empty( ) )
 			return false;
@@ -143,20 +143,16 @@ namespace p2sr::custom_actions {
 		ran = held.m_actions;
 
 		// the last key of an action that lost its keys while it was down.
-		follow_filter( m_remaps.active( ) );
+		follow_filter( );
 
 		return held.m_taken;
 	}
 
 	void CustomActions::place_changed( ) {
-		if( !m_targets.m_here )
-			return;
-
 		find_ready( );
 
-		const settings::here_t here = m_targets.m_here( m_targets.m_context );
-
-		// restoring one takes it out of the list.
+		// copies: restoring one takes it out of the list, and may move the place.
+		const settings::here_t        here   = get< settings::FeatureSettings >( ).here( );
 		const std::vector< active_t > active = m_active;
 
 		for( const active_t& each : active ) {
@@ -170,11 +166,11 @@ namespace p2sr::custom_actions {
 
 	// -- the key hook --
 
-	void CustomActions::follow_filter( bool remapping ) {
+	void CustomActions::follow_filter( ) {
 		const auto own_keys = []( const action_t& action ) { return !action.m_keys.empty( ); };
 		const bool keys     = std::any_of( m_actions.begin( ), m_actions.end( ), own_keys );
 
-		set_filter( remapping || keys || !m_held_keys.empty( ) );
+		set_filter( m_remaps.active( ) || keys || !m_held_keys.empty( ) );
 	}
 
 	void CustomActions::set_filter( bool active ) {
@@ -182,8 +178,6 @@ namespace p2sr::custom_actions {
 			return;
 
 		m_filtering = active;
-
-		if( m_targets.m_filter )
-			m_targets.m_filter( m_targets.m_context, active );
+		get< KeyRuns >( ).filter_keys( active );
 	}
 }

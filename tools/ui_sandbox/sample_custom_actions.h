@@ -1,12 +1,11 @@
 #pragma once
 
-#include "config.h"
+#include "client.h"
 #include "custom_actions/custom_actions.h"
 #include "custom_actions/custom_actions_page.h"
 #include "sample_game_options.h"
-#include "settings/settings_screen.h"
-#include "ui.h"
 
+#include <cstdint>
 #include <string>
 
 // ui_sandbox --custom-actions: the Custom actions page over made-up actions, two of them on keys of the made-up
@@ -14,7 +13,8 @@
 namespace p2sr::sandbox {
 	class SampleCustomActions {
 	public:
-		SampleCustomActions( Ui& ui, Config& config, SampleGameOptions& options );
+		SampleCustomActions( Client& client, SampleGameOptions& options );
+		~SampleCustomActions( );
 		SampleCustomActions( const SampleCustomActions& )            = delete;
 		SampleCustomActions& operator=( const SampleCustomActions& ) = delete;
 
@@ -36,26 +36,14 @@ namespace p2sr::sandbox {
 		bool add_scroll_jump( std::uint32_t id );
 
 		// start's steps.
-		bool install_page( );
-		void set_owners( );
 		bool show_keys( );
 		bool show_map( );
 		void show_editor( );
 		bool show_remap( bool search );
 
-		// the page's and Your keys' questions.
-		std::vector< custom_actions::step_row_t > step_rows( );
-		std::string                               key_labels( const char* command );
-		bool                                      capture_key( const char* command );
-		bool                                      clear_key( const char* command );
-
-		bool         set_condition( std::uint32_t action, settings::condition_t condition );
-		setting_id_t setting_named( const char* name ) const;
-
-		Ui&                               m_ui;
-		Config&                           m_config;
-		SampleGameOptions&                m_options;
-		custom_actions::CustomActions     m_actions;
-		custom_actions::CustomActionsPage m_page;
+		Client&                            m_client;
+		SampleGameOptions&                 m_options;
+		custom_actions::CustomActions&     m_actions;
+		custom_actions::CustomActionsPage& m_page;
 	};
 }

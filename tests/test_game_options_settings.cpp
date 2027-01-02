@@ -24,18 +24,10 @@
 
 namespace p2sr::tests {
 	namespace {
-		// Settings and the keys page over a sample game, on one UI.
-		struct game_pages_t {
-			Ui                       m_ui;
-			Config                   m_config;
-			settings::SettingsScreen m_settings{ m_config, m_ui };
-			fake_game_t              m_game = sample_game( );
-			GameOptionsScreen        m_screen;
-
-			bool install( ) {
-				return m_settings.install( ) && m_screen.install( m_game.sources( ), m_ui, m_settings );
-			}
-		};
+		// the keys' picture, and the key rows the focus and the highlight are on (-1 for none).
+		game_options::KeyMapScreen GameOptionsScreen::* g_key_map{ };
+		std::int32_t GameOptionsScreen::* g_focus{ };
+		std::int32_t GameOptionsScreen::* g_highlight{ };
 
 		// a game option's row on the list, as its focus and highlight name it.
 		setting_id_t option_row( const GameOptionsScreen& screen, const char* name ) {
@@ -43,8 +35,10 @@ namespace p2sr::tests {
 		}
 
 		// a game option is found on its page and section, and opening it highlights it.
-		bool search_opens_game_option( game_pages_t& pages ) {
-			auto& [ ui, config, settings, game, screen ] = pages;
+		bool search_opens_game_option( options_bench_t& pages ) {
+			Ui&                       ui       = pages.m_client.ui( );
+			settings::SettingsScreen& settings = pages.m_settings;
+			GameOptionsScreen&        screen   = pages.m_screen;
 
 			settings.set_query( "anti-aliasing" );
 			const settings::SettingsSearch&  search = settings.search( );
@@ -63,8 +57,10 @@ namespace p2sr::tests {
 		}
 
 		// other pages' rows are found by help text and by variable, a key on Keys & mouse; an old name finds its row.
-		bool search_finds_other_pages( game_pages_t& pages ) {
-			auto& [ ui, config, settings, game, screen ] = pages;
+		bool search_finds_other_pages( options_bench_t& pages ) {
+			Ui&                       ui       = pages.m_client.ui( );
+			settings::SettingsScreen& settings = pages.m_settings;
+			GameOptionsScreen&        screen   = pages.m_screen;
 
 			settings.set_query( "soundtrack" );
 			const settings::search_result_t* music = settings.search( ).first_match( );
@@ -89,7 +85,7 @@ namespace p2sr::tests {
 			                    ui.showing( GameOptionsScreen::screen_id );
 
 			// the key map goes to its key.
-			const bool binds = opened && screen.key_map( ).chosen_code( ) == settings::key_named( "SPACE" );
+			const bool binds = opened && ( screen.*g_key_map ).chosen_code( ) == settings::key_named( "SPACE" );
 
 			if( !( audio && variable && old_name && binds ) )
 				std::printf( "\n  audio=%d variable=%d old_name=%d binds=%d\n", audio, variable, old_name, binds );
@@ -98,11 +94,12 @@ namespace p2sr::tests {
 		}
 
 		// a match under a folded Advanced row opens it, so its row shows.
-		bool match_unfolds_advanced( game_pages_t& pages ) {
-			auto& [ ui, config, settings, game, screen ] = pages;
-			const setting_id_t     screenshot            = option_row( screen, "save_screenshot" );
-			const settings::row_t* folded                = row_for( settings.model( ), screenshot );
-			const bool             before                = folded && folded->m_folded;
+		bool match_unfolds_advanced( options_bench_t& pages ) {
+			settings::SettingsScreen& settings   = pages.m_settings;
+			GameOptionsScreen&        screen     = pages.m_screen;
+			const setting_id_t        screenshot = option_row( screen, "save_screenshot" );
+			const settings::row_t*    folded     = row_for( settings.model( ), screenshot );
+			const bool                before     = folded && folded->m_folded;
 
 			settings.set_query( "screenshots with saves" );
 			const settings::search_result_t* match = settings.search( ).first_match( );
@@ -115,8 +112,9 @@ namespace p2sr::tests {
 		}
 
 		// picking a sub-section or leaving the page ends a search.
-		bool leaving_ends_search( game_pages_t& pages ) {
-			auto& [ ui, config, settings, game, screen ] = pages;
+		bool leaving_ends_search( options_bench_t& pages ) {
+			settings::SettingsScreen& settings = pages.m_settings;
+			GameOptionsScreen&        screen   = pages.m_screen;
 
 			screen.open( );
 			settings.set_query( "jump" );
@@ -132,8 +130,8 @@ namespace p2sr::tests {
 		// Settings' search finds the game's own options: a match opens its page at its sub-section with the row
 		// highlighted.
 		bool test_settings_search( ) {
-			game_pages_t pages;
-			if( !pages.install( ) || !pages.m_settings.open( ) ||
+			options_bench_t pages;
+			if( !pages.start_pages( ) || !pages.m_settings.open( ) ||
 			    !pages.m_settings.show_list_page( settings::video_page ) )
 				return false;
 
@@ -141,7 +139,6 @@ namespace p2sr::tests {
 			const bool opened   = search_opens_game_option( pages );
 			const bool others   = search_finds_other_pages( pages );
 			const bool ended    = leaving_ends_search( pages );
-			pages.m_screen.remove( );
 
 			if( !( unfolded && opened && others && ended ) )
 				std::printf( "\n  unfolded=%d opened=%d others=%d ended=%d\n", unfolded, opened, others, ended );
@@ -159,9 +156,11 @@ namespace p2sr::tests {
 
 		// on the list the arrows go on from the row a search opened, Left steps it at once, and after a press on another
 		// row they go on from that one.
-		bool keys_follow_list_match( game_pages_t& pages ) {
-			auto& [ ui, config, settings, game, screen ] = pages;
-			const settings::SettingsModel& model         = settings.model( );
+		bool keys_follow_list_match( options_bench_t& pages ) {
+			settings::SettingsScreen&      settings = pages.m_settings;
+			FakeGame&                      game     = pages.m_game;
+			GameOptionsScreen&             screen   = pages.m_screen;
+			const settings::SettingsModel& model    = settings.model( );
 
 			const bool opened = open_match( settings, "fps_max" );
 			settings.key( ui_key::down );
@@ -171,7 +170,7 @@ namespace p2sr::tests {
 
 			const bool scale = open_match( settings, "render scale" );
 			settings.key( ui_key::left );
-			const bool stepped = std::fabs( game.m_variables[ "mat_viewportscale" ] - 0.95f ) < 1e-6f;
+			const bool stepped = std::fabs( value_of( game, "mat_viewportscale" ) - 0.95f ) < 1e-6f;
 
 			const bool again = open_match( settings, "fps_max" );
 			settings.press_row( option_row( screen, "display_mode" ), 0 );
@@ -187,9 +186,10 @@ namespace p2sr::tests {
 		}
 
 		// on Keys & mouse too: from one of Settings' own rows, and from a key row. down and back up ends on the match.
-		bool keys_follow_page_match( game_pages_t& pages ) {
-			auto& [ ui, config, settings, game, screen ] = pages;
-			const settings::SettingsModel& rows          = settings.page_model( );
+		bool keys_follow_page_match( options_bench_t& pages ) {
+			settings::SettingsScreen&      settings = pages.m_settings;
+			GameOptionsScreen&             screen   = pages.m_screen;
+			const settings::SettingsModel& rows     = settings.page_model( );
 
 			const bool own = open_match( settings, "m_rawinput" );
 			screen.key( ui_key::down, false, false );
@@ -200,11 +200,11 @@ namespace p2sr::tests {
 			// the keys as a list, not the picture.
 			screen.show_map( false );
 			const auto jump = static_cast< std::int32_t >( screen.model( ).find( "+jump" ) );
-			const bool key  = open_match( settings, "jump" ) && screen.highlight( ) == jump;
+			const bool key  = open_match( settings, "jump" ) && screen.*g_highlight == jump;
 			screen.key( ui_key::down, false, false );
-			const bool onward = screen.focus( ) >= 0 && screen.focus( ) != jump && screen.highlight( ) == -1;
+			const bool onward = screen.*g_focus >= 0 && screen.*g_focus != jump && screen.*g_highlight == -1;
 			screen.key( ui_key::up, false, false );
-			const bool key_back = screen.focus( ) == jump;
+			const bool key_back = screen.*g_focus == jump;
 
 			const bool all = own && own_next && own_back && key && onward && key_back;
 			if( !all )
@@ -216,21 +216,22 @@ namespace p2sr::tests {
 
 		// the keys go on from the row a search opened.
 		bool test_keys_after_search( ) {
-			game_pages_t pages;
-			if( !pages.install( ) || !pages.m_settings.open( ) )
+			options_bench_t pages;
+			if( !pages.start_pages( ) || !pages.m_settings.open( ) )
 				return false;
 
 			pages.m_screen.fill( );
 			const bool list = keys_follow_list_match( pages );
 			const bool page = keys_follow_page_match( pages );
-			pages.m_screen.remove( );
 
 			return list && page;
 		}
 
 		// arrows step Video's Display rows, and Delete resets one.
-		bool keys_step_display_rows( game_pages_t& pages ) {
-			auto& [ ui, config, settings, game, screen ] = pages;
+		bool keys_step_display_rows( options_bench_t& pages ) {
+			settings::SettingsScreen& settings = pages.m_settings;
+			FakeGame&                 game     = pages.m_game;
+			GameOptionsScreen&        screen   = pages.m_screen;
 
 			// Video's Display: Display mode, picked from the start, then Resolution and Render scale.
 			const bool first = settings.model( ).focused( ) == option_row( screen, "display_mode" );
@@ -238,9 +239,9 @@ namespace p2sr::tests {
 			settings.key( ui_key::down );
 			settings.key( ui_key::left );
 			const bool stepped = settings.model( ).focused( ) == option_row( screen, "mat_viewportscale" ) &&
-			                     std::fabs( game.m_variables[ "mat_viewportscale" ] - 0.95f ) < 1e-6f;
+			                     std::fabs( value_of( game, "mat_viewportscale" ) - 0.95f ) < 1e-6f;
 			settings.key( ui_key::del );
-			const bool reset = game.m_variables[ "mat_viewportscale" ] == 1.0f;
+			const bool reset = value_of( game, "mat_viewportscale" ) == 1.0f;
 
 			if( !( first && stepped && reset ) )
 				std::printf( "\n  first=%d stepped=%d reset=%d\n", first, stepped, reset );
@@ -249,15 +250,17 @@ namespace p2sr::tests {
 		}
 
 		// space toggles a switch row, and Right leaves it on.
-		bool keys_toggle_switch( game_pages_t& pages ) {
-			auto& [ ui, config, settings, game, screen ] = pages;
-			const setting_id_t vsync                     = option_row( screen, "mat_vsync" );
+		bool keys_toggle_switch( options_bench_t& pages ) {
+			settings::SettingsScreen& settings = pages.m_settings;
+			FakeGame&                 game     = pages.m_game;
+			GameOptionsScreen&        screen   = pages.m_screen;
+			const setting_id_t        vsync    = option_row( screen, "mat_vsync" );
 
 			settings.key( ui_key::down );
 			settings.key( ui_key::space );
-			const bool toggled = settings.model( ).focused( ) == vsync && game.m_variables[ "mat_vsync" ] == 1.0f;
+			const bool toggled = settings.model( ).focused( ) == vsync && value_of( game, "mat_vsync" ) == 1.0f;
 			settings.key( ui_key::right );
-			const bool stays = settings.model( ).focused( ) == vsync && game.m_variables[ "mat_vsync" ] == 1.0f;
+			const bool stays = settings.model( ).focused( ) == vsync && value_of( game, "mat_vsync" ) == 1.0f;
 
 			if( !( toggled && stays ) )
 				std::printf( "\n  toggled=%d stays=%d\n", toggled, stays );
@@ -267,8 +270,9 @@ namespace p2sr::tests {
 
 		// the page is one list, so Down goes on into the next sub-section; Home and End reach its ends, where Enter
 		// opens the Advanced row.
-		bool keys_walk_the_page( game_pages_t& pages ) {
-			auto& [ ui, config, settings, game, screen ] = pages;
+		bool keys_walk_the_page( options_bench_t& pages ) {
+			settings::SettingsScreen& settings = pages.m_settings;
+			GameOptionsScreen&        screen   = pages.m_screen;
 
 			// past Display's last rows.
 			const setting_id_t fps_max = option_row( screen, "fps_max" );
@@ -293,9 +297,10 @@ namespace p2sr::tests {
 		}
 
 		// Page Down and Up scroll between sub-sections, the focus on the first row there.
-		bool keys_jump_subsections( game_pages_t& pages ) {
-			auto& [ ui, config, settings, game, screen ] = pages;
-			const settings::SettingsModel& model         = settings.model( );
+		bool keys_jump_subsections( options_bench_t& pages ) {
+			settings::SettingsScreen&      settings = pages.m_settings;
+			GameOptionsScreen&             screen   = pages.m_screen;
+			const settings::SettingsModel& model    = settings.model( );
 
 			settings.key( ui_key::page_down );
 			const std::int32_t serial = model.jump_serial( );
@@ -313,8 +318,8 @@ namespace p2sr::tests {
 
 		// the keyboard moves between the game's options on the list and changes them.
 		bool test_keyboard( ) {
-			game_pages_t pages;
-			if( !pages.install( ) || !pages.m_settings.open( ) ||
+			options_bench_t pages;
+			if( !pages.start_pages( ) || !pages.m_settings.open( ) ||
 			    !pages.m_settings.show_list_page( settings::video_page ) )
 				return false;
 
@@ -323,36 +328,36 @@ namespace p2sr::tests {
 			const bool toggled = keys_toggle_switch( pages );
 			const bool walked  = keys_walk_the_page( pages );
 			const bool jumped  = keys_jump_subsections( pages );
-			pages.m_screen.remove( );
 
 			return stepped && toggled && walked && jumped;
 		}
 
 		// on Keys & mouse the focus goes from the keys on to Settings' own rows and back.
 		bool test_keys_page_focus( ) {
-			game_pages_t pages;
-			if( !pages.install( ) || !pages.m_screen.open( ) )
+			options_bench_t pages;
+			if( !pages.start_pages( ) || !pages.m_screen.open( ) )
 				return false;
 
 			pages.m_screen.fill( );
-			auto& [ ui, config, settings, game, screen ] = pages;
-			const settings::SettingsModel& rows          = settings.page_model( );
+			settings::SettingsScreen&      settings = pages.m_settings;
+			FakeGame&                      game     = pages.m_game;
+			GameOptionsScreen&             screen   = pages.m_screen;
+			const settings::SettingsModel& rows     = settings.page_model( );
 
 			// the key map as a list.
 			screen.show_map( false );
 			screen.key( ui_key::home, false, false );
-			const bool keys = screen.focus( ) >= 0 && rows.focused( ) == invalid_setting;
+			const bool keys = screen.*g_focus >= 0 && rows.focused( ) == invalid_setting;
 
 			// Page Down: the mouse's rows, and Left steps the first.
 			screen.key( ui_key::page_down, false, false );
-			const bool mouse = screen.focus( ) == -1 && rows.focused( ) == option_row( screen, "sensitivity" );
+			const bool mouse = screen.*g_focus == -1 && rows.focused( ) == option_row( screen, "sensitivity" );
 			screen.key( ui_key::right, false, false );
-			const bool stepped = game.m_variables[ "sensitivity" ] > 0.42f;
+			const bool stepped = value_of( game, "sensitivity" ) > 0.42f;
 
 			// Up leaves them for the last key row.
 			screen.key( ui_key::up, false, false );
-			const bool back = screen.focus( ) >= 0 && rows.focused( ) == invalid_setting;
-			screen.remove( );
+			const bool back = screen.*g_focus >= 0 && rows.focused( ) == invalid_setting;
 
 			if( !( keys && mouse && stepped && back ) )
 				std::printf( "\n  keys=%d mouse=%d stepped=%d back=%d\n", keys, mouse, stepped, back );
@@ -362,10 +367,8 @@ namespace p2sr::tests {
 
 		// an action deleted on its own section is gone from the key it had when the key map shows again.
 		bool test_deleted_action( ) {
-			game_pages_t                  pages;
-			custom_actions::CustomActions actions;
-			game_options::sources_t       sources = pages.m_game.sources( );
-			sources.m_actions                     = &actions;
+			options_bench_t                pages;
+			custom_actions::CustomActions& actions = pages.m_client.get< custom_actions::CustomActions >( );
 
 			// an action with a key of its own in coop.
 			const std::uint32_t action = actions.add( "Mine" );
@@ -373,20 +376,18 @@ namespace p2sr::tests {
 			actions.add_key( action, settings::key_named( "k" ) );
 
 			GameOptionsScreen& screen = pages.m_screen;
-			if( !pages.m_settings.install( ) || !screen.install( sources, pages.m_ui, pages.m_settings ) ||
-			    !screen.open( ) )
+			if( !pages.start_pages( ) || !screen.open( ) )
 				return false;
 
-			screen.key_map( ).select_key( settings::key_named( "k" ) );
-			const bool there = screen.key_map( ).job_count( ) == 1;
+			( screen.*g_key_map ).select_key( settings::key_named( "k" ) );
+			const bool there = ( screen.*g_key_map ).*g_job_count == 1;
 
 			// deleted while the custom actions show, then back to the keys.
 			screen.select_section( GameOptionsScreen::first_settings_section );
 			actions.erase( action );
 			screen.select_section( 0 );
 
-			const bool gone = screen.key_map( ).job_count( ) == 0;
-			screen.remove( );
+			const bool gone = ( screen.*g_key_map ).*g_job_count == 0;
 
 			return there && gone;
 		}
@@ -394,44 +395,37 @@ namespace p2sr::tests {
 		// the game runs a bind only in its next frame: the picture shows it at once, a second edit builds on it, and
 		// Undo takes both back.
 		bool test_late_binds( ) {
-			game_pages_t                  pages;
-			custom_actions::CustomActions actions;
-			game_options::sources_t       sources = pages.m_game.sources( );
-			sources.m_actions                     = &actions;
-
+			options_bench_t    pages;
 			GameOptionsScreen& screen = pages.m_screen;
-			if( !pages.m_settings.install( ) || !screen.install( sources, pages.m_ui, pages.m_settings ) ||
-			    !screen.open( ) )
+			if( !pages.start_pages( ) || !screen.open( ) )
 				return false;
 
-			game_options::KeyMapScreen& map   = screen.key_map( );
-			const std::int32_t          code  = settings::key_named( "k" );
-			auto&                       binds = pages.m_game.m_binds;
+			game_options::KeyMapScreen& map  = screen.*g_key_map;
+			const std::int32_t          code = settings::key_named( "k" );
 
-			const auto shown = [ &map ]( ) { return std::string{ map.keys( )[ map.chosen( ) ].m_job }; };
+			const auto shown = [ &map ]( ) { return std::string{ ( map.*g_keys )[ map.chosen( ) ].m_job }; };
 
 			map.select_key( code );
-			const std::string before = shown( );
-			const std::string bound  = binds[ code ];
-			pages.m_game.m_waits     = true;
+			const std::string before    = shown( );
+			const std::string bound     = pages.m_game.m_keys[ code ];
+			pages.m_game.m_runs_at_once = false;
 
 			// one action, then another beside it.
 			map.click_action( 0 );
 			const std::string one = shown( );
 			map.act( game_options::map_control::add );
 			map.click_action( 1 );
-			const bool both = map.job_count( ) == 2 && one != before;
+			const bool both = map.*g_job_count == 2 && one != before;
 
 			// Undo, before the game ran any of it.
 			screen.key( ui_key::z, false, true );
-			const bool undone = shown( ) == one && map.job_count( ) == 1;
+			const bool undone = shown( ) == one && map.*g_job_count == 1;
 			screen.key( ui_key::z, false, true );
 			const bool start = shown( ) == before;
 
 			// once it did, it has what the map says.
-			pages.m_game.run_waiting( );
-			const bool same = binds[ code ] == bound;
-			screen.remove( );
+			pages.m_game.run_commands( );
+			const bool same = pages.m_game.m_keys[ code ] == bound;
 
 			if( !( both && undone && start && same ) )
 				std::printf( "\n  both=%d undone=%d start=%d same=%d\n", both, undone, start, same );
@@ -441,9 +435,9 @@ namespace p2sr::tests {
 
 		// Restore defaults that changes a value but no key is an edit of its own: Undo leaves the key edit before it.
 		bool test_restore_undo( ) {
-			game_pages_t       pages;
+			options_bench_t    pages;
 			GameOptionsScreen& screen = pages.m_screen;
-			if( !pages.install( ) || !screen.open( ) )
+			if( !pages.start_pages( ) || !screen.open( ) )
 				return false;
 
 			// every row at its default, the keys by an edit.
@@ -456,16 +450,15 @@ namespace p2sr::tests {
 			model.set_value( model.find( "sensitivity" ), "7" );
 			pages.m_settings.show_page_rows( "controls" );
 			screen.on_restore( );
-			const bool restored = pages.m_game.m_variables[ "sensitivity" ] != 7.0f;
+			const bool restored = value_of( pages.m_game, "sensitivity" ) != 7.0f;
 
 			// its Undo, then the keys' own.
 			screen.key( ui_key::z, false, true );
-			const bool value = pages.m_game.m_variables[ "sensitivity" ] == 7.0f;
+			const bool value = value_of( pages.m_game, "sensitivity" ) == 7.0f;
 			const bool kept  = model.keys_of( "+jump" ) == jump && edit == model.undo_text( );
 
 			screen.key( ui_key::z, false, true );
 			const bool keys = model.keys_of( "+jump" ) != jump;
-			screen.remove( );
 
 			if( !( restored && value && kept && keys ) )
 				std::printf( "\n  restored=%d value=%d kept=%d keys=%d\n", restored, value, kept, keys );
@@ -489,12 +482,12 @@ namespace p2sr::tests {
 
 		// the client's rows beside the game's, and what the row menu last bound.
 		struct client_page_t {
-			Ui                        m_ui;
-			Config                    m_config;
+			options_bench_t           m_bench;
+			Ui&                       m_ui{ m_bench.m_client.ui( ) };
+			Config&                   m_config{ m_bench.m_client.config( ) };
 			settings::FeatureSettings m_rows;
-			settings::SettingsScreen  m_settings{ m_config, m_ui };
-			GameOptionsScreen         m_screen;
-			fake_game_t               m_game = sample_game( );
+			settings::SettingsScreen& m_settings{ m_bench.m_settings };
+			GameOptionsScreen&        m_screen{ m_bench.m_screen };
 			setting_id_t              m_amount{ invalid_setting };
 			setting_id_t              m_sway{ invalid_setting };
 			setting_id_t              m_shadow{ invalid_setting };
@@ -586,14 +579,13 @@ namespace p2sr::tests {
 			page.m_settings.set_row_menu( member_callback< &settings::FeatureSettings::row_menu >, &page.m_rows, menu );
 
 			// a sample game.
-			page.m_game.m_variables[ "cl_viewmodelfov" ]      = 50.0f;
-			page.m_game.m_binds[ settings::key_named( "g" ) ] = settings::setting_bind( settings::bind_kind_t::toggle,
-			                                                                            "feature_no_weapon_sway" );
+			FakeGame& game                            = page.m_bench.m_game;
+			game.m_variables[ "cl_viewmodelfov" ]     = "50";
+			game.m_keys[ settings::key_named( "g" ) ] = settings::setting_bind( settings::bind_kind_t::toggle,
+			                                                                    "feature_no_weapon_sway" );
 
 			// install and open.
-			return page.m_settings.install( ) &&
-			       page.m_screen.install( page.m_game.sources( ), page.m_ui, page.m_settings ) &&
-			       page.m_settings.open( ) && page.m_settings.show_list_page( settings::video_page );
+			return page.m_bench.start_pages( ) && page.m_settings.open( ) && page.m_settings.show_list_page( settings::video_page );
 		}
 
 		// a row's place on the page shown; the row count for none.
@@ -604,7 +596,7 @@ namespace p2sr::tests {
 
 		// the file's rows loaded, and they sit on Video among the game's own.
 		bool client_rows_on_video( client_page_t& page ) {
-			auto& [ ui, config, rows, settings, screen, game, amount, sway, shadow, bound_row, kind ] = page;
+			auto& [ bench, ui, config, rows, settings, screen, amount, sway, shadow, bound_row, kind ] = page;
 
 			const settings::SettingsModel& model = settings.model( );
 
@@ -630,7 +622,7 @@ namespace p2sr::tests {
 
 		// the keyboard goes from the game's rows on to them and changes them.
 		bool keys_change_client_rows( client_page_t& page ) {
-			auto& [ ui, config, rows, settings, screen, game, amount, sway, shadow, bound_row, kind ] = page;
+			auto& [ bench, ui, config, rows, settings, screen, amount, sway, shadow, bound_row, kind ] = page;
 
 			const settings::SettingsModel& model = settings.model( );
 
@@ -658,7 +650,7 @@ namespace p2sr::tests {
 
 		// Shift+Enter's menu adds a place, then hands the bind over.
 		bool client_row_menu_works( client_page_t& page ) {
-			auto& [ ui, config, rows, settings, screen, game, amount, sway, shadow, bound_row, kind ] = page;
+			auto& [ bench, ui, config, rows, settings, screen, amount, sway, shadow, bound_row, kind ] = page;
 
 			// Shift+Enter opens its menu: Add a place opens the editor, and the place shows on the row's tag
 			// once it names somewhere; Escape closes it. Bind hands over to the page that takes the key.
@@ -707,7 +699,7 @@ namespace p2sr::tests {
 
 		// the search finds them and opens the row highlighted.
 		bool search_finds_client_row( client_page_t& page ) {
-			auto& [ ui, config, rows, settings, screen, game, amount, sway, shadow, bound_row, kind ] = page;
+			auto& [ bench, ui, config, rows, settings, screen, amount, sway, shadow, bound_row, kind ] = page;
 
 			settings.set_query( "weapon sway" );
 			const settings::search_result_t* match = settings.search( ).first_match( );
@@ -736,7 +728,7 @@ namespace p2sr::tests {
 			const bool found  = search_finds_client_row( page );
 
 			// remove everything.
-			page.m_screen.remove( );
+			page.m_bench.m_client.stop( );
 			page.m_rows.remove( );
 
 			return shown && keys && menu && values && option && found;
@@ -753,6 +745,10 @@ namespace p2sr::tests {
 		    { "game options in settings search", test_settings_search },
 		};
 	}
+
+	template struct private_member_t< g_key_map, &GameOptionsScreen::m_key_map >;
+	template struct private_member_t< g_focus, &GameOptionsScreen::m_focus >;
+	template struct private_member_t< g_highlight, &GameOptionsScreen::m_highlight >;
 
 	const add_tests_t add{ tests };
 }

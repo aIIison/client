@@ -1,6 +1,5 @@
 #pragma once
 
-#include "callback.h"
 #include "component.h"
 #include "game_options_model.h"
 #include "key_map_screen.h"
@@ -16,26 +15,6 @@
 // are Settings' own, and the player's custom actions (custom_actions/custom_actions_page.h). the game's values on
 // the other pages come from the same model (settings/game_rows.h). all calls on the game thread.
 namespace p2sr::game_options {
-	// what the page doesn't hold itself: the settings behind Your keys, and its last section.
-	struct owners_t {
-		// a Settings row's id by its setting's name; invalid_setting for none.
-		setting_id_t ( *m_setting )( void* context, const char* name );
-
-		// the custom actions: their matches for the search, which carry their ids, and one opened by its id.
-		void ( *m_action_entries )( void* context, std::int32_t section, settings::search_add_fn_t add, void* sink );
-		bool ( *m_show_action )( void* context, std::int32_t id );
-
-		// the page opened, so they read their rows again; and Escape, which first ends what is open in them: true
-		// when something was.
-		void ( *m_actions_opened )( void* context );
-		bool ( *m_actions_escape )( void* context );
-
-		// an action's steps in words, for the key map.
-		std::string ( *m_action_steps )( void* context, std::uint32_t id );
-
-		void* m_context;
-	};
-
 	class GameOptionsScreen : public SelfAdding< GameOptionsScreen, Component > {
 	public:
 		static constexpr const char* document  = "screens/game_options/game_options.rml";
@@ -50,13 +29,13 @@ namespace p2sr::game_options {
 		GameOptionsScreen( );
 		~GameOptionsScreen( ) override;
 
+		// registers the screen and the model, adds the page to Settings and the values to its rows.
 		void install( ) override;
 		void first_frame( ) override;
-
-		// registers the screen and the model, adds the page to Settings and the values to its rows; false when the UI
-		// or Settings refused any of it.
-		bool install( const sources_t& sources, Ui& ui, settings::SettingsScreen& settings );
 		void remove( ) override;
+
+		// the model reaches the game by it.
+		using Component::client;
 
 		// reads the game's values and makes the rows before any page opened, so the documents, loaded ahead, have
 		// them. opening a page reads the values again.
@@ -70,10 +49,6 @@ namespace p2sr::game_options {
 		// command that is neither, or no page.
 		bool capture_setting_bind( const char* command );
 
-		void set_owners( const owners_t& owners ) noexcept {
-			m_owners = owners;
-		}
-
 		// a Your keys entry's Go to: opens what set up the key's first job that has a place, as a search
 		// match opens it: a key row, a Settings row or a custom action. false when it has none.
 		bool go_to( std::size_t option );
@@ -86,10 +61,6 @@ namespace p2sr::game_options {
 		void show_map( bool map );
 
 		bool map_shown( ) const noexcept;
-
-		KeyMapScreen& key_map( ) noexcept {
-			return m_key_map;
-		}
 
 		// "Only in" on the custom actions' page: the action's keys go with it, and Undo takes it back.
 		bool set_action_condition( std::uint32_t action, settings::condition_t condition );
@@ -107,17 +78,7 @@ namespace p2sr::game_options {
 		// the custom actions' section, the page's last.
 		std::int32_t action_section( ) const noexcept;
 
-		// the highlighted key row; -1 for none.
-		std::int32_t highlight( ) const noexcept {
-			return m_highlight;
-		}
-
 		bool showing( ) const noexcept;
-
-		// p2sr_options, for scripted checks in the game (tests/game/options.cfg): refresh, check,
-		// set <variable> <value>, bind <command> <key>, unbind <command> <key>, clear <command> and
-		// keys <command>. arguments counts the command itself, as the console's does.
-		void command( int count, const char* const* arguments, print_fn_t print, void* context );
 
 		const GameOptionsModel& model( ) const noexcept {
 			return m_model;
@@ -139,31 +100,8 @@ namespace p2sr::game_options {
 		// the mouse pressed a key row: the keyboard's focus moves there without its ring.
 		void press_row( std::int32_t option );
 
-		// the page's data model, as Settings' navigation knows it.
-		ui_model_t handle( ) const noexcept {
-			return m_handle;
-		}
-
-		// the focused key row; -1 for none.
-		std::int32_t focus( ) const noexcept {
-			return m_focus;
-		}
-
-		// the client's old key settings become game binds, once a session, as its first level starts.
-
 	private:
-		// -- in the client (game_options_client.cpp) --
-
-		sources_t   client_sources( ) const;
-		bool        video_mode( video_mode_t& mode ) const;
-		void        option_changed( const char* variable, float value );
-		bool        setting_text( const char* setting, const char*& label, const char*& description ) const;
-		const char* setting_section( const char* setting ) const;
-
-		// -- the page --
-
-		// options_command.cpp: p2sr_options, for tests.
-		// page_setting_binds.cpp: the keys of the client's own settings.
+		settings::SettingsScreen& settings( ) const;
 
 		// install's parts.
 		bool bind_model( );
@@ -229,20 +167,14 @@ namespace p2sr::game_options {
 		// the page's rows for Settings' search.
 		void search_entries( settings::search_add_fn_t add, void* sink );
 
-		// p2sr_options' answer to one command.
-		std::string run_command( const std::string& verb, int count, const char* name, const char* value );
-
-		GameOptionsModel          m_model;
-		KeyMapScreen              m_key_map{ m_model };
-		owners_t                  m_owners{ };
-		Ui*                       m_ui{ };
-		settings::SettingsScreen* m_settings{ };
-		ui_model_t                m_handle{ invalid_model };
+		GameOptionsModel m_model{ *this };
+		KeyMapScreen     m_key_map{ m_model };
+		ui_model_t       m_handle{ invalid_model };
 
 		// bound: the section highlighted, and where the list scrolls, are the navigation's.
 		bool         m_capturing{ };
 		bool         m_map_view{ true };  // the key map is the picture, not the rows
-		std::int32_t m_highlight{ -1 };
+		std::int32_t m_highlight{ -1 };   // the highlighted key row; -1 for none
 
 		// the keyboard's focus (an option id, -1 for none), and whether its ring shows: after a key moved
 		// it, not after a click.

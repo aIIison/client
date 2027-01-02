@@ -111,27 +111,6 @@ namespace p2sr::game_options {
 			return chosen( ) < m_board.size( ) ? m_board[ chosen( ) ].m_code : sdk::KEY_NONE;
 		}
 
-		std::int32_t control( ) const noexcept {
-			return m_control;
-		}
-
-		const std::vector< key_view_t >& keys( ) const noexcept {
-			return m_keys;
-		}
-
-		std::size_t job_count( ) const noexcept {
-			return m_job_count;
-		}
-
-		const std::vector< job_view_t >& jobs( ) const noexcept {
-			return m_jobs;
-		}
-
-		// the sentence under what the key does.
-		const char* help( ) const noexcept {
-			return m_help;
-		}
-
 	private:
 		// where the keyboard is.
 		enum class zone_t {
@@ -266,7 +245,7 @@ namespace p2sr::game_options {
 		// its texts and buttons.
 		char m_key_name[ 24 ]{ };
 		char m_title[ 48 ]{ };
-		char m_help[ 160 ]{ };
+		char m_help[ 160 ]{ };  // the sentence under what the key does
 		char m_note[ 128 ]{ };
 		bool m_warns{ };    // one press would run several of the game's actions
 		bool m_can_add{ };  // it does something here, and can do more
