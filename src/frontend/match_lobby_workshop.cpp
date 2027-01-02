@@ -2,6 +2,7 @@
 
 #include "session_call.h"
 #include "text.h"
+#include "workshop_map.h"
 
 #include <cstdio>
 #include <cstring>
@@ -29,6 +30,14 @@ namespace p2sr {
 		                            static_cast< unsigned long long >( player ), static_cast< int >( percent / 100 ),
 		                            static_cast< int >( percent % 100 ) ),
 		             size );
+	}
+
+	// -- the map --
+
+	const char* MatchLobby::joined_workshop_map( ) const {
+		const bool joined = connected( ) && m_state.m_role == lobby_role_t::guest;
+
+		return joined && workshop_map( m_state.m_map ) ? m_state.m_map : nullptr;
 	}
 
 	// -- the players --

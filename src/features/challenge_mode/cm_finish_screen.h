@@ -1,26 +1,21 @@
 #pragma once
 
-#include "elements/dropdown.h"
-
-#include "chamber_panel.h"
 #include "cm_finish.h"
 #include "cm_finish_board.h"
+#include "elements/dropdown.h"
 #include "events.h"
 #include "menus/held_pause.h"
 #include "menus/screen.h"
 #include "render/avatar_cache.h"
-#include "store.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
-
-namespace p2sr::boards {
-	class Boards;
-}
+#include <vector>
 
 // the run-finished screen, in place of the game's own scoreboard. it opens over the chamber after a challenge mode
 // attempt and pauses the game until it closes or an action runs; what goes to another map or the menu leaves first.
-// it acts on the game through finish_actions_t and cm_actions_t. game thread only; closed, no frame reaches it.
+// game thread only; closed, no frame reaches it.
 namespace p2sr::cm {
 	// what the action bar does.
 	enum class finish_action_t : std::int32_t {
@@ -53,55 +48,13 @@ namespace p2sr::cm {
 		practice,  // the Practice screen
 	};
 
-	// what the screen asks of the client, the game's pause behind it included. any may be null; false (or null)
-	// shows a notice instead.
-	struct finish_actions_t : pause_actions_t {
-		bool ( *m_restart )( void* context );  // a new attempt, like the restart key
-
-		// start this chamber from the menu, like the browser's Play.
-		bool ( *m_next )( void* context, const char* map );
-
-		// leave the map; at the menu the screen starts the chamber it was asked for.
-		bool ( *m_leave )( void* context );
-
-		// play this attempt's demo, with the title the playback controls
-		// show; asked at the menu, after the screen left the map.
-		bool ( *m_watch )( void* context, const char* title );
-
-		// what the Splits tab compares against: a comparison's splits and final time for the finished chamber, as the
-		// timer builds them (Timer::comparison_splits); never waits. null: every comparison time is a dash.
-		std::size_t ( *m_comparison )( void* context, timer::comparison_t comparison, split_t* splits,
-		                               std::size_t capacity, std::int32_t& final_ticks ) = nullptr;
-
-		// the player's Steam friends; false without Steam.
-		bool ( *m_friend_ids )( void* context, std::vector< std::uint64_t >& ids ) = nullptr;
-
-		// play a board run's demo, asked at the menu too.
-		bool ( *m_watch_board )( void* context, const char* map, std::int64_t demo ) = nullptr;
-		AvatarCache::load_fn_t m_avatar                                              = nullptr;
-	};
-
 	class CmFinishScreen : public Screen< CmFinishScreen > {
 	public:
-		struct sources_t {
-			finish_actions_t m_actions;
-
-			// the level select's times and the board column's boards: the
-			// browser's own sources. both may be empty: no times, and the
-			// board column says why.
-			const Store*    m_store = nullptr;
-			cm_actions_t    m_browser{ };
-			boards::Boards* m_boards = nullptr;
-			Config*         m_config = nullptr;
-		};
-
 		CmFinishScreen( );
 		~CmFinishScreen( ) override;
 
 		void install( ) override;
 		void remove( ) override;
-
-		bool install( const sources_t& sources );
 
 		// shows the screen for this finish; can_watch: this attempt's demo is
 		// recorded. false when not installed or the UI can't show it.
@@ -126,69 +79,17 @@ namespace p2sr::cm {
 			return m_view;
 		}
 
-		// the button can act.
-		bool can( finish_action_t action ) const noexcept;
-
 		// the columns.
-		finish_column_t column( ) const noexcept {
-			return static_cast< finish_column_t >( m_column );
-		}
-
 		void set_column( std::int32_t column );
 
-		// the level select: the chapter shown (into cm_chapters, of the
-		// finished chamber's mode only), the chamber
-		// the cursor is on (into cm_maps; -1 for none) and its rows.
-		std::size_t chapter( ) const noexcept {
-			return static_cast< std::size_t >( m_chapter );
-		}
-
+		// the level select: a chapter of the finished chamber's mode (into cm_chapters), and a chamber (into cm_maps).
 		void select_chapter( std::int32_t chapter );
-
-		Dropdown& dropdown( ) noexcept {
-			return m_dropdown;
-		}
-
 		void pick_level( std::int32_t index );
 
-		std::int32_t cursor( ) const noexcept {
-			return m_cursor;
-		}
-
-		const chamber_row_t* levels( ) const noexcept {
-			return m_levels.data( );
-		}
-
-		std::size_t level_count( ) const noexcept {
-			return m_level_count;
-		}
-
 		// the board column.
-		finish_board_tab_t board_tab( ) const noexcept {
-			return static_cast< finish_board_tab_t >( m_board_tab );
-		}
-
 		void set_board_tab( std::int32_t tab );
 
-		// the bound places, each in its row_window_slot.
-		const finish_board_row_t* board_rows( ) const noexcept {
-			return m_board_rows.data( );
-		}
-
-		std::size_t board_count( ) const noexcept {
-			return m_board_count;
-		}
-
-		std::int32_t board_cursor( ) const noexcept {
-			return m_board_cursor;
-		}
-
-		// what the Splits tab compares against: the timer's Race against (timer::compare_setting) as the screen
-		// opens, then whatever is picked on the tab, for this screen only: it never changes the setting.
-		timer::comparison_t comparison( ) const noexcept {
-			return static_cast< timer::comparison_t >( m_comparison );
-		}
-
+		// what the Splits tab compares against, for this screen only: it never changes the setting.
 		void choose_comparison( std::int32_t entry );
 
 		// focuses a split of the Splits tab.
@@ -201,32 +102,12 @@ namespace p2sr::cm {
 		void compare_board( std::int32_t place );
 		void jump_board( bool wr );
 		void toggle_friends( );
-		bool friends_only( ) const noexcept {
-			return m_friends_only;
-		}
-
-		std::int32_t board_total( ) const noexcept {
-			return m_total;
-		}
-
-		std::int32_t board_first( ) const noexcept {
-			return m_first;
-		}
-
-		// global PB rank for the finished chamber, including a pending local PB.
-		std::int32_t run_rank( ) const noexcept {
-			return m_run_rank;
-		}
 
 		// where Watch's demo goes back to once it has ended: the screen the
 		// session started from, set at each start from a chamber list and
 		// kept through Next and Restart.
 		void set_chamber_list( chamber_list_t list ) noexcept {
 			m_chamber_list = list;
-		}
-
-		chamber_list_t chamber_list( ) const noexcept {
-			return m_chamber_list;
 		}
 
 		// the list to show once the demo this screen played has ended, asked
@@ -239,7 +120,24 @@ namespace p2sr::cm {
 		}
 
 	private:
-		// cm_finish_details.cpp: the board, its window, the splits and the graph of PBs.
+		// the button can act.
+		bool can( finish_action_t action ) const noexcept;
+
+		finish_column_t column( ) const noexcept {
+			return static_cast< finish_column_t >( m_column );
+		}
+
+		std::size_t chapter( ) const noexcept {
+			return static_cast< std::size_t >( m_chapter );
+		}
+
+		finish_board_tab_t board_tab( ) const noexcept {
+			return static_cast< finish_board_tab_t >( m_board_tab );
+		}
+
+		timer::comparison_t comparison( ) const noexcept {
+			return static_cast< timer::comparison_t >( m_comparison );
+		}
 
 		// the data model (cm_finish_bind.cpp).
 		void bind_values( model_binder_t& bind ) override;
@@ -311,23 +209,17 @@ namespace p2sr::cm {
 
 		void leave( std::int32_t next );
 		void act_at_menu( );
+		bool next_chamber( const char* map );
+		bool watch_attempt( );
 		void watch_started( bool playing );
-
-		board_source_t board( ) const noexcept {
-			return { m_sources.m_browser.m_board, m_sources.m_browser.m_context, m_sources.m_browser.m_board_history };
-		}
 
 		void frame( const frame_event_t& event ) override;
 		void closing( ) override;
 		void on_leaving( const frame_event_t& event );
 
-		// what it does with the client (cm_finish_client.cpp).
-		finish_actions_t client_actions( ) const;
-		void             on_finish( const timer_finish_event_t& event );
-		void             open_finish( );
-		bool             restart_run( );
-		bool             next_chamber( const char* map );
-		bool             watch_demo( const char* title );
+		// opening it at a finish (cm_finish_open.cpp).
+		void on_finish( const timer_finish_event_t& event );
+		void open_finish( );
 
 		// each split's coop players.
 		using finish_players_t = std::array< timer::row_players_t, max_finish_splits >;
@@ -337,7 +229,6 @@ namespace p2sr::cm {
 		void           split_players( finish_players_t& players );
 		finish_input_t finish_input( const finish_players_t& players );
 
-		sources_t m_sources{ };
 		HeldPause m_pause;
 
 		// Next chamber, Main menu or Watch: waiting for the menu, then a
@@ -408,9 +299,8 @@ namespace p2sr::cm {
 		std::size_t                                             m_board_count{ };
 		boards::board_panel_t                                   m_panel{ };
 
-		char         m_board_note[ 96 ]{ };  // why the board is empty, or how fresh it is
-		bool         m_has_board{ };
-		std::int32_t m_run_rank{ };
+		char m_board_note[ 96 ]{ };  // why the board is empty, or how fresh it is
+		bool m_has_board{ };
 
 		// the PB history's bars.
 		std::array< finish_bar_t, max_pb_bars > m_spark{ };

@@ -1,451 +1,303 @@
 #include "boards/board_panel.h"
 #include "boards/boards.h"
+#include "boards_test_support.h"
+#include "challenge_mode/chamber_panel.h"
+#include "challenge_mode/cm_model.h"
 #include "challenge_mode/cm_screen.h"
-#include "config.h"
-#include "events.h"
-#include "leaderboard.h"
+#include "cm_maps.h"
+#include "cm_test_support.h"
 #include "elements/row_window.h"
-#include "store.h"
+#include "private_member.h"
+#include "run/timer.h"
+#include "screen_input.h"
 #include "test_support.h"
 #include "tests.h"
-#include "screen_input.h"
-#include "triggers/triggers.h"
-#include "ui.h"
-#include "boards_test_support.h"
+#include "text.h"
 
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
 #include <ctime>
 #include <string>
 
 namespace p2sr::tests {
 	namespace {
-		// the board times the test hands the browser, and what it asked and held.
-		struct waiting_board_t {
-			std::int32_t  m_record{ no_time };
-			bool          m_pending{ true };
-			bool          m_hold{ };
-			std::uint32_t m_revision{ 1 };
-			std::string   m_asked;
-		};
+		// the boards let in no answer while the browser lists times.
+		bool boards::Boards::* g_hold{ };
 
-		bool waiting_board_entry( void* context, const char* map, cm::board_entry_t& entry ) {
-			auto& from = *static_cast< waiting_board_t* >( context );
-			from.m_asked += std::string{ map } + ";";
-			entry = { from.m_record, 0 };
+		// one run of 10.00 on the map's board.
+		void answer( cm_rig_t& rig, const char* map ) {
+			leaderboard::board_entry_t run{ };
+			run.m_rank         = 1;
+			run.m_score        = 1000;
+			run.m_runner_count = 1;
 
-			return from.m_record != no_time;
-		}
-
-		bool waiting_board_pending( void* context, const char* map, bool ) {
-			// the chapter's last chamber answers last.
-			return static_cast< waiting_board_t* >( context )->m_pending && std::strcmp( map, "sp_a1_intro7" ) == 0;
-		}
-
-		void waiting_board_hold( void* context, bool hold ) {
-			static_cast< waiting_board_t* >( context )->m_hold = hold;
-		}
-
-		std::uint32_t waiting_board_revision( void* context ) {
-			return static_cast< waiting_board_t* >( context )->m_revision;
+			rig.set_board( map, { run } );
 		}
 
 		// the browser lists a chapter's times once all of them are in, and none
 		// changes after that; the chapters beside it are asked for then.
 		bool test_cm_waits( ) {
-			Ui         ui;
-			Events     events;
-			TempFolder folder{ "cm_waits" };
-			Store      store;
+			// the network answers nothing, so every chamber that is asked for waits.
+			fake_boards_network_t network;
+			network.m_slow = true;
 
-			if( !store.open( folder.path( ) ) )
+			cm_rig_t rig;
+			if( !rig.open_store( ) || !rig.start_boards( network ) || !rig.install( ) || !rig.m_browser.open( ) )
 				return false;
-
-			waiting_board_t  board;
-			cm::cm_actions_t actions{ };
-			actions.m_context        = &board;
-			actions.m_board          = waiting_board_entry;
-			actions.m_board_pending  = waiting_board_pending;
-			actions.m_board_hold     = waiting_board_hold;
-			actions.m_board_revision = waiting_board_revision;
-
-			cm::CmScreen            screen;
-			cm::CmScreen::sources_t sources{ };
-			sources.m_store   = &store;
-			sources.m_actions = actions;
 
 			// until the chapter's times are in, nothing shows, and the chapters beside it aren't asked for.
-			screen.use( { &events, nullptr, &store, &ui } );
+			const bool& hold    = rig.m_boards.*g_hold;
+			const auto  waits   = [] { return in_browser( "waiting" ) == "1"; };
+			const bool  waiting = waits( ) && !hold && !rig.m_boards.pending( "sp_a2_laser_intro" );
 
-			if( !screen.install( sources ) || !screen.open( ) )
-				return false;
+			// times arrive, then the last chamber's: only then does the chapter show.
+			rig.m_game.m_state.m_loading = true;
 
-			const bool waiting = screen.waiting( ) && !board.m_hold &&
-			                     board.m_asked.find( "sp_a2_laser_intro;" ) == std::string::npos;
+			for( const cm_map_t& map : cm_maps ) {
+				if( cm::in_chapter( map, 0 ) && std::strcmp( map.m_file, "sp_a1_intro7" ) != 0 )
+					answer( rig, map.m_file );
+			}
 
-			// a time arrives, then the last chamber's: only then does the chapter show.
-			game_state_t state{ };
-			state.m_loading  = true;
-			const auto frame = [ & ] { events.dispatch( frame_event_t{ 0, 0.0f, &state } ); };
-			board.m_record   = 600;
-			++board.m_revision;
-			frame( );
-			const bool still = screen.waiting( );
-			board.m_pending  = false;
-			++board.m_revision;
-			frame( );
-			const bool shown = !screen.waiting( ) && board.m_hold &&
-			                   std::strcmp( screen.rows( )[ 0 ].m_world_record, "10.00" ) == 0 &&
-			                   board.m_asked.find( "sp_a2_laser_intro;" ) != std::string::npos;
+			rig.m_client.frame( );
+			const bool still = waits( ) && !rig.m_boards.pending( "sp_a2_laser_intro" );
+			answer( rig, "sp_a1_intro7" );
+			rig.m_client.frame( );
+			const bool listed = !waits( ) && hold &&
+			                    text_is( ( rig.m_browser.*g_rows )[ 0 ].m_world_record, "10.00" ) &&
+			                    rig.m_boards.pending( "sp_a2_laser_intro" );
 
-			// nothing is asked or built while nothing changes.
-			const std::uint32_t builds = screen.builds( );
-			board.m_asked.clear( );
-			frame( );
-			const bool idle = screen.builds( ) == builds && board.m_asked.empty( );
+			// nothing is asked or built while nothing changes: the panel is built with every look at the boards.
+			( rig.m_panel.*g_detail ).m_name[ 0 ] = '?';
+			rig.built_again( );
+			rig.m_client.frame( );
+			const bool idle = !rig.built_again( ) && ( rig.m_panel.*g_detail ).m_name[ 0 ] == '?';
 
 			// a known chapter shows at once; closing lets everything in.
-			screen.select_chapter( 1 );
-			const bool known = !screen.waiting( ) && board.m_hold;
-			screen.close( );
-			const bool closed = !board.m_hold;
-			screen.remove( );
-			store.close( );
+			for( const cm_map_t& map : cm_maps ) {
+				if( cm::in_chapter( map, 1 ) )
+					answer( rig, map.m_file );
+			}
 
-			return waiting && still && shown && idle && known && closed;
+			rig.m_browser.select_chapter( 1 );
+			const bool known = !waits( ) && hold;
+			rig.m_browser.close( );
+			const bool closed = !hold;
+
+			return all_checks( "browser waits", { waiting, still, listed, idle, known, closed } );
 		}
 
-		// what the browser asked of the client on a coop board.
-		struct coop_log_t {
-			boards::Boards* m_boards;
-			std::string     m_log;
-		};
-
-		void coop_board_panel( void* context, const char* map, boards::board_panel_t& panel ) {
-			static_cast< coop_log_t* >( context )->m_boards->panel( map, panel );
+		// which of a row's buttons has the keys.
+		bool on_button( cm::board_button_t button ) {
+			return in_browser( "board_button" ) == std::to_string( static_cast< int >( button ) );
 		}
 
-		bool coop_watch_run( void* context, const char*, std::int32_t row, std::int32_t runner ) {
-			static_cast< coop_log_t* >( context )->m_log += "watch:" + std::to_string( row ) + ":" +
-			                                                std::to_string( runner ) + ";";
-
-			return true;
+		// the demo with that number was asked for, and its download is over.
+		bool asked_for_demo( cm_rig_t& rig, const fake_boards_network_t& network, int demo ) {
+			return rig.m_boards.downloading( ) && rig.download_ends( ) &&
+			       network.m_urls.find( "/demos/" + std::to_string( demo ) + "/" ) != std::string::npos;
 		}
 
-		bool coop_compare_run( void* context, const char*, std::int32_t row ) {
-			static_cast< coop_log_t* >( context )->m_log += "compare:" + std::to_string( row ) + ";";
-			return true;
-		}
-
-		std::uint32_t coop_board_revision( void* context ) {
-			return static_cast< coop_log_t* >( context )->m_boards->revision( );
-		}
-
-		cm::cm_actions_t coop_board_actions( coop_log_t& log ) {
-			cm::cm_actions_t actions{ };
-			actions.m_context        = &log;
-			actions.m_board_panel    = coop_board_panel;
-			actions.m_watch_run      = coop_watch_run;
-			actions.m_compare_run    = coop_compare_run;
-			actions.m_board_revision = coop_board_revision;
-
-			return actions;
+		// the timer races the run at that place of Container Ride's board, which was picked there.
+		bool races_place( cm_rig_t& rig, std::int32_t place ) {
+			return rig.m_timer.comparison( ) == timer::comparison_t::board_run &&
+			       !rig.m_boards.record_stands_in( "sp_a1_intro1" ) &&
+			       rig.m_boards.compared_place( "sp_a1_intro1", timer::comparison_t::board_run ) == place;
 		}
 
 		// Tab focuses the player's own run; Left and Right walk each player's buttons, then Compare.
-		bool keys_walk_the_coop_row( cm::CmScreen& screen, coop_log_t& log ) {
-			cm::ChamberPanel& panel = screen.panel( );
-			log.m_log.clear( );
+		bool keys_walk_the_coop_row( cm_rig_t& rig ) {
+			cm::CmScreen& screen = rig.m_browser;
 			screen.key( ui_key::tab );
-			const auto at          = [ & ]( cm::board_button_t button ) { return panel.board_button( ) == button; };
-			const bool watch_first = at( cm::board_button_t::watch );
+			const bool watch_first = on_button( cm::board_button_t::watch );
 			screen.key( ui_key::right );
-			const bool watch_partner = at( cm::board_button_t::watch_partner );
+			const bool watch_partner = on_button( cm::board_button_t::watch_partner );
 			screen.key( ui_key::right );
-			const bool compare = at( cm::board_button_t::compare );
+			const bool compare = on_button( cm::board_button_t::compare );
 			screen.key( ui_key::enter );
-			const bool pressed = log.m_log == "compare:0;";
+			const bool pressed = races_place( rig, 0 );
 
-			return watch_first && watch_partner && compare && pressed;
+			return all_checks( "coop row", { watch_first, watch_partner, compare, pressed } );
 		}
 
 		// the browser's Board tab, rebuilt when the boards answer; its buttons go to the client. a coop row has
 		// Watch per player and one Compare.
 		bool test_cm_board_coop_players( ) {
-			Ui             ui;
-			Events         events;
-			TempFolder     folder{ "cm_coop_board" };
-			Store          store;
-			boards::Boards boards;
+			fake_boards_network_t network;
+			network.m_online = false;
 
-			if( !store.open( folder.path( ) ) )
+			cm_rig_t rig;
+			if( !rig.open_store( ) || !rig.m_client.start< timer::Timer >( ) || !rig.start_boards( network, 300010 ) )
 				return false;
 
-			boards::boards_sources_t board_sources{ };
-			if( !boards.install( board_sources ) )
-				return false;
+			rig.set_board( "sp_a1_intro1", coop_board( 4, true ) );
 
-			boards.switch_to( true );
-			boards.set_steam_id( 300010ULL );
-			const auto now = static_cast< std::int64_t >( std::time( nullptr ) );
-			boards.set_board( "sp_a1_intro1", coop_board( 4, true ), board_status_t::ok,
-			                  leaderboard::source_t::new_boards, now );
-
-			coop_log_t       log{ &boards, {} };
-			cm::cm_actions_t actions = coop_board_actions( log );
-
-			cm::CmScreen            screen;
-			cm::CmScreen::sources_t sources{ };
-			sources.m_store   = &store;
-			sources.m_actions = actions;
-			screen.use( { &events, nullptr, &store, &ui } );
-
-			if( !screen.install( sources ) || !screen.open( ) )
+			if( !rig.install( ) || !rig.m_browser.open( ) )
 				return false;
 
 			// the board tab shows the four runs, with both players' demos.
-			screen.key( ui_key::b );
-			cm::ChamberPanel&            panel = screen.panel( );
-			const boards::board_panel_t& rows  = panel.board_panel( );
+			const boards::board_panel_t& rows  = rig.m_panel.*g_panel_board;
 			const boards::board_row_t&   first = rows.m_rows[ 0 ];
 
-			const bool shown = panel.board_shown( ) && rows.m_count == 4 && first.m_coop && first.m_has_demo[ 0 ] &&
-			                   first.m_has_demo[ 1 ];
+			const bool listed = in_browser( "panel_tab" ) == "1" && rows.m_count == 4 && first.m_coop &&
+			                    first.m_has_demo[ 0 ] && first.m_has_demo[ 1 ];
 
 			// each player's buttons pass that player.
-			const bool each = panel.watch_run( 1, 1 ) && log.m_log == "watch:1:1;";
-			const bool keys = keys_walk_the_coop_row( screen, log );
-			screen.close( );
+			const bool each = rig.m_panel.watch_run( 1, 1 ) && asked_for_demo( rig, network, 703 );
+			const bool keys = keys_walk_the_coop_row( rig );
 
-			if( !( shown && each && keys ) )
-				std::printf( "  shown=%d each=%d keys=%d log=%s\n", shown, each, keys, log.m_log.c_str( ) );
-
-			return shown && each && keys;
+			return all_checks( "coop board", { listed, each, keys } );
 		}
 
-		// what the browser asked of the client on a solo board.
-		struct solo_log_t {
-			boards::Boards* m_boards;
-			std::string     m_log;
-		};
-
-		bool solo_board_entry( void* context, const char* map, cm::board_entry_t& entry ) {
-			return static_cast< solo_log_t* >( context )->m_boards->lookup( map, entry );
-		}
-
-		void solo_board_panel( void* context, const char* map, boards::board_panel_t& panel ) {
-			static_cast< solo_log_t* >( context )->m_boards->panel( map, panel );
-		}
-
-		bool solo_watch_run( void* context, const char* map, std::int32_t row, std::int32_t ) {
-			static_cast< solo_log_t* >( context )->m_log += std::string( "watch:" ) + map + ":" +
-			                                                std::to_string( row ) + ";";
-
-			return true;
-		}
-
-		bool solo_compare_run( void* context, const char* map, std::int32_t row ) {
-			static_cast< solo_log_t* >( context )->m_log += std::string( "compare:" ) + map + ":" +
-			                                                std::to_string( row ) + ";";
-
-			return row >= 0;
-		}
-
-		std::uint32_t solo_board_revision( void* context ) {
-			return static_cast< solo_log_t* >( context )->m_boards->revision( );
-		}
-
-		cm::cm_actions_t solo_board_actions( solo_log_t& log ) {
-			cm::cm_actions_t actions{ };
-			actions.m_context        = &log;
-			actions.m_board          = solo_board_entry;
-			actions.m_board_panel    = solo_board_panel;
-			actions.m_watch_run      = solo_watch_run;
-			actions.m_compare_run    = solo_compare_run;
-			actions.m_board_revision = solo_board_revision;
-
-			return actions;
-		}
-
-		// where the player's own row of the window of the whole board lies.
+		// where a place of the board lies in the window of it that is bound.
 		std::int32_t window_slot( std::int32_t place ) {
 			return row_window_slot( place, static_cast< std::int32_t >( boards::max_window_rows ) );
 		}
 
-		// the keyboard moves onto the rows' buttons and presses them.
-		bool keys_press_row_buttons( cm::CmScreen& screen, solo_log_t& log ) {
-			const auto row_focus = []( std::int32_t place ) {
-				return static_cast< std::int32_t >( cm::panel_focus_t::board_row ) + place;
-			};
+		// the keys are on the buttons of that place's row.
+		bool on_row( std::int32_t place ) {
+			return in_browser( "panel_focus" ) ==
+			       std::to_string( static_cast< std::int32_t >( cm::panel_focus_t::board_row ) + place );
+		}
 
-			cm::ChamberPanel& keys = screen.panel( );
+		// the keyboard moves onto the rows' buttons and presses them.
+		bool keys_press_row_buttons( cm_rig_t& rig, const fake_boards_network_t& network ) {
+			cm::CmScreen& screen = rig.m_browser;
 			screen.key( ui_key::tab );
-			const bool on_row = static_cast< std::int32_t >( keys.focus( ) ) == row_focus( 141 ) &&
-			                    keys.board_button( ) == cm::board_button_t::compare;
+			const bool own = on_row( 141 ) && on_button( cm::board_button_t::compare );
 			screen.key( ui_key::down );
 			screen.key( ui_key::left );
 			screen.key( ui_key::enter );
-			const bool pressed = static_cast< std::int32_t >( keys.focus( ) ) == row_focus( 142 ) &&
-			                     keys.board_button( ) == cm::board_button_t::watch &&
-			                     log.m_log == "watch:sp_a1_intro1:142;";
+			const bool pressed = on_row( 142 ) && on_button( cm::board_button_t::watch ) &&
+			                     asked_for_demo( rig, network, 642 );
 			screen.key( ui_key::up );
 			screen.key( ui_key::left );
-			const bool no_demo = static_cast< std::int32_t >( keys.focus( ) ) == row_focus( 141 ) &&
-			                     keys.board_button( ) == cm::board_button_t::compare;
+			const bool no_demo = on_row( 141 ) && on_button( cm::board_button_t::compare );
 
-			return on_row && pressed && no_demo;
+			return all_checks( "row buttons", { own, pressed, no_demo } );
 		}
 
 		// WR, a scroll far down and My PB: the window follows, and a row scrolled away is bound again.
-		bool window_follows_the_focus( cm::CmScreen& screen, solo_log_t& log ) {
-			cm::ChamberPanel&            keys  = screen.panel( );
-			const boards::board_panel_t& panel = keys.board_panel( );
-			keys.jump_board( true );
-			const bool at_top = panel.m_first == 0 && panel.m_rows[ 0 ].m_entry == 0;
-			keys.show_window( 250 );
-			const bool scrolled = panel.m_first == 250 && panel.m_rows[ window_slot( 250 ) ].m_entry == 250;
-			screen.key( ui_key::enter );
-			const bool rebound = panel.m_first <= 141 &&
-			                     141 < panel.m_first + static_cast< std::int32_t >( panel.m_count ) &&
-			                     log.m_log.find( "compare:sp_a1_intro1:141;" ) != std::string::npos;
-			keys.jump_board( false );
-			const bool own_place = panel.m_rows[ window_slot( 141 ) ].m_you;
+		bool window_follows_the_focus( cm_rig_t& rig ) {
+			const boards::board_panel_t& board = rig.m_panel.*g_panel_board;
+			rig.m_panel.jump_board( true );
+			const bool at_top = board.m_first == 0 && board.m_rows[ 0 ].m_entry == 0;
+			rig.m_panel.show_window( 250 );
+			const bool scrolled = board.m_first == 250 && board.m_rows[ window_slot( 250 ) ].m_entry == 250;
+			rig.m_browser.key( ui_key::enter );
+			const bool rebound = board.m_first <= 141 &&
+			                     141 < board.m_first + static_cast< std::int32_t >( board.m_count ) &&
+			                     races_place( rig, 141 );
+			rig.m_panel.jump_board( false );
+			const bool own_place = board.m_rows[ window_slot( 141 ) ].m_you;
 
-			return at_top && scrolled && rebound && own_place;
+			return all_checks( "row window", { at_top, scrolled, rebound, own_place } );
 		}
 
 		// Shift+Tab from the board and Escape give the keys back.
-		bool keys_leave_the_rows( cm::CmScreen& screen ) {
-			cm::ChamberPanel& keys = screen.panel( );
-			screen.key( ui_key::tab, true );
-			const bool left_rows = keys.focus( ) == cm::panel_focus_t::none && screen.showing( );
-			screen.key( ui_key::tab );
-			screen.key( ui_key::escape );
+		bool keys_leave_the_rows( cm_rig_t& rig ) {
+			const auto left = [ & ] {
+				return in_browser( "panel_focus" ) == std::to_string( static_cast< int >( cm::panel_focus_t::none ) ) &&
+				       rig.m_browser.showing( );
+			};
 
-			return left_rows && keys.focus( ) == cm::panel_focus_t::none && screen.showing( );
+			rig.m_browser.key( ui_key::tab, true );
+			const bool by_tab = left( );
+			rig.m_browser.key( ui_key::tab );
+			rig.m_browser.key( ui_key::escape );
+
+			return all_checks( "rows left", { by_tab, left( ) } );
 		}
 
 		// the tab shows the window of the board around the player, and its buttons go to the client.
-		bool board_tab_shows_and_acts( cm::CmScreen& screen, solo_log_t& log ) {
+		bool board_tab_shows_and_acts( cm_rig_t& rig, const fake_boards_network_t& network ) {
 			// the table has the WR; the panel opens on the board, and B shows the runs and the board in turn.
-			const bool table = screen.selected( ) == 0 &&
-			                   std::strcmp( screen.rows( )[ 0 ].m_world_record, "20.00" ) == 0 &&
-			                   std::strcmp( screen.detail( ).m_rank, "#142" ) == 0 && screen.panel( ).board_shown( );
-			screen.key( ui_key::b );
-			const bool runs = !screen.panel( ).board_shown( ) && screen.panel( ).board_panel( ).m_count == 0;
-			screen.key( ui_key::b );
-			const boards::board_panel_t& panel = screen.panel( ).board_panel( );
+			const boards::board_panel_t& board = rig.m_panel.*g_panel_board;
+			const bool                   table = in_browser( "selected" ) == "0" &&
+			                   text_is( ( rig.m_browser.*g_rows )[ 0 ].m_world_record, "20.00" ) &&
+			                   in_browser( "rank" ) == "#142" && in_browser( "panel_tab" ) == "1";
+			rig.m_browser.key( ui_key::b );
+			const bool runs = in_browser( "panel_tab" ) == "0" && board.m_count == 0;
+			rig.m_browser.key( ui_key::b );
 
 			// the whole board scrolls: it opens with the window around the player's place.
-			const bool shown =
-			    screen.panel( ).board_shown( ) && panel.m_count == boards::max_window_rows && panel.m_total == 300 &&
-			    panel.m_own == 141 &&
-			    panel.m_first ==
-			        row_window_around( 300, static_cast< std::int32_t >( boards::max_window_rows ), 141 ) &&
-			    panel.m_rows[ window_slot( 141 ) ].m_you;
+			const bool window =
+			    in_browser( "panel_tab" ) == "1" && board.m_count == boards::max_window_rows && board.m_total == 300 &&
+			    board.m_own == 141 &&
+			    board.m_first == row_window_around( 300, static_cast< std::int32_t >( boards::max_window_rows ), 141 ) &&
+			    board.m_rows[ window_slot( 141 ) ].m_you;
 
-			const bool actions_ran =
-			    screen.panel( ).watch_run( 12, 0 ) && screen.panel( ).compare_run( 2 ) && !screen.panel( ).compare_run( -1 ) &&
-			    log.m_log == "watch:sp_a1_intro1:12;compare:sp_a1_intro1:2;compare:sp_a1_intro1:-1;";
+			const bool watched  = rig.m_panel.watch_run( 12, 0 ) && asked_for_demo( rig, network, 512 );
+			const bool compared = rig.m_panel.compare_run( 2 ) && races_place( rig, 2 );
+			const bool refused  = !rig.m_panel.compare_run( -1 ) && races_place( rig, 2 );
 
-			return table && runs && shown && actions_ran;
+			return all_checks( "board tab", { table, runs, window, watched, compared, refused } );
 		}
 
 		// a newer answer is picked up at the next frame.
-		bool board_picks_up_answers( cm::CmScreen& screen, boards::Boards& boards, Events& events ) {
+		bool board_picks_up_answers( cm_rig_t& rig ) {
 			auto quicker         = long_board( 300 );
 			quicker[ 0 ].m_score = 1500;
-			boards.set_board( "sp_a1_intro1", quicker, board_status_t::stale, leaderboard::source_t::new_boards,
-			                  static_cast< std::int64_t >( std::time( nullptr ) ) - 7200 );
-			game_state_t state{ };
-			state.m_loading = true;
-			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			rig.m_boards.set_board( "sp_a1_intro1", quicker, board_status_t::stale, leaderboard::source_t::new_boards,
+			                        static_cast< std::int64_t >( std::time( nullptr ) ) - 7200 );
+			rig.m_game.m_state.m_loading = true;
+			rig.m_client.frame( );
 
-			return std::strcmp( screen.rows( )[ 0 ].m_world_record, "15.00" ) == 0 &&
-			       std::strstr( screen.panel( ).board_panel( ).m_note, "2 h ago" ) != nullptr;
+			return text_is( ( rig.m_browser.*g_rows )[ 0 ].m_world_record, "15.00" ) &&
+			       in_browser( "board_note" ).find( "2 h ago" ) != std::string::npos;
 		}
 
 		// the open tab and the chamber shown are remembered across closing the browser.
-		bool board_tab_is_remembered( cm::CmScreen& screen, const cm::CmScreen::sources_t& sources ) {
+		bool board_tab_is_remembered( cm_rig_t& rig ) {
+			cm::CmScreen&                screen = rig.m_browser;
+			const boards::board_panel_t& board  = rig.m_panel.*g_panel_board;
 			screen.key( ui_key::b );
-			const bool back = !screen.panel( ).board_shown( );
+			const bool back = in_browser( "panel_tab" ) == "0";
 
 			// the runs and the board take turns.
-			const bool history = !screen.panel( ).board_shown( );
-			screen.panel( ).show_board( true );
-			const bool swapped = screen.panel( ).board_shown( ) && screen.panel( ).board_panel( ).m_count > 0;
-			screen.panel( ).show_board( false );
-			const bool runs = !screen.panel( ).board_shown( ) && screen.panel( ).board_panel( ).m_count == 0;
+			rig.m_panel.show_board( true );
+			const bool swapped = in_browser( "panel_tab" ) == "1" && board.m_count > 0;
+			rig.m_panel.show_board( false );
+			const bool runs = in_browser( "panel_tab" ) == "0" && board.m_count == 0;
 
 			// the open tab is remembered: the browser opens on the board again.
-			screen.panel( ).show_board( true );
+			rig.m_panel.show_board( true );
 			screen.remove( );
-			const bool remembered = screen.install( sources ) && screen.open( ) && screen.panel( ).board_shown( );
+			screen.install( );
+			const bool remembered = screen.open( ) && in_browser( "panel_tab" ) == "1";
 
 			// and so is the chamber it showed, played or not.
 			screen.select_chamber( 2 );
 			screen.close( );
-			const bool browsed = screen.open( ) && screen.selected( ) == 2;
+			const bool browsed = screen.open( ) && in_browser( "selected" ) == "2";
 
-			return back && history && swapped && runs && remembered && browsed;
+			return all_checks( "remembered tab", { back, swapped, runs, remembered, browsed } );
 		}
 
 		bool test_cm_board_tab( ) {
-			Ui             ui;
-			Events         events;
-			TempFolder     folder{ "cm_board" };
-			Store          store;
-			boards::Boards boards;
+			fake_boards_network_t network;
+			network.m_online = false;
 
-			if( !store.open( folder.path( ) ) )
+			cm_rig_t rig;
+			if( !rig.open_store( ) || !rig.m_client.start< timer::Timer >( ) || !rig.start_boards( network, 1000142 ) )
 				return false;
 
-			boards::boards_sources_t board_sources{ };
-			if( !boards.install( board_sources ) )
+			rig.m_boards.set_board( "sp_a1_intro1", long_board( 300 ), board_status_t::ok,
+			                        leaderboard::source_t::new_boards, static_cast< std::int64_t >( std::time( nullptr ) ) );
+
+			if( !rig.install( ) || !rig.m_browser.open( ) )
 				return false;
 
-			boards.switch_to( true );
-			boards.set_steam_id( 1000142ULL );
-			boards.set_board( "sp_a1_intro1", long_board( 300 ), board_status_t::ok, leaderboard::source_t::new_boards,
-			                  static_cast< std::int64_t >( std::time( nullptr ) ) );
-
-			solo_log_t       log{ &boards, {} };
-			cm::cm_actions_t actions = solo_board_actions( log );
-
-			Config                  config;
-			cm::CmScreen            screen;
-			cm::CmScreen::sources_t sources{ };
-			sources.m_config  = &config;
-			sources.m_store   = &store;
-			sources.m_actions = actions;
-			screen.use( { &events, &config, &store, &ui } );
-
-			if( !screen.install( sources ) || !screen.open( ) )
-				return false;
-
-			const bool acted = board_tab_shows_and_acts( screen, log );
+			const bool acted = board_tab_shows_and_acts( rig, network );
 
 			// the keyboard reaches the rows' buttons, from the player's row on.
-			log.m_log.clear( );
-			const bool rows_pressed  = keys_press_row_buttons( screen, log );
-			const bool rows_followed = window_follows_the_focus( screen, log );
-			const bool rows_left     = keys_leave_the_rows( screen );
+			const bool rows_pressed  = keys_press_row_buttons( rig, network );
+			const bool rows_followed = window_follows_the_focus( rig );
+			const bool rows_left     = keys_leave_the_rows( rig );
 
-			if( !( rows_pressed && rows_followed && rows_left ) )
-				std::printf( "  pressed=%d followed=%d left=%d log=%s\n", rows_pressed, rows_followed, rows_left,
-				             log.m_log.c_str( ) );
+			const bool rebuilt = board_picks_up_answers( rig );
 
-			log.m_log.clear( );
-
-			const bool rebuilt    = board_picks_up_answers( screen, boards, events );
-			const bool remembered = board_tab_is_remembered( screen, sources );
-
-			screen.remove( );
-			boards.remove( );
-			store.close( );
-
-			return acted && rows_pressed && rows_followed && rows_left && rebuilt && remembered;
+			return all_checks( "board tab test", { acted, rows_pressed, rows_followed, rows_left, rebuilt } ) &&
+			       board_tab_is_remembered( rig );
 		}
 
 		constexpr test_t tests[]{
@@ -454,6 +306,8 @@ namespace p2sr::tests {
 		    { "cm browser waits for its times", test_cm_waits },
 		};
 	}
+
+	template struct private_member_t< g_hold, &boards::Boards::m_hold >;
 
 	const add_tests_t add{ tests };
 }

@@ -1,6 +1,7 @@
 #include "cm_finish_screen.h"
 
 #include "boards/boards.h"
+#include "client.h"
 #include "cm_model.h"
 #include "display_format.h"
 #include "elements/row_window.h"
@@ -16,20 +17,14 @@
 namespace p2sr::cm {
 	// the sparkline: the chamber's PB history, local and board PBs merged.
 	void CmFinishScreen::build_spark( const cm_map_t& map ) {
-		if( !m_sources.m_store )
-			return;
-
 		// the PBs of this computer and of the boards.
 		std::array< pb_t, max_history_sources >        local{ };
 		std::array< pb_record_t, max_history_sources > from_board{ };
-		const board_source_t                           source = board( );
 
-		const std::size_t local_count = m_sources.m_store->pb_history( map.m_file, timer::cm_category, local.data( ),
-		                                                               local.size( ) );
-		std::size_t       board_count{ };
-
-		if( source.m_history )
-			board_count = source.m_history( source.m_context, map.m_file, from_board.data( ), from_board.size( ) );
+		const std::size_t local_count =
+		    store( ).pb_history( map.m_file, timer::cm_category, local.data( ), local.size( ) );
+		const std::size_t board_count =
+		    get< boards::Boards >( ).history( map.m_file, from_board.data( ), from_board.size( ) );
 
 		// merge them, leaving room in front.
 		std::array< pb_record_t, max_pb_bars + 1 > merged{ };
@@ -114,7 +109,8 @@ namespace p2sr::cm {
 	}
 
 	const std::vector< leaderboard::board_entry_t >* CmFinishScreen::board_entries( ) {
-		if( m_cursor < 0 || !m_sources.m_browser.m_board_panel || !m_sources.m_boards ) {
+		boards::Boards& boards = get< boards::Boards >( );
+		if( m_cursor < 0 || !boards.works( ) ) {
 			copy_text( m_board_note, m_cursor < 0 ? "This chamber has no leaderboard." : "The boards are off." );
 			return nullptr;
 		}
@@ -123,10 +119,10 @@ namespace p2sr::cm {
 		// none is fetched.
 		const char* map = cm_maps[ m_cursor ].m_file;
 		m_panel         = { };
-		m_sources.m_boards->panel( map, m_panel );
+		boards.panel( map, m_panel );
 		copy_text( m_board_note, m_panel.m_note );
 
-		const auto* entries = m_sources.m_boards->entries( map );
+		const auto* entries = boards.entries( map );
 		if( entries && !entries->empty( ) )
 			return entries;
 
@@ -141,7 +137,7 @@ namespace p2sr::cm {
 		// the PB on this chamber.
 		const char*     map = cm_maps[ m_cursor ].m_file;
 		chamber_stats_t stats{ };
-		const bool      stored = m_sources.m_store && m_sources.m_store->chamber( map, timer::cm_category, stats );
+		const bool      stored = store( ).chamber( map, timer::cm_category, stats );
 		m_pb                   = stored ? stats.m_pb_ticks : no_time;
 
 		if( !m_picking ) {
@@ -157,9 +153,10 @@ namespace p2sr::cm {
 		}
 
 		// put the player's own time in its place.
-		m_can_wr         = true;
-		m_cache_revision = m_sources.m_boards->revision( );
-		build_finish_list( m_list, entries, m_sources.m_boards->profile( ), m_friends, m_pb, m_friends_only );
+		const boards::Boards& boards = get< boards::Boards >( );
+		m_can_wr                     = true;
+		m_cache_revision             = boards.revision( );
+		build_finish_list( m_list, entries, boards.profile( ), m_friends, m_pb, m_friends_only );
 
 		m_has_pb = m_list.m_own >= 0;
 		if( m_has_pb ) {
@@ -167,10 +164,8 @@ namespace p2sr::cm {
 			m_pb            = own.m_ticks;
 
 			// the summary shows their rank too.
-			if( !m_picking ) {
-				m_run_rank = m_list.m_global_rank;
-				display::format_rank( m_run_rank, m_view.m_rank, sizeof( m_view.m_rank ) );
-			}
+			if( !m_picking )
+				display::format_rank( m_list.m_global_rank, m_view.m_rank, sizeof( m_view.m_rank ) );
 		}
 
 		if( m_friends_only && !m_list.m_has_friends && !m_board_note[ 0 ] )
@@ -186,8 +181,9 @@ namespace p2sr::cm {
 			return;
 
 		// the list was built from an older answer: refresh_boards builds it again.
-		const auto* entries = m_sources.m_boards->entries( cm_maps[ m_cursor ].m_file );
-		if( !entries || m_sources.m_boards->revision( ) != m_cache_revision )
+		boards::Boards& boards  = get< boards::Boards >( );
+		const auto*     entries = boards.entries( cm_maps[ m_cursor ].m_file );
+		if( !entries || boards.revision( ) != m_cache_revision )
 			return;
 
 		m_first       = std::clamp( first, 0, std::max( 0, m_total - m_capacity ) );
@@ -199,7 +195,7 @@ namespace p2sr::cm {
 		std::uint32_t                                      scripts{ };
 
 		// the run the timer's splits compare against.
-		const std::int32_t compared = m_sources.m_boards->compared_place( cm_maps[ m_cursor ].m_file, m_raced );
+		const std::int32_t compared = boards.compared_place( cm_maps[ m_cursor ].m_file, m_raced );
 
 		// did the run just set this PB? its demo is on this computer.
 		const bool new_pb_here = m_view.m_new_pb && m_can_watch && !m_picking;
@@ -212,7 +208,7 @@ namespace p2sr::cm {
 			row         = finish_row( place, *entries, m_pb );
 			row.m_place = at;
 
-			row.m_can_compare = m_sources.m_browser.m_compare_run && row.m_entry >= 0;
+			row.m_can_compare = row.m_entry >= 0;
 			row.m_compared    = row.m_can_compare && row.m_entry == compared;
 
 			// the row of that run.

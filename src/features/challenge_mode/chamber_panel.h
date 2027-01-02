@@ -6,97 +6,23 @@
 #include "boards/board_panel.h"
 #include "cm_model.h"
 #include "config.h"
-#include "feature_table.h"
-#include "store.h"
 #include "ui.h"
 #include "ui_bind.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <vector>
 
 // the chamber panel beside a chamber list, in the challenge mode browser and the pause menu: times, the player's runs,
 // the board and the run settings (ui/screens/challenge_mode/chamber_panel.rml), bound into the screen's own model. it
 // is built only when a chamber is picked or the boards answer. game thread only.
 namespace p2sr::cm {
-	// what the challenge mode browser and its panel ask of the client. any
-	// may be null. the pause menu hands the panel the same actions and uses
-	// only the panel's.
-	struct cm_actions_t {
-		// start the chamber in challenge mode, as the menu's Continue does.
-		bool ( *m_play )( void* context, const char* map );
+	// the boards' answers and what became of the submitted runs: moves when a screen that shows them has to read again.
+	std::uint32_t boards_revision( const Client& client );
 
-		// open the Practice screen at the chamber.
-		bool ( *m_practice )( void* context, const char* map );
-
-		// a coop session with a partner runs (coop_partner_ready); null never.
-		// without one, Play on a coop chamber opens the coop lobby
-		// instead (m_coop_lobby), never single player.
-		bool ( *m_partner )( void* context );
-
-		// play the chamber's PB demo; null hides the button.
-		bool ( *m_watch )( void* context, const char* map );
-
-		// WR and rank from the boards; null shows "—".
-		bool ( *m_board )( void* context, const char* map, board_entry_t& entry );
-
-		// a feature row's value and whether it installed; null shows the
-		// toggles off.
-		int ( *m_feature )( void* context, feature_t which, bool& available );
-
-		// set a row (Client::set_feature); false when it can't be.
-		bool ( *m_set_feature )( void* context, feature_t which, int value );
-
-		// the chamber's board panel (boards::Boards::panel): its places from
-		// panel.m_first on, which it keeps (clamped); null hides the Board tab.
-		void ( *m_board_panel )( void* context, const char* map, boards::board_panel_t& panel );
-
-		// Watch on a place of that board (a row's m_entry),
-		// and stopping a download; false when it can't.
-		bool ( *m_watch_run )( void* context, const char* map, std::int32_t row, std::int32_t runner );
-		void ( *m_cancel_download )( void* context );
-
-		// Compare against this run on a place of that board: the
-		// timer's splits compare against that run from now on; false when
-		// it can't. null hides the button.
-		bool ( *m_compare_run )( void* context, const char* map, std::int32_t row );
-
-		// bumped when the boards' answers changed, so the table and panel
-		// are built again; null never rebuilds for the boards.
-		std::uint32_t ( *m_board_revision )( void* context );
-
-		// the player's board PBs of a chamber, newest first, for the PB
-		// history (boards::Boards::history); null lists the local ones only.
-		std::size_t ( *m_board_history )( void* context, const char* map, pb_record_t* records, std::size_t capacity );
-
-		// what became of a run the client submitted (BoardSubmit::history_label); null leaves it out.
-		const char* ( *m_submitted )( void* context, const char* map, std::int32_t ticks );
-
-		// a coop chamber without a partner: open the coop lobby on it
-		// to invite one. false or null: the browser only says a partner is
-		// needed.
-		bool ( *m_coop_lobby )( void* context, const char* map );
-
-		// a chamber's first board answer is still out (Boards::pending), and
-		// keeping later ones back while the browser lists times
-		// (Boards::hold); null never waits.
-		bool ( *m_board_pending )( void* context, const char* map, bool changes );
-		void ( *m_board_hold )( void* context, bool hold );
-		void* m_context;
-
-		// the player's Steam friends (MatchLobby::friend_ids), for a badge on
-		// their pictures in the board's rows; null shows no badges.
-		bool ( *m_friend_ids )( void* context, std::vector< std::uint64_t >& ids ){ };
-
-		// a runner's Steam picture (MatchLobby::avatar), for the board's
-		// rows; null leaves the neutral squares.
-		avatar_status_t ( *m_avatar )( void* context, std::uint64_t id, avatar_t& out ){ };
-
-		// Play switches to Run mode first, whatever the mode was,
-		// through the client's mode switch; null keeps the mode.
-		void ( *m_run_mode )( void* context ){ };
-	};
+	// Compare against a run: the timer's splits compare with this row of the chamber's board from now on. false when they
+	// can't.
+	bool compare_with_run( Client& client, const char* map, std::int32_t row );
 
 	// the panel's toggles, in the order the template shows them.
 	enum class toggle_t : std::int32_t {
@@ -149,23 +75,15 @@ namespace p2sr::cm {
 		// off the Settings screen.
 		static constexpr const char* board_tab_setting = "cm.board_tab";
 
-		struct sources_t {
-			Ui*                           m_ui;
-			const Store*                  m_store;     // may be null: an empty panel
-			Config*                       m_config;    // may be null: no Race against
-			const attempts::SessionStats* m_attempts;  // may be null: no session line
-			cm_actions_t                  m_actions;
-		};
-
 		ChamberPanel( )                                = default;
 		ChamberPanel( const ChamberPanel& )            = delete;
 		ChamberPanel& operator=( const ChamberPanel& ) = delete;
 
 		// binds the panel's values and events into the screen's model; false
 		// when the UI refused any of it. The model must outlive the binding.
-		bool bind( const sources_t& sources, ui_model_t model );
+		bool bind( Client& client, ui_model_t model );
 
-		// forgets the sources and the chamber, as the screen's remove does.
+		// forgets the client and the chamber, as the screen's remove does.
 		void unbind( );
 
 		// shows the chamber (into cm_maps; -1 for none): its numbers, the
@@ -186,16 +104,7 @@ namespace p2sr::cm {
 		// seconds since the last frame, while the panel shows: asks Steam
 		// for the board's pictures, a few a frame (AvatarCache), and shows
 		// the ones that arrived, marking only the board's rows changed.
-		void          tick( float seconds );
-		std::uint32_t board_revision( ) const;
-
-		// the boards' times as the chamber table reads them, so a screen
-		// beside the panel (the pause menu's chamber list) shows the same
-		// WR and gap columns as the CM browser.
-		board_source_t board( ) const noexcept {
-			const cm_actions_t& actions = m_sources.m_actions;
-			return { actions.m_board, actions.m_context, actions.m_board_history, actions.m_submitted };
-		}
+		void tick( float seconds );
 
 		// the panel's keys; true when the key was the panel's. 1 and 2 open the tabs, B switches between them, G
 		// toggles the ghost, C switches between vs PB and vs WR, and Tab walks the focus through the panel. While the
@@ -228,52 +137,18 @@ namespace p2sr::cm {
 		// R and the arrows: the next or the previous of PB, WR and golds.
 		void step_comparison( std::int32_t direction );
 
-		// the keyboard focus; none gives the keys back to the screen.
-		panel_focus_t focus( ) const noexcept {
-			return static_cast< panel_focus_t >( m_focus );
-		}
-
-		// the focused board row's button.
-		board_button_t board_button( ) const noexcept {
-			return static_cast< board_button_t >( m_board_button );
-		}
-
+		// moves the keyboard focus; none gives the keys back to the screen.
 		void set_focus( std::int32_t focus );
 
-		std::int32_t selected( ) const noexcept {
-			return m_index;
-		}
-
-		const detail_t& detail( ) const noexcept {
-			return m_detail;
-		}
-
+	private:
 		bool board_shown( ) const noexcept {
 			return m_tab == static_cast< std::int32_t >( panel_tab_t::board );
-		}
-
-		const attempts::stats_view_t& stats( ) const noexcept {
-			return m_stats.view( );
-		}
-
-		const boards::board_panel_t& board_panel( ) const noexcept {
-			return m_panel;
-		}
-
-		bool toggle_value( toggle_t which ) const noexcept {
-			return m_toggles[ static_cast< std::size_t >( which ) ];
-		}
-
-		// while there is a timer's setting to read.
-		bool comparison_shown( ) const noexcept {
-			return m_has_comparison;
 		}
 
 		timer::comparison_t comparison( ) const noexcept {
 			return static_cast< timer::comparison_t >( m_comparison );
 		}
 
-	private:
 		// the data model (chamber_panel_bind.cpp).
 		bool bind_model( );
 		void bind_runs( model_binder_t& bind );
@@ -331,13 +206,9 @@ namespace p2sr::cm {
 		void         publish( );
 		void         publish_rows( );
 		void         show_avatars( );
-		void         read_friends( );
-		void         mark_friends( );
 		void         notice( const char* text );
 
-		// the comparison setting's info and id; null without it.
-
-		sources_t     m_sources{ };
+		Client*       m_client{ };  // while it is bound
 		ui_model_t    m_model{ invalid_model };
 		std::int32_t  m_index{ -1 };  // into cm_maps
 		bool          m_practice{ };
@@ -347,23 +218,21 @@ namespace p2sr::cm {
 		detail_t                                                          m_detail{ };
 		std::array< bool, static_cast< std::size_t >( toggle_t::count ) > m_toggles{ };
 		std::array< bool, static_cast< std::size_t >( toggle_t::count ) > m_toggles_available{ };
-		bool                                                              m_has_board{ };    // the Board tab shows
-		bool                                                              m_can_compare{ };  // its rows have Compare
+		bool                                                              m_has_board{ };  // the Board tab shows
 
-		std::int32_t                 m_tab{ };                          // a panel_tab_t
-		setting_id_t                 m_tab_setting{ invalid_setting };  // board_tab_setting
-		std::int32_t                 m_focus{ -1 };                     // a panel_focus_t
-		std::int32_t                 m_board_button{ };                 // a board_button_t, on a focused row
-		bool                         m_board_coop{ };                   // the board's runs are coop: its robots' key shows
-		std::int32_t                 m_waiting{ };                      // for the boards: 1 the PB history, 2 the numbers too
-		attempts::StatsView          m_stats;                           // built only while its tab shows
-		boards::board_panel_t        m_panel{ };
-		board_window_t               m_window{ };
-		std::size_t                  m_window_count{ 1 };
-		bool                         m_fresh{ true };      // the board opens anew: around the player's place
-		std::vector< std::uint64_t > m_friends;            // sorted; read as the board opens
-		std::int32_t                 m_comparison{ };      // a timer::comparison_t
-		bool                         m_has_comparison{ };  // while the setting exists
-		AvatarCache                  m_avatars;            // the board's runners' pictures, while the board shows
+		std::int32_t          m_tab{ };                          // a panel_tab_t
+		setting_id_t          m_tab_setting{ invalid_setting };  // board_tab_setting
+		std::int32_t          m_focus{ -1 };                     // a panel_focus_t
+		std::int32_t          m_board_button{ };                 // a board_button_t, on a focused row
+		bool                  m_board_coop{ };                   // the board's runs are coop: its robots' key shows
+		std::int32_t          m_waiting{ };                      // for the boards: 1 the PB history, 2 the numbers too
+		attempts::StatsView   m_stats;                           // built only while its tab shows
+		boards::board_panel_t m_panel{ };
+		board_window_t        m_window{ };
+		std::size_t           m_window_count{ 1 };
+		bool                  m_fresh{ true };      // the board opens anew: around the player's place
+		std::int32_t          m_comparison{ };      // a timer::comparison_t
+		bool                  m_has_comparison{ };  // while the setting exists
+		AvatarCache           m_avatars;            // the board's runners' pictures, while the board shows
 	};
 }

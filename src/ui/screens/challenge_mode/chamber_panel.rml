@@ -84,7 +84,7 @@
 
 		<!-- the board tab -->
 		<div class="board swap" data-class-hidden="panel_tab != 1">
-			<div class="compare-run swap" data-class-hidden="!can_compare || !comparing">
+			<div class="compare-run swap" data-class-hidden="!comparing">
 				<span class="board-line">{{ compare_line }}</span>
 				<span class="caption text-5">{{ compare_note }}</span>
 			</div>
@@ -100,17 +100,17 @@
 				<!-- one place: rank, the player or the coop pair, buttons and time -->
 				<div data-for="entry : board_rows" class="board-row" p2sr-layout-boundary="1" data-style-top="(entry.row * 37) + 'dp'" data-class-coop="entry.coop" data-class-you="entry.you" data-class-compared="entry.compared" data-class-focused="panel_focus == 3 + entry.row">
 					<rank-label class="mono board-rank" data-attr-rank="entry.rank"/>
-					<div class="board-player solo swap" data-class-hidden="entry.coop"><div class="board-avatar"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.avatar == ''" data-attr-src="entry.avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.runner_friend"><img src="../../theme/icons/friend.tga"/></div></div><span class="board-name">{{ entry.name }}</span></div>
+					<div class="board-player solo swap" data-class-hidden="entry.coop"><div class="board-avatar"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.avatar == ''" data-attr-src="entry.avatar"/></div></div><span class="board-name">{{ entry.name }}</span></div>
 					<div class="board-players swap" data-class-hidden="!entry.coop">
 						<div class="board-player" data-class-atlas="entry.roles">
-							<div class="board-avatar"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.avatar == ''" data-attr-src="entry.avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.runner_friend"><img src="../../theme/icons/friend.tga"/></div></div>
+							<div class="board-avatar"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.avatar == ''" data-attr-src="entry.avatar"/></div></div>
 							<span class="board-name">{{ entry.runner }}</span>
 							<div class="icon-slots">
 								<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-class-is-hover="panel_focus == 3 + entry.row &amp;&amp; board_button == 0" data-event-click="watch_run(entry.row, 0)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
 							</div>
 						</div>
 						<div class="board-player" data-class-pbody="entry.roles">
-							<div class="board-avatar"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.partner_avatar == ''" data-attr-src="entry.partner_avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.partner_friend"><img src="../../theme/icons/friend.tga"/></div></div>
+							<div class="board-avatar"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.partner_avatar == ''" data-attr-src="entry.partner_avatar"/></div></div>
 							<span class="board-name">{{ entry.partner }}</span>
 							<div class="icon-slots">
 								<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.partner_has_demo" data-class-is-hover="panel_focus == 3 + entry.row &amp;&amp; board_button == 1" data-event-click="watch_run(entry.row, 1)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
@@ -119,7 +119,7 @@
 					</div>
 					<div class="board-buttons icon-slots">
 						<div class="icon-slot swap" data-class-hidden="entry.coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-class-is-hover="panel_focus == 3 + entry.row &amp;&amp; board_button == 0" data-event-click="watch_run(entry.row, 0)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
-						<div class="icon-slot swap" data-class-hidden="!can_compare"><icon-button class="button small icon-button ghost" data-class-on="entry.compared" data-class-is-hover="panel_focus == 3 + entry.row &amp;&amp; board_button == 2" data-event-click="compare_run(entry.row)" data-attr-tip="entry.compared ? 'Comparing' : 'Compare'"><img src="../../theme/icons/swap.tga"/></icon-button></div>
+						<div class="icon-slot"><icon-button class="button small icon-button ghost" data-class-on="entry.compared" data-class-is-hover="panel_focus == 3 + entry.row &amp;&amp; board_button == 2" data-event-click="compare_run(entry.row)" data-attr-tip="entry.compared ? 'Comparing' : 'Compare'"><img src="../../theme/icons/swap.tga"/></icon-button></div>
 					</div>
 					<span class="mono list-time">{{ entry.time }}</span>
 				</div>

@@ -45,7 +45,7 @@ namespace p2sr::cm {
 
 			return true;
 		case ui_key::escape:
-			if( !m_panel.m_downloading || !m_sources.m_actions.m_cancel_download )
+			if( !m_panel.m_downloading )
 				return false;
 
 			cancel_download( );
@@ -212,9 +212,9 @@ namespace p2sr::cm {
 		case panel_focus_t::ghost:
 		case panel_focus_t::auto_restart: {
 			// Left switches off and Right on, as in Settings.
-			const auto which = static_cast< toggle_t >( m_focus - static_cast< std::int32_t >( panel_focus_t::ghost ) );
-			if( toggle_value( which ) != ( direction > 0 ) )
-				toggle( which );
+			const auto which = static_cast< std::size_t >( m_focus - static_cast< std::int32_t >( panel_focus_t::ghost ) );
+			if( m_toggles[ which ] != ( direction > 0 ) )
+				toggle( static_cast< toggle_t >( which ) );
 
 			break;
 		}
@@ -258,7 +258,7 @@ namespace p2sr::cm {
 	bool ChamberPanel::offers_button( const boards::board_row_t& row, board_button_t button ) const noexcept {
 		switch( button ) {
 		case board_button_t::compare:
-			return m_can_compare;
+			return true;
 		case board_button_t::watch:
 			return row.m_has_demo[ 0 ];
 		case board_button_t::watch_partner:

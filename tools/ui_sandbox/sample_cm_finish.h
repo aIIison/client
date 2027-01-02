@@ -1,16 +1,15 @@
 #pragma once
 
+#include "../../tests/fake_game/fake_friends.h"
 #include "challenge_mode/cm_finish_screen.h"
-#include "events.h"
-#include "game_state.h"
+#include "client.h"
 #include "sample_cm.h"
 #include "ui.h"
 
-#include <array>
 #include <string>
 
 // ui_sandbox --cm-finish: the run-finished screen over a finished chamber, with the sample chambers' times and
-// boards. every button says what the game would do; a closed panel opens again after a moment.
+// boards. Restart, Next and Leave say what the game would do; a closed panel opens again after a moment.
 namespace p2sr::sandbox {
 	class SampleCmFinish {
 	public:
@@ -45,35 +44,19 @@ namespace p2sr::sandbox {
 			partner_sync::log_t  m_partner_log{ };
 		};
 
-		static bool say( void* context, const char* text );
-
 		// the steps of start.
-		void                 make_attempt( const std::string& state, attempt_t& attempt );
-		cm::finish_actions_t make_actions( );
-		setting_id_t         add_compare_setting( );
-		bool                 install_screen( const std::string& state );
-		bool                 open_at( const std::string& state );
+		void make_attempt( const std::string& state, attempt_t& attempt );
+		void set_comparisons( const cm::finish_input_t& input );
+		bool install_screen( const std::string& state );
+		bool open_at( const std::string& state );
 
-		// each comparison's splits and final time, in comparison_t order.
-		struct compare_t {
-			std::array< split_t, max_store_splits > m_splits{ };
-			std::size_t                             m_count{ };
-			std::int32_t                            m_final{ no_time };
-		};
-
-		std::size_t comparison( timer::comparison_t comparison, split_t* splits, std::size_t capacity,
-		                        std::int32_t& final_ticks ) const;
-		void        build_comparisons( const cm::finish_input_t& input );
-
-		Config                                           m_config;
-		Ui&                                              m_ui;
-		Events                                           m_events;
-		game_state_t                                     m_state{ };
-		SampleChambers                                   m_chambers;
-		cm::CmFinishScreen                               m_screen;
-		cm::finish_view_t                                m_view{ };
-		bool                                             m_can_watch{ };  // a coop guest's demo isn't shown as recorded
-		int                                              m_closed_frames{ };
-		std::array< compare_t, timer::comparison_count > m_compares{ };
+		SampleChambers      m_chambers;
+		tests::FakeFriends  m_steam;
+		Client&             m_client{ m_chambers.client( ) };
+		game_state_t&       m_state{ m_chambers.state( ) };
+		cm::CmFinishScreen& m_screen{ m_client.get< cm::CmFinishScreen >( ) };
+		cm::finish_view_t   m_view{ };
+		bool                m_can_watch{ };  // a coop guest's demo isn't shown as recorded
+		int                 m_closed_frames{ };
 	};
 }

@@ -450,7 +450,7 @@ being null decides: a null key sends the result (`0x103d6bc0`), any key, whateve
 `ChallengeModeCheatSession` (string `0x106730b0`, reference `0x103d6f60`). So setting the key to 0
 doesn't help; it has to go.
 
-**How the client clears it** (`MatchLobby::clear_cheats_at`, `match_lobby_client.cpp`; which levels:
+**How the client clears it** (`MatchLobby::on_level_start`, `match_lobby_cheat_mark.cpp`; which levels:
 `cm::clears_cheat_mark`): at a `level_start` in a coop map this game hosts (`coop_role_t::host`), or
 in single player challenge mode (#1643), when the client is in Run mode, the server's own `sv_cheats`
 reads 0 and the session is marked:

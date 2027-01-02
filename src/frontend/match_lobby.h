@@ -24,29 +24,6 @@ namespace p2sr {
 	// keeps it from starting by itself. with anything missing, the stock lobby stays. game thread only.
 	class MatchLobby : public SelfAdding< MatchLobby, Component > {
 	public:
-		// the lobby's state or its invites changed.
-		using changed_fn_t = void ( * )( void* context );
-
-		// why it couldn't connect to the game, as one sentence.
-		using failed_fn_t = void ( * )( void* context, const char* why );
-
-		// the engine dropped this game from a map. before is the session as it was in the map.
-		using disconnected_fn_t = void ( * )( void* context, disconnect_reason_t reason, const lobby_state_t& before );
-
-		// a coop session on the game's own maps came or went, on this machine alone too. it counts from its lobby on.
-		using coop_fn_t = void ( * )( void* context, bool coop );
-
-		struct sources_t {
-			// all but the events may be null. without m_command the game's auto start stays.
-			Events*           m_events;
-			changed_fn_t      m_changed;
-			failed_fn_t       m_failed;
-			run_command_fn_t  m_command;
-			void*             m_context;
-			disconnected_fn_t m_disconnected;
-			coop_fn_t         m_coop;  // may be null
-		};
-
 		// why an invite isn't listed, or null for one that is: for Portal 2, to a Steam lobby, from a
 		// friend. relationship is Steam's EFriendRelationship of the sender.
 		static const char* invite_refusal( const sdk::LobbyInvite_t& invite, int relationship ) noexcept;
@@ -54,31 +31,19 @@ namespace p2sr {
 		MatchLobby( );
 		~MatchLobby( ) override;
 
+		// follows the frames, and connects once the matchmaking module is loaded.
 		void install( ) override;
 		void remove( ) override;
 
 		// clear_cheat_mark: what the level's start found of the session's cheat mark, and did about it.
 		void report( Report& report ) const override;
 
-		// it works while the coop lobby's row is on.
+		// it works while the coop lobby's row is on. off, it does nothing, and leaves the game's auto start alone.
 		void follow( ) override;
-
-		// follows the frames, and connects once the matchmaking module is loaded.
-		bool install( const sources_t& sources );
-
-		// off, it does nothing, and leaves the game's auto start alone.
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
-		}
 
 		// whether the game's match framework was found and its events come in.
 		bool connected( ) const noexcept {
 			return m_subscription != nullptr;
-		}
-
-		// whether Steam's friends and invites can be reached.
-		bool steam( ) const noexcept {
-			return m_friends != nullptr;
 		}
 
 		const lobby_state_t& state( ) const noexcept {
@@ -118,7 +83,7 @@ namespace p2sr {
 		// invites one friend to the hosted lobby.
 		bool invite( std::uint64_t friend_id );
 
-		// every friend, offline ones too, for comparing times.
+		// every friend, offline ones too, for comparing times. false without Steam.
 		bool friend_ids( std::vector< std::uint64_t >& ids ) const;
 
 		// the online friends, those playing Portal 2 first, then by name.
@@ -224,8 +189,6 @@ namespace p2sr {
 		void print_status( print_fn_t print, void* context ) const;
 
 	private:
-		sources_t client_sources( ) const;
-
 		avatar_status_t find_avatar( std::uint64_t id, bool medium, avatar_t& out ) const;
 
 		// what the game calls with every match event.
@@ -268,7 +231,7 @@ namespace p2sr {
 		bool connect( );
 		void give_up( const char* why );
 
-		// reads the session again, and tells the client when it changed.
+		// reads the session again, and tells the coop lobby when it changed.
 		void refresh( );
 		void follow_coop( sdk::IMatchSession* found );
 		void forget_partner( ) noexcept;
@@ -293,7 +256,6 @@ namespace p2sr {
 		void disconnect_steam( );
 		void on_invite( const sdk::LobbyInvite_t& invite );
 
-		sources_t        m_sources{ };
 		std::atomic_bool m_enabled{ true };
 		std::uint32_t    m_frames{ };
 		bool             m_gave_up{ };

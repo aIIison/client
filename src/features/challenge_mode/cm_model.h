@@ -11,6 +11,14 @@
 #include <cstddef>
 #include <cstdint>
 
+namespace p2sr {
+	class Client;
+}
+
+namespace p2sr::boards {
+	class Boards;
+}
+
 // what the challenge mode browser shows, built from the store: the chamber
 // table of a chapter or a search, the chapter's sum of PBs and the panel of one
 // chamber. Built when the store or the chapter changes, never per frame.
@@ -70,18 +78,6 @@ namespace p2sr::cm {
 		char m_time[ 16 ];
 		char m_date[ 24 ];    // "2026-11-29 14:03" UTC
 		char m_source[ 32 ];  // "Board", "Client", "Board, client"; "Client, submitted" while runs are submitted
-	};
-
-	// the boards' answer for a map; false (or a null lookup) shows "—".
-	// history gives the player's board PBs of the map, newest first; null
-	// leaves only the local ones.
-	struct board_source_t {
-		bool ( *m_lookup )( void* context, const char* map, board_entry_t& entry );
-		void* m_context;
-		std::size_t ( *m_history )( void* context, const char* map, pb_record_t* records, std::size_t capacity );
-
-		// what became of a run the client submitted: "submitted", "sending"; null for nothing to say.
-		const char* ( *m_submitted )(void* context, const char* map, std::int32_t ticks){ };
 	};
 
 	// one chamber row, as RML binds it.
@@ -167,9 +163,9 @@ namespace p2sr::cm {
 	std::int32_t map_index( const char* map ) noexcept;
 
 	// the chapter's chambers in game order, or with a search, every chamber
-	// whose name holds it (ignoring case) across every chapter. returns the
-	// row count.
-	std::size_t build_rows( const Store& store, std::size_t chapter, const char* search, const board_source_t& board,
+	// whose name holds it (ignoring case) across every chapter. without boards
+	// (null) each WR, gap and rank is "—". returns the row count.
+	std::size_t build_rows( const Store& store, std::size_t chapter, const char* search, boards::Boards* boards,
 	                        chamber_row_t* rows, std::size_t capacity );
 
 	// the pills: single player chapters, then the coop courses.
@@ -190,10 +186,8 @@ namespace p2sr::cm {
 	void build_summary( const Store& store, std::size_t chapter, summary_t& summary );
 
 	// the panel for a chamber (into cm_maps): PB and where it comes from, the boards' numbers, the merged PB history,
-	// the last finished attempts from the history graph (3.2) and this session's attempts in the current mode. session
-	// may be null.
-	void build_detail( const Store& store, const attempts::SessionStats* session, bool practice, std::int32_t index,
-	                   const board_source_t& board, detail_t& detail );
+	// the last finished attempts from the history graph (3.2) and this session's attempts, practised or not.
+	void build_detail( Client& client, bool practice, std::int32_t index, detail_t& detail );
 
 	// a coop map (mp_coop_*): it never starts in single player.
 	bool coop_map( const char* map ) noexcept;

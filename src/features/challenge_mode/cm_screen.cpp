@@ -1,17 +1,18 @@
 #include "cm_screen.h"
 
 #include "boards/boards.h"
-#include "callback.h"
+#include "client.h"
 #include "cm_bind.h"
 #include "find_or_add.h"
 #include "menus/menu_screen.h"
+#include "practice/practice_screen.h"
 #include "screen_input.h"
 #include "text.h"
 
 #include <cstring>
 
-// the challenge mode browser: opening it, its chamber table, and what its
-// buttons and keys do.
+// the challenge mode browser: opening it, its chamber table and its keys.
+// cm_screen_play.cpp has what its buttons start.
 namespace p2sr::cm {
 	CmScreen::CmScreen( ) : Screen{ screen_id } {
 		needs< menu::MenuScreen >( );
@@ -22,11 +23,7 @@ namespace p2sr::cm {
 		remove( );
 	}
 
-	bool CmScreen::install( const sources_t& sources ) {
-		remove( );
-		m_sources   = sources;
-		m_can_watch = m_sources.m_actions.m_watch != nullptr;
-
+	void CmScreen::install( ) {
 		// the chapter pills, in two groups.
 		build_tabs( m_tabs );
 		m_single_player_count = 0;
@@ -36,18 +33,14 @@ namespace p2sr::cm {
 
 		m_coop_count = chapter_count - m_single_player_count;
 
-		if( Config* config = m_sources.m_config ) {
-			m_browsed = find_or_add( *config,
-			                         { browsed_setting, "client", "Menu", "Last browsed chamber",
-			                           "The chamber the challenge mode browser showed last; it opens there.",
-			                           setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
-		}
+		m_browsed = find_or_add( config( ), { browsed_setting, "client", "Menu", "Last browsed chamber",
+		                                      "The chamber the challenge mode browser showed last; it opens there.",
+		                                      setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 
 		// the mode picks which session the panel shows.
 		listen< &CmScreen::on_mode_changed >( );
 
 		Screen::install( );
-		return installed( );
 	}
 
 	void CmScreen::bind_values( model_binder_t& bind ) {
@@ -67,15 +60,8 @@ namespace p2sr::cm {
 		bind.list( "coop_chapters", chapter_tab_fields, m_tabs.data( ) + m_single_player_count, m_coop_count );
 
 		// the selected chamber's panel, and what only the browser shows with it.
-		ChamberPanel::sources_t panel{ };
-		panel.m_ui       = &ui( );
-		panel.m_store    = m_sources.m_store;
-		panel.m_config   = m_sources.m_config;
-		panel.m_attempts = m_sources.m_attempts;
-		panel.m_actions  = m_sources.m_actions;
-		bind.also( m_panel.bind( panel, model( ) ) );
+		bind.also( m_panel.bind( client( ), model( ) ) );
 		bind.value( "needs_partner", m_needs_partner );
-		bind.value( "can_watch", m_can_watch );
 
 		bind_events( bind );
 	}
@@ -105,8 +91,7 @@ namespace p2sr::cm {
 		Screen::remove( );
 
 		m_panel.unbind( );
-		m_built   = false;
-		m_sources = { };
+		m_built = false;
 	}
 
 	bool CmScreen::open( ) {
@@ -126,15 +111,12 @@ namespace p2sr::cm {
 
 	// where the player was: the chamber it showed last, else the one Continue offers.
 	void CmScreen::select_start( ) {
-		const Config* config  = m_sources.m_config;
-		const char*   chamber = config && m_browsed != invalid_setting ? config->text( m_browsed ) : nullptr;
+		const char* chamber = config( ).text( m_browsed );
 
-		if( !chamber || !find_cm_map( chamber ) ) {
-			const setting_id_t last = config ? config->find( menu::MenuScreen::last_chamber_setting ) : invalid_setting;
-			chamber                 = last != invalid_setting ? config->text( last ) : nullptr;
-		}
+		if( !find_cm_map( chamber ) )
+			chamber = config( ).text( config( ).find( menu::MenuScreen::last_chamber_setting ) );
 
-		if( chamber && find_cm_map( chamber ) && !m_search[ 0 ] ) {
+		if( find_cm_map( chamber ) && !m_search[ 0 ] ) {
 			m_chapter  = chapter_of( chamber );
 			m_selected = map_index( chamber );
 		}
@@ -147,18 +129,20 @@ namespace p2sr::cm {
 		m_searching = false;
 	}
 
+	// the boards' answers wait while it lists times, but not under the Practice screen.
 	void CmScreen::hold( bool hold ) {
-		const cm_actions_t& actions = m_sources.m_actions;
-		if( actions.m_board_hold )
-			actions.m_board_hold( actions.m_context, hold );
+		const bool practice_over = get< practice::PracticeScreen >( ).showing( );
+
+		get< boards::Boards >( ).hold( hold && !practice_over );
 	}
 
 	// once the listed chambers' first answers are in, the times show together
 	// and later answers wait for the next chapter.
 	void CmScreen::wait_for_boards( ) {
-		const cm_actions_t& actions = m_sources.m_actions;
-		for( std::size_t row = 0; actions.m_board_pending && row < m_row_count; ++row ) {
-			if( actions.m_board_pending( actions.m_context, cm_maps[ m_rows[ row ].m_index ].m_file, false ) )
+		const boards::Boards& boards = get< boards::Boards >( );
+
+		for( std::size_t row = 0; row < m_row_count; ++row ) {
+			if( boards.pending( cm_maps[ m_rows[ row ].m_index ].m_file ) )
 				return;
 		}
 
@@ -170,9 +154,10 @@ namespace p2sr::cm {
 	// at once: one chamber at a time, the next when the boards answered, so
 	// a chapter the player picks meanwhile is never far back in the queue.
 	void CmScreen::ask_ahead( ) {
-		const cm_actions_t& actions = m_sources.m_actions;
-		if( !actions.m_board || !actions.m_board_pending || m_search[ 0 ] )
+		if( m_search[ 0 ] )
 			return;
+
+		boards::Boards& boards = get< boards::Boards >( );
 
 		for( std::size_t index = 0; index < cm_map_count; ++index ) {
 			const cm_map_t& map    = cm_maps[ index ];
@@ -182,10 +167,10 @@ namespace p2sr::cm {
 				continue;
 
 			board_entry_t entry{ };
-			actions.m_board( actions.m_context, map.m_file, entry );
+			boards.lookup( map.m_file, entry );
 
 			// still out: the next one is asked for once it is in.
-			if( actions.m_board_pending( actions.m_context, map.m_file, false ) )
+			if( boards.pending( map.m_file ) )
 				return;
 		}
 	}
@@ -202,8 +187,8 @@ namespace p2sr::cm {
 		}
 
 		// the table only when what it shows changed.
-		const std::uint32_t revision       = m_sources.m_store ? m_sources.m_store->revision( ) : 0;
-		const std::uint32_t board_revision = m_panel.board_revision( );
+		const std::uint32_t revision       = store( ).revision( );
+		const std::uint32_t board_revision = boards_revision( client( ) );
 		const bool          answers        = revision != m_built_revision || board_revision != m_built_board_revision;
 
 		if( !m_built || answers || list_changed( ) ) {
@@ -230,18 +215,10 @@ namespace p2sr::cm {
 	}
 
 	void CmScreen::build_table( ) {
-		++m_builds;
 		m_chapter_value = static_cast< std::int32_t >( m_chapter );
 
-		if( m_sources.m_store ) {
-			m_row_count = build_rows( *m_sources.m_store, m_chapter, m_search, board( ), m_rows.data( ),
-			                          m_rows.size( ) );
-			cm::build_summary( *m_sources.m_store, m_chapter, m_summary );
-		}
-		else {
-			m_row_count = 0;
-			m_summary   = { };
-		}
+		m_row_count = build_rows( store( ), m_chapter, m_search, &get< boards::Boards >( ), m_rows.data( ), m_rows.size( ) );
+		build_summary( store( ), m_chapter, m_summary );
 
 		// the list's head: the chapter's name, or how many a search found.
 		if( m_search[ 0 ] || m_chapter >= chapter_count )
@@ -262,26 +239,6 @@ namespace p2sr::cm {
 		m_panel.select( m_selected );
 		m_needs_partner = m_selected >= 0 && partner_missing( cm_maps[ m_selected ] );
 		m_backdrop.select( m_selected >= 0 ? cm_maps[ m_selected ].m_file : nullptr );
-	}
-
-	// a coop chamber never starts in single player: without a partner Play
-	// opens the coop lobby on it, or says why it can't.
-	bool CmScreen::partner_missing( const cm_map_t& map ) const {
-		const cm_actions_t& actions = m_sources.m_actions;
-		return map.m_mode == cm_mode_t::coop && ( !actions.m_partner || !actions.m_partner( actions.m_context ) );
-	}
-
-	// the lobby starts the chamber once a partner is in and ready; the map
-	// itself never starts from here.
-	bool CmScreen::open_lobby( const cm_map_t& map ) {
-		const cm_actions_t& actions = m_sources.m_actions;
-		if( !actions.m_coop_lobby || !actions.m_coop_lobby( actions.m_context, map.m_file ) ) {
-			notice( lobby_unavailable_text );
-			return false;
-		}
-
-		remember( map.m_file );
-		return true;
 	}
 
 	void CmScreen::notice( const char* text ) {
@@ -394,96 +351,14 @@ namespace p2sr::cm {
 		}
 	}
 
-	// Continue offers the chamber next; the menu also remembers it when it loads.
-	void CmScreen::remember( const char* map ) {
-		Config*            config = m_sources.m_config;
-		const setting_id_t last   = config ? config->find( menu::MenuScreen::last_chamber_setting ) : invalid_setting;
-		if( last == invalid_setting )
-			return;
-
-		config->set_text( last, map );
-
-		if( m_browsed != invalid_setting )
-			config->set_text( m_browsed, map );
-	}
-
 	// the selected chamber, as the browser closes: saved only when it changed.
 	void CmScreen::remember_browsed( ) {
-		Config* config = m_sources.m_config;
-		if( !config || m_browsed == invalid_setting || m_selected < 0 )
+		if( m_selected < 0 )
 			return;
 
-		const char* kept = config->text( m_browsed );
-		if( kept && std::strcmp( kept, cm_maps[ m_selected ].m_file ) == 0 )
-			return;
-
-		config->set_text( m_browsed, cm_maps[ m_selected ].m_file );
-	}
-
-	bool CmScreen::play( ) {
-		const cm_actions_t& actions = m_sources.m_actions;
-		if( m_selected >= 0 && actions.m_run_mode )
-			actions.m_run_mode( actions.m_context );
-
-		return start_selected( );
-	}
-
-	bool CmScreen::start_selected( ) {
-		const cm_actions_t& actions = m_sources.m_actions;
-
-		if( m_selected < 0 )
-			return false;
-
-		const cm_map_t& map = cm_maps[ m_selected ];
-		if( partner_missing( map ) )
-			return open_lobby( map );
-
-		if( !actions.m_play || !actions.m_play( actions.m_context, map.m_file ) ) {
-			notice( "The chamber couldn't start" );
-			return false;
-		}
-
-		remember( map.m_file );
-		return true;
-	}
-
-	bool CmScreen::practice( ) {
-		const cm_actions_t& actions = m_sources.m_actions;
-		if( m_selected < 0 )
-			return false;
-
-		if( !actions.m_practice || !actions.m_practice( actions.m_context, cm_maps[ m_selected ].m_file ) ) {
-			notice( "The Practice screen couldn't open" );
-			return false;
-		}
-
-		return true;
-	}
-
-	bool CmScreen::watch( ) {
-		const cm_actions_t& actions = m_sources.m_actions;
-		if( m_selected < 0 || !actions.m_watch )
-			return false;
-
-		if( !actions.m_watch( actions.m_context, cm_maps[ m_selected ].m_file ) ) {
-			notice( "No PB demo to watch for this chamber" );
-			return false;
-		}
-
-		return true;
-	}
-
-	bool CmScreen::play_map( const char* map ) {
-		const std::int32_t index = map_index( map );
-		if( index < 0 )
-			return false;
-
-		m_chapter     = chapter_of( map );
-		m_search[ 0 ] = '\0';
-		m_selected    = index;
-		refresh( );
-
-		return start_selected( );
+		const char* map = cm_maps[ m_selected ].m_file;
+		if( std::strcmp( config( ).text( m_browsed ), map ) != 0 )
+			config( ).set_text( m_browsed, map );
 	}
 
 	void CmScreen::on_mode_changed( const mode_changed_event_t& event ) {
@@ -502,8 +377,7 @@ namespace p2sr::cm {
 			return;
 		}
 
-		const bool store_changed = m_sources.m_store && m_sources.m_store->revision( ) != m_built_revision;
-		if( store_changed || m_panel.board_revision( ) != m_built_board_revision )
+		if( store( ).revision( ) != m_built_revision || boards_revision( client( ) ) != m_built_board_revision )
 			refresh( );
 
 		// a quick run of selections shows its last chamber's picture once it

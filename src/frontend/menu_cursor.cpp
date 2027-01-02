@@ -1,14 +1,17 @@
 #include "menu_cursor.h"
 
-#include "callback.h"
+#include "boards/playback.h"
 #include "client/client_dll.h"
 #include "console.h"
+#include "console/console.h"
 #include "frontend_interface.h"
 #include "game_modules.h"
 #include "inputsystem/input_stack.h"
 #include "inputsystem/input_system.h"
 #include "linux_build.h"
+#include "loading/loading_screen.h"
 #include "raw_input.h"
+#include "ui_backend.h"
 #include "vgui/surface.h"
 #include "window.h"
 
@@ -24,23 +27,33 @@ namespace p2sr {
 		return wanted ? menu_cursor_step_t::show : menu_cursor_step_t::release;
 	}
 
+	MenuCursor::MenuCursor( ) : SelfAdding{ "menu_cursor", stage_t::loading } {
+	}
+
 	MenuCursor::~MenuCursor( ) {
 		remove( );
 	}
 
-	bool MenuCursor::install( Events& events, wanted_fn_t wanted, void* context ) {
-		if( !wanted )
+	// without it the game's own input context hides the OS cursor at the menu.
+	void MenuCursor::install( ) {
+		m_problem = nullptr;
+		listen< &MenuCursor::on_frame >( );
+	}
+
+	bool MenuCursor::wanted( ) const {
+		if( !UiBackend::instance( ).wants_input( ) )
 			return false;
 
-		remove( );
+		// a load keeps the game's cursor, unless there is something to click: its Leave button, or the console over it.
+		const loading::LoadingScreen& loading = get< loading::LoadingScreen >( );
+		const bool                    clicks  = loading.can_leave( ) || get< console::Console >( ).over_loading( );
+		if( loading.covering( ) && !clicks )
+			return false;
 
-		m_events         = &events;
-		m_wanted         = wanted;
-		m_wanted_context = context;
-		m_problem        = nullptr;
-		events.add_listener< frame_event_t >( member_callback< &MenuCursor::on_frame >, this );
+		// so does a demo with its UI or its playback bar hidden, unless it asks "Leave the demo?".
+		const boards::PlaybackControls& playback = get< boards::PlaybackControls >( );
 
-		return true;
+		return !playback.bar_out_of_sight( ) || playback.asking( );
 	}
 
 	void MenuCursor::keep_cursor( ) noexcept {
@@ -53,12 +66,6 @@ namespace p2sr {
 		// the client shuts down as the process exits, when the input system may be gone, so it isn't called
 		// here.
 		os::keep_window_cursor( nullptr );
-		if( m_events )
-			m_events->remove_listeners( this );
-
-		m_events         = nullptr;
-		m_wanted         = nullptr;
-		m_wanted_context = nullptr;
 	}
 
 	// the game puts all of its contexts on the stack while it starts, before any client screen opens, so
@@ -130,7 +137,7 @@ namespace p2sr {
 		if( m_problem )
 			return std::string{ "menu cursor: unavailable, " } + m_problem;
 
-		if( !m_events )
+		if( !works( ) )
 			return "menu cursor: not installed";
 
 		return std::string{ "menu cursor: " } + ( m_shown ? "shown for a client screen" : "the game's" ) +
@@ -142,7 +149,7 @@ namespace p2sr {
 			return;
 
 		// most frames end here, after one call and a compare.
-		const menu_cursor_step_t step = menu_cursor_step( m_wanted( m_wanted_context ), m_shown );
+		const menu_cursor_step_t step = menu_cursor_step( wanted( ), m_shown );
 		if( step == menu_cursor_step_t::keep ) {
 			// Linux: one of the game's menus that closes under a client screen hides the cursor.
 			if( m_shown && m_input_system )

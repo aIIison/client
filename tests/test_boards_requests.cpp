@@ -4,6 +4,7 @@
 #include "boards_test_support.h"
 #include "challenge_mode/cm_finish_screen.h"
 #include "cm_maps.h"
+#include "cm_test_support.h"
 #include "events.h"
 #include "files.h"
 #include "folders_test_support.h"
@@ -15,12 +16,12 @@
 #include "text.h"
 #include "ticks.h"
 #include "triggers/triggers.h"
-#include "ui.h"
 
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <ctime>
 #include <string>
 #include <thread>
 
@@ -226,29 +227,18 @@ namespace p2sr::tests {
 			return asked && told && kept && came;
 		}
 
-		// the browser's panel, as the client wires it while the WR is compared against.
-		void record_panel( void* context, const char* map, boards::board_panel_t& panel ) {
-			static_cast< boards::Boards* >( context )->panel( map, panel, timer::comparison_t::world_record );
-		}
-
-		// the finish screen's leaderboard names no compared run, so it fetches none.
+		// the finish screen's leaderboard names no compared run, so it fetches none, also while the WR is compared against.
 		bool test_boards_finish_leaderboard( ) {
-			boards_rig_t rig;
+			fake_boards_network_t network;
+			cm_rig_t              rig;
 
-			if( !start_two_chambers( rig ) )
+			if( !write_walk_set( rig.m_folder.path( ), "sp_a1_intro3" ) || !rig.open_store( ) ||
+			    !rig.m_client.start< timer::Timer >( ) || !rig.start_boards( network ) || !rig.install( ) )
 				return false;
 
-			Ui                 ui;
-			Events             events;
-			cm::CmFinishScreen screen;
-			cm::cm_actions_t   browser{ };
-			browser.m_context     = &rig.m_boards;
-			browser.m_board_panel = record_panel;
-
-			screen.use( { &events, nullptr, nullptr, &ui } );
-
-			if( !screen.install( { { }, &rig.m_store, browser, &rig.m_boards, nullptr } ) )
-				return false;
+			rig.m_timer.set_comparison( timer::comparison_t::world_record );
+			rig.m_boards.set_board( "sp_a1_intro3", changelog_board( 1 ), board_status_t::ok,
+			                        leaderboard::source_t::new_boards, static_cast< std::int64_t >( std::time( nullptr ) ) );
 
 			// Portal Gun is finished: the board's one run and the player's own are listed.
 			cm::finish_input_t input{ };
@@ -258,10 +248,10 @@ namespace p2sr::tests {
 			cm::build_finish( input, view );
 
 			const std::uint32_t revision = rig.m_boards.runs_revision( );
-			const bool          listed   = screen.open( view, true ) && screen.board_count( ) == 2;
-			screen.close( );
+			const bool          listed   = rig.m_finish.open( view, true ) && rig.m_finish.*g_board_count == 2;
+			rig.m_finish.close( );
 
-			return listed && rig.m_boards.runs_revision( ) == revision;
+			return listed && rig.m_boards.runs_revision( ) == revision && network.m_requests == 0;
 		}
 
 		// who has no room for splits gets the run's time and name, and nothing is fetched for that.

@@ -2,7 +2,7 @@
 
 This file decides how code looks here. The naming and formatting come from **p2boost**;
 [Readable code](#readable-code) and the [cross-platform rules](#cross-platform) win wherever its habits
-differ. When this file doesn't cover a case, match `src/features/challenge_mode/cm_screen_client.cpp`.
+differ. When this file doesn't cover a case, match `src/features/challenge_mode/cm_screen_play.cpp`.
 
 `pwsh scripts/format.ps1` lays the code out (clang-format, config in `.clang-format`). With `-Check` it
 changes nothing and fails, as CI does, on:

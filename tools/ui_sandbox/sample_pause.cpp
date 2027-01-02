@@ -1,5 +1,6 @@
 #include "sample_pause.h"
 
+#include "../../tests/private_member.h"
 #include "callback.h"
 #include "sandbox_common.h"
 #include "text.h"
@@ -22,6 +23,9 @@ namespace p2sr::sandbox {
 
 			return run_mode::make_badge( mode, values, available, mods, modpacks, game );
 		}
+
+		// the picked chamber's.
+		cm::ChamberPanel pause::PauseScreen::* g_panel{ };
 	}
 
 	SamplePause::SamplePause( Client& client, tests::FakeGame& game )
@@ -159,17 +163,20 @@ namespace p2sr::sandbox {
 
 		// the chambers' store and boards behind Select chamber.
 		pause::PauseScreen::sources_t sources{ };
-		sources.m_ui              = &m_ui;
-		sources.m_events          = &m_events;
-		sources.m_state           = &m_state;
-		sources.m_actions         = actions;
-		sources.m_store           = &m_chambers.store( );
-		sources.m_config          = &m_chambers.config( );
-		sources.m_chamber_actions = m_chambers.actions( );
-		sources.m_invite_card     = &m_invite;
+		sources.m_ui          = &m_ui;
+		sources.m_events      = &m_events;
+		sources.m_state       = &m_state;
+		sources.m_actions     = actions;
+		sources.m_store       = &m_chambers.store( );
+		sources.m_config      = &m_chambers.config( );
+		sources.m_invite_card = &m_invite;
 
 		m_chambers.keep_on( m_screen, pause::PauseScreen::which( ) );
-		return m_screen.install( sources );
+		if( !m_screen.install( sources ) )
+			return false;
+
+		m_chambers.draw_pictures( m_screen.*g_panel );
+		return true;
 	}
 
 	bool SamplePause::resume( ) {
@@ -252,7 +259,7 @@ namespace p2sr::sandbox {
 	}
 
 	void SamplePause::frame( ) {
-		m_events.dispatch( frame_event_t{ 0, 0.0f, &m_state } );
+		m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
 
 		// what a fix of the check changed.
 		if( m_chambers.say_commands( ) )
@@ -263,4 +270,8 @@ namespace p2sr::sandbox {
 		if( reopens( m_screen.showing( ), m_closed_frames ) )
 			m_screen.open( );
 	}
+}
+
+namespace p2sr {
+	template struct tests::private_member_t< sandbox::g_panel, &pause::PauseScreen::m_panel >;
 }
