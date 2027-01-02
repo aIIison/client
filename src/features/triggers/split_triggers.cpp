@@ -1,9 +1,7 @@
 #include "split_triggers.h"
 
-#include "bridge/engine_bridge.h"
 #include "callback.h"
 #include "client.h"
-#include "client_callbacks.h"
 #include "console.h"
 #include "report.h"
 #include "run/timer.h"
@@ -20,10 +18,7 @@ namespace p2sr::triggers {
 	}
 
 	void SplitTriggers::install( ) {
-		// rules name a robot, so the matcher needs to know whose the player's is.
-		const robot_source_t robot{ engine_callback< &EngineBridge::robot >, &client( ) };
-
-		const bool matches = m_matcher.install( events( ), timer_listener( get< timer::Timer >( ) ), robot );
+		const bool matches = m_matcher.install( events( ), timer_listener( get< timer::Timer >( ) ), &game( ) );
 
 		// switched off it hears the maps too: then none has a set.
 		const bool follows =

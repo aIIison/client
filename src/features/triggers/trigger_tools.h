@@ -1,16 +1,13 @@
 #pragma once
 
-#include "callback.h"
 #include "config.h"
 #include "events.h"
 #include "feature.h"
-#include "game_state.h"
 #include "map_triggers.h"
 #include "hud/share_panel.h"
 #include "trigger_editor.h"
 #include "ui.h"
 #include "ui_bind.h"
-#include "world/world_draw.h"
 #include "world/world_view.h"
 
 #include <atomic>
@@ -60,36 +57,6 @@ namespace p2sr::triggers {
 		char         m_detail[ 120 ];  // class and parameter
 	};
 
-	struct tools_sources_t {
-		Events*             m_events;
-		Ui*                 m_ui;     // the panel; null: the console command only
-		const game_state_t* m_state;  // where the player stands and the coop role
-		const char*         m_user_data;
-		WorldDraw*          m_draw;    // the overlay; null draws nothing
-		Config*             m_config;  // the "every map trigger" setting; null: off
-
-		// the command the game binds to an engine key code, so the keys bound
-		// to p2sr_trigger edit and zone work in the open panel; null: Escape only.
-		const char* ( *m_binding )( void* context, std::int32_t code );
-
-		// the engine's view, for dragging with the mouse; null: no dragging.
-		bool ( *m_view )( void* context, view_matrix_t& matrix, float& width, float& height );
-
-		// the current mode, for the practice-only message.
-		run_mode_t ( *m_mode )( void* context );
-
-		// the trigger_view row switched from p2sr_trigger view; false when refused.
-		bool ( *m_set_view )( void* context, bool on );
-
-		// the matcher reads the map's set again: a saved edit applies to the next attempt.
-		void ( *m_reload )( void* context );
-
-		// the server's entities, for the map's own triggers; false with the
-		// reason when they can't be read. null: map triggers are never drawn.
-		bool ( *m_map_entities )( void* context, map_entities_t& entities, const char*& reason );
-		void* m_context;
-	};
-
 	// an action as the panel shows it; inherit is the set's default.
 	const char* action_label( action_t action, action_t fallback ) noexcept;
 
@@ -101,19 +68,10 @@ namespace p2sr::triggers {
 		static constexpr const char* document   = "screens/triggers/editor.rml";
 
 		TriggerTools( );
-		~TriggerTools( ) override;
 
 		void install( ) override;
 		void remove( ) override;
 		void first_frame( ) override;
-
-		// listens for map loads and registers the panel when there is a Ui.
-		// false when the listener or the panel was refused.
-		bool install( const tools_sources_t& sources );
-
-		bool installed( ) const noexcept {
-			return m_installed;
-		}
 
 		// turning the editor off stops editing (unsaved changes are dropped).
 		void set_enabled( bool enabled ) override;
@@ -138,8 +96,8 @@ namespace p2sr::triggers {
 		bool reorder( std::int32_t by );
 		bool remove_selected( );
 
-		// a logged input (0 is the newest) as a new split. false, with the
-		// reason in message( ), when inputs can't be seen (a coop guest).
+		// a logged input (0 is the newest) as a new split. false, and the panel says why, when inputs can't be seen (a
+		// coop guest).
 		bool pick_input( std::size_t index );
 
 		// the fired inputs' own panel, beside the editor's.
@@ -157,31 +115,14 @@ namespace p2sr::triggers {
 		void stop( );
 
 		// Stop editing in the panel: stops at once when nothing is unsaved,
-		// else asks Save / Discard / Cancel (stop_prompt( )). true when it stopped.
+		// else asks Save / Discard / Cancel. true when it stopped.
 		bool request_stop( );
 		void answer_stop( stop_answer_t answer );
-
-		bool stop_prompt( ) const noexcept {
-			return m_stop_prompt;
-		}
 
 		// the panel on the screen's left instead of its right, and folded to
 		// its title bar; both slide or fade, and the world labels under it dim.
 		void set_panel_left( bool left );
 		void set_collapsed( bool collapsed );
-
-		bool panel_left( ) const noexcept {
-			return m_panel_left;
-		}
-
-		bool collapsed( ) const noexcept {
-			return m_collapsed;
-		}
-
-		// the Share panel, on the editor panel.
-		share::SharePanel& share_panel( ) noexcept {
-			return m_share;
-		}
 
 		// the loaded map's set changed on disk (the Split triggers page reverted it): the
 		// view reads it again.
@@ -193,11 +134,6 @@ namespace p2sr::triggers {
 		void press( float x, float y );
 		void drag( float x, float y );
 		void release( ) noexcept;
-
-		// where the selected zone's handle (right, left, front, back, top,
-		// bottom, centre) is on the screen now, in pixels: p2sr_test_pointer
-		// aims there. false when nothing is edited or it is off screen.
-		bool handle_on_screen( const char* name, float& x, float& y ) const;
 
 		// edit( ) over the running game, from a menu: what covers it closes and it resumes, so the player can walk to
 		// where a zone goes. the menus stay when the editor refused.
@@ -222,24 +158,6 @@ namespace p2sr::triggers {
 			return m_editor;
 		}
 
-		const InputLog& inputs( ) const noexcept {
-			return m_inputs;
-		}
-
-		// the selected rule's place or input, or what the map trigger clicked is.
-		const char* selected_detail( ) const noexcept {
-			return m_zone_text;
-		}
-
-		// the rows in the inputs' panel: filled only while it is open.
-		std::size_t input_rows( ) const noexcept {
-			return m_input_count;
-		}
-
-		const char* message( ) const noexcept {
-			return m_message;
-		}
-
 		// whether the overlay holds shapes of ours.
 		bool drawing( ) const noexcept {
 			return m_drawn;
@@ -248,15 +166,6 @@ namespace p2sr::triggers {
 		// the view shows every map trigger, not only the set's.
 		bool shows_every( ) const noexcept {
 			return m_every;
-		}
-
-		// the map triggers drawn now, and the server's entities they came from.
-		const std::vector< map_pick_t >& map_picks( ) const noexcept {
-			return m_picks;
-		}
-
-		const map_entities_t& map_entities( ) const noexcept {
-			return m_entities;
 		}
 
 	private:
@@ -297,7 +206,7 @@ namespace p2sr::triggers {
 		bool begin( );
 		bool allowed( );
 		bool view_on( ) const noexcept;
-		bool add_every_setting( Config& config );
+		bool add_every_setting( );
 		bool save_set( );  // what save( ) does, for an import being kept too
 		void load_view( );
 		void load_entities( );
@@ -343,8 +252,6 @@ namespace p2sr::triggers {
 		void print_inputs( print_fn_t print, void* context ) const;
 		void print_rules( print_fn_t print, void* context ) const;
 
-		tools_sources_t  m_sources{ };
-		bool             m_installed{ };
 		std::atomic_bool m_editor_enabled{ };
 		std::atomic_bool m_view_enabled{ };
 		char             m_map[ max_map_name ]{ };          // the map loaded last
@@ -377,10 +284,9 @@ namespace p2sr::triggers {
 		// the "every map trigger" setting.
 		setting_id_t m_every_setting{ invalid_setting };
 		bool         m_every{ };
-		bool         m_listening{ };  // the setting listener is in
 
-		// the panel's data model; the rows are made at install and never
-		// resized, so the UI's pointers to them stay valid.
+		// the panel's data model, invalid without one: then the console command is all there is. the rows are made at
+		// install and never resized, so the UI's pointers to them stay valid.
 		ui_model_t                        m_model{ invalid_model };
 		std::vector< editor_rule_row_t >  m_rule_rows;
 		std::size_t                       m_rule_count{ };

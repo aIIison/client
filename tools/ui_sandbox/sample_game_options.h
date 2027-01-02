@@ -16,8 +16,8 @@
 namespace p2sr::sandbox {
 	class SampleGameOptions {
 	public:
-		SampleGameOptions( Ui& ui, Config& config, settings::SettingsScreen& settings,
-		                   settings::MenuSounds& menu_sounds );
+		SampleGameOptions( Client& client, settings::SettingsScreen& settings, settings::MenuSounds& menu_sounds );
+		~SampleGameOptions( );
 		SampleGameOptions( const SampleGameOptions& )            = delete;
 		SampleGameOptions& operator=( const SampleGameOptions& ) = delete;
 
@@ -68,7 +68,7 @@ namespace p2sr::sandbox {
 		settings::MenuSounds&                 m_menu_sounds;
 		std::map< std::string, float >        m_variables;
 		std::map< std::int32_t, std::string > m_binds;
-		game_options::GameOptionsScreen       m_screen;
+		game_options::GameOptionsScreen&      m_screen;
 		custom_actions::CustomActions*        m_actions{ };
 		std::map< std::string, std::string >  m_extra_binds;
 	};

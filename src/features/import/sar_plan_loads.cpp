@@ -1,6 +1,9 @@
 #include "sar_planner.h"
 
 #include "cfg_text.h"
+#include "client.h"
+#include "config.h"
+#include "settings/feature_settings.h"
 #include "text.h"
 
 #include <algorithm>
@@ -167,8 +170,9 @@ namespace p2sr::sar_import {
 			}
 		}
 
-		const bool placeable = placed.m_kind == step_kind_t::setting && m_sources.m_placeable &&
-		                       m_sources.m_placeable( m_sources.m_context, placed.m_row.c_str( ) );
+		const setting_id_t setting   = m_client.config( ).find( placed.m_row.c_str( ) );
+		const bool         placeable = placed.m_kind == step_kind_t::setting &&
+		                       m_client.get< settings::FeatureSettings >( ).placeable( setting );
 		if( !placeable ) {
 			skip( "sar_on_load " + command, "The client has no row that changes by place for it; set it by hand.",
 			      change.m_from );

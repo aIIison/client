@@ -1,5 +1,6 @@
 #include "sample_fullgame_menu.h"
 
+#include "../../tests/private_member.h"
 #include "callback.h"
 #include "display_format.h"
 #include "files.h"
@@ -17,6 +18,21 @@
 #include <thread>
 #include <utility>
 #include <vector>
+
+namespace p2sr::tests {
+	namespace {
+		using livesplit_import::LivesplitImport;
+
+		// whether a part of the client works, and the system's file dialogs.
+		bool Component::*          g_works{ };
+		LivesplitImport::pick_fn_t LivesplitImport::* g_pick_files{ };
+		LivesplitImport::pick_fn_t LivesplitImport::* g_pick_file{ };
+	}
+
+	template struct private_member_t< g_works, &Component::m_works >;
+	template struct private_member_t< g_pick_files, &LivesplitImport::m_pick_files >;
+	template struct private_member_t< g_pick_file, &LivesplitImport::m_pick_file >;
+}
 
 namespace p2sr::sandbox {
 	namespace {
@@ -288,7 +304,7 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	SampleFullgameMenu::SampleFullgameMenu( Ui& ui ) : m_ui( ui ) {
+	SampleFullgameMenu::SampleFullgameMenu( Client& client ) : m_client( client ), m_ui( client.ui( ) ) {
 	}
 
 	SampleFullgameMenu::~SampleFullgameMenu( ) {
@@ -578,10 +594,19 @@ namespace p2sr::sandbox {
 	}
 
 	bool SampleFullgameMenu::start_import( const std::string& stage ) {
-		// the import's review over the same store.
-		m_import.use( { &m_events, &m_config, &m_store, &m_ui } );
+		// the import's review over the same store. it goes in only beside a full game timer that works.
+		services_t services = services_of( m_client );
+		services.m_events   = &m_events;
+		services.m_config   = &m_config;
+		services.m_store    = &m_store;
+		m_import.use( services );
 
-		if( !m_import.install( &pick_file ) )
+		m_client.get< fullgame::Timer >( ).*tests::g_works = true;
+		m_import.*tests::g_pick_files                      = &pick_file;
+		m_import.*tests::g_pick_file                       = &pick_file;
+		m_import.install( );
+
+		if( !m_import.installed( ) )
 			return false;
 
 		// livesplit-start: the review before a file is in it.

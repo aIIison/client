@@ -1,18 +1,20 @@
 #pragma once
 
+#include "callback.h"
 #include "config.h"
 #include "custom_actions/custom_actions.h"
-#include "custom_actions/step_rows.h"
-#include "feature_table.h"
+#include "fake_game/test_client.h"
 #include "game_options/game_options_model.h"
+#include "game_options/game_options_screen.h"
 #include "game_options/remembered_cvar.h"
-#include "game_options_test_support.h"
 #include "import/sar_apply.h"
 #include "import/sar_files.h"
+#include "import/sar_import.h"
+#include "import/sar_import_screen.h"
 #include "import/sar_plan.h"
 #include "settings/feature_settings.h"
+#include "settings/open_settings.h"
 #include "settings/settings_keys.h"
-#include "settings/settings_model.h"
 #include "test_support.h"
 #include "triggers/triggers.h"
 
@@ -23,13 +25,11 @@
 #include <string>
 #include <vector>
 
-// what the SAR import's test files share: a client in miniature, and how to look into a plan.
+// what the SAR import's test files share: a client to import into, and how to look into a plan.
 namespace p2sr::tests {
-	using custom_actions::store_row;
+	using game_options::GameOptionsScreen;
 	using sar_import::action_plan_t;
 	using sar_import::applied_t;
-	using sar_import::apply_plan;
-	using sar_import::apply_targets_t;
 	using sar_import::bind_change_t;
 	using sar_import::bind_text;
 	using sar_import::can_undo;
@@ -38,11 +38,11 @@ namespace p2sr::tests {
 	using sar_import::find_cfg_files;
 	using sar_import::place_change_t;
 	using sar_import::plan_setup;
-	using sar_import::plan_sources_t;
 	using sar_import::plan_t;
+	using sar_import::SarImport;
+	using sar_import::SarImportScreen;
 	using sar_import::setting_change_t;
 	using sar_import::skip_t;
-	using sar_import::undo_import;
 
 	// the choices of the Demos row the import sets.
 	inline constexpr setting_choice_t demo_blocks[]{ { "off", "Off" }, { "list", "The list" }, { "all", "All commands" } };
@@ -51,57 +51,44 @@ namespace p2sr::tests {
 	inline constexpr setting_choice_t crazy_boxes[]{ { "viewsnap_crazy_box=easy", "Crazy Box Easy" },
 	                                                 { "viewsnap_crazy_box=hard", "Crazy Box Hard" } };
 
-	// a client in miniature, as the custom actions' tests make it: the config with the feature rows and the cvar
-	// rows the import sets, Settings' model, a made-up game's options and binds, and the actions; Apply and Undo
-	// go through it as the client's do.
+	// a client with what an import reads and changes: the feature rows and the cvar rows it sets, the game's options and
+	// binds, and the custom actions.
 	struct bench_t {
-		Config                         m_config;
-		settings::FeatureSettings      m_rows;
-		settings::SettingsModel        m_model{ m_config };
-		game_options::GameOptionsModel m_options;
-		game_options::RememberedCvar   m_fps;  // the FPS cap's kept setting, which changes by place
-		custom_actions::CustomActions  m_actions;
-		fake_game_t                    m_game;
-		TempFolder                     m_data_folder{ "sar_import" };
-		std::string                    m_user_data{ m_data_folder.path( ) };
+		TempFolder                      m_data_folder{ "sar_import" };
+		std::string                     m_user_data{ m_data_folder.path( ) };
+		TestClient                      m_client;
+		FakeGame&                       m_game{ m_client.game( ) };
+		Config&                         m_config{ m_client.config( ) };
+		settings::FeatureSettings&      m_rows{ m_client.get< settings::FeatureSettings >( ) };
+		game_options::GameOptionsModel& m_options{ m_client.get< GameOptionsScreen >( ).model( ) };
+		custom_actions::CustomActions&  m_actions{ m_client.get< custom_actions::CustomActions >( ) };
+		game_options::RememberedCvar    m_fps;  // the FPS cap's kept setting, which changes by place
 
 		// installs the rows, the game's side and the actions; a fresh user data folder.
 		bool start( ) {
-			m_game.m_variables = { { "cl_fov", 90.0f },
-			                       { "cl_viewmodelfov", 50.0f },
-			                       { "sensitivity", 2.0f },
-			                       { "fps_max", 300.0f },
-			                       { "volume", 0.5f } };
+			m_game.m_variables = { { "cl_fov", "90" },
+			                       { "cl_viewmodelfov", "50" },
+			                       { "sensitivity", "2" },
+			                       { "fps_max", "300" },
+			                       { "volume", "0.5" } };
 
-			settings::FeatureSettings::sources_t sources{ };
-			sources.m_context   = this;
-			sources.m_apply     = &apply_nothing;
-			sources.m_available = &always_available;
-			sources.m_mode      = &practice_mode;
-			if( !( m_rows.install( m_config, sources ) && add_rows( ) &&
+			m_client.set_user_data( m_user_data.c_str( ) );
+			m_client.client( ).available( ).fill( true );
+			m_client.client( ).apply_mode( run_mode_t::practice );
+
+			if( !( m_client.start_settings( ) && m_client.start< settings::FeatureSettings >( ) && add_rows( ) &&
 			       m_fps.install( m_config, game_options::remembered_fps_max ) ) )
 				return false;
 
 			m_rows.rows_added( );
-			m_model.set_row_state( member_callback< &settings::FeatureSettings::row_state >, &m_rows );
+			m_client.get< settings::OpenSettings >( ).screen( ).set_row_state(
+			    member_callback< &settings::FeatureSettings::row_state >, &m_rows );
 
-			game_options::sources_t game{ };
-			game.m_context  = &m_game;
-			game.m_variable = &fake_game_t::read_variable;
-			game.m_command  = &fake_game_t::run_command;
-			game.m_binding  = &fake_game_t::read_binding;
+			if( !m_client.start< GameOptionsScreen, custom_actions::CustomActions, SarImport, SarImportScreen >( ) )
+				return false;
 
-			m_options.set_sources( game );
 			m_options.refresh( );
-
-			custom_actions::targets_t targets{ };
-			targets.m_context = this;
-			targets.m_read    = &read_value;
-			targets.m_write   = &write_value;
-			targets.m_command = &accept_command;
-			m_actions.set_targets( targets );
-
-			return m_actions.install( m_config );
+			return true;
 		}
 
 		// all_chosen: every file found is read, not only autoexec.cfg's.
@@ -111,37 +98,29 @@ namespace p2sr::tests {
 			for( cfg_file_t& file : files )
 				file.m_chosen = file.m_chosen || all_chosen;
 
-			return plan( cfg, files );
+			return plan_setup( cfg, files, m_client.client( ), false );
 		}
 
-		// the plan for files in a cfg folder, as the client makes it.
-		plan_t plan( const std::string& cfg, const std::vector< cfg_file_t >& files, bool all_aliases = false ) {
-			const std::vector< custom_actions::step_row_t > found = custom_actions::step_rows( m_config, m_options );
-			plan_sources_t                                  sources;
-			sources.m_rows      = &found;
-			sources.m_context   = this;
-			sources.m_binding   = &bound_command;
-			sources.m_placeable = &row_placeable;
+		// -- what changes something, and the console then runs what it was sent --
 
-			sources.m_all_aliases = all_aliases;
-
-			return plan_setup( cfg, files, sources );
+		bool apply( const plan_t& plan, applied_t& result, std::string& error ) {
+			return sent( sar_import::apply_plan( plan, m_client.client( ), result, error ) );
 		}
 
-		apply_targets_t targets( ) {
-			apply_targets_t out;
-			out.m_context    = this;
-			out.m_binding    = &bound_command;
-			out.m_bind       = &bind_key;
-			out.m_read       = &read_value;
-			out.m_write      = &write_value;
-			out.m_store      = &store_value;
-			out.m_places     = &row_places;
-			out.m_set_places = &set_row_places;
-			out.m_actions    = &m_actions;
-			out.m_user_data  = m_user_data;
+		bool undo( std::string& error ) {
+			return sent( sar_import::undo_import( m_client.client( ), error ) );
+		}
 
-			return out;
+		std::size_t keep( const std::vector< sar_import::kept_bind_t >& binds ) {
+			return sent( sar_import::keep_binds( binds, m_client.client( ) ) );
+		}
+
+		template < typename result_t >
+		result_t sent( result_t result ) {
+			m_game.run_commands( );
+			m_options.refresh( );
+
+			return result;
 		}
 
 		// the feature rows the import sets, as the client adds them.
@@ -164,56 +143,6 @@ namespace p2sr::tests {
 				passed = m_config.add( row ) != invalid_setting && passed;
 
 			return passed;
-		}
-
-		// -- what the client's callbacks do, on a bench --
-
-		static run_mode_t practice_mode( void* ) {
-			return run_mode_t::practice;
-		}
-
-		static const char* bound_command( void* context, std::int32_t code ) {
-			return fake_game_t::read_binding( &static_cast< bench_t* >( context )->m_game, code );
-		}
-
-		static bool read_value( void* context, const custom_actions::step_t& step, std::string& value ) {
-			auto& self = *static_cast< bench_t* >( context );
-			return custom_actions::read_step( self.m_config, self.m_options, step, value );
-		}
-
-		static bool write_value( void* context, const custom_actions::step_t& step, const char* value ) {
-			auto& self = *static_cast< bench_t* >( context );
-			return custom_actions::write_step( self.m_config, self.m_model, self.m_options, step, value );
-		}
-
-		static bool row_placeable( void* context, const char* setting ) {
-			const auto& self = *static_cast< bench_t* >( context );
-			return self.m_rows.placeable( self.m_config.find( setting ) );
-		}
-
-		static bool bind_key( void* context, std::int32_t code, const char* command ) {
-			return static_cast< bench_t* >( context )->m_options.bind( code, command );
-		}
-
-		static bool store_value( void* context, const custom_actions::step_t& step, const char* value ) {
-			return store_row( static_cast< bench_t* >( context )->m_config, step, value );
-		}
-
-		static std::vector< settings::exception_t > row_places( void* context, const char* setting ) {
-			const auto& self = *static_cast< bench_t* >( context );
-			return self.m_rows.places( self.m_config.find( setting ) );
-		}
-
-		static bool set_row_places( void* context, const char* setting,
-		                            const std::vector< settings::exception_t >& exceptions ) {
-			auto& self = *static_cast< bench_t* >( context );
-			return self.m_rows.set_places( self.m_config.find( setting ), exceptions );
-		}
-
-		~bench_t( ) {
-			m_actions.remove( );
-			m_rows.remove( );
-			m_fps.remove( );
 		}
 	};
 

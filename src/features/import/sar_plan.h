@@ -1,7 +1,6 @@
 #pragma once
 
 #include "custom_actions/custom_actions.h"
-#include "custom_actions/step_rows.h"
 #include "place_change.h"
 #include "sar_script.h"
 #include "triggers/triggers.h"
@@ -12,9 +11,13 @@
 #include <string>
 #include <vector>
 
-// what importing a SAR setup changes, worked out from what the files set up (sar_script.h) and the game's
-// binds, before anything changes; what can't come over is listed with why. game cvars a cfg sets itself keep
-// working as they are and are only counted. portable and UI-free; never per frame.
+namespace p2sr {
+	class Client;
+}
+
+// what importing a SAR setup changes, worked out from what the files set up (sar_script.h), the game's binds and the
+// client's rows, before anything changes; what can't come over is listed with why. game cvars a cfg sets itself keep
+// working as they are and are only counted. never per frame.
 namespace p2sr::sar_import {
 	// one key's bind, before and after.
 	struct bind_change_t {
@@ -91,25 +94,8 @@ namespace p2sr::sar_import {
 		}
 	};
 
-	struct plan_sources_t {
-		// the rows a step can set (custom_actions::step_rows): which rows
-		// exist, their labels, kinds and values now.
-		const std::vector< custom_actions::step_row_t >* m_rows{ };
-
-		// the game's bind of an engine key code; null for none.
-		const char* ( *m_binding )(void* context, std::int32_t code){ };
-
-		// whether a Settings row can have values by place
-		// (FeatureSettings::placeable); null: none can.
-		bool ( *m_placeable )( void* context, const char* setting ){ };
-
-		void* m_context{ };
-
-		// also the aliases and functions no key runs, as custom actions without a key.
-		bool m_all_aliases{ };
-	};
-
-	plan_t make_plan( const script_t& script, const reader_t& reader, const plan_sources_t& sources );
+	// all_aliases: also the aliases and functions no key runs, as custom actions without a key.
+	plan_t make_plan( const script_t& script, const reader_t& reader, Client& client, bool all_aliases );
 
 	// "extra.cfg, line 12".
 	std::string origin_text( const origin_t& origin );

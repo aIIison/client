@@ -67,22 +67,6 @@ namespace p2sr::sar_import {
 		char m_count[ 32 ]{ };  // "12", "3 / 12" while searching
 	};
 
-	struct import_sources_t {
-		// the game's cfg folder, and the files in it (find_cfg_files).
-		std::string ( *m_folder )( void* context ){ };
-		std::vector< cfg_file_t > ( *m_find )( void* context ){ };
-
-		// the plan for the chosen files (plan_setup with the client's rows), with the aliases no key runs or without.
-		plan_t ( *m_plan )( void* context, const std::vector< cfg_file_t >& files, bool all_aliases ){ };
-
-		// apply_plan with the client's targets; null: Apply does nothing.
-		bool ( *m_apply )( void* context, const plan_t& plan, applied_t& result, std::string& error ){ };
-
-		// the system's file picker can be shown (false in ui_sandbox captures).
-		bool  m_can_pick{ true };
-		void* m_context{ };
-	};
-
 	class SarImportScreen : public Screen< SarImportScreen > {
 	public:
 		// the rows bound at once, more than the list shows; the document lays out only these.
@@ -90,12 +74,9 @@ namespace p2sr::sar_import {
 		static constexpr std::size_t  max_query{ 64 };
 
 		SarImportScreen( );
-		~SarImportScreen( ) override;
 
 		void install( ) override;
 		void remove( ) override;
-
-		bool install( const import_sources_t& sources );
 
 		// a file's checkbox; the plan is made again.
 		void toggle_file( std::int32_t index );
@@ -125,43 +106,15 @@ namespace p2sr::sar_import {
 		// the search over every section; empty shows everything again.
 		void search( const char* query );
 
-		const plan_t& plan( ) const noexcept {
-			return m_plan;
-		}
-
 		// the plan Apply takes: without the lines left out.
 		plan_t chosen( ) const {
 			return chosen_plan( m_plan, m_left_out );
 		}
 
-		// the footer: what Apply would change, or why nothing would.
-		const char* summary( ) const noexcept {
-			return m_summary;
-		}
-
-		const review_section_t& section( section_t section ) const noexcept {
-			return m_sections[ static_cast< std::size_t >( section ) ];
-		}
-
-		// a section's lines as the list shows them; null past its count.
-		const review_line_t* line( section_t section, std::size_t index ) const noexcept;
-
-		// the list's row, one in view or near it.
-		const review_line_t& row( std::int32_t index ) const noexcept;
-
-		std::int32_t rows( ) const noexcept {
-			return m_row_total;
-		}
-
-		std::int32_t first_row( ) const noexcept {
-			return m_first;
-		}
-
 		// the list's window moves, as scrolling asks for it.
 		void scroll( std::int32_t first );
 
-		// lines in a section, and those the search finds.
-		std::size_t total( section_t section ) const noexcept;
+		// the lines of a section that the search finds.
 		std::size_t matches( section_t section ) const noexcept;
 
 		// keyboard: arrows move, Space switches or folds, Enter applies,
@@ -263,11 +216,10 @@ namespace p2sr::sar_import {
 		void frame( const frame_event_t& event ) override;
 		void closing( ) override;
 
-		// its row in Settings (sar_import_screen_client.cpp).
+		// its row in Settings.
 		bool add_settings_row( );
 		void row_action( std::int32_t action );  // 0 opens the review, 1 undoes the import
 
-		import_sources_t          m_sources{ };
 		std::vector< cfg_file_t > m_files;
 		plan_t                    m_plan;
 
@@ -312,7 +264,7 @@ namespace p2sr::sar_import {
 		char                         m_nothing[ 80 ]{ };      // why the list is empty
 		char                         m_about[ 640 ]{ };       // the whole text of the row under the pointer or the cursor
 		char                         m_about_line[ 256 ]{ };  // the cfg line it comes from
-		char                         m_summary[ 200 ]{ };
-		char                         m_problem[ 200 ]{ };  // why the last pick or apply failed
+		char                         m_summary[ 200 ]{ };     // the footer: what Apply would change, or why nothing would
+		char                         m_problem[ 200 ]{ };     // why the last pick or apply failed
 	};
 }

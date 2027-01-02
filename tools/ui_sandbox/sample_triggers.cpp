@@ -1,7 +1,10 @@
 #include "sample_triggers.h"
 
-#include "callback.h"
+#include "../../tests/private_member.h"
+#include "bridge/engine_bridge.h"
+#include "components.h"
 #include "files.h"
+#include "game_display.h"
 #include "run/ghost.h"
 #include "hud/share_code.h"
 #include "text.h"
@@ -9,22 +12,34 @@
 #include "ui_backend.h"
 
 #include <chrono>
-#include <cstring>
 #include <filesystem>
 #include <system_error>
+
+namespace p2sr::tests {
+	namespace {
+		// only a start gives the client its folder, and nothing outside asks for the editor's Share panel.
+		std::string Client::* g_user_data{ };
+		share::SharePanel triggers::TriggerTools::* g_share{ };
+	}
+
+	template struct private_member_t< g_user_data, &Client::m_user_data >;
+	template struct private_member_t< g_share, &triggers::TriggerTools::m_share >;
+}
 
 namespace p2sr::sandbox {
 	namespace {
 		// a fixed camera standing back from the sample zones, looking along
 		// +x, 90 degrees wide, as the engine's world-to-screen matrix gives it.
-		view_matrix_t camera( float width, float height ) {
+		tests::fake_view_t camera( float width, float height ) {
 			const float near_plane = 4.0f, far_plane = 4096.0f;
 			const float a      = far_plane / ( far_plane - near_plane ),
 			            b      = -near_plane * far_plane / ( far_plane - near_plane );
 			const float aspect = height > 0.0f ? width / height : 1.0f;
 			const float x = -150.0f, y = 0.0f, z = 160.0f;
 
-			return { { { 0, -1, 0, y }, { 0, 0, aspect, -z * aspect }, { a, 0, 0, -x * a + b }, { 1, 0, 0, -x } } };
+			return { { { { 0, -1, 0, y }, { 0, 0, aspect, -z * aspect }, { a, 0, 0, -x * a + b }, { 1, 0, 0, -x } } },
+			         width,
+			         height };
 		}
 
 		triggers::rule_t zone_rule( const char* name, triggers::rule_kind_t kind, const triggers::zone_t& zone ) {
@@ -84,10 +99,10 @@ namespace p2sr::sandbox {
 
 		// the level's entities: the exit door's trigger, and another trigger.
 		// nothing is named like the set's lift, so its rule says so.
-		bool sample_entities( void*, map_entities_t& entities, const char*& reason ) {
+		map_entities_t sample_entities( ) {
 			// the exit door's output, then the two triggers.
-			entities = { };
-			map_output_t open{ };
+			map_entities_t entities;
+			map_output_t   open{ };
 			copy_text( open.m_target, "@exit_door" );
 			copy_text( open.m_input, "Open" );
 			entities.m_outputs.push_back( open );
@@ -95,18 +110,18 @@ namespace p2sr::sandbox {
 			            1 );
 			add_entity( entities, "trigger_multiple", "music_trigger", { 800.0f, 240.0f, 40.0f },
 			            { 96.0f, 96.0f, 80.0f }, 0 );
-			reason = "";
 
-			// no entity is missing, so no reason.
-			return true;
+			return entities;
 		}
 	}
 
-	SampleTriggers::SampleTriggers( Ui& ui, settings::SettingsScreen& settings ) : m_ui( ui ), m_settings( settings ) {
+	SampleTriggers::SampleTriggers( Client& client, tests::FakeGame& game )
+	    : m_client( client ), m_game( game ), m_page( client.get< triggers::TriggersPage >( ) ),
+	      m_tools( client.get< triggers::TriggerTools >( ) ), m_draw( client.game( ).world_draw( ) ) {
 	}
 
 	SampleTriggers::~SampleTriggers( ) {
-		m_tools.remove( );
+		m_client.components( ).remove( stage_t::start, stage_t::display );
 		m_page.remove( );
 
 		if( m_lines )
@@ -122,19 +137,14 @@ namespace p2sr::sandbox {
 		write_sample_sets( );
 
 		// make: a chamber without a set is loaded, so the page offers one.
-		copy_text( m_state.m_map, screen == "make" ? "sp_a2_bridge_intro" : "sp_a1_intro3" );
-		m_state.m_player.m_position = { 380.0f, -40.0f, 0.0f };
-		m_state.m_player.m_known    = true;
+		m_game.enter( screen == "make" ? "sp_a2_bridge_intro" : "sp_a1_intro3" );
+		m_game.m_state.m_player.m_position = { 380.0f, -40.0f, 0.0f };
+		m_game.m_state.m_player.m_known    = true;
 
-		// the page first: every screen but the editor is it.
-		triggers::page_sources_t page{ };
-		page.m_ui        = &m_ui;
-		page.m_events    = &m_events;
-		page.m_settings  = &m_settings;
-		page.m_user_data = m_folder.c_str( );
-		page.m_state     = &m_state;
+		// the page first: every screen but the editor is it. Settings, which it needs, is the sandbox's to put in.
+		m_page.install( );
 
-		if( !m_page.install( page ) )
+		if( !m_page.problem( ).empty( ) )
 			return false;
 
 		if( screen == "revert" )
@@ -143,9 +153,8 @@ namespace p2sr::sandbox {
 		if( screen == "page" || screen == "make" || screen.empty( ) )
 			return m_page.open( );
 
-		// the editor: practice mode, the chamber loaded, the overlay drawn
-		// through the UI's lines with the fixed camera.
-		m_draw  = std::make_unique< WorldDraw >( );
+		// the picture the editor draws on. the overlay goes through lines of the sample's own, with the fixed camera.
+		m_client.components( ).install( m_client.get< GameDisplay >( ) );
 		m_lines = std::make_unique< ScreenLines >( );
 		UiBackend::instance( ).set_screen_lines( m_lines.get( ) );
 
@@ -154,6 +163,7 @@ namespace p2sr::sandbox {
 			return true;
 		}
 
+		// the editor: practice mode and the chamber loaded.
 		if( !start_editor( ) )
 			return false;
 
@@ -174,6 +184,7 @@ namespace p2sr::sandbox {
 		m_folder = path.u8string( );
 		std::filesystem::create_directories( path / "triggers" / "base", error );
 		std::filesystem::create_directories( path / "triggers" / "user", error );
+		m_client.*tests::g_user_data = m_folder;
 
 		// the community's sets.
 		const char* base_maps[][ 2 ]{
@@ -201,15 +212,8 @@ namespace p2sr::sandbox {
 
 	// revert: the player's own set for Smooth Jazz asking before it goes.
 	bool SampleTriggers::ask_sample_revert( ) {
-		if( !m_page.open( ) )
-			return false;
-
-		for( std::size_t index = 0; index < m_page.row_count( ); ++index ) {
-			if( std::strcmp( m_page.rows( )[ index ].m_map, "sp_a1_intro4" ) == 0 )
-				return m_page.ask_revert( index );
-		}
-
-		return false;
+		// the player's own sets are listed first.
+		return m_page.open( ) && m_page.ask_revert( 0 );
 	}
 
 	// ghosts: a PB, a WR and a board run's ghost side by side, as
@@ -228,55 +232,36 @@ namespace p2sr::sandbox {
 				trail[ point ] = { feet.m_x - 18.0f * static_cast< float >( point + 1 ),
 				                   y + 6.0f * static_cast< float >( point + 1 ), 0.0f };
 
-			ghost::draw_trail( *m_draw, feet, trail, ghost::trail_points, 1.0f, races[ index ] );
-			ghost::draw_figure( *m_draw, feet, { 0.0f, 20.0f, 0.0f }, false, 1.0f, races[ index ] );
-			ghost::draw_label( *m_draw, feet, false, races[ index ] );
+			ghost::draw_trail( m_draw, feet, trail, ghost::trail_points, 1.0f, races[ index ] );
+			ghost::draw_figure( m_draw, feet, { 0.0f, 20.0f, 0.0f }, false, 1.0f, races[ index ] );
+			ghost::draw_label( m_draw, feet, false, races[ index ] );
 		}
 	}
 
 	bool SampleTriggers::start_editor( ) {
-		triggers::tools_sources_t tools{ };
+		m_game.m_map_entities = sample_entities( );
 
-		// the sandbox's stand-ins for the game, then the editor over them.
-		tools.m_events    = &m_events;
-		tools.m_ui        = &m_ui;
-		tools.m_state     = &m_state;
-		tools.m_user_data = m_folder.c_str( );
-		tools.m_draw      = m_draw.get( );
-		tools.m_view      = member_callback< &SampleTriggers::view >;
-		tools.m_mode      = []( void* ) { return run_mode_t::practice; };
-
-		tools.m_map_entities = &sample_entities;
-		tools.m_context      = this;
-
-		// install, then switch it on.
-		if( !m_tools.install( tools ) )
-			return false;
+		// the editor and the view, switched on.
+		m_client.components( ).install( m_tools );
+		m_client.components( ).install( m_client.get< triggers::TriggerView >( ) );
+		m_client.apply_mode( run_mode_t::practice );
+		m_client.set_feature( triggers::TriggerView::which( ), 1 );
 
 		// draw the zones and follow the map.
-		m_tools.set_enabled( true );
-		m_tools.set_view_enabled( true );
-		m_events.set_available( event_t::entity_input, true );
-		m_events.dispatch( map_loaded_event_t{ m_state.m_map } );
+		m_client.events( ).set_available( event_t::entity_input, true );
+		m_client.events( ).dispatch( map_loaded_event_t{ m_game.m_state.m_map } );
 
 		return m_tools.edit( );
 	}
 
-	bool SampleTriggers::view( view_matrix_t& matrix, float& width, float& height ) const {
-		width  = m_width;
-		height = m_height;
-		matrix = camera( width, height );
-
-		return true;
-	}
-
 	// inputs that fired while playing, oldest first.
 	void SampleTriggers::feed_inputs( ) {
-		m_events.dispatch( entity_input_event_t{ "", "logic_auto", "OnMapSpawn", "", 10 } );
-		m_events.dispatch( entity_input_event_t{ "@arrival_elevator", "func_tracktrain", "StartForward", "", 30 } );
-		m_events.dispatch( entity_input_event_t{ "button_1", "prop_floor_button", "PressIn", "", 640 } );
-		m_events.dispatch( entity_input_event_t{ "@exit_door", "prop_testchamber_door", "Open", "", 702 } );
-		m_events.dispatch( entity_input_event_t{ "exit_relay", "logic_relay", "Trigger", "0.5", 705 } );
+		const Events& events = m_client.events( );
+		events.dispatch( entity_input_event_t{ "", "logic_auto", "OnMapSpawn", "", 10 } );
+		events.dispatch( entity_input_event_t{ "@arrival_elevator", "func_tracktrain", "StartForward", "", 30 } );
+		events.dispatch( entity_input_event_t{ "button_1", "prop_floor_button", "PressIn", "", 640 } );
+		events.dispatch( entity_input_event_t{ "@exit_door", "prop_testchamber_door", "Open", "", 702 } );
+		events.dispatch( entity_input_event_t{ "exit_relay", "logic_relay", "Trigger", "0.5", 705 } );
 		m_tools.drop_zone( );
 	}
 
@@ -305,7 +290,7 @@ namespace p2sr::sandbox {
 	// someone's set for this map with a third zone.
 	void SampleTriggers::show_share_panel( const std::string& screen ) {
 		// the panel the editor shares and imports through.
-		share::SharePanel& panel = m_tools.share_panel( );
+		share::SharePanel& panel = m_tools.*tests::g_share;
 
 		// the panel's two sides.
 		if( screen == "share" )
@@ -323,18 +308,18 @@ namespace p2sr::sandbox {
 	}
 
 	void SampleTriggers::tick( std::int32_t width, std::int32_t height, double seconds ) {
-		if( !m_draw || !m_lines )
+		if( !m_lines )
 			return;
 
-		m_width  = static_cast< float >( width );
-		m_height = static_cast< float >( height );
+		const tests::fake_view_t view = camera( static_cast< float >( width ), static_cast< float >( height ) );
+		m_game.m_view                 = view;
 
 		// the sandbox has no scene depth: every frame is drawn whole.
 		screen_frame_t* frame = m_lines->begin( );
 		if( !frame )
 			return;
 
-		m_draw->frame( *frame, camera( m_width, m_height ), m_width, m_height, seconds );
+		m_draw.frame( *frame, view.m_matrix, view.m_width, view.m_height, seconds );
 		m_lines->publish( frame );
 	}
 }

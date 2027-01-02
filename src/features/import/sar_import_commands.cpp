@@ -80,10 +80,10 @@ namespace p2sr::sar_import {
 			std::string folder = command.Arg( 2 );
 
 			if( folder.empty( ) )
-				folder = SarImport::cfg_folder( );
+				folder = imports.cfg_folder( );
 
 			const std::vector< cfg_file_t > files = find_cfg_files( folder );
-			const plan_t                    plan  = imports.import_plan( folder, files, false );
+			const plan_t                    plan  = plan_setup( folder, files, g_client, false );
 
 			print_plan( files, plan );
 

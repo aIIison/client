@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
@@ -74,13 +75,31 @@ namespace p2sr {
 			console_print( "[p2sr] test capture: logs/%s.bmp\n", name );
 		}
 
+		// where that handle (right, left, front, back, top, bottom, centre) of the trigger editor's selected zone is on
+		// the screen now, in pixels. false when nothing is edited or it is off screen.
+		bool handle_on_screen( const std::string& name, float& x, float& y ) {
+			constexpr const char* names[]{ "right", "left", "front", "back", "top", "bottom", "centre" };
+			static_assert( std::size( names ) == static_cast< std::size_t >( triggers::handle_t::count ) );
+
+			const triggers::zone_t* const zone   = g_client.get< triggers::TriggerTools >( ).editor( ).selected_zone( );
+			const auto* const             handle = std::find( std::begin( names ), std::end( names ), name );
+			triggers::game_view_t         view{ };
+
+			if( !zone || handle == std::end( names ) ||
+			    !g_client.game( ).view( view.m_matrix, view.m_width, view.m_height ) )
+				return false;
+
+			const vector_t point = triggers::handle_point( *zone, static_cast< triggers::handle_t >( handle - names ) );
+			return world_to_screen( view.m_matrix, point, view.m_width, view.m_height, x, y );
+		}
+
 		// `glide handle <name> <dx> <dy> [ms]` becomes a glide to that point on the screen: the handle of the
 		// trigger editor's selected zone, where it is now, moved by dx and dy. false when it isn't on the screen.
 		bool aim_at_handle( std::vector< std::string >& words ) {
 			float x{ };
 			float y{ };
 
-			if( !g_client.get< triggers::TriggerTools >( ).handle_on_screen( words[ 2 ].c_str( ), x, y ) )
+			if( !handle_on_screen( words[ 2 ], x, y ) )
 				return false;
 
 			// where it is, moved by the distances asked for.

@@ -204,7 +204,7 @@ namespace p2sr::sar_import {
 	// a player may have unpacked srconfigs next to its folder too: the same file there, whatever its line ends.
 	bool Interpreter::copied_from_srconfigs( const std::string& file, const std::string& text ) const {
 		std::string original;
-		if( srconfigs_file( file ) || !m_reader.m_read( m_reader.m_context, "srconfigs/" + file, original ) )
+		if( srconfigs_file( file ) || !m_reader.read( "srconfigs/" + file, original ) )
 			return false;
 
 		return without_returns( original ) == without_returns( text );
@@ -237,7 +237,7 @@ namespace p2sr::sar_import {
 
 		// read it, and note it once.
 		std::string text;
-		const bool  found = m_reader.m_read && m_reader.m_read( m_reader.m_context, file, text );
+		const bool  found = m_reader.read( file, text );
 		const bool  copy  = found && copied_from_srconfigs( file, text );
 
 		if( !read_already( file ) && ( found || !optional ) )
@@ -289,18 +289,9 @@ namespace p2sr::sar_import {
 		m_script.m_skipped.push_back( { what, reason, frame.m_origin, frame.m_srconfigs } );
 	}
 
-	std::string Interpreter::cvar_value( const std::string& name ) {
-		const std::string key   = lowercase( name );
-		const auto        found = m_script.m_cvars.find( key );
-		if( found != m_script.m_cvars.end( ) )
-			return found->second;
-
-		std::string value;
-
-		if( m_reader.m_cvar && m_reader.m_cvar( m_reader.m_context, key, value ) )
-			m_script.m_cvars[ key ] = value;
-
-		return value;
+	std::string Interpreter::cvar_value( const std::string& name ) const {
+		const auto found = m_script.m_cvars.find( lowercase( name ) );
+		return found != m_script.m_cvars.end( ) ? found->second : std::string{ };
 	}
 
 	std::string Interpreter::expand_svars( const std::string& text ) const {

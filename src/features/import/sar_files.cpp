@@ -12,21 +12,6 @@ namespace p2sr::sar_import {
 	namespace {
 		namespace fs = std::filesystem;
 
-		struct read_context_t {
-			const std::string*               m_folder;
-			const std::vector< cfg_file_t >* m_files;
-		};
-
-		bool read_cfg( void* context, const std::string& name, std::string& text ) {
-			const read_context_t& read = *static_cast< const read_context_t* >( context );
-			for( const cfg_file_t& file : *read.m_files ) {
-				if( file.m_picked && equal_without_case( name, file.m_name.c_str( ) ) )
-					return read_file( file.m_path, text );
-			}
-
-			return read_file( ( fs::u8path( *read.m_folder ) / fs::u8path( name ) ).u8string( ), text );
-		}
-
 		// whether a file's text uses SAR: a SAR command, an svar or cond.
 		bool uses_sar( const std::string& text ) {
 			for( const cfg_command_t& command : split_cfg( text ) ) {
@@ -51,6 +36,15 @@ namespace p2sr::sar_import {
 		}
 	}
 
+	bool reader_t::read( const std::string& name, std::string& text ) const {
+		for( const cfg_file_t& file : m_files ) {
+			if( file.m_picked && equal_without_case( name, file.m_name.c_str( ) ) )
+				return read_file( file.m_path, text );
+		}
+
+		return read_file( ( fs::u8path( m_folder ) / fs::u8path( name ) ).u8string( ), text );
+	}
+
 	bool game_file( const std::string& name ) noexcept {
 		constexpr const char* names[]{ "config.cfg", "config_default.cfg", "joystick.cfg",
 		                               "listenserver.cfg", "server.cfg", "game.cfg",
@@ -69,9 +63,8 @@ namespace p2sr::sar_import {
 		// srconfigs' own files stay under srconfigs.cfg.
 		void add_chain( const std::string& cfg_folder, std::vector< cfg_file_t >& files, std::size_t parent ) {
 			// see what it execs, with the same reader the import uses.
-			script_t       reached;
-			read_context_t context{ &cfg_folder, &files };
-			Interpreter    reader{ reached, { read_cfg, nullptr, &context } };
+			script_t    reached;
+			Interpreter reader{ reached, { cfg_folder, files } };
 			reader.exec( files[ parent ].m_name );
 
 			const std::string name   = files[ parent ].m_name;
@@ -192,16 +185,6 @@ namespace p2sr::sar_import {
 		return files;
 	}
 
-	script_t read_setup( const std::string& cfg_folder, const std::vector< cfg_file_t >& files ) {
-		script_t       script;
-		read_context_t context{ &cfg_folder, &files };
-		Interpreter    reader{ script, { read_cfg, nullptr, &context } };
-
-		exec_chosen( reader, files );
-
-		return script;
-	}
-
 	namespace {
 		// "binds.cfg sets", "a.cfg, b.cfg set".
 		std::string files_set( const std::vector< std::string >& names ) {
@@ -219,18 +202,17 @@ namespace p2sr::sar_import {
 		}
 	}
 
-	plan_t plan_setup( const std::string& cfg_folder, const std::vector< cfg_file_t >& files,
-	                   const plan_sources_t& sources ) {
+	plan_t plan_setup( const std::string& cfg_folder, const std::vector< cfg_file_t >& files, Client& client,
+	                   bool all_aliases ) {
 		script_t       script;
-		read_context_t context{ &cfg_folder, &files };
-		const reader_t reader{ read_cfg, nullptr, &context };
+		const reader_t reader{ cfg_folder, files };
 		Interpreter    interpreter{ script, reader };
 
 		exec_chosen( interpreter, files );
 
 		// the files that bind imported keys again: the client keeps the
 		// import's binds over them (apply's kept binds), so it says so.
-		plan_t                     plan = make_plan( script, reader, sources );
+		plan_t                     plan = make_plan( script, reader, client, all_aliases );
 		std::vector< std::string > at_start;
 		std::vector< std::string > by_hand;
 

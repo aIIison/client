@@ -1,5 +1,6 @@
 #pragma once
 
+#include "client.h"
 #include "config.h"
 #include "events.h"
 #include "fullgame/fullgame_screen.h"
@@ -16,7 +17,7 @@
 namespace p2sr::sandbox {
 	class SampleFullgameMenu {
 	public:
-		explicit SampleFullgameMenu( Ui& ui );
+		explicit SampleFullgameMenu( Client& client );
 		~SampleFullgameMenu( );
 		SampleFullgameMenu( const SampleFullgameMenu& )            = delete;
 		SampleFullgameMenu& operator=( const SampleFullgameMenu& ) = delete;
@@ -69,6 +70,7 @@ namespace p2sr::sandbox {
 		os::http_response_t        board_answer( const os::http_request_t& request );
 		static os::http_response_t demo_answer( void* context, const os::http_request_t& request );
 
+		Client&                           m_client;
 		Ui&                               m_ui;
 		Config                            m_config;
 		Store                             m_store;

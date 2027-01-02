@@ -1,9 +1,16 @@
 #include "sar_import_screen.h"
 
+#include "client.h"
+#include "client_callbacks.h"
 #include "display_format.h"
+#include "find_or_add.h"
+#include "livesplit_import.h"
 #include "menus/runner_checklist.h"
 #include "sar_import.h"
 #include "screen_input.h"
+#include "settings/button_row.h"
+#include "settings/open_settings.h"
+#include "settings/settings_model.h"
 #include "text.h"
 
 #include <algorithm>
@@ -12,6 +19,8 @@
 
 namespace p2sr::sar_import {
 	namespace {
+		constexpr const char* settings_row{ "tool_sar_import" };
+
 		const ui_field_t row_fields[]{
 		    { "row", ui_value_t::integer, offsetof( review_line_t, m_row ), 0 },
 		    { "turn", ui_value_t::integer, offsetof( review_line_t, m_turn ), 0 },
@@ -42,16 +51,40 @@ namespace p2sr::sar_import {
 		after< menu::RunnerChecklist >( );
 	}
 
-	SarImportScreen::~SarImportScreen( ) {
-		remove( );
+	void SarImportScreen::install( ) {
+		if( add_settings_row( ) )
+			Screen::install( );
+		else
+			fail( "its row couldn't be added" );
 	}
 
-	bool SarImportScreen::install( const import_sources_t& sources ) {
-		remove( );
-		m_sources = sources;
+	bool SarImportScreen::add_settings_row( ) {
+		const setting_info_t row =
+		    settings::button_row( settings_row, livesplit_import::row_section, "SourceAutoRecord or srconfigs",
+		                          "Binds, settings and split triggers. You see everything before it is applied." );
 
-		Screen::install( );
-		return installed( );
+		if( find_or_add( config( ), row ) == invalid_setting )
+			return false;
+
+		// its buttons. Undo shows only while there is an import.
+		settings::row_tool_t tool{ };
+		tool.m_setting      = settings_row;
+		tool.m_context      = &client( );
+		tool.m_labels[ 0 ]  = "Import…";
+		tool.m_labels[ 1 ]  = "Undo";
+		tool.m_act          = component_callback< &SarImportScreen::row_action >;
+		tool.m_second_shown = component_callback< &SarImport::imported >;
+		tool.m_note         = component_callback< &SarImport::note >;
+
+		get< settings::OpenSettings >( ).screen( ).set_row_tool( tool );
+		return true;
+	}
+
+	void SarImportScreen::row_action( std::int32_t action ) {
+		if( action == 0 )
+			open( );
+		else
+			get< SarImport >( ).undo_import( );
 	}
 
 	void SarImportScreen::bind_values( model_binder_t& bind ) {
@@ -97,9 +130,7 @@ namespace p2sr::sar_import {
 
 	void SarImportScreen::remove( ) {
 		Screen::remove( );
-
-		m_pick    = { };
-		m_sources = { };
+		m_pick = { };
 	}
 
 	// a fresh review of the files as they are now.
@@ -107,7 +138,7 @@ namespace p2sr::sar_import {
 		if( again )
 			return;
 
-		m_files        = m_sources.m_find ? m_sources.m_find( m_sources.m_context ) : std::vector< cfg_file_t >{ };
+		m_files        = get< SarImport >( ).cfg_files( );
 		m_problem[ 0 ] = '\0';
 		m_query[ 0 ]   = '\0';
 		m_cursor       = { };
@@ -138,13 +169,12 @@ namespace p2sr::sar_import {
 	}
 
 	void SarImportScreen::add_file( const std::string& path ) {
-		m_files = picked_files( m_sources.m_folder ? m_sources.m_folder( m_sources.m_context ) : std::string{ }, path,
-		                        m_files );
+		m_files = picked_files( get< SarImport >( ).cfg_folder( ), path, m_files );
 		replan( );
 	}
 
 	void SarImportScreen::pick( ) {
-		if( !m_sources.m_can_pick || m_pick )
+		if( m_pick )
 			return;
 
 		m_pick    = os::pick_file( "Add a SAR config", "Config files", "cfg" );
@@ -155,13 +185,13 @@ namespace p2sr::sar_import {
 	bool SarImportScreen::apply( ) {
 		// what is chosen, applied.
 		const plan_t plan = chosen( );
-		if( plan.empty( ) || !m_sources.m_apply )
+		if( plan.empty( ) )
 			return false;
 
 		applied_t   result;
 		std::string error;
 
-		if( !m_sources.m_apply( m_sources.m_context, plan, result, error ) ) {
+		if( !get< SarImport >( ).apply_import( plan, result, error ) ) {
 			copy_text( m_problem, error.c_str( ) );
 			publish_all( );
 
@@ -285,12 +315,6 @@ namespace p2sr::sar_import {
 		publish_all( );
 	}
 
-	const review_line_t* SarImportScreen::line( section_t section, std::size_t index ) const noexcept {
-		const std::vector< review_line_t >& lines = m_lists[ static_cast< std::size_t >( section ) ];
-
-		return index < lines.size( ) ? &lines[ index ] : nullptr;
-	}
-
 	// -- the pointer --
 
 	const SarImportScreen::place_t* SarImportScreen::place( std::int32_t row ) const noexcept {
@@ -328,10 +352,6 @@ namespace p2sr::sar_import {
 	}
 
 	// -- what it holds --
-
-	std::size_t SarImportScreen::total( section_t section ) const noexcept {
-		return m_entries[ static_cast< std::size_t >( section ) ].size( );
-	}
 
 	std::size_t SarImportScreen::matches( section_t section ) const noexcept {
 		std::size_t count = 0;
@@ -391,7 +411,7 @@ namespace p2sr::sar_import {
 	}
 
 	void SarImportScreen::replan( ) {
-		m_plan = m_sources.m_plan ? m_sources.m_plan( m_sources.m_context, m_files, m_all_aliases ) : plan_t{ };
+		m_plan = get< SarImport >( ).cfg_plan( m_files, m_all_aliases );
 		make_entries( );
 		run_search( );
 		publish_all( );

@@ -100,12 +100,9 @@ namespace p2sr::triggers {
 		}
 		else if( is( "view" ) )
 			done = show_view( std::strcmp( value, "0" ) != 0 );
-		else if( is( "every" ) ) {
+		else if( is( "every" ) )
 			// the "Show every map trigger" setting, for the game tests.
-			Config* config = m_sources.m_config;
-			done           = config && m_every_setting != invalid_setting &&
-			       config->set_toggle( m_every_setting, std::strcmp( value, "0" ) != 0 );
-		}
+			done = config( ).set_toggle( m_every_setting, std::strcmp( value, "0" ) != 0 );
 		else
 			return false;
 
@@ -114,11 +111,10 @@ namespace p2sr::triggers {
 
 	// the view may go off in any mode, but on only in practice.
 	bool TriggerTools::show_view( bool on ) {
-		const run_mode_t mode = m_sources.m_mode ? m_sources.m_mode( m_sources.m_context ) : run_mode_t::practice;
-		if( on && !run_mode::require_practice( mode, view_tool ) )
+		if( on && !run_mode::require_practice( client( ).mode( ), view_tool ) )
 			return false;
 
-		return m_sources.m_set_view && m_sources.m_set_view( m_sources.m_context, on );
+		return client( ).set_feature( TriggerView::which( ), on ? 1 : 0 );
 	}
 
 	// for the game tests: what the view holds and what the overlay draws.
@@ -130,12 +126,12 @@ namespace p2sr::triggers {
 		for( const rule_t& rule : m_view_set.m_rules )
 			zones += uses_zone( rule.m_kind ) ? 1 : 0;
 
-		const WorldDraw*  draw    = m_sources.m_draw;
+		const WorldDraw&  draw    = game( ).world_draw( );
 		const char*       view    = m_view_enabled.load( std::memory_order_relaxed ) ? "on" : "off";
 		const char*       overlay = m_drawn ? "drawn" : "empty";
-		const char*       lines   = draw && draw->busy( ) ? "showing" : "none";
+		const char*       lines   = draw.busy( ) ? "showing" : "none";
 		const char*       map     = m_map[ 0 ] ? m_map : "none";
-		const std::size_t shapes  = draw ? draw->count( ) : 0;
+		const std::size_t shapes  = draw.count( );
 
 		std::snprintf( line, sizeof( line ),
 		               "[p2sr] trigger view: %s, map %s, %zu zones loaded, overlay %s (%zu shapes, lines %s)", view,

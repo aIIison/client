@@ -99,8 +99,6 @@ namespace p2sr::livesplit_import {
 		void install( ) override;
 		void remove( ) override;
 
-		bool install( pick_fn_t pick );  // null: the system's picker
-
 		// the row's buttons: action 0 opens the review, 1 undoes the import.
 		void row_action( std::int32_t action );
 
@@ -141,14 +139,6 @@ namespace p2sr::livesplit_import {
 		// takes the shown file out of the review.
 		void remove_page( );
 
-		std::size_t page_count( ) const noexcept {
-			return m_pages.size( );
-		}
-
-		std::size_t page( ) const noexcept {
-			return m_page;
-		}
-
 		// the shown page's changes. a category index into
 		// fullgame::categories; a split index into the route, or skipped.
 		bool set_category( std::size_t index );
@@ -160,50 +150,12 @@ namespace p2sr::livesplit_import {
 		// them all; false without a page to import or while one is going.
 		bool apply( );
 
-		// an import is being built; its progress in whole percent.
-		bool applying( ) const noexcept {
-			return m_apply != nullptr;
-		}
-
-		// waits for the import being built and finishes it (the tests);
-		// pending reads are left alone.
+		// waits for the import being built and finishes it; pending reads are
+		// left alone.
 		void finish_apply( );
 
 		// "Building 3 / 12 attempts" in m_progress_text.
 		void write_progress( std::uint32_t built, std::uint32_t total );
-
-		// the shown page as it stands, for the tests and ui_sandbox.
-		const fullgame::category_t* category( ) const noexcept {
-			return m_pages.empty( ) ? nullptr : m_pages[ m_page ]->m_category;
-		}
-
-		bool chapters( ) const noexcept {
-			return !m_pages.empty( ) && m_pages[ m_page ]->m_chapters;
-		}
-
-		const route_t& route( ) const noexcept {
-			return m_pages.empty( ) ? m_empty.m_route : m_pages[ m_page ]->m_route;
-		}
-
-		const std::vector< std::int32_t >& match( ) const noexcept {
-			return m_pages.empty( ) ? m_empty.m_match : m_pages[ m_page ]->m_match;
-		}
-
-		const import_plan_t& plan( ) const noexcept {
-			return m_pages.empty( ) ? m_empty.m_plan : m_pages[ m_page ]->m_plan;
-		}
-
-		const char* warning( ) const noexcept {
-			return m_warning;
-		}
-
-		const char* history_text( ) const noexcept {
-			return m_history;
-		}
-
-		const char* skipped_text( ) const noexcept {
-			return m_skipped;
-		}
 
 		// keyboard: Enter imports, or chooses files before there is one; Escape closes.
 		void key( std::int32_t key );
@@ -248,6 +200,7 @@ namespace p2sr::livesplit_import {
 
 		// install( )'s steps, and the dropdowns' callbacks.
 		void add_settings( );
+		void add_row_buttons( );
 		void bind_values( model_binder_t& bind ) override;
 		bool fill_dropdown( std::int32_t owner, Dropdown& dropdown );
 		void pick_dropdown( std::int32_t owner, std::size_t index );
@@ -287,7 +240,8 @@ namespace p2sr::livesplit_import {
 		void prepare( bool again ) override;
 		void closing( ) override;
 
-		pick_fn_t m_picker{ };
+		pick_fn_t m_pick_files{ &os::pick_files };  // the system's dialogs
+		pick_fn_t m_pick_file{ &os::pick_file };
 		bool      m_listening{ };
 
 		setting_id_t m_imported_setting{ invalid_setting };
@@ -307,7 +261,6 @@ namespace p2sr::livesplit_import {
 		// the review: a page per file, shared with the import that is built of them.
 		std::vector< std::shared_ptr< page_t > > m_pages;
 		std::size_t                              m_page{ };
-		page_t                                   m_empty;  // what the getters give without a page
 
 		// bound.
 		std::int32_t                              m_segment_page{ };  // files can share a name or replace one at the same index

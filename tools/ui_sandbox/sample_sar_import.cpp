@@ -1,14 +1,32 @@
 #include "sample_sar_import.h"
 
-#include "callback.h"
-#include "custom_actions/step_rows.h"
+#include "../../tests/private_member.h"
 #include "files.h"
+#include "import/sar_import.h"
 #include "settings/settings_keys.h"
 
+#include <array>
 #include <cstdio>
 #include <filesystem>
 #include <system_error>
 #include <utility>
+
+namespace p2sr::tests {
+	namespace {
+		// where the import looks, and where the client writes.
+		std::string sar_import::SarImport::* g_cfg_folder{ };
+		std::string Client::* g_user_data{ };
+
+		// what the review lists, a section at a time.
+		std::array< std::vector< sar_import::review_line_t >, sar_import::section_count > sar_import::SarImportScreen::* g_lists{ };
+		std::array< sar_import::review_section_t, sar_import::section_count > sar_import::SarImportScreen::* g_sections{ };
+	}
+
+	template struct private_member_t< g_cfg_folder, &sar_import::SarImport::m_cfg_folder >;
+	template struct private_member_t< g_user_data, &Client::m_user_data >;
+	template struct private_member_t< g_lists, &sar_import::SarImportScreen::m_lists >;
+	template struct private_member_t< g_sections, &sar_import::SarImportScreen::m_sections >;
+}
 
 namespace p2sr::sandbox {
 	namespace {
@@ -53,15 +71,6 @@ namespace p2sr::sandbox {
 			               error );
 
 			return !error;
-		}
-
-		const char* bound_to( void*, std::int32_t code ) {
-			return code == settings::key_named( "E" ) ? "+use" : nullptr;
-		}
-
-		bool refuse_apply( void*, const sar_import::plan_t&, sar_import::applied_t&, std::string& error ) {
-			error = "The sandbox only shows the review; the game applies it.";
-			return false;
 		}
 
 		constexpr const char* autoexec{ "// my setup: srconfigs, then my own settings, binds and splits\n"
@@ -175,30 +184,30 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	SampleSarImport::SampleSarImport( Ui& ui, Config& config, SampleGameOptions& options )
-	    : m_ui( ui ), m_config( config ), m_options( options ) {
+	SampleSarImport::SampleSarImport( Client& client, tests::FakeGame& game )
+	    : m_client( client ), m_game( game ), m_screen( client.get< sar_import::SarImportScreen >( ) ) {
 	}
 
 	bool SampleSarImport::start( const std::string& state, const std::string& query ) {
 		// a made-up game folder: empty, with one file that changes nothing, or with a whole setup.
-		const bool empty   = state == "empty";
-		const bool nothing = state == "nothing";
-		m_folder           = sample_folder( empty || nothing ? "sar import " + state : "sar import" );
-		std::error_code error;
-		fs::create_directories( fs::u8path( m_folder ), error );
+		const bool        empty   = state == "empty";
+		const bool        nothing = state == "nothing";
+		const std::string folder  = sample_folder( empty || nothing ? "sar import " + state : "sar import" );
+		std::error_code   error;
+		fs::create_directories( fs::u8path( folder ), error );
 
-		if( nothing && !write_cfg( m_folder, "autoexec.cfg", nothing_new ) )
+		if( nothing && !write_cfg( folder, "autoexec.cfg", nothing_new ) )
 			return false;
 
 		// a whole setup is hand-made files and srconfigs.
 		const bool whole = !empty && !nothing;
-		if( whole && !write_sample_cfgs( m_folder ) )
+		if( whole && !write_sample_cfgs( folder ) )
 			return false;
 
-		if( whole && !copy_srconfigs( m_folder ) )
+		if( whole && !copy_srconfigs( folder ) )
 			std::printf( "srconfigs isn't next to the sandbox's sources; the review shows the hand-made files only\n" );
 
-		if( !open_review( ) )
+		if( !open_review( folder ) )
 			return false;
 
 		show_state( state, query );
@@ -206,39 +215,19 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
-	bool SampleSarImport::open_review( ) {
-		sar_import::import_sources_t sources;
-		sources.m_context = this;
-		sources.m_folder  = member_callback< &SampleSarImport::folder >;
-		sources.m_find    = member_callback< &SampleSarImport::find_files >;
-		sources.m_plan    = member_callback< &SampleSarImport::plan >;
-		sources.m_apply   = &refuse_apply;
+	bool SampleSarImport::open_review( const std::string& folder ) {
+		// the made-up folder in place of the game's, a folder for what Apply writes, the player's one key and their FPS
+		// cap.
+		m_client.get< sar_import::SarImport >( ).*tests::g_cfg_folder = folder;
+		m_client.*tests::g_user_data                                  = sample_folder( "sar import data" );
 
-		m_screen.use( { &m_events, nullptr, nullptr, &m_ui } );
+		m_game.m_keys[ settings::key_named( "E" ) ] = "+use";
+		m_fps_cap.install( m_client.config( ), game_options::remembered_fps_max );
 
-		return m_screen.install( sources ) && m_screen.open( );
-	}
+		if( !m_screen.installed( ) )
+			m_screen.install( );
 
-	std::string SampleSarImport::folder( ) const {
-		return m_folder;
-	}
-
-	std::vector< sar_import::cfg_file_t > SampleSarImport::find_files( ) const {
-		return sar_import::find_cfg_files( m_folder );
-	}
-
-	sar_import::plan_t SampleSarImport::plan( const std::vector< sar_import::cfg_file_t >& files, bool all_aliases ) {
-		const std::vector< custom_actions::step_row_t > rows =
-		    custom_actions::step_rows( m_config, m_options.screen( ).model( ) );
-
-		sar_import::plan_sources_t plan;
-		plan.m_rows      = &rows;
-		plan.m_binding   = &bound_to;
-		plan.m_placeable = []( void*, const char* ) { return true; };
-
-		plan.m_all_aliases = all_aliases;
-
-		return sar_import::plan_setup( m_folder, files, plan );
+		return m_screen.open( );
 	}
 
 	void SampleSarImport::show_state( const std::string& state, const std::string& query ) {
@@ -261,14 +250,15 @@ namespace p2sr::sandbox {
 	void SampleSarImport::expand_all( ) {
 		using sar_import::section_t;
 
-		for( std::size_t index = 0; index < m_screen.total( section_t::files ); ++index ) {
-			const sar_import::review_line_t* line = m_screen.line( section_t::files, index );
+		const auto& files   = ( m_screen.*tests::g_lists )[ static_cast< std::size_t >( section_t::files ) ];
+		const auto& skipped = ( m_screen.*tests::g_sections )[ static_cast< std::size_t >( section_t::skipped ) ];
 
-			if( line && line->m_branch && !line->m_open )
+		for( std::size_t index = 0; index < files.size( ); ++index ) {
+			if( files[ index ].m_branch && !files[ index ].m_open )
 				m_screen.fold_line( section_t::files, static_cast< std::int32_t >( index ) );
 		}
 
-		if( !m_screen.section( section_t::skipped ).m_open )
+		if( !skipped.m_open )
 			m_screen.fold_section( section_t::skipped );
 	}
 

@@ -54,9 +54,8 @@ namespace p2sr::livesplit_import {
 			return false;
 
 		// ask the system's picker; poll( ) takes its answer.
-		const pick_fn_t pick = m_picker ? m_picker : &os::pick_files;
-		m_pick               = pick( "Import LiveSplit splits", "LiveSplit splits", "lss" );
-		m_pick_kind          = pick_kind_t::splits;
+		m_pick      = m_pick_files( "Import LiveSplit splits", "LiveSplit splits", "lss" );
+		m_pick_kind = pick_kind_t::splits;
 
 		if( !m_pick )
 			return false;
@@ -75,10 +74,9 @@ namespace p2sr::livesplit_import {
 		if( !m_folder.empty( ) )
 			return read_recent( m_folder );
 
-		const pick_fn_t pick = m_picker ? m_picker : &os::pick_file;
-		m_pick               = pick( "Find LiveSplit's files: choose settings.cfg in LiveSplit's folder", "LiveSplit settings",
-		                             "cfg" );
-		m_pick_kind          = pick_kind_t::settings;
+		m_pick      = m_pick_file( "Find LiveSplit's files: choose settings.cfg in LiveSplit's folder", "LiveSplit settings",
+		                           "cfg" );
+		m_pick_kind = pick_kind_t::settings;
 
 		if( !m_pick )
 			return false;

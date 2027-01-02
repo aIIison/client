@@ -193,7 +193,7 @@ namespace p2sr::sar_import {
 	void SarImportScreen::publish_summary( ) {
 		const plan_t chosen = this->chosen( );
 		m_empty             = chosen.empty( );
-		m_can_pick          = m_sources.m_can_pick && !m_picking;
+		m_can_pick          = !m_picking;
 		m_can_show_skipped  = !m_plan.m_skipped.empty( );
 		std::string summary;
 
@@ -352,10 +352,6 @@ namespace p2sr::sar_import {
 
 		copy_text( m_about, text );
 		copy_text( m_about_line, line );
-	}
-
-	const review_line_t& SarImportScreen::row( std::int32_t index ) const noexcept {
-		return m_rows[ row_window_slot( index, row_capacity ) ];
 	}
 
 	void SarImportScreen::scroll( std::int32_t first ) {

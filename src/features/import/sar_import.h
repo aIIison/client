@@ -6,7 +6,6 @@
 #include "sar_files.h"
 #include "sar_plan.h"
 
-#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -39,11 +38,10 @@ namespace p2sr::sar_import {
 
 		// -- the import itself --
 
-		static std::string        cfg_folder( );
-		std::vector< cfg_file_t > cfg_files( ) const;
+		const std::string&        cfg_folder( );  // the game's; "" before the engine is loaded
+		std::vector< cfg_file_t > cfg_files( );
 
-		// all_aliases: also those no key runs.
-		plan_t import_plan( const std::string& folder, const std::vector< cfg_file_t >& files, bool all_aliases );
+		// what importing the files would change; changes nothing. all_aliases: also those no key runs.
 		plan_t cfg_plan( const std::vector< cfg_file_t >& files, bool all_aliases );
 
 		bool apply_import( const plan_t& plan, applied_t& result, std::string& error );
@@ -54,18 +52,7 @@ namespace p2sr::sar_import {
 
 		void refresh_import( );  // m_import from the snapshot: at start, after Apply and Undo
 
-		// -- what the import reads and writes --
-
-		apply_targets_t import_targets( );
-
-		bool placeable( const char* setting ) const;
-		bool bind_key( std::int32_t code, const char* command );
-		bool store_step( const custom_actions::step_t& step, const char* value );
-
-		std::vector< settings::exception_t > places( const char* setting ) const;
-
-		bool set_places( const char* setting, const std::vector< settings::exception_t >& exceptions );
-
+		std::string    m_cfg_folder;
 		import_state_t m_import;
 		std::string    m_import_note;
 		std::string    m_setup_found;  // what the checklist found to import; "" for nothing

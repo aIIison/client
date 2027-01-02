@@ -1,3 +1,5 @@
+#include "bridge/engine_bridge.h"
+#include "fake_game/test_client.h"
 #include "hud/share_code.h"
 #include "test_support.h"
 #include "tests.h"
@@ -488,15 +490,15 @@ namespace p2sr::tests {
 
 		// orange goes, then blue, with the player on one robot and then maybe on the other.
 		bool robots_split( robot_t first, robot_t second ) {
-			robot_t        controlled = first;
-			robot_source_t source{ };
-			source.m_robot   = []( void* context ) { return *static_cast< robot_t* >( context ); };
-			source.m_context = &controlled;
+			TestClient client;
+			Events&    events     = client.events( );
+			robot_t&   controlled = client.game( ).m_robot;
+			controlled            = first;
 
-			Events     events;
 			recorder_t recorder;
 			Matcher    matcher;
-			if( !matcher.install( events, recorder.listener( ), source ) || !matcher.set( robot_set( ), true, "cm" ) )
+			if( !matcher.install( events, recorder.listener( ), &client.client( ).game( ) ) ||
+			    !matcher.set( robot_set( ), true, "cm" ) )
 				return false;
 
 			events.dispatch( level_start_event_t{ "mp_coop_test", 0 } );

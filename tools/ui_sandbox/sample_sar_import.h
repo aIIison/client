@@ -1,20 +1,19 @@
 #pragma once
 
-#include "config.h"
-#include "events.h"
-#include "sample_game_options.h"
+#include "../../tests/fake_game/fake_game.h"
+#include "client.h"
+#include "game_options/remembered_cvar.h"
 #include "import/sar_import_screen.h"
-#include "ui.h"
 
 #include <string>
 
 // ui_sandbox --sar-import: Settings at its Import section with the SAR setup import's review over it. the review
-// reads cfg files written once to a "sar import" folder under the system's temp folder. Apply only says what it
-// would do; Add file opens the system's picker.
+// reads cfg files written once to a "sar import" folder under the system's temp folder. Apply changes the sandbox's
+// own client; Add file opens the system's picker.
 namespace p2sr::sandbox {
 	class SampleSarImport {
 	public:
-		SampleSarImport( Ui& ui, Config& config, SampleGameOptions& options );
+		SampleSarImport( Client& client, tests::FakeGame& game );
 		SampleSarImport( const SampleSarImport& )            = delete;
 		SampleSarImport& operator=( const SampleSarImport& ) = delete;
 
@@ -25,21 +24,14 @@ namespace p2sr::sandbox {
 
 	private:
 		// start's steps.
-		bool open_review( );
+		bool open_review( const std::string& folder );
 		void show_state( const std::string& state, const std::string& query );
 		void expand_all( );
 		void switch_some_off( );
 
-		// the review's sources.
-		std::string                           folder( ) const;
-		std::vector< sar_import::cfg_file_t > find_files( ) const;
-		sar_import::plan_t                    plan( const std::vector< sar_import::cfg_file_t >& files, bool all_aliases );
-
-		Ui&                         m_ui;
-		Config&                     m_config;
-		SampleGameOptions&          m_options;
-		Events                      m_events;
-		sar_import::SarImportScreen m_screen;
-		std::string                 m_folder;
+		Client&                      m_client;
+		tests::FakeGame&             m_game;
+		sar_import::SarImportScreen& m_screen;
+		game_options::RememberedCvar m_fps_cap;  // the kept setting, which can change by place
 	};
 }

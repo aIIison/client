@@ -337,12 +337,12 @@ namespace p2sr::sar_import {
 
 	// a route choice svar's value: the route row offering "<svar>=<value>".
 	void Planner::plan_route_pick( const char* svar, const std::string& given ) {
-		if( given.empty( ) || !m_sources.m_rows )
+		if( given.empty( ) )
 			return;
 
 		const std::string id = std::string{ svar } + "=" + lowercase( given );
 
-		for( const step_row_t& found : *m_sources.m_rows ) {
+		for( const step_row_t& found : m_rows ) {
 			const bool offers =
 			    found.m_kind == step_kind_t::setting && settings::route_row( found.m_row.c_str( ) ) &&
 			    std::any_of( found.m_choices.begin( ), found.m_choices.end( ),

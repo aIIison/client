@@ -1,6 +1,7 @@
 #include "sample_game_options.h"
 
 #include "callback.h"
+#include "client.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_layout.h"
 #include "text.h"
@@ -9,9 +10,15 @@
 #include <cstring>
 
 namespace p2sr::sandbox {
-	SampleGameOptions::SampleGameOptions( Ui& ui, Config& config, settings::SettingsScreen& settings,
+	SampleGameOptions::SampleGameOptions( Client& client, settings::SettingsScreen& settings,
 	                                      settings::MenuSounds& menu_sounds )
-	    : m_ui( ui ), m_config( config ), m_settings( settings ), m_menu_sounds( menu_sounds ) {
+	    : m_ui( client.ui( ) ), m_config( client.config( ) ), m_settings( settings ), m_menu_sounds( menu_sounds ),
+	      m_screen( client.get< game_options::GameOptionsScreen >( ) ) {
+	}
+
+	// the client's parts go after every sample, and the screen's end makes Settings list its rows once more.
+	SampleGameOptions::~SampleGameOptions( ) {
+		m_screen.remove( );
 	}
 
 	bool SampleGameOptions::setting_text( const char* setting, const char*& label, const char*& description ) const {
