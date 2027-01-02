@@ -24,6 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2027-01-02 · maintainer · The release branch is one commit on top of main
+**Decision:** `release-1.0.0` no longer merges `main` again and again. What only belongs to 1.0.0 is a single commit that
+always stands on the newest `main`.
+**Means:** the changelog's lines are on `main` now, under **Unreleased**, and each PR that a player would notice adds its
+own. A test build's number after `rc.` is that commit's count, so it fell once.
+[releasing.md](releasing.md#what-waits-for-a-release), `CHANGELOG.md`, `AGENTS.md`.
+
+### 2027-01-02 · maintainer · Open Linux issues are done by anyone again
+**Decision:** open Linux issues don't wait for betsruner; the maintainer's agents take them too.
+**Means:** it replaces the part of 2026-12-29 that left them to betsruner. CI's Linux build and tests still have to pass, and
+a look on a real Linux computer is still betsruner's, in [#2247](https://github.com/aIIison/client/issues/2247).
+
 ### 2027-01-02 · maintainer · The crosshair's settings are all in sight, and its preview stands at the right over the game
 **Decision:** no setting of the crosshair is folded away: how large it is and whether it scales with the resolution belong beside
 the others. The size is called just *Size*. The preview moves to the right of the rows, over real pictures of the game, and the

@@ -59,7 +59,8 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
    meaningful step, and always before you might stop (usage limit, end of session), so nothing
    that's almost done exists only on your machine and another agent can pick it up. One issue
    per PR, kept small. CI doesn't run on drafts, so pushing to one costs nothing. Mark it ready
-   (`gh pr ready`) once the checks of step 5 pass. If it needs CI, wait for that one run and don't poll it in a loop.
+   (`gh pr ready`) once the checks of step 5 pass. If a player would notice the change, add its line to `CHANGELOG.md`,
+   under **Unreleased**. If it needs CI, wait for that one run and don't poll it in a loop.
 7. **Verify** against the issue's acceptance criteria and say exactly how you verified each one,
    on which OS. If something needs the game and you couldn't run it, say so plainly. Never claim
    untested behavior.

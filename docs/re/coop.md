@@ -2602,9 +2602,10 @@ for the guest, and then the game's own way out was refused.
   `+0x420c`: at most 3600, never for 0 or less, and at least 4 unless its second argument says exactly. `IsTimedOut` is slot
   59 (`0x101b72b0`), and the server asks it every frame (`0x10143b10`, `%s timed out`). `ev_9889f2008ffb`,
   `ev_32d5a2717836`, `ev_be2191b54e3b`, `ev_0aa147b20b47`.
-- **Linux, inferred:** slot 33. `INetChannel`'s destructor comes before it and takes two slots with GCC, so everything after
-  it is one later there, as `GetMsgHandler` is (50 and 51), which runs on Linux (#2462). In the public `inetchannel.h` no
-  function between the two has the same name as another, so GCC keeps their order. Not read in `engine.so`, and not run.
+- **Linux:** slot 33. `INetChannel`'s destructor comes before it and takes two slots with GCC, so everything after
+  it is one later there, as `GetMsgHandler` is (50 and 51), which runs on Linux (#2462). Read in `engine.so` (sha256
+  `1825b391…`), in the file itself as REA on Windows doesn't analyse a 32-bit ELF: slot 33 of `CNetChan`'s vtable (`0x7a7de8`)
+  is `0x4da2e0`, which has the same limits, 3600 and 4, and the same second argument. Not run there yet.
 - **Used by:** `src/fixes/coop/lost_partner.cpp`. Once the guest left the match session it sets 4 seconds in every frame
   until the connection is gone, as a level that begins meanwhile would give it 300 again. One whose connection only broke
   off for a moment is still in the session and keeps its time. When the guest's connection is gone, it types the server's

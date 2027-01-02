@@ -2,9 +2,114 @@
 
 What changed for players in each release, newest first. Keep it short: one line per change a
 player would notice, grouped as **New**, **Changed** and **Fixed**. Internal work (refactors,
-tests, docs) isn't listed. Whoever cuts a release writes its section from the PRs merged since
-the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes have
-it after the install steps, and a tag without a section fails the release.
+tests, docs) isn't listed. A PR that a player would notice adds its line under **Unreleased**, and
+cutting a release gives that section its version (docs/releasing.md, "Cutting a release"); the
+release notes have it after the install steps, and a tag without a section fails the release.
+
+## Unreleased
+
+**New**
+- **Practise the full co-op run from any chamber.** With *Challenge mode* off, the Practice screen's recorded partner plays
+  that route with you, on to the end of the course.
+- In practice, *Select chamber* opens the Practice screen in single player and without a recorded partner too.
+- The Practice screen has the same search as Challenge mode, with Ctrl+F.
+- The console counts a message that comes again and again instead of filling up with it, and long messages fold: click
+  the button after their first line.
+- The console can hide messages you don't want to see, by rules as in SAR.
+- **Go on after a lost connection.** When an online co-op run loses a player, the lobby can go on with the run's level. Such
+  a run is marked *Reconnect* and doesn't count as a PB.
+- When a chamber has a viewsnap for your run, a card says so.
+- **Take over the world record at any moment.** Drag along the run's timeline on the Practice screen: it shows the speed, and
+  marks portals, doors and cubes. You see 1 second of the run before you play, not 2. *Select chamber* in practice offers it
+  too.
+- **The community's verified modpacks are approved for runs**, by the same checksums as in SAR. Any other modpack still
+  makes a run unverified.
+- The SAR import can bring all your aliases, not only the ones bound to a key.
+- The startup film asks whether you want instant savestates again, when your last game had them. *Start for runs* is
+  picked first.
+- A run's demo that lacks some of its verification data says so, and its card in *Demos* has a *Data* row.
+
+**Changed**
+- **Linux: far more frames per second**, 57% more in our test. Systems with an older C library gain less.
+- **Low latency does far more.** With vsync at 60 Hz the input delay goes from 51 to 5 ms, and it also helps when the
+  graphics card is the limit.
+- NVIDIA Reflex and AMD Anti-Lag 2 work together with Low latency, and also with it off.
+- The HUD's input delay counts from your key press, so the number changes with your FPS cap.
+- **Fewer slow frames in a run:** at the first portal, at splits, and in the first lap after a load.
+- Split screen and the partner's view run more evenly.
+- The menus no longer hitch when you drag a slider, change chamber or tab, or open a page. The Workshop no longer stalls
+  while it loads names.
+- The SAR import's list no longer lags.
+- *Select chamber* in the pause menu shows only the chambers of the game you are playing, single player or co-op.
+- Practice that you start from *Full game* ends when you go back out: you are in Run mode again.
+- *Settings* opened from the pause menu shows your game behind it.
+- **Click a setting, then change it with the mouse wheel or the arrow keys**, sliders included. Scrolling through a page
+  changes nothing. The volumes go in 1% steps up to 10%.
+- With another plugin or a native mod that isn't the client's own, the run badge says *Run isn't legal* instead of
+  *unverified*. Such runs never counted.
+- When a HUD number gets shorter or longer, everything around it moves smoothly at once.
+- **The crosshair and the portal indicator have one switch each:** on from the start in the game's own look, *Portal 2*, and
+  off hides them, the game's too. Settings shows only what the chosen style uses. Your setup is kept.
+- **The crosshair page shows your crosshair over pictures of the game**, a bright room, a metal wall and a dark place, and
+  every setting for it is in sight.
+- *Settings > General > About* opens the folder with your settings, demos and mods.
+- HUD panels have the same space at both sides.
+- While your times come in from the boards, every menu shows how far that is. Quit in the middle, and the next start goes
+  on where it stopped.
+- A restart no longer makes a menu sound.
+- **Co-op runs start faster**, with one load. *Reload level* restarts only the level, not the run.
+- The co-op lobby's friend list refreshes by itself.
+- Shorter waits when the game starts, on the Workshop page and for downloads.
+- The Practice screen no longer lists Tube Ride and Long Fall, where there is nothing to play.
+- The game starts about a second earlier.
+- **The recorded partner gets through the whole co-op run**, also after you fall, die or come late.
+- **The menus' backgrounds are sharp and have new colours.** The chambers' pictures have the new colours too.
+- The *Full game* screen's background changes by itself and fits the category. The *Moving background* setting is gone.
+- A workshop map with a large picture has a sharp background. One with only a small picture has a soft one.
+- A full game run always has the game's portal funneling on, also when your own setting is off.
+- **Linked your boards account before? Link it again.** It takes a key from board.portal2.sr now.
+- The message after an instant save says how long it took.
+- Linux: the first instant save takes a third of the time.
+
+**Fixed**
+- A long list, such as what a search in Challenge mode finds, scrolls along with the arrow keys.
+- **A coop run starts without leaving the session.** The progress reset before it threw both players back to the menu, and
+  your partner had to be invited again. Now the run starts as soon as both of you are reset.
+- **Your partner's reset is confirmed.** Their client's answer never reached the host, so a reset took 12 seconds longer
+  and ended with "Couldn't confirm your partner's reset". Your partner is now told about the reset too.
+- **A taunt with your partner no longer ends the game.** At high frame rates the game could throw the host back to the menu
+  when both robots taunted together, as in the levels that make you taunt. Both of you need this version.
+- A partner who has seen the coop credits can be confirmed as reset, and *Restart* works for them as the host.
+- **Restart on a mouse button works at every press.** Now and then it needed a second one after a load, and so did any
+  other action on a mouse button.
+- **Restart works for both of you at any time.** It waits for a partner who still loads, and the run restarts once when you
+  both press it.
+- A coop level starts for a partner on a bad connection too. They could be stuck while the level waited.
+- Online, both players keep hearing each other after many levels, and a guest who loses the host keeps the finish.
+- **Online, the host goes back to the co-op lobby by itself when the partner is gone**, and can go on from there. It stayed
+  alone in the level before.
+- Online, a guest's *Restart* and *Reload level* no longer say that they didn't work when they did, and one pressed during
+  a load isn't lost.
+- Online, the guest's time stops while the host loads, and its demos of one run stay together.
+- A portal shot no longer crashes Finale 3 after a loaded save.
+- Motion blur stays off when you turn it off.
+- A mouse move under the loading screen no longer turns the view at the level's start.
+- **The recorded partner no longer crouches in the middle of a jump** in which its run stood.
+- **The recorded partner waits in front of an end door** until it opens. It got stuck inside the shut door and exploded
+  there again and again.
+- **The recorded partner waits for your throw** on Team Retrieval and catches it. It took the ball out of your hands.
+- **The recorded partner waits for you where you push each other along**, as on the way to the end doors of Laser Crusher
+  and Cooperative Polarity. It used to walk on alone. In Adaptive.
+- Slanted text, boxes and lines in the menus are sharp and smooth.
+- The startup film is sharp on screens larger than 1080p.
+- A selected row stays readable under the mouse, and *Settings*, *Demos* and *Full game* open without their last picture
+  showing through.
+- A long name on the HUD's timer no longer cuts off the "(WR)" after it.
+- No cursor shows over the startup film, and the loading cursor no longer stays in the menu.
+- With instant savestates the game drew on one processor thread only, which cost frame rate.
+- A demo names the crosshair pictures you played with, not the files as they are when it opens.
+- Linux: the recorded partner no longer explodes at an end door, and an online host keeps hearing its guest's settings.
+- The game no longer freezes for a moment now and then while the client writes its log.
 
 ## 0.1.0-beta.19
 
