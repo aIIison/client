@@ -1,4 +1,5 @@
 #include "raw_mouse.h"
+#include "snap_counts.h"
 #include "tests.h"
 #include "viewsnaps/routes.h"
 #include "viewsnaps/snap_math.h"
@@ -480,11 +481,8 @@ namespace p2sr::tests {
 
 		// a value goes to the console as the shortest text that gives the same float back.
 		bool test_value_texts( ) {
-			const own_mouse_t own{ "0.76", "0.022", "0", "1" };
-
-			return mouse_text( own ) == "0.76 0.022 0 1" && kept_value( "0.76" ) == 0.76f &&
-			       value_text( 1.23456789 ) == "1.2345679" && value_text( 0.022f ) == "0.022" &&
-			       value_text( 0.0001f ) == "0.0001";
+			return kept_value( "0.76" ) == 0.76f && value_text( 1.23456789 ) == "1.2345679" &&
+			       value_text( 0.022f ) == "0.022" && value_text( 0.0001f ) == "0.0001";
 		}
 
 		struct chunk_random_t {

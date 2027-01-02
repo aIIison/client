@@ -63,19 +63,6 @@ namespace p2sr::viewsnaps {
 	// where the player's route that Revert asked about is in rows now; -1 when it is gone.
 	std::int32_t question_row( const std::vector< page_row_t >& rows, const page_row_t& asked ) noexcept;
 
-	struct page_sources_t {
-		Ui*                       m_ui;
-		Events*                   m_events;    // loads and the mode, which move the marks; may be null
-		settings::SettingsScreen* m_settings;  // the page joins its navigation; may be null
-		Config*                   m_config;
-		Viewsnaps*                m_viewsnaps;
-
-		// opens the route editor on the map loaded now, closing Settings (ViewsnapsPanel::open_in_level); false when it
-		// was refused. null: no Edit.
-		bool ( *m_edit )( void* context );
-		void* m_context;
-	};
-
 	class ViewsnapsPage : public SelfAdding< ViewsnapsPage, Component > {
 	public:
 		static constexpr const char* page_id    = "viewsnaps";
@@ -91,14 +78,10 @@ namespace p2sr::viewsnaps {
 		static constexpr std::int32_t community_section{ 4 };
 
 		ViewsnapsPage( );
-		~ViewsnapsPage( ) override;
 
+		// registers the screen and its model, and adds the page to Settings.
 		void install( ) override;
 		void remove( ) override;
-
-		// registers the screen and its model, and adds the page to Settings;
-		// false when the UI or Settings refused any of it.
-		bool install( const page_sources_t& sources );
 
 		// shows the routes as they are now, the player's files read again.
 		void refresh( );
@@ -117,26 +100,6 @@ namespace p2sr::viewsnaps {
 		// Edit: the editor, for the map loaded now only (a toast says to load another's).
 		bool edit( std::size_t index );
 		bool edit_loaded( );
-
-		std::int32_t confirming( ) const noexcept {
-			return m_confirm;
-		}
-
-		const page_row_t* rows( ) const noexcept {
-			return m_rows.data( );
-		}
-
-		std::size_t row_count( ) const noexcept {
-			return m_count;
-		}
-
-		const broken_row_t* broken( ) const noexcept {
-			return m_broken.data( );
-		}
-
-		std::size_t broken_count( ) const noexcept {
-			return m_broken_count;
-		}
 
 		bool open( );
 		void close( );
@@ -158,13 +121,15 @@ namespace p2sr::viewsnaps {
 		// Revert's button: the first press asks, the second reverts.
 		void revert_pressed( std::size_t index );
 
+		// Settings' list, whose navigation and search the page joins.
+		settings::SettingsScreen& settings( ) const;
+
 		// the page and its rows in Settings' search (settings::search_source_t).
-		bool add_to_settings( settings::SettingsScreen& settings );
+		bool add_to_settings( );
 		void search_entries( settings::search_add_fn_t add, void* sink ) const;
 		bool show_search_entry( std::int32_t subsection, std::int32_t item );
 
-		page_sources_t m_sources{ };
-		ui_model_t     m_model{ invalid_model };
+		ui_model_t m_model{ invalid_model };
 
 		// bound values.
 		std::vector< page_row_t >   m_rows;  // max_rows, made at install and never resized

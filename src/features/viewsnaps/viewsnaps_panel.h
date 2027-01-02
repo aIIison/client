@@ -54,17 +54,6 @@ namespace p2sr::viewsnaps {
 		char         m_label[ 24 ];
 	};
 
-	struct panel_sources_t {
-		Ui*        m_ui;
-		Viewsnaps* m_viewsnaps;
-
-		// the command the game binds to an engine key code, so the keys bound
-		// to p2sr_snap edit and record work in the open panel; null: Escape only.
-		const char* ( *m_binding )( void* context, std::int32_t code );
-		void*       m_context;
-		const char* m_user_data;  // the Share panel's files; null: none
-	};
-
 	// "6 snaps", or "No snaps yet".
 	std::string snaps_text( std::size_t count );
 
@@ -85,13 +74,10 @@ namespace p2sr::viewsnaps {
 		};
 
 		ViewsnapsPanel( );
-		~ViewsnapsPanel( ) override;
 
+		// registers the screen and its model.
 		void install( ) override;
 		void remove( ) override;
-
-		// registers the screen and its model; false when the UI refused any of it.
-		bool install( const panel_sources_t& sources );
 
 		// shows the routes and where the player is, read again.
 		void refresh( );
@@ -125,9 +111,6 @@ namespace p2sr::viewsnaps {
 		// route.
 		bool open_in_level( );
 		void close( );
-		bool showing( ) const noexcept {
-			return m_showing;
-		}
 
 		// the panel on the screen's left instead of its right, and folded to
 		// its title bar; both slide or fade.
@@ -138,30 +121,6 @@ namespace p2sr::viewsnaps {
 		// open route, then the panel; a key bound to p2sr_snap edit
 		// closes it, and one bound to p2sr_snap record records.
 		void key( std::int32_t key );
-
-		const route_row_t* rows( ) const noexcept {
-			return m_rows.data( );
-		}
-
-		std::size_t row_count( ) const noexcept {
-			return m_count;
-		}
-
-		const step_row_t* steps( ) const noexcept {
-			return m_steps.data( );
-		}
-
-		std::size_t step_count( ) const noexcept {
-			return m_step_count;
-		}
-
-		const char* note( ) const noexcept {
-			return m_note;
-		}
-
-		const char* origin( ) const noexcept {
-			return m_origin;
-		}
 
 		share::SharePanel& share_panel( ) noexcept {
 			return m_share;
@@ -222,7 +181,6 @@ namespace p2sr::viewsnaps {
 		// what Import does to the player's own routes for the map now, as the preview says it.
 		const char* import_says( ) const;
 
-		panel_sources_t   m_sources{ };
 		ui_model_t        m_model{ invalid_model };
 		std::string       m_shown_map;         // the map whose set shows
 		std::int32_t      m_open_index{ -1 };  // the open route's place in the set; -1 for none
@@ -258,7 +216,6 @@ namespace p2sr::viewsnaps {
 		bool         m_in_map{ };
 		bool         m_panel_left{ };
 		bool         m_collapsed{ };
-		bool         m_showing{ };
 		char         m_name[ 48 ]{ };
 		char         m_map[ 160 ]{ };     // the one line a map with no route shows
 		char         m_record[ 160 ]{ };  // what Record snap from this view does next

@@ -1,6 +1,8 @@
 #pragma once
 
+#include "../../tests/fake_game/fake_game.h"
 #include "callback.h"
+#include "client.h"
 #include "config.h"
 #include "hud/crosshair.h"
 #include "events.h"
@@ -32,6 +34,7 @@
 #include "settings/about_rows.h"
 #include "update_check/update_check.h"
 #include "settings/feature_settings.h"
+#include "settings/open_settings.h"
 #include "sample_chat.h"
 #include "sample_console.h"
 #include "settings/session_panel.h"
@@ -348,6 +351,7 @@ namespace p2sr::sandbox {
 
 		// the row menus' callbacks.
 		std::uint32_t row_offers( setting_id_t row ) const;
+		void          turn_favourite( setting_id_t row );
 		bool          place_label( setting_id_t row, std::size_t index, char* label, std::size_t size ) const;
 		void          edit_place( setting_id_t row, std::int32_t index );
 		void          bind_row( setting_id_t setting, settings::bind_kind_t kind );
@@ -389,9 +393,13 @@ namespace p2sr::sandbox {
 		static bool resolve_target( void* context, const std::string& screen, const std::string& name, float& x,
 		                            float& y );
 
+		// a client that never starts, with a game of its own: the samples put its components in.
+		Client          m_client;
+		tests::FakeGame m_game{ m_client.game( ), const_cast< game_state_t& >( m_client.game_state( ) ) };
+		Ui&             m_ui{ m_client.ui( ) };
+
 		// fake data: a ticking timer any document can bind as {{ sandbox.time }},
 		// a frame count and a list.
-		Ui                m_ui;
 		ui_model_t        m_model{ invalid_model };
 		char              m_time[ 16 ]{ "0.00" };
 		std::int32_t      m_frames{ };
@@ -407,15 +415,15 @@ namespace p2sr::sandbox {
 		std::uint64_t m_hud_frames{ };
 
 		// --settings: the settings screen over a fake config instead of a document.
-		Config                    m_config;
-		settings::FeatureSettings m_feature_settings;          // the feature rows, over made-up feature states
-		settings::SessionRows     m_session_rows{ m_config };  // the Session settings panel's values
-		settings::SettingsScreen  m_settings;
-		Events                    m_crosshair_events;  // the Crosshair feature over the sample rows
-		WorldDraw                 m_crosshair_draw;
-		crosshair::Crosshair      m_crosshair;
-		settings::SessionPanel    m_session;
-		bool                      m_session_switched{ };  // Switch to Practice was pressed
+		Config&                    m_config{ m_client.config( ) };
+		settings::FeatureSettings& m_feature_settings{ m_client.get< settings::FeatureSettings >( ) };  // over made-up states
+		settings::SessionRows      m_session_rows{ m_config };                                          // the Session settings panel's values
+		settings::SettingsScreen&  m_settings{ m_client.get< settings::OpenSettings >( ).screen( ) };
+		Events                     m_crosshair_events;  // the Crosshair feature over the sample rows
+		WorldDraw                  m_crosshair_draw;
+		crosshair::Crosshair       m_crosshair;
+		settings::SessionPanel     m_session;
+		bool                       m_session_switched{ };  // Switch to Practice was pressed
 
 		// the menu sounds' settings: the sandbox logs each sound
 		// the UI plays instead of playing it.

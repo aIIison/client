@@ -40,6 +40,9 @@ namespace p2sr::tests {
 		// the console sets it, and the client hears of it as from the engine.
 		void set_variable( const char* name, const char* value );
 
+		// the console runs the lines it took: one with a variable's name and a value sets it.
+		void run_commands( );
+
 		// the variable in the engine's own form; null for none of that name.
 		const sdk::ConVar* variable( const char* name );
 
@@ -59,6 +62,9 @@ namespace p2sr::tests {
 		// who hears of a variable that was set.
 		void ( *m_variable_listener )( void* context, const sdk::ConVar* variable ){ };
 		void* m_variable_context{ };
+
+		// what the keys are bound to, by their engine codes.
+		std::map< std::int32_t, std::string > m_keys;
 
 		// -- demos --
 

@@ -636,19 +636,23 @@ namespace p2sr::sandbox {
 		row_menu.m_place      = member_callback< &Sandbox::place_label >;
 		row_menu.m_edit_place = member_callback< &Sandbox::edit_place >;
 		row_menu.m_bind       = member_callback< &Sandbox::bind_row >;
-		row_menu.m_favourite  = member_callback< &Sandbox::m_settings, &settings::SettingsScreen::turn_favourite >;
+		row_menu.m_favourite  = member_callback< &Sandbox::turn_favourite >;
 		m_settings.set_row_menu( member_callback< &settings::FeatureSettings::row_menu >, &m_feature_settings, row_menu );
 
 		// the editor of a setting's per-place values.
 		settings::PlaceEditor::source_t places{ };
-		places.m_context    = this;
-		places.m_places     = member_callback< &Sandbox::m_feature_settings, &settings::FeatureSettings::places >;
-		places.m_set_places = member_callback< &Sandbox::m_feature_settings, &settings::FeatureSettings::set_places >;
+		places.m_context    = &m_feature_settings;
+		places.m_places     = member_callback< &settings::FeatureSettings::places >;
+		places.m_set_places = member_callback< &settings::FeatureSettings::set_places >;
 		m_settings.places( ).set_source( places );
 	}
 
 	std::uint32_t Sandbox::row_offers( setting_id_t row ) const {
 		return m_settings.model( ).offers( row );
+	}
+
+	void Sandbox::turn_favourite( setting_id_t row ) {
+		m_settings.turn_favourite( row );
 	}
 
 	bool Sandbox::place_label( setting_id_t row, std::size_t index, char* label, std::size_t size ) const {

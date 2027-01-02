@@ -6,6 +6,7 @@
 #include "settings/open_settings.h"
 #include "text.h"
 #include "ui_bind.h"
+#include "viewsnaps_panel.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -172,42 +173,24 @@ namespace p2sr::viewsnaps {
 		needs< settings::OpenSettings >( );
 	}
 
-	ViewsnapsPage::~ViewsnapsPage( ) {
-		remove( );
-	}
-
 	// -- set-up --
 
-	bool ViewsnapsPage::install( const page_sources_t& sources ) {
-		if( m_model != invalid_model )
-			return true;
-
-		if( !sources.m_ui || !sources.m_config || !sources.m_viewsnaps )
-			return false;
-
-		m_sources = sources;
+	void ViewsnapsPage::install( ) {
 		m_rows.assign( max_rows, page_row_t{ } );
 		m_broken.assign( max_broken, broken_row_t{ } );
 
-		Ui& ui  = *sources.m_ui;
-		m_model = ui.create_model( model_name );
-		if( m_model == invalid_model )
-			return false;
+		m_model = ui( ).create_model( model_name );
 
-		const bool bound = bind_model( );
+		if( m_model == invalid_model || !bind_model( ) || !ui( ).add_screen( screen_id, document ) )
+			fail( "the UI refused its document or data" );
 
 		// another map or mode moves the marks.
-		if( sources.m_events ) {
-			Events& events = *sources.m_events;
-			events.add_listener< map_loaded_event_t >( member_callback< &ViewsnapsPage::moved< map_loaded_event_t > >, this );
-			events.add_listener< mode_changed_event_t >( member_callback< &ViewsnapsPage::moved< mode_changed_event_t > >, this );
-		}
-
-		return bound && ui.add_screen( screen_id, document );
+		listen< &ViewsnapsPage::moved< map_loaded_event_t > >( );
+		listen< &ViewsnapsPage::moved< mode_changed_event_t > >( );
 	}
 
 	bool ViewsnapsPage::bind_model( ) {
-		model_binder_t bind{ *m_sources.m_ui, m_model, this };
+		model_binder_t bind{ ui( ), m_model, this };
 		bind.list( "routes", row_fields, m_rows.data( ), m_count );
 		bind.list( "broken", broken_fields, m_broken.data( ), m_broken_count );
 		bind.value( "confirm", m_confirm );
@@ -225,26 +208,28 @@ namespace p2sr::viewsnaps {
 		bind.event< &ViewsnapsPage::opened >( "opened" );
 		bind.event< &ViewsnapsPage::key >( "key" );
 		bind.event< &ViewsnapsPage::close >( "close" );
-
-		if( m_sources.m_settings )
-			bind.also( add_to_settings( *m_sources.m_settings ) );
+		bind.also( add_to_settings( ) );
 
 		return bind.m_bound;
 	}
 
 	// the page sits in Settings' navigation and search, which its document shows too.
-	bool ViewsnapsPage::add_to_settings( settings::SettingsScreen& settings ) {
+	settings::SettingsScreen& ViewsnapsPage::settings( ) const {
+		return get< settings::OpenSettings >( ).screen( );
+	}
+
+	bool ViewsnapsPage::add_to_settings( ) {
 		settings::search_source_t search{ };
 		search.m_entries = member_callback< &ViewsnapsPage::search_entries >;
 		search.m_show    = member_callback< &ViewsnapsPage::show_search_entry >;
 		search.m_context = this;
 
-		return settings.add_own_page( m_model, page_id, "Viewsnaps", screen_id, section_count, search );
+		return settings( ).add_own_page( m_model, page_id, "Viewsnaps", screen_id, section_count, search );
 	}
 
 	// its settings, then each map with routes.
 	void ViewsnapsPage::search_entries( settings::search_add_fn_t add, void* sink ) const {
-		m_sources.m_settings->page_entries( page_id, 0, add, sink );
+		settings( ).page_entries( page_id, 0, add, sink );
 
 		for( std::size_t index = 0; index < m_count; ++index ) {
 			const bool               yours = m_rows[ index ].m_yours;
@@ -260,19 +245,14 @@ namespace p2sr::viewsnaps {
 	}
 
 	bool ViewsnapsPage::show_search_entry( std::int32_t subsection, std::int32_t item ) {
-		return m_sources.m_settings->show_page_entry( m_model, page_id, subsection, item );
+		return settings( ).show_page_entry( m_model, page_id, subsection, item );
 	}
 
 	void ViewsnapsPage::remove( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-
 		if( m_model != invalid_model ) {
-			if( m_sources.m_settings )
-				m_sources.m_settings->unbind_navigation( m_model );
-
-			m_sources.m_ui->close( screen_id );
-			m_sources.m_ui->destroy_model( m_model );
+			settings( ).unbind_navigation( m_model );
+			ui( ).close( screen_id );
+			ui( ).destroy_model( m_model );
 		}
 
 		m_model        = invalid_model;
@@ -284,14 +264,12 @@ namespace p2sr::viewsnaps {
 
 	void ViewsnapsPage::opened( ) {
 		refresh( );
-
-		if( m_sources.m_settings )
-			m_sources.m_settings->show_page_rows( page_id );
+		settings( ).show_page_rows( page_id );
 	}
 
 	template < typename event_t >
 	void ViewsnapsPage::moved( const event_t& ) {
-		if( m_model != invalid_model && m_sources.m_ui->showing( screen_id ) )
+		if( m_model != invalid_model && ui( ).showing( screen_id ) )
 			refresh( );
 	}
 
@@ -300,11 +278,11 @@ namespace p2sr::viewsnaps {
 			return;
 
 		// the routes as the player's files have them now, and what each map arms.
-		Viewsnaps& snaps = *m_sources.m_viewsnaps;
+		Viewsnaps& snaps = get< Viewsnaps >( );
 		snaps.read_again( );
 
 		const setting_id_t picks_id = snaps.picks_id( );
-		const std::string  picks    = picks_id != invalid_setting ? m_sources.m_config->text( picks_id ) : "";
+		const std::string  picks    = picks_id != invalid_setting ? config( ).text( picks_id ) : "";
 
 		page_routes_t page{ snaps.routes( ), snaps.base_files( ), picks };
 		page.m_here = snaps.here( &page.m_category );
@@ -341,7 +319,7 @@ namespace p2sr::viewsnaps {
 		copy_text( m_loaded, settings::map_label( map ) );
 		copy_text( m_loaded_map, map );
 
-		m_sources.m_ui->dirty_all( m_model );
+		ui( ).dirty_all( m_model );
 	}
 
 	// -- Use --
@@ -351,7 +329,7 @@ namespace p2sr::viewsnaps {
 			return false;
 
 		// the route is found by its place, since routes of one map often share a name.
-		Viewsnaps&                        snaps = *m_sources.m_viewsnaps;
+		Viewsnaps&                        snaps = get< Viewsnaps >( );
 		const std::string                 map   = m_rows[ index ].m_map;
 		const std::vector< snap_route_t > set   = snaps.set_of( map );
 		const auto                        place = static_cast< std::size_t >( m_rows[ index ].m_route );
@@ -381,7 +359,7 @@ namespace p2sr::viewsnaps {
 			return false;
 
 		m_confirm = static_cast< std::int32_t >( index );
-		m_sources.m_ui->dirty( m_model, "confirm" );
+		ui( ).dirty( m_model, "confirm" );
 
 		return true;
 	}
@@ -390,7 +368,7 @@ namespace p2sr::viewsnaps {
 		m_confirm = -1;
 
 		if( m_model != invalid_model )
-			m_sources.m_ui->dirty( m_model, "confirm" );
+			ui( ).dirty( m_model, "confirm" );
 	}
 
 	bool ViewsnapsPage::revert( std::size_t index ) {
@@ -398,7 +376,7 @@ namespace p2sr::viewsnaps {
 			return false;
 
 		m_confirm           = -1;
-		const bool reverted = m_sources.m_viewsnaps->reset_to_base( m_rows[ index ].m_map );
+		const bool reverted = get< Viewsnaps >( ).reset_to_base( m_rows[ index ].m_map );
 		refresh( );
 
 		return reverted;
@@ -411,9 +389,9 @@ namespace p2sr::viewsnaps {
 			return false;
 
 		std::string error;
-		const bool  made = m_sources.m_viewsnaps->make_yours( m_rows[ index ].m_map, error );
+		const bool  made = get< Viewsnaps >( ).make_yours( m_rows[ index ].m_map, error );
 		if( !made )
-			m_sources.m_ui->toast( error.c_str( ), toast_t::error );
+			ui( ).toast( error.c_str( ), toast_t::error );
 
 		refresh( );
 		return made;
@@ -427,7 +405,7 @@ namespace p2sr::viewsnaps {
 			char text[ 160 ];
 			std::snprintf( text, sizeof( text ), "The route editor works in the map you are in: load %s first.",
 			               m_rows[ index ].m_title );
-			m_sources.m_ui->toast( text );
+			ui( ).toast( text );
 
 			return false;
 		}
@@ -436,7 +414,7 @@ namespace p2sr::viewsnaps {
 	}
 
 	bool ViewsnapsPage::edit_loaded( ) {
-		return m_sources.m_edit && m_sources.m_edit( m_sources.m_context );
+		return get< ViewsnapsPanel >( ).open_in_level( );
 	}
 
 	// -- the keys, opening and closing --
@@ -447,17 +425,16 @@ namespace p2sr::viewsnaps {
 			return;
 		}
 
-		settings::SettingsScreen* settings = m_sources.m_settings;
-		if( !settings || !settings->own_page_key( m_model, page_id, key, shift, control ) )
+		if( !settings( ).own_page_key( m_model, page_id, key, shift, control ) )
 			close( );
 	}
 
 	bool ViewsnapsPage::open( ) {
-		return m_model != invalid_model && m_sources.m_ui->open( screen_id );
+		return m_model != invalid_model && ui( ).open( screen_id );
 	}
 
 	void ViewsnapsPage::close( ) {
 		if( m_model != invalid_model )
-			m_sources.m_ui->close( screen_id );
+			ui( ).close( screen_id );
 	}
 }

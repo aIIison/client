@@ -37,14 +37,14 @@ namespace p2sr::viewsnaps {
 		}
 
 		// written again in this version's format.
-		write_route_file( m_sources.m_user_folder, file );
+		write_route_file( m_user_folder, file );
 	}
 
 	void Viewsnaps::move_config_routes( ) {
-		if( m_routes_setting == invalid_setting || !m_sources.m_user_folder )
+		if( m_routes_setting == invalid_setting )
 			return;
 
-		const std::vector< snap_route_t > moved = parse_routes( m_sources.m_config->text( m_routes_setting ) );
+		const std::vector< snap_route_t > moved = parse_routes( config( ).text( m_routes_setting ) );
 		if( moved.empty( ) )
 			return;
 
@@ -78,16 +78,16 @@ namespace p2sr::viewsnaps {
 	void Viewsnaps::migrate_choices( ) {
 		for( const char* name : retired_choice_settings ) {
 			const setting_id_t setting = find_or_add(
-			    *m_sources.m_config, { name, "client", section, "Retired viewsnap route choice", "",
-			                           setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
+			    config( ), { name, "client", section, "Retired viewsnap route choice", "",
+			                 setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 
-			const std::string value = setting != invalid_setting ? m_sources.m_config->text( setting ) : "";
+			const std::string value = setting != invalid_setting ? config( ).text( setting ) : "";
 			if( value.empty( ) )
 				continue;
 
 			// it becomes the pick of each map with a route of that choice and variant, unless the map
 			// has a pick.
-			std::string picks = m_sources.m_config->text( m_picks_setting );
+			std::string picks = config( ).text( m_picks_setting );
 
 			for( const snap_route_t& route : m_routes ) {
 				const bool chosen = route.m_choice == name &&

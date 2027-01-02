@@ -1,5 +1,6 @@
 #include "viewsnap_logic.h"
 
+#include "bridge/engine_bridge.h"
 #include "challenge_mode/cm_model.h"
 #include "custom_actions/custom_actions.h"
 #include "custom_actions/place_keys.h"
@@ -42,12 +43,8 @@ namespace p2sr::viewsnaps {
 		return static_cast< float >( std::strtod( text.c_str( ), nullptr ) );
 	}
 
-	std::string mouse_text( const own_mouse_t& own ) {
-		return own.m_sensitivity + " " + own.m_yaw + " " + own.m_customaccel + " " + own.m_rawinput;
-	}
-
-	std::int32_t arm_key( const char* ( *binding )( void* context, std::int32_t code ), void* context,
-	                      const std::vector< custom_actions::action_t >& actions, const settings::here_t& here ) {
+	std::int32_t arm_key( const EngineBridge& game, const std::vector< custom_actions::action_t >& actions,
+	                      const settings::here_t& here ) {
 		std::vector< std::string > commands{ arm_command, old_arm_command };
 
 		// the custom actions that do it here.
@@ -65,7 +62,7 @@ namespace p2sr::viewsnaps {
 
 		// is a key bound to one of them?
 		for( std::int32_t code = 1; code <= settings::key_last; ++code ) {
-			const char* const bind = binding( context, code );
+			const char* const bind = game.key_binding( code );
 
 			for( const std::string& command : commands ) {
 				if( settings::bind_has( bind, command.c_str( ) ) )

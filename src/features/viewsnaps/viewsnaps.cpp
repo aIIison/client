@@ -1,22 +1,31 @@
 #include "viewsnaps.h"
 
-#include "settings/settings_keys.h"
-
+#include "bridge/engine_bridge.h"
+#include "callback.h"
+#include "client.h"
+#include "command_arguments.h"
+#include "console.h"
+#include "core_start.h"
+#include "custom_actions/custom_actions.h"
 #include "find_or_add.h"
+#include "latency/mouse_reads.h"
+#include "report.h"
+#include "settings/feature_settings.h"
 #include "settings/held_values.h"
-#include "viewsnaps_base.h"
+#include "settings/settings_keys.h"
 #include "text.h"
+#include "ui.h"
+#include "viewsnap_hud.h"
+#include "viewsnaps_base.h"
+#include "viewsnaps_panel.h"
 
-#include <algorithm>
 #include <cmath>
-#include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <iterator>
 #include <utility>
 
-// arming a map's snaps: the settings, the mouse values, the hint and the events they follow. Which
-// routes a map has is in viewsnaps_sets.cpp.
+// arming a map's snaps: the settings, the mouse values, the hint, the events they follow and what a demo says of them.
+// Which routes a map has is in viewsnaps_sets.cpp.
 namespace p2sr::viewsnaps {
 	namespace {
 		constexpr const char* off_text{ "Viewsnaps are off: turn them on in Session settings, under Viewsnaps." };
@@ -44,6 +53,14 @@ namespace p2sr::viewsnaps {
 			                       left.m_lock == right.m_lock && left.m_key == right.m_key && left.m_note == right.m_note;
 
 			return same_step && same_top && same_rows;
+		}
+
+		// the viewsnap binds: next, prev, reset, record and edit.
+		void snap_command( const sdk::CCommand& command ) {
+			if( argument_is( command, 1, "edit" ) )
+				g_client.get< ViewsnapsPanel >( ).open_in_level( );
+			else if( !g_client.get< Viewsnaps >( ).action( command.Arg( 1 ) ) )
+				console_print( "[p2sr] usage: p2sr_snap next|prev|reset|record|edit\n" );
 		}
 	}
 
@@ -79,24 +96,10 @@ namespace p2sr::viewsnaps {
 		row( section, "Viewsnaps", "One count up and one right lands the view on the shot." );
 	}
 
-	Viewsnaps::~Viewsnaps( ) {
-		remove( );
-	}
-
-	bool Viewsnaps::install( const sources_t& sources ) {
-		remove( );
-
-		const bool game     = sources.m_run && sources.m_cvar && sources.m_where;
-		const bool complete = game && sources.m_events && sources.m_config && sources.m_held;
-		if( !complete )
-			return false;
-
-		m_sources = sources;
-
+	void Viewsnaps::install( ) {
 		read_sets( );
 
 		const bool settings_added = add_settings( );
-		m_installed               = true;
 
 		// what older versions kept elsewhere moves to its place, then each map's route row can show it.
 		move_config_routes( );
@@ -104,7 +107,22 @@ namespace p2sr::viewsnaps {
 		update_route_rows( );
 		sync_route_rows( );
 
-		return settings_added && listen( );
+		if( !settings_added || !listen( ) )
+			fail( "their settings or listeners couldn't be added" );
+
+		// the player's own files that can't be read, as the Viewsnaps page names them.
+		for( const broken_file_t& file : m_broken )
+			early_log( "[p2sr] viewsnaps: %s", broken_text( file ).c_str( ) );
+	}
+
+	void Viewsnaps::first_frame( ) {
+		game( ).add_word_command( "p2sr_snap", "Viewsnaps: arm a snap, reset the mouse, record or edit",
+		                          "next|prev|reset|record|edit", &snap_command );
+		game( ).add_old_command( "p2sr_viewsnap", "Now p2sr_snap.", &snap_command );
+
+		// the row goes; the routes can still be read and edited.
+		if( !get< MouseReads >( ).mouse( ).divider_installed( ) )
+			client( ).feature_failed( which( ), "they need the game's mouse read, which isn't hooked on this build" );
 	}
 
 	bool Viewsnaps::add_settings( ) {
@@ -116,19 +134,20 @@ namespace p2sr::viewsnaps {
 		bool                  all_added = true;
 
 		for( std::size_t index = 0; index < row_count; ++index ) {
-			*ids[ index ] = find_or_add( *m_sources.m_config, infos[ index ] );
+			*ids[ index ] = find_or_add( config( ), infos[ index ] );
 			all_added     = all_added && *ids[ index ] != invalid_setting;
 		}
 
 		// the base set's online update row sits under the feature's own, before the maps' route rows.
-		base_updates_enabled( *m_sources.m_config );
+		base_updates_enabled( config( ) );
 		return all_added;
 	}
 
 	bool Viewsnaps::listen( ) {
-		Events& events = *m_sources.m_events;
+		// listen< >( ) is for what follows only while it is on: the route and its rows do while viewsnaps are off too.
+		Events& events = this->events( );
 
-		return m_sources.m_config->add_listener( member_callback< &Viewsnaps::setting_changed >, this ) &&
+		return config( ).add_listener( member_callback< &Viewsnaps::setting_changed >, this ) &&
 		       events.add_listener< mode_changed_event_t >( member_callback< &Viewsnaps::mode_changed >, this ) &&
 		       events.add_listener< map_loaded_event_t >( member_callback< &Viewsnaps::map_loaded >, this ) &&
 		       events.add_listener< level_start_event_t >( member_callback< &Viewsnaps::level_started >, this ) &&
@@ -138,12 +157,9 @@ namespace p2sr::viewsnaps {
 	}
 
 	void Viewsnaps::remove( ) {
-		if( !m_installed )
-			return;
+		config( ).remove_listener( member_callback< &Viewsnaps::setting_changed >, this );
+		events( ).remove_listeners( this );
 
-		m_sources.m_config->remove_listener( member_callback< &Viewsnaps::setting_changed >, this );
-		m_sources.m_events->remove_listeners( this );
-		m_installed  = false;
 		m_ready      = false;
 		m_load_armed = false;
 
@@ -165,63 +181,46 @@ namespace p2sr::viewsnaps {
 
 	// -- the game's console and our settings --
 
-	bool Viewsnaps::run( const std::string& command ) const {
-		return m_sources.m_run( m_sources.m_context, command.c_str( ) );
-	}
-
 	float Viewsnaps::cvar( const char* name, float fallback ) const {
 		float      value = fallback;
-		const bool known = m_sources.m_cvar( m_sources.m_context, name, value );
+		const bool known = client( ).variable_value( name, value );
 
 		return known && std::isfinite( value ) ? value : fallback;
 	}
 
 	// the player's own value of a cvar, whatever a snap has set.
 	std::string Viewsnaps::own_text( const char* name, float fallback ) const {
-		const std::string text = m_sources.m_held->without( settings::HeldValues::viewsnap,
-		                                                    settings::held_kind_t::option, name );
+		const std::string text = get< settings::HeldValues >( ).without( settings::HeldValues::viewsnap,
+		                                                                 settings::held_kind_t::option, name );
 
 		return text.empty( ) ? value_text( cvar( name, fallback ) ) : text;
 	}
 
-	own_mouse_t Viewsnaps::own_mouse( ) const {
-		return { own_text( "sensitivity", 3.0f ), own_text( "m_yaw", default_turn ), own_text( "m_customaccel", 0.0f ),
-		         own_text( "m_rawinput", 1.0f ) };
-	}
-
 	// for as long as a snap is armed.
 	void Viewsnaps::hold( const char* name, const std::string& text ) {
-		const settings::HeldValues::change_t change = m_sources.m_held->begin( settings::HeldValues::viewsnap,
-		                                                                       settings::held_kind_t::option, name );
+		settings::HeldValues&                held   = get< settings::HeldValues >( );
+		const settings::HeldValues::change_t change = held.begin( settings::HeldValues::viewsnap,
+		                                                          settings::held_kind_t::option, name );
 
-		const bool sent = run( name + ( " " + text ) );
-		m_sources.m_held->end( change, sent ? text : "" );
-	}
-
-	void Viewsnaps::toast( const char* text, bool warning ) const {
-		if( m_sources.m_toast )
-			m_sources.m_toast( m_sources.m_context, text, warning );
+		const std::string command = std::string{ name } + " " + text;
+		const bool        sent    = game( ).run_command( command.c_str( ) );
+		held.end( change, sent ? text : "" );
 	}
 
 	void Viewsnaps::write_setting( setting_id_t setting, const std::string& text ) {
 		m_applying = true;
-		m_sources.m_config->set_text( setting, text.c_str( ) );
+		config( ).set_text( setting, text.c_str( ) );
 		m_applying = false;
 	}
 
 	std::uint32_t Viewsnaps::row_divider( ) const {
-		const std::int32_t value = m_sources.m_config->integer( m_divider );
+		const std::int32_t value = config( ).integer( m_divider );
 		return value < 1 ? 1 : static_cast< std::uint32_t >( value );
 	}
 
 	// -- arming --
 
 	void Viewsnaps::set_enabled( bool enabled ) {
-		if( enabled == m_enabled )
-			return;
-
-		m_enabled = enabled;
-
 		if( m_ready && !enabled )
 			restore( );
 
@@ -245,8 +244,8 @@ namespace p2sr::viewsnaps {
 		if( !next && !previous && !reset )
 			return false;
 
-		if( !m_enabled ) {
-			toast( off_text, false );
+		if( !on( ) ) {
+			ui( ).toast( off_text );
 			return true;
 		}
 
@@ -285,18 +284,18 @@ namespace p2sr::viewsnaps {
 	}
 
 	bool Viewsnaps::try_step( const snap_route_t& route, std::size_t step ) {
-		if( !m_enabled ) {
-			toast( off_text, false );
+		if( !on( ) ) {
+			ui( ).toast( off_text );
 			return false;
 		}
 
-		if( !arm_key_bound( ) ) {
-			toast( ( std::string{ unarmed_title } + ": " + no_key_text ).c_str( ), false );
+		if( bound_arm_key( ) == sdk::KEY_NONE ) {
+			ui( ).toast( ( std::string{ unarmed_title } + ": " + no_key_text ).c_str( ) );
 			return false;
 		}
 
 		if( !pick( route ) ) {
-			toast( "This route isn't for the map you're on.", false );
+			ui( ).toast( "This route isn't for the map you're on." );
 			return false;
 		}
 
@@ -304,12 +303,12 @@ namespace p2sr::viewsnaps {
 	}
 
 	bool Viewsnaps::arm( std::size_t index, bool quiet ) {
-		if( !m_enabled || !m_ready )
+		if( !on( ) || !m_ready )
 			return false;
 
 		if( !m_route || index >= m_route->m_steps.size( ) ) {
 			if( !quiet )
-				toast( "No viewsnaps for this map", false );
+				ui( ).toast( "No viewsnaps for this map" );
 
 			return false;
 		}
@@ -333,19 +332,13 @@ namespace p2sr::viewsnaps {
 	}
 
 	bool Viewsnaps::set_mouse( const snap_step_t& step ) {
-		if( !m_sources.m_set_divider ) {
-			toast( "Viewsnaps need the client's raw mouse read, which this system doesn't have yet.", true );
-			return false;
-		}
-
 		// work out what this step sets, from the player's own values.
-		m_own = own_mouse( );
-
-		const float   own = kept_value( m_own.m_sensitivity );
+		const float   own     = kept_value( own_text( "sensitivity", 3.0f ) );
+		const float   own_yaw = kept_value( own_text( "m_yaw", default_turn ) );
 		snap_values_t values;
 
 		if( !snap_values( step, own, row_divider( ), values ) ) {
-			toast( "This snap can't be armed with your sensitivity.", true );
+			ui( ).toast( "This snap can't be armed with your sensitivity.", toast_t::warning );
 			return false;
 		}
 
@@ -355,11 +348,10 @@ namespace p2sr::viewsnaps {
 		hold( "m_customaccel", "0" );
 		hold( "m_rawinput", "1" );
 
-		m_dividers = snap_dividers( step, values, own, kept_value( m_own.m_yaw ),
-		                            m_sources.m_config->toggle( m_auto_divider ) );
-		m_sources.m_set_divider( m_sources.m_context, m_dividers.m_x, m_dividers.m_y );
+		m_dividers = snap_dividers( step, values, own, own_yaw, config( ).toggle( m_auto_divider ) );
+		get< MouseReads >( ).mouse( ).set_count_divider( m_dividers.m_x, m_dividers.m_y );
 
-		// remember it, for the hint and the console.
+		// remember it, for the hint and the demos.
 		m_step   = step;
 		m_values = values;
 
@@ -370,27 +362,28 @@ namespace p2sr::viewsnaps {
 		const bool was_armed = m_armed >= 0;
 		m_armed              = -1;
 
-		m_sources.m_held->release( settings::HeldValues::viewsnap );
+		get< settings::HeldValues >( ).release( settings::HeldValues::viewsnap );
 
 		// every raw count is a game count again.
 		m_dividers = { };
 
-		if( was_armed && m_sources.m_set_divider )
-			m_sources.m_set_divider( m_sources.m_context, 1, 1 );
+		if( was_armed )
+			get< MouseReads >( ).mouse( ).set_count_divider( 1, 1 );
 
 		show( );
 	}
 
 	// a snap holds the player's mouse until Arm next snap is past the last one, or Reset mouse. a load and Try snap arm
 	// none for a player who has no key to go on with.
-	bool Viewsnaps::arm_key_bound( ) const {
-		return !m_sources.m_arm_key || m_sources.m_arm_key( m_sources.m_context ) != sdk::KEY_NONE;
+	std::int32_t Viewsnaps::bound_arm_key( ) const {
+		return arm_key( game( ), get< custom_actions::CustomActions >( ).actions( ),
+		                get< settings::FeatureSettings >( ).here( ) );
 	}
 
 	// -- the hint --
 
 	const char* Viewsnaps::note( ) const {
-		if( m_sources.m_zoomed && m_sources.m_zoomed( m_sources.m_context ) )
+		if( client( ).game_state( ).m_player.m_buttons & sdk::IN_ZOOM )
 			return "Zoomed in: the snap lands off until you zoom out";
 
 		if( cvar( "m_filter", 0.0f ) != 0.0f )
@@ -400,17 +393,17 @@ namespace p2sr::viewsnaps {
 	}
 
 	hint_view_t Viewsnaps::make_hint( ) const {
-		const bool on = m_enabled && m_installed && m_sources.m_config->toggle( m_show_hint );
+		const bool wanted = on( ) && config( ).toggle( m_show_hint );
 
 		hint_view_t view;
 
 		// before the first snap: that there is one, how to arm it, and what the route says to do first.
 		if( m_armed < 0 ) {
 			const bool intro = m_route && !m_route->m_intro.empty( );
-			const bool demo  = m_sources.m_demo && m_sources.m_demo( m_sources.m_context );
+			const bool demo  = client( ).game_state( ).m_demo_playback;
 			const bool offer = m_route && !m_route->m_steps.empty( ) && !m_played && !demo;
 
-			view.m_shown = on && ( intro || offer );
+			view.m_shown = wanted && ( intro || offer );
 			if( !view.m_shown )
 				return view;
 
@@ -426,20 +419,18 @@ namespace p2sr::viewsnaps {
 			}
 
 			// the key, or that there is none.
-			if( m_sources.m_arm_key ) {
-				const std::int32_t code = m_sources.m_arm_key( m_sources.m_context );
-				const char* const  name = code != sdk::KEY_NONE ? settings::key_display_name( code ) : nullptr;
+			const std::int32_t code = bound_arm_key( );
+			const char* const  name = code != sdk::KEY_NONE ? settings::key_display_name( code ) : nullptr;
 
-				if( code == sdk::KEY_NONE )
-					view.m_note = no_key_text;
-				else if( name )
-					view.m_key = name;
-			}
+			if( code == sdk::KEY_NONE )
+				view.m_note = no_key_text;
+			else if( name )
+				view.m_key = name;
 
 			return view;
 		}
 
-		view.m_shown = on;
+		view.m_shown = wanted;
 
 		// armed, but its route is gone.
 		if( !armed_in_route( ) ) {
@@ -476,15 +467,13 @@ namespace p2sr::viewsnaps {
 			return;
 
 		m_view = std::move( view );
-
-		if( m_sources.m_hint )
-			m_sources.m_hint( m_sources.m_context, m_view );
+		get< ViewsnapHud >( ).show( m_view );
 	}
 
 	// -- events --
 
 	void Viewsnaps::setting_changed( setting_id_t setting ) {
-		if( m_applying || !m_installed )
+		if( m_applying )
 			return;
 
 		// a snap armed for the old divider gets the new one, also when its route is gone.
@@ -497,7 +486,7 @@ namespace p2sr::viewsnaps {
 
 		// off, loads don't arm any more: what one armed is put back, and what the player armed stays.
 		if( setting == m_auto_arm ) {
-			const bool off     = !m_sources.m_config->toggle( m_auto_arm );
+			const bool off     = !config( ).toggle( m_auto_arm );
 			const bool by_load = m_armed >= 0 && m_armed_by != armed_by_t::player;
 
 			if( off && by_load )
@@ -532,21 +521,19 @@ namespace p2sr::viewsnaps {
 	}
 
 	Viewsnaps::load_answer_t Viewsnaps::judge_load( ) const {
-		settings::here_t here;
-		bool             challenge{ };
-		std::string      category;
-		m_sources.m_where( m_sources.m_context, here, challenge, category );
+		// a demo's map load is no attempt, although the game may still be in challenge mode.
+		const game_state_t& state = client( ).game_state( );
 
-		if( !load_may_arm( challenge ) )
+		if( !load_may_arm( state.m_challenge_mode && !state.m_demo_playback ) )
 			return load_answer_t::not_challenge_mode;
 
-		if( !m_sources.m_config->toggle( m_auto_arm ) )
+		if( !config( ).toggle( m_auto_arm ) )
 			return load_answer_t::switched_off;
 
 		if( !m_route || !m_route->m_auto_arm )
 			return load_answer_t::no_route;
 
-		return arm_key_bound( ) ? load_answer_t::armed : load_answer_t::no_key;
+		return bound_arm_key( ) != sdk::KEY_NONE ? load_answer_t::armed : load_answer_t::no_key;
 	}
 
 	bool Viewsnaps::arm_at_load( armed_by_t by ) {
@@ -575,7 +562,7 @@ namespace p2sr::viewsnaps {
 		m_played      = false;
 		update_route( );
 
-		if( !m_enabled || !m_ready )
+		if( !on( ) || !m_ready )
 			return;
 
 		m_load_answer = judge_load( );
@@ -600,7 +587,7 @@ namespace p2sr::viewsnaps {
 		const bool armed_at_load = m_load_armed;
 		m_load_armed             = false;
 
-		if( armed_at_load || !m_enabled || !m_ready )
+		if( armed_at_load || !on( ) || !m_ready )
 			return;
 
 		m_load_answer = judge_load( );
@@ -631,108 +618,85 @@ namespace p2sr::viewsnaps {
 	}
 
 	void Viewsnaps::console_ready( const frame_event_t& ) {
-		m_sources.m_events->remove_listener< frame_event_t >( member_callback< &Viewsnaps::console_ready >, this );
+		events( ).remove_listener< frame_event_t >( member_callback< &Viewsnaps::console_ready >, this );
 		m_ready = true;
 
 		show( );
 	}
 
-	// -- p2sr_snap --
+	// -- what a demo says of them --
 
-	void Viewsnaps::command( int count, const char* const* arguments, print_fn_t print, void* context ) {
-		const char* what = count > 1 ? arguments[ 1 ] : "status";
-
-		if( std::strcmp( what, "arm" ) == 0 && count > 2 ) {
-			const long step  = std::strtol( arguments[ 2 ], nullptr, 10 );
-			const bool armed = step >= 1 && arm( static_cast< std::size_t >( step - 1 ), false );
-
-			char line[ 512 ];
-			std::snprintf( line, sizeof( line ), "[p2sr] viewsnap: arm %ld %s", step, armed ? "armed" : "refused" );
-			print( context, line );
-		}
-		else if( std::strcmp( what, "divide" ) == 0 && count > 3 )
-			divide_command( count, arguments, print, context );
-		else
-			print_status( print, context );
+	void Viewsnaps::report( Report& report ) const {
+		report_route( report );
+		report_armed( report );
+		report_hint( report );
 	}
 
-	void Viewsnaps::divide_command( int count, const char* const* arguments, print_fn_t print, void* context ) const {
-		// pairs of raw x and y, one read each.
-		std::int32_t raw[ most_divide_reads * 2 ]{ };
-		std::int32_t game[ most_divide_reads * 2 ]{ };
+	// a route of the base set by its name; the player's own by its content only.
+	void Viewsnaps::report_route( Report& report ) const {
+		const bool  known = m_route != nullptr;
+		const bool  base  = known && m_route->m_builtin;
+		const char* word  = state_word( );
 
-		const std::size_t reads = std::min( static_cast< std::size_t >( count - 2 ) / 2, most_divide_reads );
-		for( std::size_t index = 0; index < reads * 2; ++index )
-			raw[ index ] = static_cast< std::int32_t >( std::strtol( arguments[ 2 + index ], nullptr, 10 ) );
+		if( on( ) )
+			word = known ? "ready" : "no_route";
 
-		if( !m_sources.m_divide || !m_sources.m_divide( m_sources.m_context, raw, reads, game ) ) {
-			print( context, "[p2sr] viewsnap: divide: no count divider here" );
-			return;
-		}
+		const char* const own = known ? "own" : "none";
 
-		// what went in, and the game counts that came out in all.
-		std::string  text = "[p2sr] viewsnap: divide raw";
-		std::int64_t game_x{ };
-		std::int64_t game_y{ };
+		// whether loads arm its first step, as the route and the row have it, and what the last load did.
+		const bool arms = known && m_route->m_auto_arm && config( ).toggle( m_auto_arm );
 
-		for( std::size_t read = 0; read < reads; ++read ) {
-			text += " " + std::to_string( raw[ read * 2 ] ) + " " + std::to_string( raw[ read * 2 + 1 ] );
-			game_x += game[ read * 2 ];
-			game_y += game[ read * 2 + 1 ];
-		}
+		static constexpr const char* answers[]{ "none", "not_challenge_mode", "switched_off", "no_route",
+		                                        "no_key", "failed", "armed" };
 
-		text += " game " + std::to_string( game_x ) + " " + std::to_string( game_y );
-		print( context, text.c_str( ) );
-
-		if( m_armed < 0 )
-			return;
-
-		// where should the armed step land? a locked axis stays where it starts.
-		const view_t from{ clamp_pitch( m_step.m_from_pitch ), wrap_yaw( m_step.m_from_yaw ) };
-		const view_t turn = step_turn( m_step );
-		const view_t target{ clamp_pitch( from.m_pitch + turn.m_pitch ), wrap_yaw( from.m_yaw + turn.m_yaw ) };
-
-		// turn the view as the game does, a read at a time.
-		view_t after = from;
-
-		for( std::size_t read = 0; read < reads; ++read )
-			after = apply_counts( after, m_values, game[ read * 2 ], game[ read * 2 + 1 ] );
-
-		const bool lands = std::fabs( after.m_pitch - target.m_pitch ) < 0.001f &&
-		                   std::fabs( wrap_yaw( after.m_yaw - target.m_yaw ) ) < 0.001f;
-
-		// a turn or set sensitivity step has no target to miss.
-		const char* verdict = lands || !kind_locks( m_step.m_kind ) ? "lands" : "misses";
-
-		char line[ 512 ];
-		std::snprintf( line, sizeof( line ), "[p2sr] viewsnap: view %.4f %.4f target %.4f %.4f %s (%.9g %.9g)",
-		               after.m_pitch, after.m_yaw, target.m_pitch, target.m_yaw, verdict, after.m_pitch, after.m_yaw );
-		print( context, line );
+		report.state( "viewsnaps", word );
+		report.value( "route", base ? m_route->m_name.c_str( ) : own );
+		report.value( "digest", m_route_digest.c_str( ) );
+		report.value( "steps", known ? static_cast< int >( m_route->m_steps.size( ) ) : 0 );
+		report.value( "loads_arm", arms );
+		report.value( "last_load", answers[ static_cast< std::size_t >( m_load_answer ) ] );
 	}
 
-	void Viewsnaps::print_status( print_fn_t print, void* context ) const {
-		const bool        armed       = m_armed >= 0;
-		const std::string sensitivity = value_text( cvar( "sensitivity", 0.0f ) );
-		const std::string yaw         = value_text( cvar( "m_yaw", 0.0f ) );
-		const char*       route       = m_route ? m_route->m_name.c_str( ) : "none";
-		const std::size_t steps       = m_route ? m_route->m_steps.size( ) : 0;
-		const std::string saved       = armed ? mouse_text( m_own ) : "none";
+	// the step in full, so a route of the player's own can be checked without its file.
+	void Viewsnaps::report_armed( Report& report ) const {
+		const char* word = "off";
 
-		// what the armed step turns, and the rows.
-		const int   counts_x     = armed ? m_values.m_counts_x : 0;
-		const int   counts_y     = armed ? m_values.m_counts_y : 0;
-		const char* state        = m_enabled ? "on" : "off";
-		const char* auto_divider = m_sources.m_config->toggle( m_auto_divider ) ? "on" : "off";
-		const bool  by_load      = armed && m_armed_by == armed_by_t::map_load;
-		const char* at_load      = by_load ? ", armed at the map load" : "";
+		if( armed( ) && m_armed_by == armed_by_t::player )
+			word = "by_player";
+		else if( armed( ) )
+			word = m_armed_by == armed_by_t::map_load ? "by_load" : "by_level_start";
 
-		char line[ 512 ];
-		std::snprintf( line, sizeof( line ),
-		               "[p2sr] viewsnap: %s, %zu routes, route %s, armed %d of %zu, needs %d %d counts, "
-		               "sensitivity %s m_yaw %s, saved %s, divider %u %u, auto %s%s",
-		               state, m_routes.size( ), route, m_armed + 1, steps, counts_x, counts_y, sensitivity.c_str( ),
-		               yaw.c_str( ), saved.c_str( ), static_cast< unsigned >( m_dividers.m_x ),
-		               static_cast< unsigned >( m_dividers.m_y ), auto_divider, at_load );
-		print( context, line );
+		report.state( "viewsnap_armed", word );
+
+		if( !armed( ) )
+			return;
+
+		report.value( "step", m_armed + 1 );
+		report.value( "kind", kind_label( m_step.m_kind ) );
+
+		// what the mouse has now.
+		report.value( "divider_x", static_cast< int >( m_dividers.m_x ) );
+		report.value( "divider_y", static_cast< int >( m_dividers.m_y ) );
+		report.value( "auto_divider", config( ).toggle( m_auto_divider ) );
+		report.value( "sensitivity", static_cast< double >( m_values.m_sensitivity ) );
+		report.value( "yaw", static_cast< double >( m_values.m_yaw ) );
+
+		// the turn it is for.
+		report.value( "from_pitch", static_cast< double >( m_step.m_from_pitch ) );
+		report.value( "from_yaw", static_cast< double >( m_step.m_from_yaw ) );
+		report.value( "to_pitch", static_cast< double >( m_step.m_to_pitch ) );
+		report.value( "to_yaw", static_cast< double >( m_step.m_to_yaw ) );
+	}
+
+	// the card's text may be the player's own, so only what kind it is.
+	void Viewsnaps::report_hint( Report& report ) const {
+		const char* card = m_route && !m_route->m_intro.empty( ) ? "setup" : "available";
+		if( armed( ) )
+			card = "step";
+
+		const bool wanted = on( ) && config( ).toggle( m_show_hint );
+
+		report.state( "viewsnap_hint", wanted ? "on" : "off" );
+		report.value( "card", m_view.m_shown ? card : "none" );
 	}
 }

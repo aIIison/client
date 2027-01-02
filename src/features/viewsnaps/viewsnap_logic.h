@@ -8,25 +8,18 @@
 #include <string>
 #include <vector>
 
-namespace p2sr::custom_actions {
-	struct action_t;
+namespace p2sr {
+	class EngineBridge;
+
+	namespace custom_actions {
+		struct action_t;
+	}
 }
 
-// the viewsnaps feature's pure parts (docs/viewsnaps-plan.md): the player's mouse values kept while a snap is armed, the
-// key a load needs to arm one, which route is for where the player is, and the hints in the client's words.
+// the viewsnaps feature's pure parts (docs/viewsnaps-plan.md): the mouse values as the console's text, the key a load
+// needs to arm a snap, which route is for where the player is, and the hints in the client's words.
 namespace p2sr::viewsnaps {
 	inline constexpr std::uint32_t max_divider{ 10000 };
-
-	// the player's own mouse values, each the cvar's text as the engine keeps it ("0.76").
-	struct own_mouse_t {
-		std::string m_sensitivity;
-		std::string m_yaw;
-		std::string m_customaccel;
-		std::string m_rawinput;
-	};
-
-	// them in one line, separated by spaces, for p2sr_snap status.
-	std::string mouse_text( const own_mouse_t& own );
 
 	// the float the engine reads from a kept text, as it does: atof, then float.
 	float kept_value( const std::string& text );
@@ -34,10 +27,10 @@ namespace p2sr::viewsnaps {
 	// the shortest text the game reads back as the same float: 0.0001, not 0.000100000005.
 	std::string value_text( double value );
 
-	// the key of Arm next snap where the player is, KEY_NONE for none: one bound to it, or one for a custom action that runs it and
-	// works here. binding is what an engine key is bound to.
-	std::int32_t arm_key( const char* ( *binding )( void* context, std::int32_t code ), void* context,
-	                      const std::vector< custom_actions::action_t >& actions, const settings::here_t& here );
+	// the key of Arm next snap where the player is, KEY_NONE for none: one bound to it, or one for a custom action that
+	// runs it and works here.
+	std::int32_t arm_key( const EngineBridge& game, const std::vector< custom_actions::action_t >& actions,
+	                      const settings::here_t& here );
 
 	// the conditions that may hold for a route: in Practice also those of the mode the chamber was loaded in. the values
 	// by place and the custom actions take Practice as a mode of its own (settings::possible_conditions).

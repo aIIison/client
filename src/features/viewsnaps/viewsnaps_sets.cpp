@@ -1,9 +1,16 @@
 #include "viewsnaps.h"
 
 #include "blake3.h"
+#include "challenge_mode/cm_model.h"
+#include "client.h"
 #include "find_or_add.h"
+#include "fullgame/fullgame.h"
 #include "hud/hud_readouts.h"
+#include "run/run_mode.h"
 #include "text.h"
+#include "ui.h"
+#include "viewsnaps_base.h"
+#include "viewsnaps_panel.h"
 
 #include <algorithm>
 #include <cmath>
@@ -104,13 +111,39 @@ namespace p2sr::viewsnaps {
 			// adding zero makes a rounded -0 read as 0.
 			return static_cast< float >( std::round( value * steps ) / steps + 0.0 );
 		}
+
+		settings::play_t play_now( const Client& client ) {
+			const game_state_t& state    = client.game_state( );
+			const bool          guest    = state.m_coop_role == coop_role_t::guest;
+			const bool          in_level = state.m_map[ 0 ] != '\0';
+			const bool          coop     = cm::coop_map( state.m_map ) || state.m_coop_role != coop_role_t::none;
+
+			// the level.
+			settings::play_t play{ };
+			play.m_in_level = in_level;
+			play.m_coop     = in_level && coop;
+
+			// the robots played here.
+			play.m_blue   = !guest;
+			play.m_orange = guest || state.m_splitscreen;
+
+			// the kind of play.
+			play.m_challenge_mode = state.m_challenge_mode;
+			play.m_practice       = client.mode( ) == run_mode_t::practice;
+
+			return play;
+		}
 	}
 
 	// -- the sets --
 
 	void Viewsnaps::read_sets( ) {
-		if( m_sources.m_base_folder )
-			m_base = read_route_files( m_sources.m_base_folder, true );
+		// the newest base set, fetched or shipped, and the player's own files.
+		const std::string& user_data = client( ).user_data( );
+		const std::string  shipped   = Client::core_folder( ) + "/viewsnaps/base";
+
+		m_base        = read_route_files( base_to_read( shipped.c_str( ), user_data.c_str( ) ), true );
+		m_user_folder = user_data + "/viewsnaps/user";
 
 		read_user_files( true );
 		rebuild( );
@@ -156,7 +189,7 @@ namespace p2sr::viewsnaps {
 		routes.insert( routes.end( ), set.begin( ), set.end( ) );
 
 		route_file_t file = own_file( map, std::move( routes ) );
-		if( file.m_routes.size( ) > max_player_routes || !write_route_file( m_sources.m_user_folder, file ) )
+		if( file.m_routes.size( ) > max_player_routes || !write_route_file( m_user_folder, file ) )
 			return false;
 
 		keep_file( std::move( file ) );
@@ -173,11 +206,6 @@ namespace p2sr::viewsnaps {
 		update_route( );
 	}
 
-	void Viewsnaps::tell_changed( ) {
-		if( m_changed )
-			m_changed( m_changed_context );
-	}
-
 	// -- the player's files --
 
 	Viewsnaps::file_state_t Viewsnaps::read_user_file( const std::string& map, bool waits ) {
@@ -185,7 +213,7 @@ namespace p2sr::viewsnaps {
 		std::string  error;
 		file.m_map = map;
 
-		const own_file_t    found = read_route_file( m_sources.m_user_folder, file, error, waits );
+		const own_file_t    found = read_route_file( m_user_folder, file, error, waits );
 		const route_file_t* known = find_file( m_user, map );
 
 		// an edit of what can be read would lose the rest.
@@ -219,9 +247,6 @@ namespace p2sr::viewsnaps {
 	}
 
 	void Viewsnaps::read_user_files( bool waits ) {
-		if( !m_sources.m_user_folder )
-			return;
-
 		// those the client knows may have changed, or be gone.
 		std::vector< std::string > maps;
 
@@ -235,14 +260,14 @@ namespace p2sr::viewsnaps {
 			read_user_file( map, waits );
 
 		// the others in the folder are new.
-		for( const std::string& map : route_maps( m_sources.m_user_folder ) ) {
+		for( const std::string& map : route_maps( m_user_folder ) ) {
 			if( !find_file( m_user, map ) && !find_file( m_broken, map ) )
 				read_user_file( map, waits );
 		}
 	}
 
 	void Viewsnaps::read_again( ) {
-		if( !m_installed )
+		if( !works( ) )
 			return;
 
 		read_user_files( false );
@@ -258,9 +283,6 @@ namespace p2sr::viewsnaps {
 
 	// why the player's file for a map may not be written or deleted now; null when it may.
 	const char* Viewsnaps::why_kept( const std::string& map, bool over_unread ) {
-		if( !m_sources.m_user_folder )
-			return nullptr;
-
 		const file_state_t state = read_user_file( map, true );
 		if( state == file_state_t::changed )
 			changed_routes( );
@@ -278,18 +300,16 @@ namespace p2sr::viewsnaps {
 	// -- the route a map arms --
 
 	settings::here_t Viewsnaps::here( std::string* category ) const {
-		settings::here_t here;
-		bool             challenge{ };
-		std::string      words;
+		if( !works( ) )
+			return { };
 
-		if( m_installed )
-			m_sources.m_where( m_sources.m_context, here, challenge, words );
+		const game_state_t&    state = client( ).game_state( );
+		const settings::play_t play  = play_now( client( ) );
 
 		if( category )
-			*category = std::move( words );
+			*category = srconfigs_category( state.m_challenge_mode, play.m_coop, get< fullgame::Timer >( ).solo_coop_run( ) );
 
-		here.m_map = known_map( route_map( here.m_map ) );
-		return here;
+		return { route_conditions( play ), known_map( route_map( state.m_map ) ) };
 	}
 
 	// the map as its file spells it: the game may give the name in other letters.
@@ -314,7 +334,7 @@ namespace p2sr::viewsnaps {
 	void Viewsnaps::update_route( ) {
 		find_route( );
 		show( );
-		tell_changed( );
+		get< ViewsnapsPanel >( ).refresh( );
 	}
 
 	void Viewsnaps::find_route( ) {
@@ -333,12 +353,12 @@ namespace p2sr::viewsnaps {
 		if( m_picks_setting == invalid_setting )
 			return { };
 
-		return picks_get( m_sources.m_config->text( m_picks_setting ), map );
+		return picks_get( config( ).text( m_picks_setting ), map );
 	}
 
 	bool Viewsnaps::pick( const snap_route_t& route ) {
 		const settings::here_t place = here( );
-		if( !m_installed || place.m_map.empty( ) || !holds_here( route ) )
+		if( place.m_map.empty( ) || !holds_here( route ) )
 			return false;
 
 		if( &route == m_route )
@@ -349,7 +369,7 @@ namespace p2sr::viewsnaps {
 	}
 
 	bool Viewsnaps::pick_map( const std::string& map, const snap_route_t& route ) {
-		if( !m_installed || map.empty( ) )
+		if( map.empty( ) )
 			return false;
 
 		set_pick( map, pick_key( route ) );
@@ -357,7 +377,7 @@ namespace p2sr::viewsnaps {
 	}
 
 	void Viewsnaps::set_pick( const std::string& map, const std::string& key ) {
-		const std::string picks = m_sources.m_config->text( m_picks_setting );
+		const std::string picks = config( ).text( m_picks_setting );
 		write_setting( m_picks_setting, picks_set( picks, map, key ) );
 		update_route( );
 
@@ -385,7 +405,7 @@ namespace p2sr::viewsnaps {
 		if( picked_route( ) )
 			return;
 
-		const std::string picks = m_sources.m_config->text( m_picks_setting );
+		const std::string picks = config( ).text( m_picks_setting );
 		write_setting( m_picks_setting, picks_set( picks, here( ).m_map, "" ) );
 	}
 
@@ -457,7 +477,7 @@ namespace p2sr::viewsnaps {
 		info.m_choices      = text.m_choices;
 		info.m_choice_count = std::size( text.m_choices );
 
-		const setting_id_t setting = find_or_add( *m_sources.m_config, info );
+		const setting_id_t setting = find_or_add( config( ), info );
 		if( setting != invalid_setting )
 			m_route_rows.push_back( { setting, map, std::move( keys ) } );
 	}
@@ -480,7 +500,7 @@ namespace p2sr::viewsnaps {
 			// a key no choice answers to shows the first.
 			const auto        found = find_pick( row.m_keys, key );
 			const std::string id    = route_choice_id( found == row.m_keys.end( ) ? row.m_keys.front( ) : *found );
-			if( id != m_sources.m_config->text( row.m_setting ) )
+			if( id != config( ).text( row.m_setting ) )
 				write_setting( row.m_setting, id );
 		}
 	}
@@ -491,7 +511,7 @@ namespace p2sr::viewsnaps {
 				continue;
 
 			// which route does the row's choice name?
-			const std::string id = m_sources.m_config->text( setting );
+			const std::string id = config( ).text( setting );
 
 			for( const std::string& key : row.m_keys ) {
 				if( route_choice_id( key ) == id ) {
@@ -535,7 +555,7 @@ namespace p2sr::viewsnaps {
 
 	bool Viewsnaps::save_set( std::vector< snap_route_t > routes, bool over_unread ) {
 		const std::string map = here( ).m_map;
-		if( !m_installed || map.empty( ) || routes.size( ) > max_player_routes )
+		if( map.empty( ) || routes.size( ) > max_player_routes )
 			return false;
 
 		for( const snap_route_t& route : routes ) {
@@ -545,7 +565,7 @@ namespace p2sr::viewsnaps {
 
 		// is their file still as the client knows it?
 		if( const char* const why = why_kept( map, over_unread ) ) {
-			toast( why, true );
+			ui( ).toast( why, toast_t::warning );
 			return false;
 		}
 
@@ -558,8 +578,8 @@ namespace p2sr::viewsnaps {
 		// a set that can't be written still works until the game closes.
 		route_file_t file = own_file( map, std::move( routes ) );
 
-		if( m_sources.m_user_folder && !write_route_file( m_sources.m_user_folder, file ) ) {
-			toast( "Your viewsnap routes couldn't be saved.", true );
+		if( !write_route_file( m_user_folder, file ) ) {
+			ui( ).toast( "Your viewsnap routes couldn't be saved.", toast_t::warning );
 
 			if( const route_file_t* const before = find_file( m_user, map ) )
 				file.m_text = before->m_text;
@@ -576,16 +596,16 @@ namespace p2sr::viewsnaps {
 	}
 
 	bool Viewsnaps::reset_to_base( const std::string& map ) {
-		if( !m_installed || !find_file( m_user, map ) )
+		if( !find_file( m_user, map ) )
 			return false;
 
 		if( const char* const why = why_kept( map ) ) {
-			toast( why, true );
+			ui( ).toast( why, toast_t::warning );
 			return false;
 		}
 
-		if( m_sources.m_user_folder && !remove_route_file( m_sources.m_user_folder, map ) ) {
-			toast( "Your viewsnap routes for this map couldn't be deleted.", true );
+		if( !remove_route_file( m_user_folder, map ) ) {
+			ui( ).toast( "Your viewsnap routes for this map couldn't be deleted.", toast_t::warning );
 			return false;
 		}
 
@@ -600,7 +620,7 @@ namespace p2sr::viewsnaps {
 		error = "This map's routes couldn't be copied.";
 
 		const route_file_t* const base = find_file( m_base, map );
-		if( !m_installed || !m_sources.m_user_folder || !base || find_file( m_user, map ) )
+		if( !base || find_file( m_user, map ) )
 			return false;
 
 		// a file of theirs that can't be read stays.
@@ -611,7 +631,7 @@ namespace p2sr::viewsnaps {
 
 		// the community's routes for the map, as the player's.
 		route_file_t file = own_file( base->m_map, base->m_routes );
-		if( !write_route_file( m_sources.m_user_folder, file ) ) {
+		if( !write_route_file( m_user_folder, file ) ) {
 			error = "Your file for this map couldn't be written.";
 			return false;
 		}
@@ -626,16 +646,17 @@ namespace p2sr::viewsnaps {
 	// -- Record snap from this view --
 
 	bool Viewsnaps::record( ) {
-		if( !m_installed )
+		if( !works( ) )
 			return false;
 
 		// where does the player look?
-		float      pitch{ };
-		float      yaw{ };
-		const bool known = m_sources.m_view && m_sources.m_view( m_sources.m_context, pitch, yaw );
+		const game_state_t& state = client( ).game_state( );
+		const float         pitch = state.m_player.m_angles.m_x;
+		const float         yaw   = state.m_player.m_angles.m_y;
+		const bool          known = state.m_map[ 0 ] && state.m_player.m_known;
 
 		if( !known || !std::isfinite( pitch ) || !std::isfinite( yaw ) ) {
-			toast( "Load a map to record a snap.", false );
+			ui( ).toast( "Load a map to record a snap." );
 			return false;
 		}
 
@@ -650,7 +671,8 @@ namespace p2sr::viewsnaps {
 		const std::int32_t          target = record_target( set );
 
 		if( target < 0 || set[ static_cast< std::size_t >( target ) ].m_steps.size( ) >= max_steps ) {
-			toast( target < 0 ? "No room for another route." : "That route has as many snaps as it can take.", true );
+			ui( ).toast( target < 0 ? "No room for another route." : "That route has as many snaps as it can take.",
+			             toast_t::warning );
 			return false;
 		}
 
@@ -668,8 +690,8 @@ namespace p2sr::viewsnaps {
 		m_from_on  = false;
 		m_editing  = target;
 		m_recorded = static_cast< std::int32_t >( steps - 1 );
-		tell_changed( );
-		toast( text.c_str( ), false );
+		get< ViewsnapsPanel >( ).refresh( );
+		ui( ).toast( text.c_str( ) );
 
 		return true;
 	}
@@ -680,12 +702,12 @@ namespace p2sr::viewsnaps {
 
 		const std::string text = "Snap start kept at " + recorded_from_text( ) +
 		                         ". Turn to where it lands and press Record snap again.";
-		toast( text.c_str( ), false );
-		tell_changed( );
+		ui( ).toast( text.c_str( ) );
+		get< ViewsnapsPanel >( ).refresh( );
 	}
 
 	std::string Viewsnaps::recorded_from_text( ) const {
-		const bool run_mode = m_sources.m_run_mode && m_sources.m_run_mode( m_sources.m_context );
+		const bool run_mode = get< run_mode::RunMode >( ).in_run_mode( );
 
 		const float pitch = run_mode ? run_readout( m_from.m_pitch ) : m_from.m_pitch;
 		const float yaw   = run_mode ? run_readout( m_from.m_yaw ) : m_from.m_yaw;

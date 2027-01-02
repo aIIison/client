@@ -1,6 +1,5 @@
 #pragma once
 
-#include "callback.h"
 #include "config.h"
 #include "events.h"
 #include "feature.h"
@@ -50,9 +49,6 @@ namespace p2sr::viewsnaps {
 
 	inline constexpr std::uint32_t default_divider{ 500 };
 
-	// p2sr_snap divide's most reads (pairs of raw counts) in one command.
-	inline constexpr std::size_t most_divide_reads{ 16 };
-
 	// the feature's settings, in the Viewsnaps section, as install adds
 	// them (ui_sandbox shows the same).
 	inline constexpr const char* section{ "Viewsnaps" };
@@ -83,70 +79,14 @@ namespace p2sr::viewsnaps {
 		std::string m_note;  // one short warning: mouse smoothing, zoom, or that Arm next snap has no key
 	};
 
-	struct sources_t {
-		Events* m_events{ };
-		Config* m_config{ };
-		void*   m_context{ };
-
-		// the shipped base set (<core folder>/viewsnaps/base) and the
-		// player's own files (<user data>/viewsnaps/user), as routes.h reads
-		// them; null or missing: none. both names outlive the viewsnaps.
-		const char* m_base_folder{ };
-		const char* m_user_folder{ };
-
-		bool ( *m_run )( void* context, const char* command ){ };
-		bool ( *m_cvar )( void* context, const char* name, float& value ){ };
-
-		// keeps the player's own mouse values while a snap is armed; Reset mouse puts them back.
-		settings::HeldValues* m_held{ };
-		void ( *m_toast )( void* context, const char* text, bool warning ){ };
-
-		// where the player is: the place and srconfigs' category for it. challenge_mode: an attempt is played there, not
-		// a demo of one.
-		void ( *m_where )( void* context, settings::here_t& here, bool& challenge_mode, std::string& category ){ };
-
-		// Run mode is on: the recorder shows the angles as the HUD's readouts do there. null: it isn't.
-		bool ( *m_run_mode )( void* context ){ };
-
-		// the player holds zoom (+zoom).
-		bool ( *m_zoomed )( void* context ){ };
-
-		// the raw mouse read's count divider on each axis, the carry
-		// dropped. null: no divider here.
-		void ( *m_set_divider )( void* context, std::uint32_t x, std::uint32_t y ){ };
-
-		// reads of raw counts (x and y each) through one copy of the live
-		// divider, carry and all, in order: the game counts it would hand out
-		// at each. null: none (p2sr_snap divide).
-		bool ( *m_divide )( void* context, const std::int32_t* raw, std::size_t reads, std::int32_t* game ){ };
-
-		// the hint changed; may be null.
-		void ( *m_hint )( void* context, const hint_view_t& view ){ };
-
-		// the key of Arm next snap (arm_key), KEY_NONE for none: asked at a load, by Try snap and for the card. null: it
-		// has one, which the card doesn't name.
-		std::int32_t ( *m_arm_key )( void* context ){ };
-
-		// a demo plays, which is offered no snap. null: none does.
-		bool ( *m_demo )( void* context ){ };
-
-		// the player's view, pitch and yaw in degrees: false at the menu.
-		// null: Record snap from this view can't record.
-		bool ( *m_view )( void* context, float& pitch, float& yaw ){ };
-	};
-
 	class Viewsnaps : public Feature< Viewsnaps > {
 	public:
 		Viewsnaps( );
-		~Viewsnaps( ) override;
 
+		// reads the routes, adds the rows and listens to loads and the rows.
 		void install( ) override;
 		void remove( ) override;
 		void first_frame( ) override;
-
-		// reads the routes, adds the rows and listens to loads and the
-		// rows. false when a setting or listener couldn't be added.
-		bool install( const sources_t& sources );
 
 		// off puts the player's values back.
 		void set_enabled( bool enabled ) override;
@@ -155,10 +95,6 @@ namespace p2sr::viewsnaps {
 
 		// the binds: next, prev, reset or record. false for an unknown action.
 		bool action( const char* name );
-
-		// p2sr_snap, for the game test: status, arm <step>, or divide <raw x> <raw y> [...], which
-		// says what the live divider makes of these raw reads and where the armed step's view ends up.
-		void command( int count, const char* const* arguments, print_fn_t print, void* context );
 
 		// every map's routes in use: the player's set for a map that has
 		// one, else the base set's.
@@ -271,7 +207,7 @@ namespace p2sr::viewsnaps {
 		// menu), saying why.
 		bool record( );
 		bool may_record( ) const noexcept {
-			return m_installed;
+			return works( );
 		}
 
 		// a start is kept, waiting for the second press.
@@ -289,13 +225,6 @@ namespace p2sr::viewsnaps {
 			return m_recorded;
 		}
 
-		// called after the player's routes or the recorder changed (the
-		// panel shows them again); one listener, null for none.
-		void set_changed( void ( *changed )( void* context ), void* context ) noexcept {
-			m_changed         = changed;
-			m_changed_context = context;
-		}
-
 		// a level is on its way, from the disk or from a savestate of its start: a challenge mode one arms its first
 		// snap now, so the player's very first counts are divided.
 		void level_loads( );
@@ -304,16 +233,9 @@ namespace p2sr::viewsnaps {
 			return m_armed >= 0;
 		}
 
-		const hint_view_t& hint( ) const noexcept {
-			return m_view;
-		}
-
 	private:
 		// viewsnaps_sets.cpp: the maps' routes: reading, merging and keeping them, and the one that is picked.
 		// viewsnaps_old_files.cpp: what older versions kept of them.
-		// viewsnaps_client.cpp: what they ask of the client.
-
-		sources_t client_sources( );
 
 		// install( )'s steps.
 		void read_sets( );
@@ -321,9 +243,7 @@ namespace p2sr::viewsnaps {
 		bool listen( );
 
 		// the game's console, and our own setting writes.
-		bool          run( const std::string& command ) const;
 		float         cvar( const char* name, float fallback ) const;
-		void          toast( const char* text, bool warning ) const;
 		void          write_setting( setting_id_t setting, const std::string& text );
 		std::uint32_t row_divider( ) const;
 
@@ -340,11 +260,12 @@ namespace p2sr::viewsnaps {
 		bool        set_mouse( const snap_step_t& step );
 		void        arm_next( );
 		std::string own_text( const char* name, float fallback ) const;
-		own_mouse_t own_mouse( ) const;
 		void        hold( const char* name, const std::string& text );
 		void        restore( );
 		void        disarm( );
-		bool        arm_key_bound( ) const;
+
+		// the key of Arm next snap where the player is (arm_key): asked at a load, by Try snap and for the card.
+		std::int32_t bound_arm_key( ) const;
 
 		// what the last load did with the route's first snap, for the demos: by the rules, the settings and the route, not
 		// by what the hint shows. what the player arms or puts back later doesn't change it.
@@ -372,7 +293,7 @@ namespace p2sr::viewsnaps {
 		// the armed snap is one of the route in use. it isn't when that route is gone: another map or mode, or an edit.
 		bool armed_in_route( ) const;
 
-		// what they are doing now (viewsnaps_client.cpp).
+		// what they are doing now.
 		void report_route( Report& report ) const;
 		void report_armed( Report& report ) const;
 		void report_hint( Report& report ) const;
@@ -385,7 +306,6 @@ namespace p2sr::viewsnaps {
 		// the sets: the player's for a map that has one, else the base set's.
 		void rebuild( );
 		void changed_routes( );
-		void tell_changed( );
 
 		// a file of the player's, read again: as the client read or wrote it last, or taken in now because it isn't. one
 		// that doesn't open or can't be read is unread, but changed when the client had its routes.
@@ -422,10 +342,6 @@ namespace p2sr::viewsnaps {
 		void         keep_start( float pitch, float yaw );
 		std::int32_t record_target( std::vector< snap_route_t >& set ) const;
 
-		// p2sr_snap's answers.
-		void divide_command( int count, const char* const* arguments, print_fn_t print, void* context ) const;
-		void print_status( print_fn_t print, void* context ) const;
-
 		void setting_changed( setting_id_t setting );
 		void mode_changed( const mode_changed_event_t& event );
 		void map_loaded( const map_loaded_event_t& event );
@@ -441,14 +357,8 @@ namespace p2sr::viewsnaps {
 			std::vector< std::string > m_keys;
 		};
 
-		sources_t m_sources{ };
+		std::string m_user_folder;  // where the player's own files are
 
-		// where the client's base set and the player's own files are.
-		std::string m_base_folder;
-		std::string m_user_folder;
-
-		bool m_enabled{ };
-		bool m_installed{ };
 		bool m_ready{ };     // the first frame came: the console takes commands
 		bool m_applying{ };  // our own setting writes, which setting_changed ignores
 
@@ -475,15 +385,11 @@ namespace p2sr::viewsnaps {
 		hint_view_t     m_view;
 		bool            m_played{ };  // the route's last snap was armed in this level: no card offers it again
 
-		own_mouse_t m_own;  // the mouse as it was before the snap
-
 		// the route editor's open route, and Record snap.
 		std::int32_t m_editing{ -1 };
 		std::int32_t m_recorded{ -1 };
 		bool         m_from_on{ };
 		view_t       m_from{ };
-		void ( *m_changed )( void* context ){ };
-		void* m_changed_context{ };
 
 		// the settings, in the order of rows( ).
 		setting_id_t m_auto_divider{ invalid_setting };

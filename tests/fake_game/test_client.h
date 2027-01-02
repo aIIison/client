@@ -20,6 +20,9 @@ namespace p2sr::tests {
 		// before start( ): the player's folder.
 		void set_user_data( const char* folder );
 
+		// before start( ): Settings as it is where the UI can draw. here it can't, so its own install( ) would fail.
+		bool start_settings( );
+
 		// puts these in, in this order, and every feature follows its row: start< Timer, Ghost >( ). before the first frame.
 		// false when one of them couldn't; the client's errors( ) say why.
 		template < typename... components_t >
@@ -35,6 +38,11 @@ namespace p2sr::tests {
 
 		FakeGame& game( ) noexcept {
 			return m_game;
+		}
+
+		// every toast the player got, each with a line's end.
+		const std::string& toasts( ) const noexcept {
+			return m_toasts;
 		}
 
 		// the mode, the rows, the errors.
@@ -68,6 +76,7 @@ namespace p2sr::tests {
 
 		std::unique_ptr< Client > m_client{ std::make_unique< Client >( ) };  // half a megabyte, too much for a stack
 		FakeGame                  m_game;
+		std::string               m_toasts;
 		bool                      m_ran{ };  // the first frame was
 	};
 }
