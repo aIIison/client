@@ -257,6 +257,11 @@ spaces and `{}()':`. Every line fits `max_coop_line`.
 - The host sends nothing for an attempt until its guest is known; a guest known only mid-attempt
   gets the start with the next line while the attempt still runs, and an attempt whose start
   never went out stays the guest's own.
+- **A full game run's time on the guest** stands as soon as the host's game begins to load. The guest's own level ends only
+  once the host has loaded, 2 to 6 seconds later.
+- **A guest who loses the host** has its run ended as a reset. It is finished when the run's last level led on already, as
+  the host may leave before it could say so: a single course is over on the host while the guest still loads. Its time
+  is then the one its own game saw the level end at, on a bad line some tenths of a second later than the host's.
 - **After a level load** the host doesn't know its guest for a moment: its own client is off the server while it
   loads, and its next check finds the guest again. What a full game run has to tell waits until then, its end too,
   and goes out together in the usual order (#2450). The guest's last restart request is kept over the load, so one

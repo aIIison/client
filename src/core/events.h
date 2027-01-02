@@ -204,9 +204,10 @@ namespace p2sr {
 		static constexpr event_t type{ event_t::timer_start };
 
 		timer_kind_t m_timer;
-		const char*  m_map;       // the chamber, or the category's first map
-		const char*  m_category;  // the store category: "cm" or "fullgame:<id>"
-		std::int32_t m_tick;      // the game tick the run started on
+		const char*  m_map;         // the chamber, or the category's first map
+		const char*  m_category;    // the store category: "cm" or "fullgame:<id>"
+		std::int32_t m_tick;        // the game tick the run started on
+		bool         m_goes_on{ };  // a coop guest is back in the host's run: no new one, but the one it had last
 	};
 
 	// the running timer split.

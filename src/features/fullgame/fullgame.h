@@ -304,6 +304,10 @@ namespace p2sr::fullgame {
 		// until the next map or the menu, then the category setting applies again. why: what ended it.
 		bool follow_stop( std::int32_t ticks, bool finished, const char* why );
 
+		// the host is gone, and nothing more of its run comes: it ends as a reset, or as finished when its last level led
+		// on already.
+		void follow_lost( );
+
 		// the running (or last) run's id: a new one each run, a coop guest's is the host's.
 		const run_id_t& run_id( ) const noexcept {
 			return m_run_id;
@@ -434,6 +438,9 @@ namespace p2sr::fullgame {
 		// challenge mode came on at tick in a level that began without it: from there the map isn't the run's.
 		void leave_to_chamber( std::int32_t tick );
 
+		// the map's own end, when its end rule is one.
+		void await_end( );
+
 		// end rule index fired with the run at ticks.
 		void end_fired( std::size_t index, std::int32_t ticks );
 		void end( attempt_result_t result, std::int32_t ticks, const char* why );
@@ -509,6 +516,8 @@ namespace p2sr::fullgame {
 
 		// the player's own category, once the host's run is over.
 		void back_to_own_category( );
+
+		void follow_frame( const game_state_t& state );
 
 		// a followed run's time at tick in the level it counts in.
 		std::int32_t followed_ticks( std::int32_t tick ) const noexcept;
@@ -624,7 +633,7 @@ namespace p2sr::fullgame {
 		std::uint8_t m_segment_chapter{ };
 
 		// a map end rule's map ended: the run ends there if the next map is the one it leads to, without the menu in
-		// between. the rule's index and the run's time at the end.
+		// between. a followed run's end is the host's to say. the rule's index and the run's time at the end.
 		bool         m_end_pending{ };
 		std::size_t  m_end_pending_index{ };
 		std::int32_t m_end_pending_ticks{ };

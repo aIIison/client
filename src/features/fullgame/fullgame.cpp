@@ -360,7 +360,7 @@ namespace p2sr::fullgame {
 
 		// did the map an end rule waited on lead on to this one?
 		const bool ended = m_end_pending && m_own_map && leads_to( *m_category, m_run_map, m_map );
-		m_end_pending    = false;
+		m_end_pending    = ended && m_following;
 
 		if( ended )
 			end_fired( m_end_pending_index, m_end_pending_ticks );
@@ -443,10 +443,9 @@ namespace p2sr::fullgame {
 		// a followed run stops counting until the next level; the host's count for the level that ended is
 		// done with.
 		if( m_following && running( ) ) {
-			if( m_in_level && m_counting ) {
-				m_ticks = followed_ticks( tick );
+			// its time stands since the host began to load (follow_frame), which is well before this game's own level ends.
+			if( m_in_level && m_counting )
 				end_visit( followed_visit( m_ticks ), m_ticks, visit_end_t::level_over );
-			}
 
 			m_counting = false;
 
@@ -471,17 +470,19 @@ namespace p2sr::fullgame {
 
 		m_in_level = false;
 
-		if( !running( ) || !m_own_map || !led_on || m_guest )
+		if( running( ) && m_own_map && led_on && !m_guest )
+			await_end( );
+	}
+
+	// on a map end rule's map: the run ended here if the next map turns out to be the one it leads to (on_map_loaded).
+	void Timer::await_end( ) {
+		const std::size_t end = end_rule_on( *m_category, m_map );
+		if( end >= m_category->m_end_count || m_category->m_ends[ end ].m_kind != rule_kind_t::end )
 			return;
 
-		// a map end rule's map ended: the run ends here once the next map turns out to be the one it leads to
-		// (on_map_loaded).
-		const std::size_t end = end_rule_on( *m_category, m_map );
-		if( end < m_category->m_end_count && m_category->m_ends[ end ].m_kind == rule_kind_t::end ) {
-			m_end_pending       = true;
-			m_end_pending_index = end;
-			m_end_pending_ticks = m_ticks;
-		}
+		m_end_pending       = true;
+		m_end_pending_index = end;
+		m_end_pending_ticks = m_ticks;
 	}
 
 	void Timer::on_mode( run_mode_t mode ) {
@@ -524,12 +525,8 @@ namespace p2sr::fullgame {
 		// (Solo Co-op's sv_cheats can't be told apart between maps).
 		check_setup( state );
 
-		// a followed run is the host's time: only in-level ticks from its count, whatever the guest's own
-		// loads and settings.
 		if( m_following ) {
-			if( m_in_level && m_counting )
-				m_ticks = followed_ticks( state.m_tick );
-
+			follow_frame( state );
 			return;
 		}
 
@@ -799,6 +796,7 @@ namespace p2sr::fullgame {
 		started.m_map      = m_category->m_first_map;
 		started.m_category = key;
 		started.m_tick     = tick;
+		started.m_goes_on  = goes_on;
 		m_sources.m_events->dispatch( started );
 	}
 

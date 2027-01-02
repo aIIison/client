@@ -847,6 +847,79 @@ namespace p2sr::tests {
 			return started && counted && said && followed && held && still && split;
 		}
 
+		// a coop guest in a level of the host's run, whose end it saw at tick 200, 90 ticks in.
+		bool follow_to_end( fullgame_rig_t& guest, const char* map ) {
+			if( !guest.install( nullptr ) )
+				return false;
+
+			coop_events( guest, true );
+			guest.m_state.m_coop_role = coop_role_t::guest;
+			guest.load( map, 100 );
+			const bool follows = guest.m_timer.follow_start( "coop_c1", 100 ) && guest.m_timer.follow_level( 0, 110, map );
+			resume( guest, 110 );
+			transition( guest, 200 );
+
+			return follows;
+		}
+
+		// the host's game loads on, and the guest's own level ends some time after that.
+		void host_loads_on( fullgame_rig_t& guest ) {
+			guest.m_state.m_loading = true;
+			guest.frame( 260 );
+			guest.level_end( 300 );
+		}
+
+		// the host starts to load: a followed level's time stands, whenever the guest's own game leaves it.
+		bool test_fullgame_follow_host_load( ) {
+			fullgame_rig_t guest;
+
+			if( !guest.install( nullptr ) )
+				return false;
+
+			coop_events( guest, true );
+			guest.m_state.m_coop_role = coop_role_t::guest;
+			guest.load( "mp_coop_doors", 100 );
+			guest.m_timer.follow_start( "coop_c1", 100 );
+			resume( guest, 110 );
+			guest.frame( 200 );
+			host_loads_on( guest );
+
+			return guest.m_timer.ticks( ) == 100 && guest.m_timer.history( ).m_visits.back( ).m_ticks == 100;
+		}
+
+		// the host is gone before it said that the run is over. it is, once the last level led on.
+		bool test_fullgame_follow_lost( ) {
+			fullgame_rig_t finished;
+			bool           passed = follow_to_end( finished, "mp_coop_teambts" );
+			host_loads_on( finished );
+			finished.m_timer.follow_lost( );
+			passed = passed && finished.m_timer.state( ) == timer::timer_state_t::finished &&
+			         finished.m_timer.ticks( ) == 90 && finished.m_timer.split_count( ) == 1;
+
+			// also when the guest is in the hub already.
+			fullgame_rig_t hub;
+			passed = follow_to_end( hub, "mp_coop_teambts" ) && passed;
+			host_loads_on( hub );
+			hub.load( "mp_coop_lobby_3", 20 );
+			hub.frame( 80 );
+			hub.m_timer.follow_lost( );
+			passed = passed && hub.m_timer.state( ) == timer::timer_state_t::finished && hub.m_timer.ticks( ) == 90;
+
+			// a host who left in the end video, and one who left after another level.
+			fullgame_rig_t in_video;
+			passed = follow_to_end( in_video, "mp_coop_teambts" ) && passed;
+			in_video.level_end( 300 );
+			in_video.m_timer.follow_lost( );
+			passed = passed && in_video.m_timer.state( ) == timer::timer_state_t::idle;
+
+			fullgame_rig_t earlier;
+			passed = follow_to_end( earlier, "mp_coop_doors" ) && passed;
+			host_loads_on( earlier );
+			earlier.m_timer.follow_lost( );
+
+			return passed && earlier.m_timer.state( ) == timer::timer_state_t::idle;
+		}
+
 		// the setup has that Betsrighter and Fly.
 		bool setup_is( const fullgame::chapter_setup_t& setup, bool betsrighter, bool fly ) {
 			return setup.m_betsrighter == betsrighter && setup.m_fly == fly;
@@ -1105,6 +1178,8 @@ namespace p2sr::tests {
 		    { "fullgame starts", test_fullgame_starts },
 		    { "fullgame save restarts", test_fullgame_save_restarts },
 		    { "fullgame follow course", test_fullgame_follow_course },
+		    { "fullgame follow the host's load", test_fullgame_follow_host_load },
+		    { "fullgame follow a lost host", test_fullgame_follow_lost },
 		};
 	}
 

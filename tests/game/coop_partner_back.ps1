@@ -193,6 +193,12 @@ foreach ($side in 'host', 'guest') {
     }
 }
 
+# the run goes on after the lobby, and so do its demos. the one before it was only there to be reset.
+foreach ($side in 'host', 'guest') {
+    $folders = @(Get-ChildItem -Path (Join-Path $data[$side] 'demos/fullgame/coop_amc') -Directory -ErrorAction SilentlyContinue)
+    Test-Check "the $side has the run's demos in one folder" ($folders.Count -eq 2) "$($folders.Count - 1) folders"
+}
+
 if ($KeepData) { foreach ($side in $data.Keys) { Write-Host "$side data: $($data[$side])" } }
 else { foreach ($side in $data.Keys) { Remove-Item -LiteralPath $data[$side] -Recurse -Force } }
 Remove-Item -LiteralPath $folder -Recurse -Force

@@ -343,11 +343,10 @@ namespace p2sr::coop {
 	}
 
 	void Link::fullgame_role_changed( ) {
-		// the host is gone, or this player hosts now: a followed run gets no more lines, so it ends as a
-		// reset.
+		// the host is gone, or this player hosts now: a followed run gets no more lines.
 		fullgame::Timer* timer = m_sources.m_fullgame;
-		if( timer && timer->following( ) && timer->state( ) == timer::timer_state_t::running )
-			timer->follow_stop( timer->ticks( ), false, "losing the coop host" );
+		if( timer )
+			timer->follow_lost( );
 
 		// at a map change the host's own client is off its server for a moment: its run goes on, and all of
 		// it goes out again. a guest that has it already takes only what is new.

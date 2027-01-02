@@ -396,9 +396,29 @@ namespace p2sr::demos {
 			write_file( waiting.m_source + note_ending, waiting.m_demo.m_file );
 		}
 
+		m_last_run        = run;
+		m_last_run_folder = folder;
+
 		// wherever they are now, there they are in the index.
 		const std::lock_guard lock{ m_mutex };
 		m_changes.m_filed.insert( m_changes.m_filed.end( ), run.begin( ), run.end( ) );
+		m_changed = true;
+	}
+
+	void DemoFolder::go_on( ) {
+		m_run        = std::exchange( m_last_run, { } );
+		m_run_folder = std::exchange( m_last_run_folder, { } );
+
+		// the player may have deleted them in between.
+		const auto gone = [ this ]( const demo_t& demo ) { return !there( path( demo.m_file ) ); };
+		m_run.erase( std::remove_if( m_run.begin( ), m_run.end( ), gone ), m_run.end( ) );
+
+		// their rows wait for the run's end again.
+		const std::lock_guard lock{ m_mutex };
+
+		for( const demo_t& demo : m_run )
+			m_changes.m_gone.emplace_back( demo.m_file );
+
 		m_changed = true;
 	}
 

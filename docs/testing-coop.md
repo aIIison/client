@@ -63,6 +63,8 @@ powershell -File tests/game/coop_amc_route.ps1 -From mp_coop_laser_2 -To mp_coop
   robots' explosion fire. So each takes 17 seconds, most of them the game's exit and load, and the whole run about 15 minutes.
 - **It never counts and saves nothing.** `ent_fire` needs `sv_cheats`, and both scripts end before a level's end when the
   game has a match session, without which it saves no progress.
+- **Trouble in every level but the first:** `-Cut <s>` (the line is dead for both), `-HostHitch <s>` (the host's game stands
+  still) and `-SlowLoad <s>` (the guest loads that much longer). `-HostLeaves <s>` has the host leave that long after the finish.
 - **`-Lag <ms>` and `-Loss <percent>`** make a bad connection (below), and `-Settings` gives both more lines of `settings.ini`. Rat Maze's forced
   taunt (#2413) needs both: `-From mp_coop_rat_maze -To mp_coop_rat_maze -Lag 50 -Settings 'game_options.fps_max = 999'`, and
   `'pace_taunt_accepts = 0'` to see it without the fix.
@@ -72,7 +74,7 @@ powershell -File tests/game/coop_amc_route.ps1 -From mp_coop_laser_2 -To mp_coop
 `tests/game/coop_partner_back.ps1` loses the guest in the middle of a run and has it come back. The guest leaves in a level,
 with `-InLoad` while the next one loads, or with `-Cut 40` the line between the two is dead for that long. The host's game has
 to go to the coop lobby by itself within some seconds, *Go on* has to bring both back into the level, and both have to have the
-same run there and in the next level.
+same run there and in the next level, with its demos in one folder.
 
 ## How a run starts
 

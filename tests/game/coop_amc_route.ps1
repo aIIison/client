@@ -18,6 +18,13 @@ param(
     # a bad connection: how many milliseconds later a packet comes, each way, and how many percent never do.
     [int]$Lag = 0,
     [double]$Loss = 0,
+    # trouble in every level but the run's first, in seconds: the line between the two is dead, the host's game stands
+    # still, or the guest's stands still while it loads the next level.
+    [double]$Cut = 0,
+    [double]$HostHitch = 0,
+    [double]$SlowLoad = 0,
+    # the host leaves that long after the run's finish, and nobody asks for a new run.
+    [double]$HostLeaves = -1,
     # more lines of settings.ini for both sides.
     [string[]]$Settings = @(),
     [int]$Port = 27215,
@@ -120,7 +127,8 @@ $finishes = -not $To -or $To -eq $lastLevel
 # -- the two scripts --
 
 # every level load, a few seconds of each level, and a minute and a half for the start.
-$limit = 90 + 40 * $levels.Count
+$trouble = [math]::Max($Cut, $HostHitch)
+$limit = [int](90 + (40 + $trouble + $SlowLoad) * $levels.Count)
 
 # what both do in a level: wait for it, look at the run, and at the run again once the level ended.
 function Get-LevelSteps([int]$Number, $Level, [bool]$IsHost) {
@@ -141,18 +149,44 @@ function Get-LevelSteps([int]$Number, $Level, [bool]$IsHost) {
     "echo [route] playing $name"
     'p2sr_status'
 
+    if ($trouble -and $Number -gt 1) {
+        if ($Cut -and $IsHost) { "echo p2sr_coop_cut $Cut" }
+        if ($HostHitch -and $IsHost) { "echo p2sr_coop_hold $HostHitch" }
+        "p2sr_wait_seconds $($trouble + 4 + [int]$ends)"
+        "echo [route] after trouble in $name"
+        'p2sr_status'
+    }
+
     if ($ends) { $Level.Ending }
     if ($isLast -and $finishes) { Get-FinishSteps $Level $IsHost } else { "p2sr_wait_event $($Level.Seen) 60" }
 
     "echo [route] ended $name"
     'p2sr_status'
 
-    if (-not $isLast) { 'p2sr_wait_event map_loaded 120' }
-    elseif ($finishes) { Get-RestartSteps $IsHost }
+    if (-not $isLast) {
+        if ($SlowLoad -and -not $IsHost) {
+            if ($Level.Seen -eq 'coop_level_transition') { 'p2sr_wait_event level_end 60' }
+            "echo p2sr_coop_hold $SlowLoad"
+        }
+
+        'p2sr_wait_event map_loaded 120'
+    } elseif ($finishes -and $HostLeaves -lt 0) {
+        Get-RestartSteps $IsHost
+    }
 }
 
 # the run's finish, and a few seconds for the guest to hear of it.
 function Get-FinishSteps($Level, [bool]$IsHost) {
+    if ($HostLeaves -ge 0) {
+        if (-not $IsHost) { "p2sr_wait_seconds $($HostLeaves + 25)"; return }
+
+        'p2sr_wait_event timer_finish 60'
+        if ($HostLeaves) { "p2sr_wait_seconds $HostLeaves" }
+        'disconnect'
+        'p2sr_wait_seconds 5'
+        return
+    }
+
     if ($Level.Map -eq $lastLevel) {
         if ($IsHost) { 'p2sr_wait_event timer_finish 60' }
         "p2sr_wait_seconds $(if ($IsHost) { 5 } else { 10 })"
@@ -219,7 +253,8 @@ $arguments = @{
     HostScript     = $hostScript
     GuestScript    = $guestScript
     HostSettings   = @("fullgame_category = $category") + $Settings
-    GuestSettings  = $Settings
+    # back at the menu the guest's own category shows again.
+    GuestSettings  = @("fullgame_category = $category") + $Settings
     TimeoutSeconds = $limit
     KeepData       = $true
     Lag            = $Lag
@@ -232,7 +267,7 @@ $output = @(& (Join-Path $repo 'scripts/coop_test.ps1') @arguments 6>&1 | ForEac
 $passed = $LASTEXITCODE -eq 0
 $data = @{}
 foreach ($line in $output) {
-    if ($line -match '^(PASS|FAIL|a game crashed)') { Write-Host $line }
+    if ($line -match '^(PASS|FAIL|a game crashed|[\d:.]+ (host|guest): )') { Write-Host $line }
     if ($line -match '^(host|guest) user data kept in (.+)$') { $data[$Matches[1]] = $Matches[2].Trim() }
 }
 
@@ -262,7 +297,7 @@ function Get-Marks([string]$Side) {
     $marks = @{}
     $mark = ''
     foreach ($line in Get-Content -LiteralPath (Join-Path $data[$Side] 'logs/console.log') -Encoding UTF8) {
-        if ($line -match '^\[route\] ((?:playing|ended) \d+|asked)') {
+        if ($line -match '^\[route\] ((?:playing|ended) \d+|after trouble in \d+|asked)') {
             $mark = $Matches[1]
             $marks[$mark] = @{ Run = ''; Ticks = 0; Splits = ''; Restarts = ''; At = [timespan]::Zero }
         } elseif ($mark -and $line -match 'fullgame: .* \((\w+)\)(?:, start [\w ]+)?, ([\w ]+), \S+ \((\d+) ticks\), (.+), split per') {
@@ -278,7 +313,7 @@ function Get-Marks([string]$Side) {
 
     # the client's own log has the time of every line.
     foreach ($line in Get-Content -LiteralPath (Join-Path $data[$Side] 'logs/p2sr.log') -Encoding UTF8) {
-        if ($line -match '^(\S+) \[p2sr\] test: echo \[route\] ((?:playing|ended) \d+)') { $marks[$Matches[2]].At = [timespan]$Matches[1] }
+        if ($line -match '^(\S+) \[p2sr\] test: echo \[route\] ((?:playing|ended|after trouble in) \d+)') { $marks[$Matches[2]].At = [timespan]$Matches[1] }
     }
     return $marks
 }
@@ -294,10 +329,16 @@ function Test-SameRun([string]$Mark, [string]$Map, [bool]$IsFinish) {
     }
 
     $apart = ($ours.Ticks - $theirs.Ticks) / $ticksASecond
-    if ($Mark -like 'playing *') { $apart -= ($ours.At - $theirs.At).TotalSeconds }
+    if ($Mark -notlike 'ended *') { $apart -= ($ours.At - $theirs.At).TotalSeconds }
 
     $same = $ours.Run -eq $theirs.Run -and $ours.Splits -eq $theirs.Splits
     $close = if ($IsFinish) { $apart -eq 0 } else { [math]::Abs($apart) -le 0.3 }
+
+    # a guest who lost the host at once has the time its own game saw the level end at, which is later on a bad line.
+    if ($IsFinish -and $HostLeaves -ge 0) {
+        $same = $ours.Run -eq $theirs.Run -and ($ours.Splits -replace ' at .*') -eq ($theirs.Splits -replace ' at .*')
+        $close = $apart -le 0 -and $apart -ge -1
+    }
     $reading = "$($ours.Run), $($ours.Ticks) ticks, $($ours.Splits), $($apart.ToString('0.000', [cultureinfo]::InvariantCulture)) s apart"
     if (-not $same) { $reading += "; the guest: $($theirs.Run), $($theirs.Ticks) ticks, $($theirs.Splits)" }
     Test-Reading "$Mark, $Map" ($same -and $close) $reading
@@ -324,11 +365,8 @@ $onGuest = Get-Marks 'guest'
 for ($number = 1; $number -le $levels.Count; ++$number) {
     $level = $levels[$number - 1]
     Test-SameRun "playing $number" $level.Map $false
-
-    # without the movie the guest's time runs on until its own game leaves the level, and the next one sets it right.
-    if ($level.Seen -eq 'coop_level_transition') {
-        Test-SameRun "ended $number" $level.Map ($finishes -and $number -eq $levels.Count)
-    }
+    if ($trouble -and $number -gt 1) { Test-SameRun "after trouble in $number" $level.Map $false }
+    Test-SameRun "ended $number" $level.Map ($finishes -and $number -eq $levels.Count)
 }
 
 # both get the level at the same moment, but for what the line takes.
@@ -357,7 +395,9 @@ if ($finishes) {
     Test-Check 'both finished the run' ($ends.Count -eq 2 -and -not @($ends | Where-Object { $_.Run -notlike '* finished' }).Count) 'above'
     if (-not $From) { Test-Check 'no map was skipped' (-not @($ends | Where-Object { $_.Skipped }).Count) 'above' }
     Test-Check 'no level counts as a reconnect' (-not @($ends | Where-Object { $_.Reconnected }).Count) 'above'
+}
 
+if ($finishes -and $HostLeaves -lt 0) {
     $asked = if ($onGuest['asked']) { $onGuest['asked'].Restarts }
     $taken = if ($onHost['asked']) { $onHost['asked'].Restarts }
     Test-Reading "the host took the guest's Restart" ($asked -eq '1' -and $taken -eq '1') "asked $asked, taken $taken"

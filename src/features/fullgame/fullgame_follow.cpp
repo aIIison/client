@@ -138,12 +138,38 @@ namespace p2sr::fullgame {
 		return true;
 	}
 
+	void Timer::follow_lost( ) {
+		if( !running( ) || !m_following )
+			return;
+
+		const bool finished = m_end_pending;
+
+		// the last split would have come with the host's finish.
+		if( finished ) {
+			m_ticks = m_end_pending_ticks;
+			copy_text( m_segment_map, m_category->m_ends[ m_end_pending_index ].m_map );
+			segment_split( m_ticks );
+		}
+
+		follow_stop( m_ticks, finished, "losing the coop host" );
+	}
+
 	void Timer::back_to_own_category( ) {
 		if( !m_host_category || running( ) )
 			return;
 
 		m_host_category = false;
 		read_settings( );
+	}
+
+	// a followed run is the host's time: only in-level ticks from its count, whatever the guest's own loads and settings.
+	void Timer::follow_frame( const game_state_t& state ) {
+		if( m_in_level && m_counting && !state.m_loading )
+			m_ticks = followed_ticks( state.m_tick );
+
+		// still on the host's server, so its game goes on from that level. one that left has no more loads.
+		if( m_guest && m_transitioned && state.m_loading )
+			await_end( );
 	}
 
 	bool Timer::host_counted( ) const noexcept {
