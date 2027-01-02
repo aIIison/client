@@ -19,7 +19,9 @@ namespace p2sr {
 	struct startup_t {
 		const char* m_user_data;  // the user data folder; never inside the game install
 		bool        m_safe_mode;  // -p2sr_safe: start with every mod disabled
-		bool        m_test_mode;  // -p2sr_test: a scripted check; nothing goes to the boards
+
+		// -p2sr_test's script, null without one: a scripted check; nothing goes to the boards.
+		const char* m_test_script{ };
 	};
 
 	// the client: owns the services and the components that work with them (component.h), starts and stops them, and
@@ -166,8 +168,13 @@ namespace p2sr {
 			return m_safe_mode;
 		}
 
+		// started with -p2sr_test, and its script (tests/in_game/).
 		bool test_mode( ) const noexcept {
-			return m_test_mode;
+			return !m_test_script.empty( );
+		}
+
+		const std::string& test_script( ) const noexcept {
+			return m_test_script;
 		}
 
 		// the folder the core library is in: ui/ (the documents and the theme), triggers/base/ and the first-party mods
@@ -202,7 +209,7 @@ namespace p2sr {
 		// how this start was asked for.
 		std::string m_user_data;
 		bool        m_safe_mode{ };
-		bool        m_test_mode{ };
+		std::string m_test_script;
 
 		// the services every feature uses.
 		Events                          m_events;

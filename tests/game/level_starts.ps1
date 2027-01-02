@@ -47,6 +47,7 @@ function Read-Starts([string[]]$List) {
         if ($Build) { $arguments.Build = $Build }
         if ($Game) { $arguments.Game = $Game }
         & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | Out-Null
+        if ($LASTEXITCODE -eq 3) { throw 'the build has no test mode' }
 
         Get-Content -LiteralPath (Join-Path $data 'logs/console.log') -Encoding UTF8
     } finally {

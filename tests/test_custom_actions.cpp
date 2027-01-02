@@ -1130,7 +1130,7 @@ namespace p2sr::tests {
 
 			const std::string file    = folder.file( CustomActions::file_name );
 			const bool        written = write_file( file, custom_actions::actions_text( { duck } ) );
-			const bool        started = written && client->startup( { folder.path( ), false, false } );
+			const bool        started = written && client->startup( { folder.path( ), false } );
 			const bool        ready   = client->get< CustomActions >( ).ready( ).size( ) == 1;
 
 			client->shutdown( );

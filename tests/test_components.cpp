@@ -16,13 +16,13 @@
 
 namespace p2sr::tests {
 	namespace {
-		// how many classes in our sources add themselves.
-		std::size_t classes_in_sources( ) {
+		// how many classes in the sources of this folder add themselves.
+		std::size_t classes_in_sources( const char* folder ) {
 			const std::regex adds_itself{
 			    "class \\w+( final)? : public (Feature< |(hud::)?HudElement< |Screen< |SelfAdding< \\w+, Component >)" };
 			std::size_t found{ };
 
-			for( const auto& file : std::filesystem::recursive_directory_iterator( fixture_path( "../src" ) ) ) {
+			for( const auto& file : std::filesystem::recursive_directory_iterator( fixture_path( folder ) ) ) {
 				if( file.path( ).extension( ) != ".h" && file.path( ).extension( ) != ".cpp" )
 					continue;
 
@@ -38,7 +38,7 @@ namespace p2sr::tests {
 		// rows.
 		bool test_components_all_there( ) {
 			const std::vector< std::string >& names   = component_names( );
-			const std::size_t                 written = classes_in_sources( );
+			const std::size_t                 written = classes_in_sources( "../src" ) + classes_in_sources( "in_game" );
 
 			Client                                        client;
 			std::set< std::pair< std::string, stage_t > > different;
@@ -82,7 +82,7 @@ namespace p2sr::tests {
 
 			Client                     client;
 			std::vector< std::string > result;
-			client.startup( { folder.path( ), false, false } );
+			client.startup( { folder.path( ), false } );
 			client.components( ).install( stage_t::first_frame );
 			client.components( ).install( stage_t::display );
 

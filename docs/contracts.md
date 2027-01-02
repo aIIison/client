@@ -49,7 +49,7 @@ The client, in p2boost's `Plugin` pattern without the server-plugin ABI: the cor
 loaded before the engine by our own boot binary. There is one instance, `g_client`; tests make
 their own.
 
-- `bool startup( const startup_t& )`: `startup_t` carries the user data folder, safe mode and test mode. Starts the
+- `bool startup( const startup_t& )`: `startup_t` carries the user data folder, safe mode and the script of `-p2sr_test`. Starts the
   services and puts every component in (`core/component.h`). One that fails is recorded and stays off; it never stops the
   others. Returns false only without a user data folder.
 - `void shutdown( )`: the other way round, the store last so queued writes land; safe to call twice. The destructor calls it.

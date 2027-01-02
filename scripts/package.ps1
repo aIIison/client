@@ -8,7 +8,9 @@
 param(
     [ValidateSet('Release','Debug')][string]$Configuration = 'Release',
     [string]$BuildDirectory = '',
-    [string]$OutputDirectory = ''
+    [string]$OutputDirectory = '',
+    # packs a build that has the in-game test mode, for a game test of the package itself. never for a player.
+    [switch]$AllowTestMode
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
@@ -17,6 +19,7 @@ $repo = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'lib/menu_pictures.ps1')
 . (Join-Path $PSScriptRoot 'lib/run_saves.ps1')
 . (Join-Path $PSScriptRoot 'lib/startup_film.ps1')
+. (Join-Path $PSScriptRoot 'lib/test_mode.ps1')
 
 $platform = if ($IsLinux) { 'linux-x86' } else { 'win32' }
 $boot = if ($IsLinux) { 'p2sr' } else { 'p2sr.exe' }
@@ -34,6 +37,9 @@ foreach ($name in $boot, $core, 'version.txt') {
     if (-not (Test-Path -LiteralPath (Join-Path $BuildDirectory $name))) {
         throw "$name was not found in $BuildDirectory; run scripts/build.ps1 first."
     }
+}
+if (-not $AllowTestMode -and (Test-InGameTests (Join-Path $BuildDirectory $core))) {
+    throw "$core in $BuildDirectory has the in-game test mode, which no player may get; run scripts/build.ps1 with -Player first."
 }
 $version = (Get-Content -LiteralPath (Join-Path $BuildDirectory 'version.txt') -TotalCount 1).Trim()
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path $repo 'out' }

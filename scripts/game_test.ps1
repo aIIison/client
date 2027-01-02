@@ -4,7 +4,7 @@
 # on a desktop of its own that is never shown and gets no input (Windows) or
 # under a headless compositor (Linux), muted, waits for the result the client writes to its log, and closes the
 # game it started. Exit code 0 on PASS, 1 on FAIL or timeout, 2 when the run
-# couldn't start. See docs/testing.md.
+# couldn't start, 3 when the build has no test mode. See docs/testing.md.
 #
 #   pwsh scripts/game_test.ps1 -Script tests/game/smoke.cfg
 param(
@@ -213,5 +213,6 @@ try {
 }
 
 if ($result -match '\[p2sr\] test PASS') { Write-Host 'PASS'; exit 0 }
+if ($result -match 'this build has no test mode') { Write-Host $result; exit 3 }
 if ($result) { Write-Host "FAIL: $result" } else { Write-Host "FAIL: no result within $TimeoutSeconds seconds" }
 exit 1

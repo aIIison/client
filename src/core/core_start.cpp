@@ -1,24 +1,23 @@
 #include "core_start.h"
 
-#include "bridge/engine_bridge.h"
 #include "client.h"
 #include "clock.h"
+#include "files.h"
 #include "loading/game_restart.h"
 #include "loading/instant_launch.h"
 #include "loading/resume.h"
 #include "log_file.h"
-#include "match_lobby.h"
 #include "os.h"
 #include "practice/practice_rows.h"
-#include "test_mode.h"
 #include "ui_backend.h"
 #include "user_data.h"
 #include "vulkan_layer.h"
 
+#include <algorithm>
 #include <cstdarg>
-#include <filesystem>
+#include <cstdlib>
 #include <string>
-#include <system_error>
+#include <vector>
 
 namespace p2sr {
 	namespace {
@@ -57,43 +56,20 @@ namespace p2sr {
 
 		// -- the tests --
 
-		// -p2sr_test <script>: its result goes to <user data>/logs/test.log, which scripts/game_test.ps1 reads, and to
-		// the early log.
-		os::LogFile g_test_log;
-		TestMode    g_test_mode;
+		// only a build with the in-game tests has the component that runs a script (CMakeLists.txt, P2SR_IN_GAME_TESTS).
+		bool runs_tests( ) {
+			const std::vector< std::string >& names = component_names( );
 
-		void test_log( const char* line ) {
-			early_log( "%s", line );
-
-			const std::string text = std::string( line ) + "\n";
-			g_test_log.write( text.data( ), text.size( ) );
+			return std::find( names.begin( ), names.end( ), "scripted_test" ) != names.end( );
 		}
 
-		bool run_command( const char* command ) {
-			return g_client.run_command( command );
-		}
+		// -p2sr_test in a build for players: it says so where scripts/game_test.ps1 looks for the result.
+		void refuse_test( const std::string& user_data ) {
+			constexpr const char* refusal = "[p2sr] test FAIL: this build has no test mode (build it with "
+			                                "scripts/build.ps1, without -Player)";
 
-		// what the game's state doesn't have (TestMode::set_state_source).
-		std::string test_state( const std::string& field ) {
-			if( field == "match_session" )
-				return g_client.get< MatchLobby >( ).any_session( );
-
-			if( field == "saved_maps" )
-				return std::to_string( g_client.get< MatchLobby >( ).maps_complete( ) );
-
-			return std::to_string( g_client.game( ).finished_courses( ) );
-		}
-
-		// a scripted in-game check, run from the frame event. the client's start-up made the logs folder.
-		void start_test( const std::string& user_data, const std::string& script ) {
-			const std::string log = user_data + "/logs/test.log";
-
-			std::error_code error;
-			std::filesystem::remove( std::filesystem::u8path( log ), error );
-			g_test_log.open( log );
-
-			g_test_mode.set_state_source( &test_state );
-			g_test_mode.install( g_client.events( ), script.c_str( ), &test_log, &run_command );
+			early_log( "%s", refusal );
+			write_file( user_data + "/logs/test.log", std::string{ refusal } + "\n" );
 		}
 
 		// the back buffer goes to logs/ui_test_1.bmp 5 seconds after the UI starts drawing and to ui_test_2.bmp 45
@@ -131,6 +107,12 @@ namespace p2sr {
 		use_user_data( options );
 		const std::string user_data = user_data_in_use( );
 
+		// nothing in this build would run the script, or ever end its game: so there is none.
+		if( !options.m_test_script.empty( ) && !runs_tests( ) ) {
+			refuse_test( user_data );
+			std::_Exit( 1 );
+		}
+
 		// with instant savestates or without: a restart's choice, else the boot step's answer.
 		game_restart::resume_t resume;
 		const bool             resumed = take_resume( user_data, resume );
@@ -145,7 +127,7 @@ namespace p2sr {
 			test_script = resume.m_test_script;
 
 		// start the client.
-		if( !g_client.startup( { user_data.c_str( ), options.m_safe, !test_script.empty( ) } ) ) {
+		if( !g_client.startup( { user_data.c_str( ), options.m_safe, test_script.c_str( ) } ) ) {
 			early_log( "[p2sr] client couldn't start: no user data folder" );
 			return false;
 		}
@@ -159,9 +141,6 @@ namespace p2sr {
 			Config& config = g_client.config( );
 			config.set_toggle( config.find( "feature_no_focus_sleep" ), true );
 		}
-
-		if( !test_script.empty( ) )
-			start_test( user_data, test_script );
 
 		if( options.m_ui_test )
 			start_ui_test( user_data );

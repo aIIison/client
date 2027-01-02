@@ -1153,7 +1153,7 @@ namespace p2sr::tests {
 				            "version = 3\ntriggers_base_updates = 0\nviewsnaps_base_updates = 0\n"
 				            "feature_crosshair_pixels = 32\nfeature_crosshair_pixels @ practice = 48\n" );
 
-				return m_client->startup( { m_folder.path( ), false, false } );
+				return m_client->startup( { m_folder.path( ), false } );
 			}
 
 			void load( const char* map, bool in_practice, bool in_challenge ) {

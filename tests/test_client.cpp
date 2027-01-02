@@ -106,7 +106,7 @@ namespace p2sr::tests {
 			const std::string folder = ( root / "data" ).u8string( );
 			skip_trigger_update( folder );
 			const std::ptrdiff_t toasts = waiting_toasts( );
-			const bool           passed = fresh->startup( { folder.c_str( ), false, false } ) && fresh->errors( ).empty( ) &&
+			const bool           passed = fresh->startup( { folder.c_str( ), false } ) && fresh->errors( ).empty( ) &&
 			                    fs::is_directory( root / "data" ) && waiting_toasts( ) == toasts;
 
 			// a started client has a store session.
@@ -130,7 +130,7 @@ namespace p2sr::tests {
 
 			const auto           client = std::make_unique< Client >( );
 			const std::ptrdiff_t toasts = waiting_toasts( );
-			const bool           told   = client->startup( { folder.c_str( ), false, false } ) && waiting_toasts( ) == toasts + 1;
+			const bool           told   = client->startup( { folder.c_str( ), false } ) && waiting_toasts( ) == toasts + 1;
 			client->shutdown( );
 
 			// under the startup film every toast waits, also the ones from before it was known.
@@ -165,11 +165,11 @@ namespace p2sr::tests {
 			// no folder at all fails; a blocked one starts and lists errors.
 			Client client;
 
-			if( client.startup( { nullptr, false, false } ) || client.started( ) )
+			if( client.startup( { nullptr, false } ) || client.started( ) )
 				return false;
 
 			const std::ptrdiff_t toasts = waiting_toasts( );
-			if( !client.startup( { blocked.c_str( ), false, false } ) || !client.started( ) )
+			if( !client.startup( { blocked.c_str( ), false } ) || !client.started( ) )
 				return false;
 
 			// a toast says that nothing is kept.
@@ -222,7 +222,7 @@ namespace p2sr::tests {
 			const std::string folder = temp.file( "data" );
 			Client            client;
 
-			if( !client.startup( { folder.c_str( ), false, false } ) ||
+			if( !client.startup( { folder.c_str( ), false } ) ||
 			    !client.feature_available( timer::Timer::which( ) ) )
 				return false;
 
@@ -293,7 +293,7 @@ namespace p2sr::tests {
 			// the client starts.
 			Client client;
 
-			if( !client.startup( { temp.path( ), false, false } ) )
+			if( !client.startup( { temp.path( ), false } ) )
 				return false;
 
 			// no row and no setting, and the chat is on.
@@ -316,7 +316,7 @@ namespace p2sr::tests {
 
 			Client client;
 
-			if( !client.startup( { temp.path( ), false, false } ) )
+			if( !client.startup( { temp.path( ), false } ) )
 				return false;
 
 			// the client starts in Run mode.
@@ -363,7 +363,7 @@ namespace p2sr::tests {
 			// on the heap, so the end of the Client lands its last write.
 			auto    client_owner = std::make_unique< Client >( );
 			Client& client       = *client_owner;
-			if( !client.startup( { temp.path( ), false, false } ) )
+			if( !client.startup( { temp.path( ), false } ) )
 				return false;
 
 			const Config& config = client.config( );
@@ -408,7 +408,7 @@ namespace p2sr::tests {
 				// a started client, and a way to give it frames.
 				Client client;
 
-				if( !client.startup( { temp.path( ), false, false } ) )
+				if( !client.startup( { temp.path( ), false } ) )
 					return false;
 
 				Config&            config  = client.config( );
@@ -455,7 +455,7 @@ namespace p2sr::tests {
 			write_file( temp.file( settings_file_name ), "version = 3\nnot a line\nconsole_details = on\n" );
 			Client client;
 
-			if( !client.startup( { temp.path( ), false, false } ) )
+			if( !client.startup( { temp.path( ), false } ) )
 				return false;
 
 			// the good line loaded and the bad one is reported.
@@ -476,7 +476,7 @@ namespace p2sr::tests {
 			skip_trigger_update( temp.path( ) );
 			Client client;
 
-			if( !client.startup( { temp.path( ), false, false } ) )
+			if( !client.startup( { temp.path( ), false } ) )
 				return false;
 
 			// the row and its setting.
@@ -505,7 +505,7 @@ namespace p2sr::tests {
 
 			Client client;
 
-			if( !client.startup( { temp.path( ), false, false } ) )
+			if( !client.startup( { temp.path( ), false } ) )
 				return -1;
 
 			const Config&         config = client.config( );
@@ -545,7 +545,7 @@ namespace p2sr::tests {
 			// the client starts with the run features active.
 			Client client;
 
-			if( !client.startup( { temp.path( ), false, false } ) || !client.errors( ).empty( ) )
+			if( !client.startup( { temp.path( ), false } ) || !client.errors( ).empty( ) )
 				return false;
 
 			for( const feature_t which : { timer::Timer::which( ), triggers::SplitTriggers::which( ), hud::Hud::which( ),
@@ -593,7 +593,7 @@ namespace p2sr::tests {
 			settings::SettingsModel& model = client.get< settings::OpenSettings >( ).screen( ).model( );
 
 			// Settings goes to the page that lists it; false when none does.
-			if( !client.startup( { temp.path( ), false, false } ) ||
+			if( !client.startup( { temp.path( ), false } ) ||
 			    !model.reveal( client.config( ).find( "tool_board_import" ) ) )
 				return false;
 
@@ -631,7 +631,7 @@ namespace p2sr::tests {
 			// a started client.
 			Client client;
 
-			if( !client.startup( { temp.path( ), false, false } ) ||
+			if( !client.startup( { temp.path( ), false } ) ||
 			    !client.feature_available( LoadDelay::which( ) ) )
 				return false;
 
@@ -709,7 +709,7 @@ namespace p2sr::tests {
 			// the lobby switched off.
 			Client client;
 
-			if( !client.startup( { temp.path( ), false, false } ) || !client.set_feature( coop_lobby::CoopLobbyScreen::which( ), 0 ) )
+			if( !client.startup( { temp.path( ), false } ) || !client.set_feature( coop_lobby::CoopLobbyScreen::which( ), 0 ) )
 				return false;
 
 			const bool switched_off = swap_entry_needs_lobby( client );
@@ -717,7 +717,7 @@ namespace p2sr::tests {
 			// a lobby that couldn't start: the first client draws, so this one can't.
 			Client without;
 
-			if( !without.startup( { temp_without.path( ), false, false } ) ||
+			if( !without.startup( { temp_without.path( ), false } ) ||
 			    without.feature_available( coop_lobby::CoopLobbyScreen::which( ) ) )
 				return false;
 
@@ -772,7 +772,7 @@ namespace p2sr::tests {
 			// a size of 32, and 48 on Wakeup.
 			Client client;
 
-			if( !client.startup( { temp.path( ), false, false } ) )
+			if( !client.startup( { temp.path( ), false } ) )
 				return false;
 
 			Config&            config = client.config( );
@@ -843,7 +843,7 @@ namespace p2sr::tests {
 
 			// the notice is a console detail too, where it can be read.
 			bool start( const char* folder ) {
-				if( !m_client.startup( { folder, false, false } ) )
+				if( !m_client.startup( { folder, false } ) )
 					return false;
 
 				m_state.m_interval_per_tick = default_interval_per_tick;
@@ -1034,7 +1034,7 @@ namespace p2sr::tests {
 			skip_trigger_update( temp.path( ) );
 			Client client;
 
-			if( !client.startup( { temp.path( ), false, false } ) )
+			if( !client.startup( { temp.path( ), false } ) )
 				return false;
 
 			Config&    config = client.config( );
@@ -1282,7 +1282,7 @@ namespace p2sr::tests {
 			skip_trigger_update( temp.path( ) );
 			Client client;
 
-			if( !client.startup( { temp.path( ), false, false } ) )
+			if( !client.startup( { temp.path( ), false } ) )
 				return false;
 
 			Config&       config = client.config( );
@@ -1358,7 +1358,7 @@ namespace p2sr::tests {
 			skip_trigger_update( temp.path( ) );
 			Client client;
 
-			if( !client.startup( { temp.path( ), false, false } ) || !client.get< cm::CmScreen >( ).open( ) )
+			if( !client.startup( { temp.path( ), false } ) || !client.get< cm::CmScreen >( ).open( ) )
 				return false;
 
 			bool every = true;
