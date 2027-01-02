@@ -1,12 +1,18 @@
 #include "sample_cm_finish.h"
 
-#include "callback.h"
+#include "../../tests/private_member.h"
+#include "components.h"
+#include "render/avatar_cache.h"
+#include "run/restart.h"
 #include "run/run_mode.h"
+#include "run/timer.h"
 #include "sample_coop_lobby.h"
 #include "sandbox_common.h"
 #include "text.h"
 
-#include <cstdio>
+#include <array>
+#include <cstdint>
+#include <vector>
 
 namespace p2sr::sandbox {
 	namespace {
@@ -152,33 +158,37 @@ namespace p2sr::sandbox {
 
 		// the sample board assigns these profiles by place, including runners far outside both the top ten and
 		// the player's neighbourhood.
-		bool friend_ids( void*, std::vector< std::uint64_t >& ids ) {
-			ids = { 76561198000100014ull, 76561198000100055ull, 76561198000100080ull, 76561198000100092ull,
-			        76561198000100103ull };
-
-			return true;
-		}
+		const std::vector< std::uint64_t > friends{ 76561198000100014ull, 76561198000100055ull, 76561198000100080ull,
+		                                            76561198000100092ull, 76561198000100103ull };
 
 		avatar_status_t friend_avatar( void*, std::uint64_t id, avatar_t& avatar ) {
 			draw_avatar( id, avatar );
 			return avatar_status_t::ready;
 		}
+
+		// the pictures on the board.
+		AvatarCache cm::CmFinishScreen::* g_pictures{ };
+
+		// what the timer measured the attempt against.
+		using splits_t = std::array< split_t, max_store_splits >;
+		char ( timer::Timer::*g_map )[ max_store_map ]{ };
+		splits_t timer::Timer::* g_pb{ };
+		std::size_t timer::Timer::* g_pb_count{ };
+		std::int32_t timer::Timer::* g_pb_ticks{ };
+		splits_t timer::Timer::* g_route{ };
+		std::size_t timer::Timer::* g_route_count{ };
+		splits_t timer::Timer::* g_golds{ };
+		std::size_t timer::Timer::* g_gold_count{ };
+		std::int32_t timer::Timer::* g_finish_gold{ };
+		boards::RunCache boards::Boards::* g_board_runs{ };
 	}
 
 	SampleCmFinish::SampleCmFinish( Client& client, tests::FakeGame& game )
-	    : m_ui( client.ui( ) ), m_chambers( client, game ) {
+	    : m_chambers( client, game ), m_steam( friends ) {
 	}
 
 	SampleCmFinish::~SampleCmFinish( ) {
 		m_screen.remove( );
-	}
-
-	bool SampleCmFinish::say( void* context, const char* text ) {
-		// printed too, for a --timeline check of which keys acted.
-		std::printf( "cm finish: %s\n", text );
-		static_cast< SampleCmFinish* >( context )->m_ui.toast( text, toast_t::success );
-
-		return true;
 	}
 
 	bool SampleCmFinish::start( const std::string& state ) {
@@ -190,7 +200,7 @@ namespace p2sr::sandbox {
 		attempt_t attempt{ };
 		make_attempt( state, attempt );
 		cm::build_finish( attempt.m_input, m_view );
-		build_comparisons( attempt.m_input );
+		set_comparisons( attempt.m_input );
 
 		m_can_watch = state != "guest";
 
@@ -248,90 +258,29 @@ namespace p2sr::sandbox {
 			add_coop_splits( input, attempt.m_checkpoints, attempt.m_players );
 	}
 
-	// the screen's actions: every button says what the game would do.
-	cm::finish_actions_t SampleCmFinish::make_actions( ) {
-		cm::finish_actions_t actions{ };
-		actions.m_context = this;
-
-		// each press says what the game would do.
-		actions.m_restart = []( void* context ) { return say( context, "The chamber would restart now" ); };
-		actions.m_next    = []( void* context, const char* ) {
-            return say( context, "The next chamber would start now" );
-		};
-
-		actions.m_leave = []( void* context ) {
-			return say( context, "The game would leave the chamber; the chamber picked starts at the menu" );
-		};
-
-		actions.m_watch = []( void* context, const char* ) {
-			return say( context, "This attempt's demo would play now" );
-		};
-
-		// the comparison and the board's demos.
-		actions.m_comparison  = member_callback< &SampleCmFinish::comparison >;
-		actions.m_watch_board = []( void* context, const char*, std::int64_t ) {
-			return say( context, "This leaderboard demo would play now" );
-		};
-
-		actions.m_friend_ids = &friend_ids;
-		actions.m_avatar     = &friend_avatar;
-
-		return actions;
-	}
-
-	// the timer's Race against, which the Splits tab starts at.
-	setting_id_t SampleCmFinish::add_compare_setting( ) {
-		// the timer's own setting, added here when it isn't yet.
-		const setting_id_t known = m_config.find( timer::compare_setting );
-
-		if( known != invalid_setting )
-			return known;
-
-		// the setting as the timer registers it.
-		setting_info_t info{ timer::compare_setting,
-		                     "client",
-		                     "Timer",
-		                     "Race against",
-		                     "",
-		                     setting_type_t::choice,
-		                     0.0,
-		                     0.0,
-		                     0.0,
-		                     "pb" };
-		info.m_choices      = timer::comparison_choices( );
-		info.m_choice_count = timer::comparison_count;
-
-		return m_config.add( info );
-	}
-
 	bool SampleCmFinish::install_screen( const std::string& state ) {
-		// the level select's times and the board come from the sample
-		// chambers; without boards the board column says why.
-		cm::cm_actions_t browser = m_chambers.actions( );
-
-		if( state == "noboard" ) {
-			browser.m_board          = nullptr;
-			browser.m_board_history  = nullptr;
-			browser.m_board_panel    = nullptr;
-			browser.m_board_revision = nullptr;
-		}
+		// without boards the board column says why.
+		if( state == "noboard" )
+			m_chambers.boards( ).switch_to( false );
 
 		// --cm-finish splits-best, splits-wr and splits-run start the Splits tab at another comparison.
-		const setting_id_t  compare_id = add_compare_setting( );
 		timer::comparison_t named{ };
+		const bool          compares = state.rfind( "splits-", 0 ) == 0 && timer::comparison_named( state.c_str( ) + 7, named );
 
-		if( state.rfind( "splits", 0 ) == 0 && state.size( ) > 7 &&
-		    timer::comparison_named( state.c_str( ) + 7, named ) )
-			m_config.set_text( compare_id, timer::comparison_id( named ) );
+		if( compares )
+			m_client.get< timer::Timer >( ).set_comparison( named );
 
-		m_screen.use( { &m_events, nullptr, nullptr, &m_ui } );
+		// without the browser, which it goes in after.
+		m_client.components( ).install( m_client.get< restart::Restart >( ) );
+		m_screen.install( );
 
-		if( !m_screen.install( { make_actions( ), &m_chambers.store( ), browser,
-		                         &m_chambers.boards( ), &m_config } ) )
+		if( !m_screen.installed( ) )
 			return false;
 
+		( m_screen.*g_pictures ).set_source( &friend_avatar, nullptr );
+
 		if( state == "wr" || state == "friends" )
-			m_config.set_text( m_config.find( cm::board_start_setting( ).m_name ), state.c_str( ) );
+			m_client.config( ).set_text( m_client.config( ).find( cm::board_start_setting( ).m_name ), state.c_str( ) );
 
 		return true;
 	}
@@ -362,64 +311,64 @@ namespace p2sr::sandbox {
 	}
 
 	void SampleCmFinish::frame( ) {
-		m_events.dispatch( frame_event_t{ 0, 0.0f, &m_state } );
+		m_client.events( ).dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
+		m_chambers.say_commands( );
 
 		if( reopens( m_screen.showing( ), m_closed_frames ) )
 			m_screen.open( m_view, m_can_watch );
 	}
 
-	// what the Splits tab compares against, as the timer would build each from the attempt: a PB a little off it at
-	// each split, the golds before it added up, the WR known at its first split and its finish only, and no board run
-	// chosen.
-	void SampleCmFinish::build_comparisons( const cm::finish_input_t& input ) {
-		const std::size_t count = input.m_split_count < max_store_splits ? input.m_split_count : max_store_splits;
-		std::int32_t      golds{ };
-		m_compares  = { };
-		auto& pb    = m_compares[ static_cast< std::size_t >( timer::comparison_t::personal_best ) ];
-		auto& best  = m_compares[ static_cast< std::size_t >( timer::comparison_t::best_segments ) ];
-		auto& world = m_compares[ static_cast< std::size_t >( timer::comparison_t::world_record ) ];
+	// what the Splits tab compares against: a PB a little off the attempt at each split, the golds before it, the WR
+	// known at its first split and its finish only, and no board run chosen.
+	void SampleCmFinish::set_comparisons( const cm::finish_input_t& input ) {
+		const std::size_t count = input.m_split_count;
+		splits_t          pb{ };
+		splits_t          golds{ };
 
-		// the PB and the best segments, split by split.
 		for( std::size_t index = 0; index < count; ++index ) {
-			// the PB's time, and the gold segments so far.
-			const split_t& split = input.m_splits[ index ].m_split;
-			copy_text( pb.m_splits[ index ].m_name, split.m_name );
-			pb.m_splits[ index ].m_ticks = split.m_ticks + ( index % 2 == 0 ? 8 : -8 );
-
-			// the last split is the finish.
-			if( index + 1 == count )
-				pb.m_splits[ index ].m_ticks = input.m_previous_pb;
-
-			golds += input.m_splits[ index ].m_gold;
-			best.m_splits[ index ]         = pb.m_splits[ index ];
-			best.m_splits[ index ].m_ticks = golds;
+			const timer::live_split_t& split = input.m_splits[ index ];
+			pb[ index ] = golds[ index ] = split.m_split;
+			pb[ index ].m_ticks += index % 2 == 0 ? 8 : -8;
+			golds[ index ].m_ticks = split.m_gold;
 		}
 
-		// then the world record, which only has two splits here.
-		pb.m_count = best.m_count = count;
-		pb.m_final                = input.m_previous_pb;
-		best.m_final              = golds;
-		world.m_final             = input.m_board.m_world_record_ticks;
+		// the last split is the finish.
+		pb[ count - 1 ].m_ticks = input.m_previous_pb;
 
-		// the world record's two.
-		if( count > 1 ) {
-			world.m_splits[ 0 ]         = pb.m_splits[ 0 ];
-			world.m_splits[ 0 ].m_ticks = input.m_splits[ 0 ].m_split.m_ticks * world.m_final / input.m_ticks;
-			world.m_splits[ 1 ]         = pb.m_splits[ count - 1 ];
-			world.m_splits[ 1 ].m_ticks = world.m_final;
-			world.m_count               = 2;
-		}
+		timer::Timer& timer = m_client.get< timer::Timer >( );
+		copy_text( timer.*g_map, input.m_map );
+		timer.*g_pb = timer.*g_route = pb;
+		timer.*g_pb_count = timer.*g_route_count = timer.*g_gold_count = count;
+		timer.*g_pb_ticks                                              = input.m_previous_pb;
+		timer.*g_golds                                                 = golds;
+		timer.*g_finish_gold                                           = 0;
+
+		// the run at the top of the board.
+		const auto* entries = m_chambers.boards( ).entries( input.m_map );
+		const auto& record  = entries->front( ).m_runners[ 0 ];
+		split_t     entry   = pb[ 0 ];
+		split_t     finish  = pb[ count - 1 ];
+		finish.m_ticks      = input.m_board.m_world_record_ticks;
+		entry.m_ticks       = input.m_splits[ 0 ].m_split.m_ticks * finish.m_ticks / input.m_ticks;
+
+		boards::cached_run_t& run = ( m_chambers.boards( ).*g_board_runs )
+		                                .take( { cm::map_index( input.m_map ), record.m_demo_id,
+		                                         leaderboard::source_t::new_boards, record.m_changelog_id } );
+		run.m_status = boards::run_status_t::ready;
+		run.m_splits = { entry, finish };
 	}
+}
 
-	std::size_t SampleCmFinish::comparison( timer::comparison_t comparison, split_t* splits, std::size_t capacity,
-	                                        std::int32_t& final_ticks ) const {
-		const compare_t&  from  = m_compares[ static_cast< std::size_t >( comparison ) ];
-		const std::size_t count = from.m_count < capacity ? from.m_count : capacity;
-		final_ticks             = from.m_final;
-
-		for( std::size_t index = 0; index < count; ++index )
-			splits[ index ] = from.m_splits[ index ];
-
-		return count;
-	}
+namespace p2sr {
+	template struct tests::private_member_t< sandbox::g_pictures, &cm::CmFinishScreen::m_avatars >;
+	template struct tests::private_member_t< sandbox::g_map, &timer::Timer::m_map >;
+	template struct tests::private_member_t< sandbox::g_pb, &timer::Timer::m_pb_splits >;
+	template struct tests::private_member_t< sandbox::g_pb_count, &timer::Timer::m_pb_split_count >;
+	template struct tests::private_member_t< sandbox::g_pb_ticks, &timer::Timer::m_pb_ticks >;
+	template struct tests::private_member_t< sandbox::g_route, &timer::Timer::m_route >;
+	template struct tests::private_member_t< sandbox::g_route_count, &timer::Timer::m_route_count >;
+	template struct tests::private_member_t< sandbox::g_golds, &timer::Timer::m_golds >;
+	template struct tests::private_member_t< sandbox::g_gold_count, &timer::Timer::m_gold_count >;
+	template struct tests::private_member_t< sandbox::g_finish_gold, &timer::Timer::m_finish_gold >;
+	template struct tests::private_member_t< sandbox::g_board_runs, &boards::Boards::m_runs >;
 }

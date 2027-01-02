@@ -139,6 +139,8 @@ namespace p2sr::tests {
 		bool                                 m_has_savestates{ };
 		std::optional< savestate_request_t > m_savestate;
 
+		std::vector< std::string > m_played;  // the demos it was asked to play, in order
+
 		// -- the server and its entities --
 
 		bool                            m_server_plugins{ };  // one is loaded

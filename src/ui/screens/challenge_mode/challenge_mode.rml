@@ -97,7 +97,7 @@
 			<div class="button primary main-action" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play</div>
 			<div class="row spread actions">
 				<div class="button plain" data-event-click="practice()"><span class="kbd">P</span>Practice</div>
-				<div class="button plain swap" data-class-hidden="!can_watch" data-event-click="watch()"><span class="kbd">W</span>Watch PB</div>
+				<div class="button plain" data-event-click="watch()"><span class="kbd">W</span>Watch PB</div>
 			</div>
 		</div>
 	</div>

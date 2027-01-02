@@ -14,6 +14,7 @@
 #include "menu_cursor.h"
 #include "noclip_guard.h"
 #include "os.h"
+#include "private_member.h"
 #include "startup_picture.h"
 #include "steam/steam_api.h"
 #include "tests.h"
@@ -23,6 +24,7 @@
 #include "ui_backend.h"
 #include "vmt.h"
 
+#include <atomic>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -30,21 +32,8 @@
 
 namespace p2sr::tests {
 	namespace {
-
-		// a stand-in for the UI: whether a screen is open, and how often the
-		// cursor asked.
-		struct screens_t {
-			bool m_open{ };
-			int  m_asked{ };
-		};
-
-		bool screen_open( void* context ) {
-			// counts the asking.
-			auto* screens = static_cast< screens_t* >( context );
-			++screens->m_asked;
-
-			return screens->m_open;
-		}
+		// how many screens of every client are open.
+		std::atomic_int UiBackend::* g_open_screens{ };
 
 		bool test_menu_cursor_step( ) {
 			return menu_cursor_step( false, false ) == menu_cursor_step_t::keep &&
@@ -98,48 +87,34 @@ namespace p2sr::tests {
 			return UiBackend::instance( ).wants_input( );
 		}
 
-		// without the game's input system it stays off, says why, and asks
-		// nothing more on later frames.
+		// without the game's input system it stays off and says why.
 		bool test_menu_cursor_fail_closed( ) {
-			// no way to ask is refused.
-			Events     events;
-			MenuCursor cursor;
-			screens_t  screens;
+			TestClient client;
 
-			if( cursor.install( events, nullptr, nullptr ) || !cursor.install( events, &screen_open, &screens ) )
+			if( !client.start< MenuCursor >( ) )
 				return false;
 
-			// before any frame the cursor is the game's.
+			// with no screen open, also none that another test left, the cursor is the game's.
+			const MenuCursor& cursor               = client.get< MenuCursor >( );
+			UiBackend::instance( ).*g_open_screens = 0;
+			client.frame( );
+
 			if( cursor.status( ).find( "menu cursor: the game's" ) != 0 )
 				return false;
 
-			// a frame with no screen open asks once.
-			game_state_t state{ };
-			events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &state } );
-
-			if( screens.m_asked != 1 || cursor.shown( ) || cursor.problem( ) )
-				return false;
-
 			// a screen opens, and there is no input system to use.
-			screens.m_open = true;
-			events.dispatch( frame_event_t{ 1, 1.0f / 60.0f, &state } );
-
-			if( screens.m_asked != 2 || cursor.shown( ) || !cursor.problem( ) )
+			if( !client.ui( ).add_screen( "cursor_test", "screens/test/missing.rml" ) || !client.ui( ).open( "cursor_test" ) )
 				return false;
 
-			// later frames don't ask again.
-			events.dispatch( frame_event_t{ 2, 1.0f / 60.0f, &state } );
+			client.frame( );
+			const std::string missing{ "menu cursor: unavailable, the input system's InputStackSystemVersion001 wasn't found" };
+			const bool        failed = cursor.status( ) == missing;
 
-			if( screens.m_asked != 2 || cursor.status( ).find( "menu cursor: unavailable, " ) != 0 )
-				return false;
+			// later frames leave it at that, and so does its end.
+			client.frame( );
+			client.stop( );
 
-			// removed, it hears no frames.
-			cursor.remove( );
-			events.dispatch( frame_event_t{ 3, 1.0f / 60.0f, &state } );
-
-			return screens.m_asked == 2 &&
-			       cursor.status( ) ==
-			           "menu cursor: unavailable, the input system's InputStackSystemVersion001 wasn't found";
+			return failed && cursor.status( ) == missing && client.events( ).listener_count( event_t::frame ) == 0;
 		}
 
 		// the client module's two commands as the engine's ICvar finds them
@@ -312,20 +287,21 @@ namespace p2sr::tests {
 			return passed;
 		}
 
-		// the engine's map command as ICvar finds it, with a callback that counts.
-		struct map_cvar_t {
-			void**            m_vmt;
-			static inline int m_calls{ };
-			static void       map( const sdk::CCommand& ) {
-                ++m_calls;
-			}
+		// how often a command of the engine's ran, one that a test made with count_call.
+		int command_calls{ };
 
-			static inline sdk::ConCommand m_command{ "map", "", &map };
+		void count_call( const sdk::CCommand& ) {
+			++command_calls;
+		}
 
-			static void* __fastcall Find( void*, __edx, const char* name ) {
-				return std::strcmp( name, "map" ) == 0 ? &m_command : nullptr;
-			}
-		};
+		// a game that has this command.
+		sdk::ICvar* engine_with( sdk::ConCommand& command ) {
+			sdk::ICvar* const cvar = fake_cvar_t::start( );
+			fake_cvar_t::m_registered.push_back( &command );
+			command_calls = 0;
+
+			return cvar;
+		}
 
 		// when a map has to leave challenge mode first, and the line that does it.
 		bool test_map_from_challenge_lines( ) {
@@ -355,84 +331,51 @@ namespace p2sr::tests {
 			return menu && level && cm && loading && forward && two && refused;
 		}
 
-		// the engine the map wrap talks to: its state, and the commands it was asked to run.
-		struct engine_t {
-			game_state_t               m_state{ };
-			std::vector< std::string > m_commands;
-		};
-
-		// keeps what the fix asked the engine to run.
-		bool record_command( void* context, const char* command ) {
-			static_cast< engine_t* >( context )->m_commands.emplace_back( command );
-			return true;
-		}
-
 		// in challenge mode the call is re-run as disconnect; map, and that
 		// forwarded map goes through; anywhere else map runs as it was.
 		bool test_map_from_challenge_wrap( ) {
-			// the engine's map command, on a challenge mode level.
-			void* table[ 14 ]{ };
-			table[ 13 ] = reinterpret_cast< void* >( &map_cvar_t::Find );
-			map_cvar_t cvar{ table };
-			map_cvar_t::m_calls = 0;
+			// on a challenge mode level of a game that has the command.
+			TestClient      client;
+			FakeGame&       game = client.game( );
+			sdk::ConCommand map{ "map", "", &count_call };
 
-			engine_t engine;
-			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
-			engine.m_state.m_challenge_mode = true;
+			game.enter( "sp_a1_intro3" );
+			game.m_state.m_challenge_mode = true;
+			game.m_cvar                   = engine_with( map );
 
-			// wrap it.
-			Events                      events;
-			MapFromChallenge            wrap;
-			MapFromChallenge::sources_t sources{ };
-			sources.m_events  = &events;
-			sources.m_state   = &engine.m_state;
-			sources.m_context = &engine;
-			sources.m_cvar    = []( void* ) -> sdk::ICvar* { return nullptr; };
-			sources.m_run     = &record_command;
-
-			if( !wrap.install( sources ) || !wrap.hook( reinterpret_cast< sdk::ICvar* >( &cvar ) ) )
+			if( !client.start< MapFromChallenge >( ) )
 				return false;
 
-			sdk::ConCommand& map = map_cvar_t::m_command;
+			// the first frame wraps it.
+			client.frame( );
+
+			const std::vector< std::string > asked{ "disconnect; map sp_a1_intro4" };
 			map.m_fnCommandCallback( fake_command_t{ "map", "sp_a1_intro4" }.command( ) );
-			const bool forwarded = map_cvar_t::m_calls == 0 && engine.m_commands.size( ) == 1 &&
-			                       engine.m_commands[ 0 ] == "disconnect; map sp_a1_intro4" && wrap.forwarded( ) == 1;
+			const bool forwarded = command_calls == 0 && game.m_commands == asked;
 
 			// the forwarded map, while the snapshot still says challenge mode.
 			map.m_fnCommandCallback( fake_command_t{ "map", "sp_a1_intro4" }.command( ) );
-			const bool through = map_cvar_t::m_calls == 1 && engine.m_commands.size( ) == 1;
+			const bool through = command_calls == 1 && game.m_commands == asked;
 
 			// outside challenge mode it runs as it was.
-			engine.m_state.m_challenge_mode = false;
+			game.m_state.m_challenge_mode = false;
 			map.m_fnCommandCallback( fake_command_t{ "map", "sp_a1_intro5" }.command( ) );
-			const bool plain = map_cvar_t::m_calls == 2 && engine.m_commands.size( ) == 1;
-			wrap.remove( );
+			const bool plain = command_calls == 2 && game.m_commands == asked;
 
-			return forwarded && through && plain && map.m_fnCommandCallback == &map_cvar_t::map;
+			client.stop( );
+			return forwarded && through && plain && map.m_fnCommandCallback == &count_call;
 		}
-
-		// the engine's playdemo command, which counts its calls.
-		struct playdemo_t {
-			static inline int m_calls{ };
-
-			static void run( const sdk::CCommand& ) {
-				++m_calls;
-			}
-
-			static inline sdk::ConCommand m_command{ "playdemo", "", &run };
-		};
 
 		// a demo on a map leaves the map and plays once the game is at its menu; from the menu, over another demo or
 		// without a name playdemo runs as it was.
 		bool test_demo_from_map( ) {
 			// on a level of a game that has the command.
-			TestClient client;
-			FakeGame&  game = client.game( );
+			TestClient      client;
+			FakeGame&       game = client.game( );
+			sdk::ConCommand playdemo{ "playdemo", "", &count_call };
 
 			game.enter( "sp_a1_intro3" );
-			game.m_cvar = fake_cvar_t::start( );
-			fake_cvar_t::m_registered.push_back( &playdemo_t::m_command );
-			playdemo_t::m_calls = 0;
+			game.m_cvar = engine_with( playdemo );
 
 			if( !client.start< DemoFromMap >( ) )
 				return false;
@@ -441,11 +384,10 @@ namespace p2sr::tests {
 			client.frame( );
 
 			// the map is left, and nothing more while it is there.
-			const sdk::ConCommand&     playdemo = playdemo_t::m_command;
 			std::vector< std::string > asked{ "disconnect" };
 			playdemo.m_fnCommandCallback( fake_command_t{ "playdemo", "my runs/a.dem" }.command( ) );
 			client.frame( );
-			const bool left = playdemo_t::m_calls == 0 && game.m_commands == asked;
+			const bool left = command_calls == 0 && game.m_commands == asked;
 
 			// at the menu the demo plays, once.
 			game.leave( );
@@ -461,7 +403,7 @@ namespace p2sr::tests {
 			game.enter( "sp_a1_intro3" );
 			game.m_state.m_demo_playback = true;
 			playdemo.m_fnCommandCallback( fake_command_t{ "playdemo", "b" }.command( ) );
-			const bool through = playdemo_t::m_calls == 2;
+			const bool through = command_calls == 2;
 
 			// on a map without a name, or with one that would end the line early, too.
 			game.m_state.m_demo_playback = false;
@@ -471,10 +413,10 @@ namespace p2sr::tests {
 			// and when the map can't be left.
 			game.m_takes_commands = false;
 			playdemo.m_fnCommandCallback( fake_command_t{ "playdemo", "a" }.command( ) );
-			const bool refused = playdemo_t::m_calls == 5 && game.m_commands == asked;
+			const bool refused = command_calls == 5 && game.m_commands == asked;
 
 			client.stop( );
-			return left && plays && through && refused && playdemo.m_fnCommandCallback == &playdemo_t::run;
+			return left && plays && through && refused && playdemo.m_fnCommandCallback == &count_call;
 		}
 
 		// a game without the command: p2sr_status says what that means.
@@ -487,56 +429,31 @@ namespace p2sr::tests {
 			return errors.size( ) == 1 && errors[ 0 ].find( "playdemo couldn't be wrapped" ) != std::string::npos;
 		}
 
-		// the engine's noclip command as ICvar finds it, with a callback that counts.
-		struct noclip_cvar_t {
-			void**            m_vmt;
-			static inline int m_calls{ };
-			static void       noclip( const sdk::CCommand& ) {
-                ++m_calls;
-			}
-
-			static inline sdk::ConCommand m_command{ "noclip", "", &noclip };
-
-			static void* __fastcall Find( void*, __edx, const char* name ) {
-				return std::strcmp( name, "noclip" ) == 0 ? &m_command : nullptr;
-			}
-		};
-
 		// in Run mode only landing goes through; in Practice, and once the guard is gone, everything does.
 		bool test_noclip_guard( ) {
-			void* table[ 14 ]{ };
-			table[ 13 ] = reinterpret_cast< void* >( &noclip_cvar_t::Find );
-			noclip_cvar_t cvar{ table };
-			noclip_cvar_t::m_calls = 0;
+			TestClient      client;
+			sdk::ConCommand noclip{ "noclip", "", &count_call };
+			client.game( ).m_cvar = engine_with( noclip );
 
-			bool   practice = false;
-			Events events;
-
-			NoclipGuard            guard;
-			NoclipGuard::sources_t sources{ };
-			sources.m_events  = &events;
-			sources.m_context = &practice;
-			sources.m_cvar    = []( void* ) -> sdk::ICvar* { return nullptr; };
-			sources.m_allowed = []( void* context ) { return *static_cast< bool* >( context ); };
-
-			if( !guard.install( sources ) || !guard.hook( reinterpret_cast< sdk::ICvar* >( &cvar ) ) )
+			if( !client.start< NoclipGuard >( ) )
 				return false;
 
-			sdk::ConCommand& noclip = noclip_cvar_t::m_command;
+			// the first frame wraps it.
+			client.frame( );
+
 			noclip.m_fnCommandCallback( fake_command_t{ "noclip" }.command( ) );
 			noclip.m_fnCommandCallback( fake_command_t{ "noclip", "1" }.command( ) );
-			const bool refused = noclip_cvar_t::m_calls == 0;
+			const bool refused = command_calls == 0;
 
 			noclip.m_fnCommandCallback( fake_command_t{ "noclip", "0" }.command( ) );
-			const bool lands = noclip_cvar_t::m_calls == 1;
+			const bool lands = command_calls == 1;
 
-			practice = true;
+			client.client( ).apply_mode( run_mode_t::practice );
 			noclip.m_fnCommandCallback( fake_command_t{ "noclip" }.command( ) );
-			const bool flies = noclip_cvar_t::m_calls == 2;
+			const bool flies = command_calls == 2;
 
-			guard.remove( );
-
-			return refused && lands && flies && noclip.m_fnCommandCallback == &noclip_cvar_t::noclip;
+			client.stop( );
+			return refused && lands && flies && noclip.m_fnCommandCallback == &count_call;
 		}
 
 		// the menu cursor's four input stack calls as the game's object gets them: each slot
@@ -744,5 +661,7 @@ namespace p2sr::tests {
 	}
 
 	// frontend tests go here, in this file only.
+	template struct private_member_t< g_open_screens, &UiBackend::m_open_screens >;
+
 	const add_tests_t add{ tests };
 }

@@ -29,20 +29,14 @@ namespace p2sr::sandbox {
 		// long_times: every time is an hour or more longer.
 		bool start( bool imported = false, bool long_times = false );
 
-		// the panel's actions; the browser adds Play, Practice and Watch.
-		cm::cm_actions_t actions( );
+		// the board's runners get made-up pictures, once the panel's screen is in.
+		void draw_pictures( cm::ChamberPanel& panel );
 
-		// the browser's Play (through the check of set_check, when there is one), Practice and Watch.
-		bool play( const char* map );
-		bool start_chamber( const char* map, const char* );
-		bool practice( const char* map );
-		bool watch( const char* map );
+		// the boards answer only after this many frames (--cm loading).
+		void answer_after( std::int32_t frames );
 
-		// the boards answer only after this many of the browser's frames
-		// (--cm loading).
-		void answer_after( std::int32_t frames ) noexcept {
-			m_frames_left = frames;
-		}
+		// once per frame, after the screens'.
+		void frame( );
 
 		Client& client( ) noexcept {
 			return m_client;
@@ -65,20 +59,16 @@ namespace p2sr::sandbox {
 			return m_config;
 		}
 
-		Ui& ui( ) noexcept {
-			return m_ui;
-		}
-
 		// one of the client's classes that a sample put in by hand: its row is on, also after a mode switch.
 		void keep_on( FeatureBase& feature, feature_t which );
 
-		// the pre-run check, which Play goes through from then on (--cm play).
+		// the pre-run check, which a start goes through from then on (--cm play).
 		bool install_check( );
 
 		// what the check judges: the badge of a made-up setup. true when it changed.
 		bool set_badge( const run_mode::badge_t& badge );
 
-		// says what the check's fixes had the game run since the last frame. true when sv_cheats went off.
+		// says what the game was told since the last frame. true when sv_cheats went off.
 		bool say_commands( );
 
 	private:
@@ -98,18 +88,6 @@ namespace p2sr::sandbox {
 		void add_partner( std::int32_t place, leaderboard::board_entry_t& entry ) const;
 		void set_own_times( );
 
-		// the panel's actions; Watch says what the game would do, the toggles switch made-up feature rows.
-		bool          board( const char* map, cm::board_entry_t& entry );
-		int           feature( feature_t which, bool& available ) const;
-		bool          set_feature( feature_t which, int value );
-		void          panel( const char* map, boards::board_panel_t& panel );
-		bool          picked_row( const char* map, std::int32_t row, std::int32_t runner, boards::board_row_t& picked );
-		bool          watch_run( const char* map, std::int32_t row, std::int32_t runner );
-		bool          compare_run( const char* map, std::int32_t row );
-		std::uint32_t revision( );
-		bool          pending( const char* map, bool changes ) const;
-		std::size_t   history( const char* map, cm::pb_record_t* records, std::size_t capacity );
-
 		// the player's board times and changelog through the import's own
 		// conversions into the store, as the import writes them.
 		void import_times( );
@@ -121,15 +99,13 @@ namespace p2sr::sandbox {
 		Store&           m_store{ m_client.store( ) };
 		boards::Boards&  m_boards{ m_client.get< boards::Boards >( ) };
 		timer::Timer&    m_timer{ m_client.get< timer::Timer >( ) };  // has the setting of the panel's dropdown
-		feature_values_t m_values{ };
 		std::string      m_folder;
 		double           m_longer{ };  // seconds on top of every time
 		std::int32_t     m_frames_left{ };
-		bool             m_checks{ };  // Play goes through the pre-run check
 	};
 
 	// ui_sandbox --cm: the challenge mode browser over the sample chambers.
-	// Play, Practice and Watch PB demo say what the game would do.
+	// Play says what the game would do, and Practice opens the Practice screen.
 	class SampleCm {
 	public:
 		SampleCm( Client& client, tests::FakeGame& game );
@@ -162,9 +138,9 @@ namespace p2sr::sandbox {
 		// the pre-run check judges a game with a modpack, and with sv_cheats 1 until a fix (--cm play).
 		void show_setup( bool cheats );
 
-		Ui&            m_ui;
-		SampleChambers m_chambers;
-		Events&        m_events{ m_chambers.client( ).events( ) };
-		cm::CmScreen   m_screen;
+		SampleChambers              m_chambers;
+		Client&                     m_client{ m_chambers.client( ) };
+		cm::CmScreen&               m_screen{ m_client.get< cm::CmScreen >( ) };
+		preflight::PreflightScreen& m_preflight{ m_client.get< preflight::PreflightScreen >( ) };
 	};
 }

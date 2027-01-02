@@ -1,5 +1,7 @@
 #include "map_from_challenge.h"
 
+#include "bridge/engine_bridge.h"
+#include "client.h"
 #include "console.h"
 
 #include <cstring>
@@ -49,64 +51,28 @@ namespace p2sr {
 		return true;
 	}
 
-	MapFromChallenge::~MapFromChallenge( ) {
-		remove( );
+	MapFromChallenge::MapFromChallenge( ) : SelfAdding{ "map_from_challenge", stage_t::loading } {
 	}
 
-	bool MapFromChallenge::install( const sources_t& sources ) {
-		if( !sources.m_events || !sources.m_state )
-			return false;
+	void MapFromChallenge::first_frame( ) {
+		m_instance = this;
 
-		if( !sources.m_cvar || !sources.m_run )
-			return false;
+		if( m_map.install( game( ).cvar( ), "map", &map ) )
+			return;
 
-		remove( );
+		const char* const why = "map from challenge mode: the engine's map command couldn't be wrapped; a map from "
+		                        "challenge mode stays as the game does it";
 
-		m_sources    = sources;
-		m_forwarding = false;
-		m_instance   = this;
-
-		return m_sources.m_events->add_listener< frame_event_t >( member_callback< &MapFromChallenge::on_frame >,
-		                                                          this );
+		console_print( "[p2sr] %s\n", why );
+		client( ).require( false, why );
 	}
 
 	void MapFromChallenge::remove( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-
 		m_map.remove( );
+		m_forwarding = false;
 
 		if( m_instance == this )
 			m_instance = nullptr;
-
-		m_sources    = { };
-		m_forwarding = false;
-	}
-
-	void MapFromChallenge::hook_failed( const char* why ) {
-		console_print( "[p2sr] map from challenge mode: %s\n", why );
-
-		if( m_sources.m_failed )
-			m_sources.m_failed( m_sources.m_context, why );
-	}
-
-	bool MapFromChallenge::hook( sdk::ICvar* cvar ) {
-		if( !cvar || !m_map.install( cvar, "map", &map ) ) {
-			hook_failed( "the engine's map command couldn't be wrapped; a map from challenge mode stays as the game does it" );
-			return false;
-		}
-
-		return true;
-	}
-
-	void MapFromChallenge::on_frame( const frame_event_t& ) {
-		sdk::ICvar* cvar = m_sources.m_cvar( m_sources.m_context );
-		if( !cvar )
-			return;
-
-		// the console is there: wrap the command, and stop looking.
-		m_sources.m_events->remove_listener< frame_event_t >( member_callback< &MapFromChallenge::on_frame >, this );
-		hook( cvar );
 	}
 
 	void MapFromChallenge::map( const sdk::CCommand& command ) {
@@ -118,7 +84,7 @@ namespace p2sr {
 	bool MapFromChallenge::forward( const sdk::CCommand& command ) {
 		// our own `map` comes back here after the disconnect, when the game state may still say challenge mode. it
 		// goes to the game.
-		if( m_forwarding || !needs_disconnect( *m_sources.m_state ) ) {
+		if( m_forwarding || !needs_disconnect( client( ).game_state( ) ) ) {
 			m_forwarding = false;
 			return false;
 		}
@@ -130,12 +96,11 @@ namespace p2sr {
 		// this has to be set before the line runs.
 		m_forwarding = true;
 
-		if( !m_sources.m_run( m_sources.m_context, line ) ) {
+		if( !game( ).run_command( line ) ) {
 			m_forwarding = false;
 			return false;
 		}
 
-		++m_forwarded;
 		console_detail( "[p2sr] map from challenge mode: leaving the challenge mode map first\n" );
 
 		return true;

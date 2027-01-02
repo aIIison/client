@@ -1,5 +1,7 @@
 #include "pause_screen.h"
 
+#include "boards/boards.h"
+#include "client.h"
 #include "cm_maps.h"
 #include "screen_input.h"
 
@@ -57,8 +59,9 @@ namespace p2sr::pause {
 		// its chambers, with the boards' answers so far.
 		const auto index       = static_cast< std::size_t >( chapter );
 		m_chapter              = chapter;
-		m_row_count            = cm::build_rows( *m_sources.m_store, index, "", m_panel.board( ), m_rows.data( ), m_rows.size( ) );
-		m_built_board_revision = m_panel.board_revision( );
+		auto& boards           = get< boards::Boards >( );
+		m_row_count            = cm::build_rows( *m_sources.m_store, index, "", &boards, m_rows.data( ), m_rows.size( ) );
+		m_built_board_revision = cm::boards_revision( client( ) );
 		copy_text( m_chapter_title, cm_chapters[ index ].m_name );
 
 		// the pick stays when the chapter holds it, else it moves to the first chamber.

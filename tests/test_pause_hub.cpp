@@ -1,4 +1,5 @@
 #include "events.h"
+#include "fake_game/test_client.h"
 #include "menus/pause_screen.h"
 #include "screen_input.h"
 #include "test_support.h"
@@ -107,11 +108,16 @@ namespace p2sr::tests {
 		}
 
 		struct hub_rig_t {
-			Ui                 m_ui;
-			Events             m_events;
-			game_state_t       m_state{ };
-			std::int32_t       m_trips{ };  // how often both were sent to the hub
-			pause::PauseScreen m_screen;
+			TestClient          m_client;
+			Ui&                 m_ui{ m_client.ui( ) };
+			Events&             m_events{ m_client.events( ) };
+			game_state_t&       m_state{ m_client.game( ).m_state };
+			std::int32_t        m_trips{ };  // how often both were sent to the hub
+			pause::PauseScreen& m_screen{ m_client.get< pause::PauseScreen >( ) };
+
+			~hub_rig_t( ) {
+				m_screen.remove( );
+			}
 
 			bool open( const char* map ) {
 				m_state = coop_state( map, coop_role_t::guest );

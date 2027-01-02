@@ -356,8 +356,13 @@ namespace p2sr {
 		return false;
 	}
 
-	bool EngineBridge::play_demo( const char* ) {
-		return false;
+	bool EngineBridge::play_demo( const char* path ) {
+		FakeGame* const game = FakeGame::of( *this );
+		if( !game )
+			return false;
+
+		game->m_played.emplace_back( path );
+		return true;
 	}
 
 	DemoPlayer* EngineBridge::demo_player( ) noexcept {

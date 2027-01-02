@@ -1,6 +1,5 @@
 #pragma once
 
-#include "run/attempts.h"
 #include "challenge_mode/chamber_panel.h"
 #include "challenge_mode/cm_model.h"
 #include "config.h"
@@ -164,14 +163,8 @@ namespace p2sr::pause {
 			Events*             m_events;  // may be null: it never closes by itself
 			const game_state_t* m_state;   // may be null: an empty header, no Restart
 			pause_actions_t     m_actions;
-			const Store*        m_store;  // the chamber list's PBs; null: no Select chamber
-
-			// the chamber panel's (challenge_mode/chamber_panel.h): the CM browser's
-			// actions, of which the panel uses its own; the config for
-			// Race against and the session's attempts. any may be null.
-			Config*                       m_config;
-			const attempts::SessionStats* m_attempts;
-			cm::cm_actions_t              m_chamber_actions;
+			const Store*        m_store;   // the chamber list's PBs; null: no Select chamber
+			Config*             m_config;  // null: Confirm mode switches is on
 
 			// a friend's coop invite, with Accept; null: none shows.
 			coop_lobby::InviteCard* m_invite_card{ };
@@ -230,10 +223,6 @@ namespace p2sr::pause {
 
 		std::size_t chamber_count( ) const noexcept {
 			return m_row_count;
-		}
-
-		cm::ChamberPanel& panel( ) noexcept {
-			return m_panel;
 		}
 
 		std::size_t chapter_tab_count( ) const noexcept {

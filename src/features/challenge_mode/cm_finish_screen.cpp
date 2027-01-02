@@ -1,22 +1,33 @@
 #include "cm_finish_screen.h"
 
+#include "board_submit/board_submit.h"
 #include "boards/boards.h"
+#include "boards/chamber_watch.h"
 #include "callback.h"
+#include "chamber_panel.h"
+#include "client.h"
+#include "client_callbacks.h"
 #include "cm_screen.h"
-#include "display_format.h"
+#include "console.h"
+#include "demos/demos.h"
 #include "elements/row_window.h"
 #include "find_or_add.h"
+#include "match_lobby.h"
+#include "menus/game_menu.h"
+#include "recorded_partner/recorded_partner.h"
+#include "run/restart.h"
+#include "run/timer.h"
 #include "screen_input.h"
 #include "text.h"
-#include "run/timer.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 // the run-finished screen: opening over the chamber, moving between its columns,
-// and what its actions do. cm_finish_details.cpp has its board column.
+// and what its actions do. cm_finish_open.cpp opens it at a finish, and cm_finish_details.cpp has its board column.
 namespace p2sr::cm {
 	namespace {
 		constexpr auto column_count = static_cast< std::int32_t >( finish_column_t::count );
@@ -47,21 +58,18 @@ namespace p2sr::cm {
 		remove( );
 	}
 
-	bool CmFinishScreen::install( const sources_t& sources ) {
-		remove( );
-		m_sources = sources;
-
+	void CmFinishScreen::install( ) {
 		// where its board starts.
-		if( auto* config = sources.m_config ) {
-			m_start = find_or_add( *config, board_start_setting( ) );
-			if( m_start == invalid_setting )
-				return false;
-		}
+		m_start = find_or_add( config( ), board_start_setting( ) );
+		if( m_start == invalid_setting )
+			return;
 
-		m_avatars.set_source( sources.m_actions.m_avatar, sources.m_actions.m_context );
-
+		m_avatars.set_source( component_callback< &MatchLobby::avatar >, &client( ) );
 		Screen::install( );
-		return installed( );
+
+		// it opens at a challenge mode finish.
+		if( installed( ) )
+			listen< &CmFinishScreen::on_finish >( );
 	}
 
 	void CmFinishScreen::remove( ) {
@@ -69,14 +77,12 @@ namespace p2sr::cm {
 
 		m_pause   = { };
 		m_leaving = false;
-		m_sources = { };
 	}
 
 	bool CmFinishScreen::can( finish_action_t action ) const noexcept {
 		switch( action ) {
 		case finish_action_t::next:
 			return m_can_next;
-
 		case finish_action_t::restart:
 		case finish_action_t::menu:
 			return true;
@@ -111,7 +117,9 @@ namespace p2sr::cm {
 
 	// the game pauses behind it, as behind the stock scoreboard.
 	void CmFinishScreen::prepare( bool ) {
-		m_pause.hold( m_sources.m_actions );
+		pause_actions_t pause{ };
+		get< menu::GameMenu >( ).pause_behind( pause );
+		m_pause.hold( pause );
 	}
 
 	// takes over the finished attempt, and starts every column on it.
@@ -122,7 +130,6 @@ namespace p2sr::cm {
 		m_view        = view;
 		m_has_eyebrow = view.m_eyebrow[ 0 ] != '\0';
 		m_has_fix     = view.m_fix[ 0 ] != '\0';
-		m_run_rank    = 0;
 		copy_text( m_submit_line, "" );
 
 		// a coop guest's host picks the next chamber; either player restarts, the
@@ -149,10 +156,7 @@ namespace p2sr::cm {
 	// the Splits tab starts at the timer's comparison.
 	void CmFinishScreen::read_comparison( ) {
 		auto chosen = timer::comparison_t::personal_best;
-
-		if( m_sources.m_config )
-			timer::comparison_named( m_sources.m_config->text( m_sources.m_config->find( timer::compare_setting ) ),
-			                         chosen );
+		timer::comparison_named( config( ).text( config( ).find( timer::compare_setting ) ), chosen );
 
 		m_raced      = chosen;
 		m_comparison = static_cast< std::int32_t >( chosen );
@@ -163,12 +167,10 @@ namespace p2sr::cm {
 	// which board the leaderboard starts as: the friends', and at the PB or the WR.
 	void CmFinishScreen::read_board_start( ) {
 		// the player's friends, when Steam is there.
-		const finish_actions_t& actions = m_sources.m_actions;
-		m_friends.clear( );
-		m_steam = m_sources.m_boards && actions.m_friend_ids && actions.m_friend_ids( actions.m_context, m_friends );
+		m_steam = get< MatchLobby >( ).friend_ids( m_friends );
 		std::sort( m_friends.begin( ), m_friends.end( ) );
 
-		const char* start = m_sources.m_config ? m_sources.m_config->text( m_start ) : "pb";
+		const char* start = config( ).text( m_start );
 		m_start_wr        = std::strcmp( start, "wr" ) == 0;
 		m_friends_only    = m_steam && std::strcmp( start, "friends" ) == 0;
 	}
@@ -210,11 +212,7 @@ namespace p2sr::cm {
 	void CmFinishScreen::build_levels( ) {
 		chapter_label( chapter( ), m_choice.m_value );
 		m_levels.fill( { } );
-		m_level_count = 0;
-
-		if( m_sources.m_store )
-			m_level_count = build_rows( *m_sources.m_store, chapter( ), nullptr, { }, m_levels.data( ),
-			                            m_levels.size( ) );
+		m_level_count = build_rows( store( ), chapter( ), nullptr, nullptr, m_levels.data( ), m_levels.size( ) );
 
 		bool found{ };
 		bool current_listed{ };
@@ -335,26 +333,22 @@ namespace p2sr::cm {
 	}
 
 	timer::comparison_t CmFinishScreen::measured_against( timer::comparison_t comparison ) const {
-		if( comparison != timer::comparison_t::board_run || !m_sources.m_boards || m_current < 0 )
+		if( comparison != timer::comparison_t::board_run || m_current < 0 )
 			return comparison;
 
-		const bool record = m_sources.m_boards->record_stands_in( cm_maps[ m_current ].m_file );
+		const bool record = get< boards::Boards >( ).record_stands_in( cm_maps[ m_current ].m_file );
 		return record ? timer::comparison_t::world_record : comparison;
 	}
 
 	// the comparison's splits as the timer has them now; a board run's
 	// arrive later, and refresh_boards asks again.
 	void CmFinishScreen::compare_splits( ) {
-		const auto                              comparison = static_cast< timer::comparison_t >( m_comparison );
-		const finish_actions_t&                 actions    = m_sources.m_actions;
 		std::array< split_t, max_store_splits > splits{ };
 		std::int32_t                            final_ticks = no_time;
-		std::size_t                             count{ };
 
-		if( actions.m_comparison )
-			count = actions.m_comparison( actions.m_context, comparison, splits.data( ), splits.size( ), final_ticks );
-
-		compare_finish( measured_against( comparison ), splits.data( ), count, final_ticks, m_view );
+		const std::size_t count =
+		    get< timer::Timer >( ).comparison_splits( comparison( ), splits.data( ), splits.size( ), final_ticks );
+		compare_finish( measured_against( comparison( ) ), splits.data( ), count, final_ticks, m_view );
 	}
 
 	void CmFinishScreen::pick_board( std::int32_t place ) {
@@ -432,7 +426,7 @@ namespace p2sr::cm {
 			return;
 		}
 
-		if( !row->m_has_demo || !m_sources.m_actions.m_watch_board ) {
+		if( !row->m_has_demo ) {
 			notice( "This run has no demo to watch" );
 			return;
 		}
@@ -447,12 +441,11 @@ namespace p2sr::cm {
 
 	// the run becomes what the timer compares against, and the Splits tab with it.
 	void CmFinishScreen::compare_board( std::int32_t place ) {
-		const finish_board_row_t* row     = bound_place( place );
-		const cm_actions_t&       browser = m_sources.m_browser;
+		const finish_board_row_t* row = bound_place( place );
 		if( !row || !row->m_can_compare )
 			return;
 
-		if( !browser.m_compare_run( browser.m_context, cm_maps[ m_cursor ].m_file, row->m_entry ) )
+		if( !compare_with_run( client( ), cm_maps[ m_cursor ].m_file, row->m_entry ) )
 			notice( "That run can't be compared against" );
 
 		read_comparison( );
@@ -521,14 +514,12 @@ namespace p2sr::cm {
 	}
 
 	void CmFinishScreen::activate( finish_action_t action ) {
-		const finish_actions_t& actions = m_sources.m_actions;
-		void* const             context = actions.m_context;
-
 		switch( action ) {
 		case finish_action_t::restart:
 			close( );
 
-			if( !actions.m_restart || !actions.m_restart( context ) )
+			// a new attempt, like the restart key.
+			if( !get< restart::Restart >( ).request_checked( ) )
 				notice( "The chamber couldn't restart" );
 
 			break;
@@ -562,15 +553,13 @@ namespace p2sr::cm {
 	// a chamber, Main menu and Watch leave the map first; the chamber starts
 	// or the demo plays once the game is at its menu.
 	void CmFinishScreen::leave( std::int32_t next ) {
-		const finish_actions_t& actions = m_sources.m_actions;
-
 		// the pause ends with the map, and the GameUI it raised is the
 		// menu's own, as when the stock scoreboard's buttons leave it.
 		HeldPause held = m_pause;
 		m_pause.forget( );
 		close( );
 
-		if( !actions.m_leave || !actions.m_leave( actions.m_context ) ) {
+		if( !get< menu::GameMenu >( ).leave_map( ) ) {
 			held.let_go( );
 			notice( "Couldn't leave the chamber" );
 			return;
@@ -589,11 +578,7 @@ namespace p2sr::cm {
 
 	// moves when the boards or the store have something new.
 	std::uint32_t CmFinishScreen::revision( ) const {
-		const auto&         browser = m_sources.m_browser;
-		const std::uint32_t boards  = browser.m_board_revision ? browser.m_board_revision( browser.m_context ) : 0;
-		const std::uint32_t store   = m_sources.m_store ? m_sources.m_store->revision( ) : 0;
-
-		return boards + store;
+		return boards_revision( client( ) ) + store( ).revision( );
 	}
 
 	void CmFinishScreen::refresh_boards( ) {
@@ -665,30 +650,59 @@ namespace p2sr::cm {
 
 	// what leave( ) was asked for, now that the game is at its menu.
 	void CmFinishScreen::act_at_menu( ) {
-		const finish_actions_t& actions = m_sources.m_actions;
-
 		// a chamber.
 		if( m_after_leave >= 0 && static_cast< std::size_t >( m_after_leave ) < cm_map_count ) {
-			if( !actions.m_next || !actions.m_next( actions.m_context, cm_maps[ m_after_leave ].m_file ) )
+			if( !next_chamber( cm_maps[ m_after_leave ].m_file ) )
 				notice( "The next chamber couldn't start" );
 
 			return;
 		}
 
-		switch( m_after_leave ) {
-		case watch_after_leave: {
-			char title[ 128 ];
-			std::snprintf( title, sizeof( title ), "%s \xC2\xB7 this run \xC2\xB7 %s", m_view.m_name, m_view.m_time );
-			watch_started( actions.m_watch && actions.m_watch( actions.m_context, title ) );
+		// or a demo.
+		if( m_after_leave == watch_after_leave )
+			watch_started( watch_attempt( ) );
+		else if( m_after_leave == board_watch_after_leave )
+			watch_started( get< boards::Boards >( ).watch_demo( cm_maps[ m_watch_map ].m_file, m_watch_demo ) );
+	}
 
-			break;
-		}
-		case board_watch_after_leave:
-			watch_started( actions.m_watch_board( actions.m_context, cm_maps[ m_watch_map ].m_file, m_watch_demo ) );
-			break;
-		default:
-			break;
-		}
+	bool CmFinishScreen::next_chamber( const char* map ) {
+		// leaving to the menu ended the session with a recorded partner: this carries it on.
+		auto& partner = get< recorded_partner::RecordedPartner >( );
+		if( partner.left_to_menu( ) )
+			return partner.start( map );
+
+		// starting a chamber sets the list it returns to; the session keeps the one it had.
+		const chamber_list_t list    = m_chamber_list;
+		const bool           started = get< CmScreen >( ).play_map( map );
+		m_chamber_list               = list;
+
+		return started;
+	}
+
+	// this attempt's own demo, under a title for the playback controls.
+	bool CmFinishScreen::watch_attempt( ) {
+		// wait until the demo is in its folder.
+		demos::Demos& demos = get< demos::Demos >( );
+		demos.flush( );
+
+		// was this run recorded?
+		const std::string path = demos.finished_demo( );
+
+		if( path.empty( ) )
+			return false;
+
+		char title[ 128 ];
+		std::snprintf( title, sizeof( title ), "%s \xC2\xB7 this run \xC2\xB7 %s", m_view.m_name, m_view.m_time );
+
+		// play it, and say in the console whether that worked.
+		const bool played = get< boards::ChamberWatch >( ).watch( ).play( path.c_str( ), title );
+
+		if( played )
+			console_detail( "[p2sr] run finished: watch demo plays: %s\n", path.c_str( ) );
+		else
+			console_print( "[p2sr] run finished: watch demo couldn't play: %s\n", path.c_str( ) );
+
+		return played;
 	}
 
 	// a demo that plays comes back to the session's chamber list.

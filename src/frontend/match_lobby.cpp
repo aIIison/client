@@ -1,8 +1,11 @@
 #include "match_lobby.h"
 
 #include "bridge/coop_logic.h"
-#include "callback.h"
+#include "bridge/engine_bridge.h"
+#include "client.h"
 #include "console.h"
+#include "coop/coop_lobby_screen.h"
+#include "core_start.h"
 #include "frontend_interface.h"
 #include "game_modules.h"
 #include "session_call.h"
@@ -13,8 +16,11 @@
 #include <cstring>
 #include <string>
 
-// the coop lobby's match session. match_lobby_steam.cpp has its Steam side.
+// the coop lobby's match session. match_lobby_steam.cpp has its Steam side, and match_lobby_cheat_mark.cpp the mark that a
+// session with cheats keeps.
 namespace p2sr {
+	using coop_lobby::CoopLobbyScreen;
+
 	namespace {
 		// maps that aren't a course's. the game marks one as finished when a player leaves it, and its own progress
 		// reset never clears that again (docs/re/coop.md, "What a reset leaves").
@@ -103,28 +109,24 @@ namespace p2sr {
 		}
 	}
 
+	MatchLobby::MatchLobby( ) : SelfAdding{ "match_lobby", stage_t::menus } {
+	}
+
 	MatchLobby::~MatchLobby( ) {
 		remove( );
 	}
 
-	bool MatchLobby::install( const sources_t& sources ) {
-		if( !sources.m_events )
-			return false;
-
-		remove( );
-
-		m_sources = sources;
+	void MatchLobby::install( ) {
 		m_frames  = 0;
 		m_gave_up = false;
 
 		// the frames first look for the game, then read the session after each event.
-		return m_sources.m_events->add_listener< frame_event_t >( member_callback< &MatchLobby::on_frame >, this );
+		listen< &MatchLobby::on_frame >( );
+		listen< &MatchLobby::on_level_start >( );
+		listen< &MatchLobby::on_map_loaded >( );
 	}
 
 	void MatchLobby::remove( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-
 		// as the process exits, the game's modules may be gone before the client.
 		if( m_subscription && sdk::matchmaking( ) )
 			m_subscription->Unsubscribe( &m_sink );
@@ -134,7 +136,6 @@ namespace p2sr {
 		hold_auto_start( false );
 
 		// forget the game, Steam and the session.
-		m_sources           = { };
 		m_framework         = nullptr;
 		m_subscription      = nullptr;
 		m_key_values_system = nullptr;
@@ -151,12 +152,15 @@ namespace p2sr {
 		forget_partner( );
 	}
 
+	void MatchLobby::follow( ) {
+		m_enabled.store( get< CoopLobbyScreen >( ).on( ), std::memory_order_relaxed );
+	}
+
+	// the lobby's row goes off, and p2sr_status says why.
 	void MatchLobby::give_up( const char* why ) {
 		m_gave_up = true;
 		console_print( "[p2sr] coop_lobby: %s\n", why );
-
-		if( m_sources.m_failed )
-			m_sources.m_failed( m_sources.m_context, why );
+		get< CoopLobbyScreen >( ).session_failed( why );
 	}
 
 	bool MatchLobby::connect( ) {
@@ -276,9 +280,7 @@ namespace p2sr {
 		log_disconnect( reason );
 
 		// m_state is still the session as it was in the map.
-		if( m_sources.m_disconnected )
-			m_sources.m_disconnected( m_sources.m_context, disconnect_reason( reason ), m_state );
-
+		get< CoopLobbyScreen >( ).partner_gone( disconnect_reason( reason ), m_state );
 		m_dirty = true;
 	}
 
@@ -312,6 +314,13 @@ namespace p2sr {
 
 		return std::string{ "[p2sr] the engine left the map: " } + words + " (role " + coop_role_name( role ) + ", map " +
 		       map + ")";
+	}
+
+	// into the log file: it is still there when the player reports the run, and the console isn't.
+	void MatchLobby::log_disconnect( const char* reason ) const {
+		const game_state_t& state = client( ).game_state( );
+
+		early_log( "%s", disconnect_line( reason, state.m_coop_role, state.m_map ).c_str( ) );
 	}
 
 	sdk::IMatchSession* MatchLobby::session( ) const noexcept {
@@ -408,14 +417,12 @@ namespace p2sr {
 		// the host decides when to start.
 		hold_auto_start( state.m_role == lobby_role_t::host && m_enabled.load( std::memory_order_relaxed ) );
 
-		// tell the client only when something changed.
+		// tell the coop lobby only when something changed.
 		if( std::memcmp( &state, &m_state, sizeof( state ) ) == 0 )
 			return;
 
 		m_state = state;
-
-		if( m_sources.m_changed )
-			m_sources.m_changed( m_sources.m_context );
+		get< CoopLobbyScreen >( ).session_changed( );
 	}
 
 	void MatchLobby::forget_partner( ) noexcept {
@@ -437,18 +444,16 @@ namespace p2sr {
 			return;
 
 		m_coop_session = coop;
-
-		if( m_sources.m_coop )
-			m_sources.m_coop( m_sources.m_context, coop );
+		game( ).search_paths( ).set_coop_session( coop );
 	}
 
 	// once the guest is ready the game starts the map by itself (CBaseModPanel's handler of
 	// ClientReadyToStart), unless ui_lobby_noautostart is set. the engine bridge made that cvar settable.
 	void MatchLobby::hold_auto_start( bool hold ) {
-		if( hold == m_holding || !m_sources.m_command )
+		if( hold == m_holding )
 			return;
 
-		if( m_sources.m_command( m_sources.m_context, hold ? "ui_lobby_noautostart 1" : "ui_lobby_noautostart 0" ) )
+		if( game( ).run_command( hold ? "ui_lobby_noautostart 1" : "ui_lobby_noautostart 0" ) )
 			m_holding = hold;
 	}
 
@@ -578,33 +583,6 @@ namespace p2sr {
 
 		m_dirty = true;
 		return ran;
-	}
-
-	bool MatchLobby::cheat_marked( const sdk::key_symbols_t& symbols, const sdk::KeyValues* settings ) {
-		return settings && sdk::find_key( symbols, settings, "game/sv_cheats" );
-	}
-
-	bool MatchLobby::cheat_marked( ) const {
-		sdk::IMatchSession* current = m_subscription ? session( ) : nullptr;
-		return current && cheat_marked( m_symbols, current->GetSessionSettings( ) );
-	}
-
-	bool MatchLobby::clear_cheat_mark( ) {
-		sdk::IMatchSession* current = m_subscription ? session( ) : nullptr;
-		if( !current || !cheat_marked( m_symbols, current->GetSessionSettings( ) ) )
-			return current != nullptr;
-
-		// a guest's settings follow its host's. an offline session has no system data.
-		const sdk::KeyValues* system = current->GetSessionSystemData( );
-		if( std::strcmp( sdk::key_text( m_symbols, system, "type" ), "client" ) == 0 )
-			return false;
-
-		// the session's own update takes it out.
-		if( !call_with_tree( current->UpdateSessionSettings, m_symbols, "settings", cheat_mark_delete ) )
-			return false;
-
-		m_dirty = true;
-		return !cheat_marked( m_symbols, current->GetSessionSettings( ) );
 	}
 
 	std::int32_t MatchLobby::maps_complete( ) const {

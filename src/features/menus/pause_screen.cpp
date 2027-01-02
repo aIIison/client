@@ -287,13 +287,7 @@ namespace p2sr::pause {
 		bind.list( "chambers", cm::chamber_row_fields, m_rows.data( ), m_row_count );
 
 		// the picked chamber's panel, the CM browser's.
-		cm::ChamberPanel::sources_t panel{ };
-		panel.m_ui       = &ui;
-		panel.m_store    = m_sources.m_store;
-		panel.m_config   = m_sources.m_config;
-		panel.m_attempts = m_sources.m_attempts;
-		panel.m_actions  = m_sources.m_chamber_actions;
-		bind.also( m_panel.bind( panel, m_model ) );
+		bind.also( m_panel.bind( client( ), m_model ) );
 
 		bind_events( bind );
 		return bind.m_bound;
@@ -772,7 +766,7 @@ namespace p2sr::pause {
 
 		// the boards answering fill the chamber table's WR and gap columns, and the picked one's panel.
 		if( picking( ) ) {
-			if( m_panel.board_revision( ) != m_built_board_revision )
+			if( cm::boards_revision( client( ) ) != m_built_board_revision )
 				show_chapter( m_chapter );
 
 			changed = m_panel.update( ) || changed;

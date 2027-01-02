@@ -1,24 +1,29 @@
+#include "boards/chamber_watch.h"
+#include "boards/playback.h"
 #include "challenge_mode/cm_finish_screen.h"
 #include "challenge_mode/cm_model.h"
 #include "cm_test_support.h"
-#include "config.h"
-#include "events.h"
-#include "fake_game/test_client.h"
+#include "demos/demos.h"
+#include "private_member.h"
+#include "run/restart.h"
 #include "run/run_mode.h"
 #include "run/timer.h"
 #include "screen_input.h"
-#include "store.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
-#include "ui.h"
 
 #include <cstdio>
-#include <cstring>
 #include <string>
+#include <vector>
 
 namespace p2sr::tests {
 	namespace {
+		// the demo of the attempt that just finished, and the title a demo plays under.
+		constexpr const char* demo{ "sp_a1_intro3.dem" };
+		std::string demos::Demos::* g_finished_demo{ };
+		char ( boards::PlaybackControls::*g_demo_title )[ 256 ]{ };
+
 		// the legality gate's words and the upload decision: only a
 		// timed attempt that counts goes to the boards, never in test mode.
 		bool test_cm_finish_gate( ) {
@@ -279,8 +284,6 @@ namespace p2sr::tests {
 			return unguarded && marked && test && guest && last && workshop && no_wait && waited;
 		}
 
-		// the panel's model: a new PB or not, golds, missing board data, an
-		// attempt that wasn't saved and why, the boards line, the next chamber.
 		// the panel's model: a new PB or not, golds, missing board data, an attempt that wasn't saved and why.
 		bool test_cm_finish_view( ) {
 			// Entry a gold, Button 0.30 off its gold, Exit a first gold.
@@ -297,263 +300,230 @@ namespace p2sr::tests {
 			return finish_view_of_boards_and_next( input, view ) && new_pb && others;
 		}
 
-		bool log_watch( void* context, const char* title ) {
-			return finish_action( context, ( std::string( "watch " ) + title ).c_str( ) );
+		// the view of an attempt at Portal Gun that counts.
+		cm::finish_view_t portal_gun_view( cm::finish_input_t& input ) {
+			input.m_map     = "sp_a1_intro3";
+			input.m_ticks   = 565;
+			input.m_check   = { false, true, false, 0 };
+			input.m_saved   = true;
+			input.m_guarded = true;
+
+			cm::finish_view_t view{ };
+			cm::build_finish( input, view );
+
+			return view;
 		}
 
-		// the comparisons as the client's timer would build them: the golds added up, and the WR without its Button
-		// split.
-		std::size_t fake_comparison( void*, timer::comparison_t comparison, split_t* splits, std::size_t capacity,
-		                             std::int32_t& final_ticks ) {
-			final_ticks = no_time;
+		// Portal Gun has a PB of 9.33 with golds of an earlier attempt, and a WR without the Button split.
+		bool know_portal_gun( cm_rig_t& rig ) {
+			if( !rig.open_store( ) )
+				return false;
 
-			if( comparison == timer::comparison_t::best_segments )
-				final_ticks = 540;
+			rig.record( "sp_a1_intro3", attempt_result_t::finished, 570, 0, { { "Entry", 110 }, { "Button", 320 } } );
+			rig.record( "sp_a1_intro3", attempt_result_t::finished, 560, 0, { { "Entry", 130 }, { "Button", 320 } } );
+			set_board_runs( rig.m_client.client( ), "sp_a1_intro3",
+			                { { "fast", 500, { { "Entry", 120 }, { "Exit", 500 } } } } );
 
-			if( comparison == timer::comparison_t::world_record )
-				final_ticks = 500;
-
-			if( capacity < 2 || final_ticks == no_time )
-				return 0;
-
-			splits[ 0 ] = { "Entry", comparison == timer::comparison_t::best_segments ? 110 : 120 };
-			splits[ 1 ] = comparison == timer::comparison_t::best_segments ? split_t{ "Button", 300 }
-			                                                               : split_t{ "Exit", 500 };
-
-			return 2;
+			return rig.open_store( );
 		}
 
 		// the Splits tab opens at the timer's Race against, and a
 		// comparison picked on it changes only the tab: the setting, the
 		// timer and the next opening keep theirs.
 		bool test_cm_finish_compare( ) {
-			TestClient          client;
-			Config&             config = client.config( );
-			const timer::Timer& timer  = client.get< timer::Timer >( );
-
-			const setting_id_t setting{ client.start< timer::Timer >( ) ? config.find( timer::compare_setting )
-			                                                            : invalid_setting };
-			if( setting == invalid_setting || !config.set_text( setting, "best" ) )
+			cm_rig_t rig;
+			if( !know_portal_gun( rig ) || !rig.m_client.start< timer::Timer >( ) || !rig.install( ) )
 				return false;
 
-			// the comparisons as the client's timer would build them.
-			cm::finish_actions_t actions{ };
-			actions.m_comparison = fake_comparison;
-
-			cm::CmFinishScreen screen;
-			screen.use( { &client.events( ), nullptr, nullptr, &client.ui( ) } );
-
-			if( !screen.install( { actions, nullptr, { }, nullptr, &config } ) )
+			const setting_id_t setting = rig.m_config.find( timer::compare_setting );
+			if( !rig.m_config.set_text( setting, "best" ) )
 				return false;
+
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro3" } );
 
 			timer::live_split_t splits[ 2 ]{ { { "Entry", 112 }, 112, no_time, 118, true },
 			                                 { { "Button", 310 }, 198, no_time, 180, false } };
 			cm::finish_input_t  input{ };
-			input.m_map         = "sp_a1_intro3";
-			input.m_ticks       = 565;
-			input.m_previous_pb = 600;
-			input.m_splits      = splits;
-			input.m_split_count = 2;
-			input.m_check       = { false, true, false, 0 };
-			input.m_saved       = true;
-			input.m_guarded     = true;
-			cm::finish_view_t view{ };
-			cm::build_finish( input, view );
+			input.m_previous_pb          = 600;
+			input.m_splits               = splits;
+			input.m_split_count          = 2;
+			const cm::finish_view_t view = portal_gun_view( input );
 
-			const auto& shown = screen.view( );
-			const bool  defaulted =
-			    screen.open( view, false ) && screen.comparison( ) == timer::comparison_t::best_segments &&
-			    text_is( shown.m_gap_label, "Gap to Best segments" ) && text_is( shown.m_gap, "+0.41" ) &&
-			    text_is( shown.m_splits[ 1 ].m_compare, "5.00" ) && text_is( shown.m_splits[ 1 ].m_delta, "+0.16" );
+			// the golds are 1.83, 3.17 and 4.00 long, 9.00 in all.
+			cm::CmFinishScreen& screen = rig.m_finish;
+			const auto&         seen   = screen.view( );
+
+			const auto compares = []( timer::comparison_t comparison ) {
+				return at_finish( "comparison" ) == std::to_string( static_cast< int >( comparison ) );
+			};
+
+			const bool defaulted = screen.open( view, false ) && compares( timer::comparison_t::best_segments ) &&
+			                       text_is( seen.m_gap_label, "Gap to Best segments" ) && text_is( seen.m_gap, "+0.41" ) &&
+			                       text_is( seen.m_splits[ 1 ].m_compare, "5.00" ) &&
+			                       text_is( seen.m_splits[ 1 ].m_delta, "+0.16" );
 			screen.choose_comparison( static_cast< std::int32_t >( timer::comparison_t::world_record ) );
-			const bool picked = screen.comparison( ) == timer::comparison_t::world_record &&
-			                    text_is( shown.m_gap_label, "Gap to WR" ) && text_is( shown.m_gap, "+1.08" ) &&
-			                    text_is( shown.m_splits[ 1 ].m_delta, dash ) &&
-			                    std::strcmp( config.text( setting ), "best" ) == 0 &&
-			                    timer.comparison( ) == timer::comparison_t::best_segments;
+			const bool picked = compares( timer::comparison_t::world_record ) &&
+			                    text_is( seen.m_gap_label, "Gap to WR" ) && text_is( seen.m_gap, "+1.08" ) &&
+			                    text_is( seen.m_splits[ 1 ].m_delta, dash ) &&
+			                    text_is( rig.m_config.text( setting ), "best" ) &&
+			                    rig.m_timer.comparison( ) == timer::comparison_t::best_segments;
 			screen.choose_comparison( static_cast< std::int32_t >( timer::comparison_count ) );
-			const bool refused = screen.comparison( ) == timer::comparison_t::world_record;
+			const bool refused = compares( timer::comparison_t::world_record );
 
 			// the setting moves the next opening, never a pick on the tab.
 			screen.close( );
-			config.set_text( setting, "pb" );
-			const bool reopened = screen.open( view, false ) &&
-			                      screen.comparison( ) == timer::comparison_t::personal_best &&
-			                      text_is( shown.m_gap_label, "Gap to PB" ) && text_is( shown.m_gap, dash );
+			rig.m_config.set_text( setting, "pb" );
+			const bool reopened = screen.open( view, false ) && compares( timer::comparison_t::personal_best ) &&
+			                      text_is( seen.m_gap_label, "Gap to PB" ) && text_is( seen.m_gap, "+0.08" );
 
-			return defaulted && picked && refused && reopened;
+			return all_checks( "finish comparison", { defaulted, picked, refused, reopened } );
+		}
+
+		// which column has the keys.
+		bool in_column( cm::finish_column_t column ) {
+			return at_finish( "column" ) == std::to_string( static_cast< int >( column ) );
 		}
 
 		// opened, the columns move by the arrows, and N leaves before the next chamber starts.
-		bool finish_screen_opens_and_goes_on( cm::CmFinishScreen& screen, Ui& ui, Events& events, finish_log_t& log,
-		                                      const cm::finish_view_t& view, game_state_t& state ) {
-			const auto frame = [ & ] { step_frame( events, state ); };
+		bool finish_screen_opens_and_goes_on( cm_rig_t& rig, const cm::finish_view_t& view ) {
+			cm::CmFinishScreen& screen    = rig.m_finish;
+			const std::size_t   listeners = rig.frame_listeners( );
+
 			// opened without a demo: the summary has the focus, so Enter
 			// restarts; the arrows move between the columns and stop at the ends.
-			const bool opened = screen.open( view, false ) && screen.showing( ) &&
-			                    ui.showing( screen.name( ) ) &&
-			                    events.listener_count( event_t::frame ) == 1 &&
-			                    screen.column( ) == cm::finish_column_t::summary;
-			frame( );
+			const bool opened = screen.open( view, false ) && screen.showing( ) && rig.m_ui.showing( screen.name( ) ) &&
+			                    rig.frame_listeners( ) == listeners + 1 && in_column( cm::finish_column_t::summary );
+			rig.m_client.frame( );
 			screen.key( ui_key::right );
 			screen.key( ui_key::right );
-			const bool right = screen.column( ) == cm::finish_column_t::board;
+			const bool right = in_column( cm::finish_column_t::board );
 			screen.key( ui_key::left );
 			screen.key( ui_key::left );
 			screen.key( ui_key::left );
-			const bool left = screen.column( ) == cm::finish_column_t::levels;
+			const bool left = in_column( cm::finish_column_t::levels );
 			screen.key( ui_key::right );
 			screen.key( ui_key::w );
-			const bool no_demo = screen.showing( ) && log.m_log.empty( ) && !screen.can( cm::finish_action_t::watch );
+			const bool no_demo = screen.showing( ) && rig.told( ).empty( ) && at_finish( "can_watch" ) == "0";
 
 			// N closes the screen and leaves the map; the next chamber starts
 			// from the menu, on its second frame there, so it gets the game's
 			// own challenge mode session.
 			screen.key( ui_key::n );
-			const bool leaves = !screen.showing( ) && log.m_log == "leave;" &&
-			                    events.listener_count( event_t::frame ) == 1;
-			frame( );
-			state.m_map[ 0 ] = '\0';
-			frame( );
-			const bool at_menu = log.m_log == "leave;";
-			frame( );
-			const bool next = leaves && at_menu && log.m_log == "leave;next sp_a1_intro4;" &&
-			                  events.listener_count( event_t::frame ) == 0;
-			copy_text( state.m_map, "sp_a1_intro3" );
+			const bool leaves = !screen.showing( ) && rig.told( ) == "disconnect;" &&
+			                    rig.frame_listeners( ) == listeners + 1;
+			rig.m_client.frame( );
+			rig.m_game.leave( );
+			rig.m_client.frame( );
+			const bool at_menu = rig.told( ).empty( );
+			rig.m_client.frame( );
+			const bool next = leaves && at_menu && rig.told( ) == "disconnect; map sp_a1_intro4;" &&
+			                  rig.frame_listeners( ) == listeners;
 
-			return all_checks( "finish screen", { opened, right, left, no_demo, next } );
+			return all_checks( "finish screen opens", { opened, right, left, no_demo, next } );
 		}
 
 		// Enter and R restart, W watches the demo from the menu, a loading map closes, M goes to the menu.
-		bool finish_screen_restarts_and_watches( cm::CmFinishScreen& screen, Ui& ui, Events& events, finish_log_t& log,
-		                                         const cm::finish_view_t& view, game_state_t& state ) {
-			const auto frame = [ & ] { step_frame( events, state ); };
-			// Enter on the summary and R restart; W watches this attempt's
-			// demo when it was recorded: it leaves the map, and the demo plays
-			// from the menu, where the game doesn't stop it at once.
+		bool finish_screen_restarts_and_watches( cm_rig_t& rig, const cm::finish_view_t& view ) {
+			cm::CmFinishScreen& screen    = rig.m_finish;
+			const std::size_t   listeners = rig.frame_listeners( );
+			rig.enter( "sp_a1_intro3" );
+
+			// Enter on the summary and R restart.
 			screen.open( view, true );
 			screen.key( ui_key::enter );
 			screen.open( view, true );
 			screen.key( ui_key::r );
+			const bool restarts = !screen.showing( ) && rig.told( ) == "restart_level;restart_level;";
+
+			// W watches this attempt's demo when it was recorded: it leaves the map, and the demo plays from the menu,
+			// where the game doesn't stop it at once.
 			screen.open( view, true );
 			screen.activate( cm::finish_action_t::watch );
-			const bool watch_leaves = !screen.showing( ) &&
-			                          log.m_log == "leave;next sp_a1_intro4;restart;restart;leave;";
-			frame( );
-			state.m_map[ 0 ] = '\0';
-			frame( );
-			frame( );
-			const bool keys =
-			    watch_leaves &&
-			    log.m_log ==
-			        "leave;next sp_a1_intro4;restart;restart;leave;watch Portal Gun \xC2\xB7 this run \xC2\xB7 9.41;" &&
-			    events.listener_count( event_t::frame ) == 0;
-			copy_text( state.m_map, "sp_a1_intro3" );
+			const bool watch_leaves = !screen.showing( ) && rig.told( ) == "disconnect;" && rig.m_game.m_played.empty( );
+			rig.pass_through_menu( );
+			const std::string title = rig.m_client.get< boards::PlaybackControls >( ).*g_demo_title;
+			const bool        plays = rig.told( ).empty( ) && rig.m_game.m_played == std::vector{ rig.m_folder.file( demo ) } &&
+			                   title == "Portal Gun \xC2\xB7 this run \xC2\xB7 9.41";
 
 			// the map loading closes it.
+			rig.m_client.get< boards::ChamberWatch >( ).watch( ).cancel( );
+			rig.enter( "sp_a1_intro3" );
 			screen.open( view, true );
-			state.m_loading = true;
-			frame( );
-			const bool closed = !screen.showing( ) && !ui.showing( screen.name( ) );
-			state.m_loading   = false;
+			rig.m_game.m_state.m_loading = true;
+			rig.m_client.frame( );
+			const bool closed = !screen.showing( ) && !rig.m_ui.showing( screen.name( ) );
 
 			// M leaves the map and nothing starts from the menu: the main menu is there.
-			log.m_log.clear( );
+			rig.enter( "sp_a1_intro3" );
 			screen.open( view, true );
 			screen.key( ui_key::m );
-			const bool menu = !screen.showing( ) && log.m_log == "leave;";
-			frame( );
-			state.m_map[ 0 ] = '\0';
-			frame( );
-			frame( );
-			const bool main_menu = log.m_log == "leave;" && events.listener_count( event_t::frame ) == 0;
+			const bool menu = !screen.showing( ) && rig.told( ) == "disconnect;";
+			rig.pass_through_menu( );
+			const bool main_menu = rig.told( ).empty( ) && rig.frame_listeners( ) == listeners;
 
-			return all_checks( "finish screen", { keys, closed, menu, main_menu } );
+			return all_checks( "finish screen restarts", { restarts, watch_leaves, plays, closed, menu, main_menu } );
 		}
 
 		// a session from Practice goes back there, and a coop guest only restarts.
-		bool finish_screen_returns_and_serves_guests( cm::CmFinishScreen& screen, Events& events, finish_log_t& log,
-		                                              cm::finish_input_t& input, cm::finish_view_t& view,
-		                                              game_state_t& state ) {
-			const auto frame = [ & ] { step_frame( events, state ); };
+		bool finish_screen_returns_and_serves_guests( cm_rig_t& rig, cm::finish_input_t& input ) {
+			cm::CmFinishScreen& screen = rig.m_finish;
+			cm::finish_view_t   view   = portal_gun_view( input );
+
 			// a session started from Practice goes back there once the
 			// demo this screen played has ended, and then to the browser again.
 			screen.set_chamber_list( cm::chamber_list_t::practice );
-			copy_text( state.m_map, "sp_a1_intro3" );
+			rig.enter( "sp_a1_intro3" );
 			screen.open( view, true );
 			screen.key( ui_key::w );
-			frame( );
-			state.m_map[ 0 ] = '\0';
-			frame( );
-			frame( );
-			const bool watch_back = screen.chamber_list( ) == cm::chamber_list_t::practice &&
-			                        screen.take_watch_list( ) == cm::chamber_list_t::practice &&
+			rig.pass_through_menu( );
+			rig.told( );
+			const bool watch_back = screen.take_watch_list( ) == cm::chamber_list_t::practice &&
 			                        screen.take_watch_list( ) == cm::chamber_list_t::browser;
 			screen.set_chamber_list( cm::chamber_list_t::browser );
-			copy_text( state.m_map, "sp_a1_intro3" );
 
 			// a coop guest's host picks the next chamber; the guest restarts
 			// as with its Restart key.
 			input.m_map        = "mp_coop_doors";
 			input.m_coop_guest = true;
 			cm::build_finish( input, view );
-			copy_text( state.m_map, "mp_coop_doors" );
-			log.m_log.clear( );
+			rig.enter( "mp_coop_doors" );
+			rig.m_game.m_state.m_coop_role = coop_role_t::guest;
 			screen.open( view, true );
 			screen.key( ui_key::n );
-			const bool guest = screen.showing( ) && log.m_log.empty( ) && screen.can( cm::finish_action_t::restart ) &&
-			                   !screen.can( cm::finish_action_t::next );
+			const bool guest = screen.showing( ) && rig.told( ).empty( ) && at_finish( "can_next" ) == "0";
 			screen.key( ui_key::r );
-			const bool restarted = !screen.showing( ) && log.m_log == "restart;";
+			const bool restarted = !screen.showing( ) && rig.told( ) == "mp_restart_level;";
 			screen.open( view, true );
 			screen.key( ui_key::escape );
-			const bool escaped = !screen.showing( ) && log.m_log == "restart;";
+			const bool escaped = !screen.showing( ) && rig.told( ).empty( );
 
-			screen.remove( );
-
-			return all_checks( "finish screen", { watch_back, guest, restarted, escaped } );
+			return all_checks( "finish screen returns", { watch_back, guest, restarted, escaped } );
 		}
 
 		// the screen opens with a finish, its keys and buttons reach the
-		// client, it closes with the map, and Next chamber, Main menu and a
+		// game, it closes with the map, and Next chamber, Main menu and a
 		// picked chamber act only once the game is at its menu.
 		bool test_cm_finish_screen( ) {
-			Ui                   ui;
-			Events               events;
-			finish_log_t         log;
-			cm::CmFinishScreen   screen;
-			cm::finish_actions_t actions{ };
-			actions.m_context = &log;
-			actions.m_restart = log_restart;
-			actions.m_next    = log_next;
-			actions.m_leave   = log_leave;
-			actions.m_watch   = log_watch;
+			cm_rig_t rig;
 
-			screen.use( { &events, nullptr, nullptr, &ui } );
+			// this attempt's demo is in the folder, and what plays one is there.
+			rig.m_client.get< demos::Demos >( ).*g_finished_demo = rig.m_folder.file( demo );
+			rig.m_client.get< boards::ChamberWatch >( ).install( );
 
-			if( !screen.install( { actions } ) || events.listener_count( event_t::frame ) != 0 )
+			if( !rig.m_client.start< timer::Timer, restart::Restart >( ) || !rig.install( ) )
 				return false;
 
 			cm::finish_input_t input{ };
-			input.m_map         = "sp_a1_intro3";
-			input.m_ticks       = 565;
-			input.m_previous_pb = no_time;
-			input.m_check       = { false, true, false, 0 };
-			input.m_saved       = true;
-			input.m_guarded     = true;
-			cm::finish_view_t view{ };
-			cm::build_finish( input, view );
-			game_state_t state{ };
-			copy_text( state.m_map, "sp_a1_intro3" );
-			state.m_challenge_mode = true;
+			input.m_previous_pb          = no_time;
+			const cm::finish_view_t view = portal_gun_view( input );
+			rig.enter( "sp_a1_intro3" );
 
-			const bool opens    = finish_screen_opens_and_goes_on( screen, ui, events, log, view, state );
-			const bool restarts = finish_screen_restarts_and_watches( screen, ui, events, log, view, state );
-			const bool returns  = finish_screen_returns_and_serves_guests( screen, events, log, input, view, state );
+			const bool opens    = finish_screen_opens_and_goes_on( rig, view );
+			const bool restarts = finish_screen_restarts_and_watches( rig, view );
+			const bool returns  = finish_screen_returns_and_serves_guests( rig, input );
+			rig.m_finish.remove( );
 
-			screen.remove( );
-
-			return opens && restarts && returns && !screen.open( view, true );
+			return opens && restarts && returns && !rig.m_finish.open( view, true );
 		}
 
 		constexpr test_t tests[]{
@@ -564,6 +534,9 @@ namespace p2sr::tests {
 		    { "cm finish compare", test_cm_finish_compare },
 		};
 	}
+
+	template struct private_member_t< g_finished_demo, &demos::Demos::m_finished >;
+	template struct private_member_t< g_demo_title, &boards::PlaybackControls::m_next_title >;
 
 	const add_tests_t add{ tests };
 }

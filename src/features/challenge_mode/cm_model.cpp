@@ -1,5 +1,8 @@
 #include "cm_model.h"
 
+#include "board_submit/board_submit.h"
+#include "boards/boards.h"
+#include "client.h"
 #include "display_format.h"
 #include "text.h"
 #include "run/timer.h"
@@ -20,9 +23,9 @@ namespace p2sr::cm {
 		constexpr float        bar_range     = 66.0f;
 
 		// what the boards know of a map; nothing known is no time and no rank.
-		board_entry_t lookup( const board_source_t& board, const char* map ) {
+		board_entry_t lookup( boards::Boards* boards, const char* map ) {
 			board_entry_t entry{ no_time, 0 };
-			if( !board.m_lookup || !board.m_lookup( board.m_context, map, entry ) )
+			if( !boards || !boards->lookup( map, entry ) )
 				entry = { no_time, 0 };
 
 			return entry;
@@ -144,7 +147,7 @@ namespace p2sr::cm {
 		return chamber ? static_cast< std::int32_t >( chamber - cm_maps ) : -1;
 	}
 
-	std::size_t build_rows( const Store& store, std::size_t chapter, const char* search, const board_source_t& board,
+	std::size_t build_rows( const Store& store, std::size_t chapter, const char* search, boards::Boards* boards,
 	                        chamber_row_t* rows, std::size_t capacity ) {
 		std::size_t count{ };
 
@@ -161,7 +164,7 @@ namespace p2sr::cm {
 			copy_text( row.m_name, map.m_name );
 
 			// its PB, against the WR.
-			const board_entry_t   entry = lookup( board, map.m_file );
+			const board_entry_t   entry = lookup( boards, map.m_file );
 			const chamber_stats_t stats = read_stats( store, map.m_file );
 			const std::int32_t    pb    = stats.m_pb_ticks;
 
@@ -338,9 +341,9 @@ namespace p2sr::cm {
 		}
 
 		// the PB, where it comes from, and what the boards say.
-		void detail_times( const Store& store, const char* map, const board_source_t& board, detail_t& detail ) {
-			const board_entry_t   entry = lookup( board, map );
-			const chamber_stats_t stats = read_stats( store, map );
+		void detail_times( Client& client, const char* map, detail_t& detail ) {
+			const board_entry_t   entry = lookup( &client.get< boards::Boards >( ), map );
+			const chamber_stats_t stats = read_stats( client.store( ), map );
 			const std::int32_t    pb    = stats.m_pb_ticks;
 
 			detail.m_pb_source = pb_source( stats );
@@ -355,34 +358,35 @@ namespace p2sr::cm {
 		}
 
 		// the PB history: the board's and the local PBs, newest first.
-		void detail_history( const Store& store, const char* map, const board_source_t& board, detail_t& detail ) {
+		void detail_history( Client& client, const char* map, detail_t& detail ) {
 			std::array< pb_t, max_history_sources >        local{ };
 			std::array< pb_record_t, max_history_sources > from_board{ };
 			std::array< pb_record_t, max_history_rows >    merged{ };
 
 			// what the store has, and what the boards have.
-			const std::size_t local_count = store.pb_history( map, timer::cm_category, local.data( ), local.size( ) );
-			std::size_t       board_count{ };
-
-			if( board.m_history )
-				board_count = board.m_history( board.m_context, map, from_board.data( ), from_board.size( ) );
+			const std::size_t local_count =
+			    client.store( ).pb_history( map, timer::cm_category, local.data( ), local.size( ) );
+			const std::size_t board_count =
+			    client.get< boards::Boards >( ).history( map, from_board.data( ), from_board.size( ) );
 
 			// one list of both.
 			detail.m_history_count = merge_history( local.data( ), local_count, from_board.data( ), board_count,
 			                                        merged.data( ), merged.size( ) );
 
 			// its rows.
+			const auto& submit = client.get< board_submit::BoardSubmit >( );
+
 			for( std::size_t row = 0; row < detail.m_history_count; ++row ) {
-				history_row_t& out = detail.m_history[ row ];
-				display::format_time( merged[ row ].m_ticks, out.m_time, sizeof( out.m_time ) );
-				display::format_date( merged[ row ].m_set_at, out.m_date, sizeof( out.m_date ) );
-				copy_text( out.m_source, source_text( merged[ row ] ) );
+				const pb_record_t& record = merged[ row ];
+				history_row_t&     out    = detail.m_history[ row ];
+				display::format_time( record.m_ticks, out.m_time, sizeof( out.m_time ) );
+				display::format_date( record.m_set_at, out.m_date, sizeof( out.m_date ) );
+				copy_text( out.m_source, source_text( record ) );
 
 				// what became of a run of this client's on its way to the boards.
-				const bool  asked     = merged[ row ].m_local && board.m_submitted;
-				const char* submitted = asked ? board.m_submitted( board.m_context, map, merged[ row ].m_ticks ) : nullptr;
+				const char* submitted = record.m_local ? submit.history_label( map, record.m_ticks ) : nullptr;
 				if( submitted )
-					std::snprintf( out.m_source, sizeof( out.m_source ), "%s, %s", source_text( merged[ row ] ), submitted );
+					std::snprintf( out.m_source, sizeof( out.m_source ), "%s, %s", source_text( record ), submitted );
 			}
 		}
 
@@ -426,8 +430,7 @@ namespace p2sr::cm {
 		}
 	}
 
-	void build_detail( const Store& store, const attempts::SessionStats* session, bool practice, std::int32_t index,
-	                   const board_source_t& board, detail_t& detail ) {
+	void build_detail( Client& client, bool practice, std::int32_t index, detail_t& detail ) {
 		detail         = { };
 		detail.m_index = -1;
 
@@ -439,12 +442,14 @@ namespace p2sr::cm {
 		detail.m_index      = index;
 		copy_text( detail.m_name, map.m_name );
 
-		detail_times( store, map.m_file, board, detail );
-		detail_history( store, map.m_file, board, detail );
+		const Store& store = client.store( );
+		detail_times( client, map.m_file, detail );
+		detail_history( client, map.m_file, detail );
 		const bool graphed = detail_graph( store, map.m_file, detail );
 
 		// this session in the current mode. a chamber never finished has no session line either.
-		const attempts::chamber_session_t* chamber = session ? session->chamber( map.m_file, practice ) : nullptr;
+		const attempts::chamber_session_t* chamber =
+		    client.get< attempts::SessionStats >( ).chamber( map.m_file, practice );
 		if( chamber && chamber->m_counts.m_attempts > 0 )
 			detail_session( store, map.m_file, *chamber, detail );
 		else if( graphed )

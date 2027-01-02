@@ -3,62 +3,39 @@
 #include "bridge/engine_bridge.h"
 #include "challenge_mode/cm_model.h"
 #include "client.h"
-#include "client_callbacks.h"
 #include "console.h"
-#include "coop/coop_lobby_screen.h"
-#include "core_start.h"
 #include "report.h"
-#include "workshop_map.h"
+#include "session_call.h"
 
-// what the match session asks of the client, and what the client asks of the session as a level loads and starts.
+#include <cstring>
+
+// the mark a session keeps once sv_cheats was on in it, and how a clean level gets rid of it.
 namespace p2sr {
-	using coop_lobby::CoopLobbyScreen;
-
-	MatchLobby::MatchLobby( ) : SelfAdding{ "match_lobby", stage_t::menus } {
+	bool MatchLobby::cheat_marked( const sdk::key_symbols_t& symbols, const sdk::KeyValues* settings ) {
+		return settings && sdk::find_key( symbols, settings, "game/sv_cheats" );
 	}
 
-	void MatchLobby::install( ) {
-		if( !install( client_sources( ) ) ) {
-			fail( "there is no room for its frame listener" );
-			return;
-		}
-
-		listen< &MatchLobby::on_level_start >( );
-		listen< &MatchLobby::on_map_loaded >( );
+	bool MatchLobby::cheat_marked( ) const {
+		sdk::IMatchSession* current = m_subscription ? session( ) : nullptr;
+		return current && cheat_marked( m_symbols, current->GetSessionSettings( ) );
 	}
 
-	MatchLobby::sources_t MatchLobby::client_sources( ) const {
-		sources_t sources{ };
-		sources.m_context = &client( );
-		sources.m_events  = &events( );
-		sources.m_command = member_callback< &Client::run_command >;
+	bool MatchLobby::clear_cheat_mark( ) {
+		sdk::IMatchSession* current = m_subscription ? session( ) : nullptr;
+		if( !current || !cheat_marked( m_symbols, current->GetSessionSettings( ) ) )
+			return current != nullptr;
 
-		// what the screen hears.
-		sources.m_changed      = component_callback< &CoopLobbyScreen::session_changed >;
-		sources.m_disconnected = component_callback< &CoopLobbyScreen::partner_gone >;
-		sources.m_coop         = engine_callback< &EngineBridge::search_paths, &SearchPaths::set_coop_session >;
+		// a guest's settings follow its host's. an offline session has no system data.
+		const sdk::KeyValues* system = current->GetSessionSystemData( );
+		if( std::strcmp( sdk::key_text( m_symbols, system, "type" ), "client" ) == 0 )
+			return false;
 
-		// found out on the game thread: the row goes off, and p2sr_status says why.
-		sources.m_failed = component_callback< &CoopLobbyScreen::session_failed >;
+		// the session's own update takes it out.
+		if( !call_with_tree( current->UpdateSessionSettings, m_symbols, "settings", cheat_mark_delete ) )
+			return false;
 
-		return sources;
-	}
-
-	// into the log file: it is still there when the player reports the run, and the console isn't.
-	void MatchLobby::log_disconnect( const char* reason ) const {
-		const game_state_t& state = client( ).game_state( );
-
-		early_log( "%s", disconnect_line( reason, state.m_coop_role, state.m_map ).c_str( ) );
-	}
-
-	void MatchLobby::follow( ) {
-		set_enabled( get< CoopLobbyScreen >( ).on( ) );
-	}
-
-	const char* MatchLobby::joined_workshop_map( ) const {
-		const bool joined = connected( ) && m_state.m_role == lobby_role_t::guest;
-
-		return joined && workshop_map( m_state.m_map ) ? m_state.m_map : nullptr;
+		m_dirty = true;
+		return !cheat_marked( m_symbols, current->GetSessionSettings( ) );
 	}
 
 	// once sv_cheats was on, the game marks the session for good, and no later level end sends a

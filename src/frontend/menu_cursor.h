@@ -30,37 +30,21 @@ namespace p2sr {
 	// screen is open. on Linux that stack reaches nothing, and the launcher is told instead.
 	class MenuCursor : public SelfAdding< MenuCursor, Component > {
 	public:
-		// whether a client screen takes mouse input, asked once a frame.
-		using wanted_fn_t = bool ( * )( void* context );
-
 		MenuCursor( );
 		~MenuCursor( ) override;
 
+		// follows the frames, and finds the input system when a screen first wants the cursor.
 		void install( ) override;
 
-		// follows the frames, and finds the input system when a screen first wants the cursor. false
-		// without a wanted function.
-		bool install( Events& events, wanted_fn_t wanted, void* context );
-
-		// stops listening. our context stays on the stack, as a pop would take whatever is on top, and at
-		// shutdown the input system may be gone. installing again uses it again.
+		// our context stays on the stack, as a pop would take whatever is on top, and at shutdown the input system may be
+		// gone. installing again uses it again.
 		void remove( ) override;
-
-		// whether the client's cursor is on now.
-		bool shown( ) const noexcept {
-			return m_shown;
-		}
-
-		// why it can't show the cursor, or null.
-		const char* problem( ) const noexcept {
-			return m_problem;
-		}
 
 		std::string status( ) const override;
 
 	private:
-		// whether the cursor should show in the client's screens (menu_cursor_client.cpp).
-		bool wanted_now( ) const;
+		// whether a client screen takes mouse input now.
+		bool wanted( ) const;
 
 		void on_frame( const frame_event_t& event );
 
@@ -75,10 +59,6 @@ namespace p2sr {
 
 		// hands the mouse to the client's screens, or back to the game.
 		void enable( bool enabled ) noexcept;
-
-		Events*     m_events{ };
-		wanted_fn_t m_wanted{ };
-		void*       m_wanted_context{ };
 
 		// the game's side. without the client's IN_ClearStates m_client is null.
 		sdk::IInputStackSystem* m_input_stack{ };

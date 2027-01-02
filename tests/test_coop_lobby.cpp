@@ -1,11 +1,13 @@
 #include "bridge/unsaved_marks.h"
 #include "challenge_mode/cm_screen.h"
+#include "cm_test_support.h"
 #include "config.h"
 #include "coop/coop_lobby_screen.h"
 #include "coop/invite_card.h"
 #include "coop/partner_return.h"
 #include "coop_lobby_test_support.h"
 #include "events.h"
+#include "fake_game/test_client.h"
 #include "fake_object.h"
 #include "frontend_interface.h"
 #include "game_state.h"
@@ -360,36 +362,30 @@ namespace p2sr::tests {
 		// without the game's matchmaking module (never loaded in a test) the
 		// lobby waits, does nothing and leaves the game's auto start alone.
 		bool test_match_lobby_waits( ) {
-			Events                events;
-			MatchLobby            lobby;
-			std::string           commands;
-			MatchLobby::sources_t sources{ };
-			sources.m_events  = &events;
-			sources.m_context = &commands;
-			sources.m_command = log_command;
+			TestClient client;
 
-			// missing callbacks are refused.
-			const bool   refused   = !lobby.install( MatchLobby::sources_t{ } );
-			const bool   installed = lobby.install( sources ) && events.listener_count( event_t::frame ) == 1;
-			game_state_t state{ };
+			if( !client.start< MatchLobby >( ) )
+				return false;
 
 			// without the game it keeps looking.
 			for( std::uint32_t frame = 0; frame <= frontend::find_interval_frames; ++frame )
-				events.dispatch( frame_event_t{ frame, 0.0f, &state } );
+				client.frame( );
 
 			// and does nothing, not even a command.
+			MatchLobby&    lobby = client.get< MatchLobby >( );
 			lobby_friend_t friends[ 4 ]{ };
 			lobby_invite_t invites[ 4 ]{ };
-			const bool     idle = !lobby.connected( ) && !lobby.steam( ) &&
-			                  !lobby.host( "mp_coop_doors", lobby_mode_t::challenge ) && !lobby.start( ) &&
-			                  !lobby.join( 1 ) && !lobby.leave( ) && !lobby.invite_overlay( ) && !lobby.invite( 1 ) &&
-			                  lobby.friends( friends, 4 ) == 0 && lobby.invites( invites, 4 ) == 0 &&
+			const bool     idle = !lobby.connected( ) && !lobby.host( "mp_coop_doors", lobby_mode_t::challenge ) &&
+			                  !lobby.start( ) && !lobby.join( 1 ) && !lobby.leave( ) && !lobby.invite_overlay( ) &&
+			                  !lobby.invite( 1 ) && lobby.friends( friends, 4 ) == 0 && lobby.invites( invites, 4 ) == 0 &&
 			                  !lobby.cheat_marked( ) && !lobby.clear_cheat_mark( ) &&
-			                  lobby.state( ).m_role == lobby_role_t::none && commands.empty( );
+			                  lobby.state( ).m_role == lobby_role_t::none && client.game( ).m_commands.empty( );
 
-			// remove stops listening.
-			lobby.remove( );
-			return refused && installed && idle && events.listener_count( event_t::frame ) == 0;
+			// it listens until it is taken out.
+			const bool listens = client.events( ).listener_count( event_t::frame ) == 1;
+			client.stop( );
+
+			return idle && listens && client.events( ).listener_count( event_t::frame ) == 0;
 		}
 
 		// a lobby from nothing to the start, seen by the host and then the guest.
@@ -833,78 +829,35 @@ namespace p2sr::tests {
 			return opened && kept && single && started && course && hub && chamber;
 		}
 
-		// what the browser launched, and whether there is a lobby.
-		struct cm_log_t {
-			std::string m_log;
-			bool        m_lobby{ true };
-		};
-
-		// playing and practising are logged.
-		bool log_play( void* context, const char* map ) {
-			static_cast< cm_log_t* >( context )->m_log += std::string( "play:" ) + map + " ";
-			return true;
-		}
-
-		bool log_practice( void* context, const char* map ) {
-			static_cast< cm_log_t* >( context )->m_log += std::string( "practice:" ) + map + " ";
-			return true;
-		}
-
-		bool log_lobby( void* context, const char* map ) {
-			auto& log = *static_cast< cm_log_t* >( context );
-			log.m_log += std::string( "lobby:" ) + map + " ";
-
-			return log.m_lobby;
-		}
-
 		// Play on a coop chamber without a partner opens the lobby on it and
 		// never starts the map; without the lobby the browser only says so.
 		// Practice needs no partner.
 		bool test_cm_opens_lobby( ) {
-			cm_log_t log;
+			lobby_log_t log;
+			cm_rig_t    rig;
 
-			// the browser lists a course's chambers from the store, empty here.
-			TempFolder folder{ "coop_lobby" };
-			Store      store;
+			// the browser with the lobby and the Practice screen.
+			cm::CmScreen&                screen = rig.m_browser;
+			coop_lobby::CoopLobbyScreen& lobby  = rig.m_client.get< coop_lobby::CoopLobbyScreen >( );
+			lobby.switch_to( true );
+			rig.m_practice.install( );
 
-			// a store for the chamber times.
-			if( !store.open( folder.path( ) ) )
-				return false;
-
-			// the CM screen with coop maps.
-			Ui               ui;
-			Events           events;
-			cm::CmScreen     screen;
-			cm::cm_actions_t actions{ };
-			actions.m_context = &log;
-			actions.m_play    = log_play;
-
-			actions.m_practice = log_practice;
-
-			actions.m_coop_lobby = log_lobby;
-
-			// install it.
-			cm::CmScreen::sources_t sources{ };
-			sources.m_store   = &store;
-			sources.m_actions = actions;
-			screen.use( { &events, nullptr, &store, &ui } );
-
-			if( !screen.install( sources ) )
+			if( !lobby.install( { &rig.m_ui, &rig.m_events, &rig.m_game.m_state, log.actions( ), nullptr } ) ||
+			    !rig.install( ) )
 				return false;
 
 			// playing a coop map asks for a partner.
-			const bool played = screen.play_map( "mp_coop_doors" ) && screen.needs_partner( ) &&
-			                    log.m_log == "lobby:mp_coop_doors ";
-			const bool practiced = screen.practice( ) && log.m_log == "lobby:mp_coop_doors practice:mp_coop_doors ";
-			log.m_lobby          = false;
-			const bool refused   = !screen.play( ) && log.m_log.find( "play:" ) == std::string::npos;
-			const bool single    = screen.play_map( "sp_a1_intro2" ) &&
-			                    log.m_log.find( "play:sp_a1_intro2 " ) != std::string::npos;
+			const bool played = screen.play_map( "mp_coop_doors" ) && in_browser( "needs_partner" ) == "1" &&
+			                    log.m_log == "host:mp_coop_doors " && rig.told( ).empty( );
 
-			screen.remove( );
-			store.close( );
+			const bool practiced = screen.practice( ) && rig.m_practice.showing( ) && log.m_log == "host:mp_coop_doors ";
+			lobby.switch_to( false );
+			const bool refused = !screen.play( ) && rig.told( ).empty( );
+			const bool single  = screen.play_map( "sp_a1_intro2" ) && rig.told( ) == "disconnect; map sp_a1_intro2;";
 
-			return played && practiced && refused && single;
+			lobby.remove( );
+
+			return all_checks( "browser opens the lobby", { played, practiced, refused, single } );
 		}
 
 		// a pretend Steam behind the avatar cache, and a pretend image store.

@@ -1,15 +1,23 @@
+#include "boards/board_panel.h"
+#include "challenge_mode/chamber_panel.h"
 #include "client.h"
+#include "cm_test_support.h"
+#include "config.h"
 #include "elements/page_turn.h"
 #include "events.h"
+#include "fake_game/board_run_test_support.h"
 #include "fake_game/test_client.h"
 #include "frontend_interface.h"
 #include "game_state.h"
 #include "menus/pause_screen.h"
 #include "pause_takeover.h"
-#include "config.h"
+#include "private_member.h"
 #include "run/ghost.h"
-#include "settings/session_panel.h"
+#include "run/timer.h"
 #include "screen_input.h"
+#include "settings/session_panel.h"
+#include "settings/settings_screen.h"
+#include "shown.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
@@ -27,6 +35,15 @@
 
 namespace p2sr::tests {
 	namespace {
+		// the panel of the picked chamber, which the menu shares with the challenge mode browser.
+		cm::ChamberPanel pause::PauseScreen::* g_pause_panel{ };
+		bool Component::* g_works{ };
+
+		// what the menu and its panel show under that name.
+		std::string in_pause( const char* name ) {
+			return shown( pause::PauseScreen::model_name, name );
+		}
+
 		// the header names the map and the mode; Restart only acts where the
 		// restart key does: a challenge mode chamber, not as a coop guest. where it can't, it says why.
 		bool test_view( ) {
@@ -146,10 +163,6 @@ namespace p2sr::tests {
 			bool        m_paused{ true };
 			bool        m_settings{ true };
 
-			// the chamber panel's side: its board's answers and the ghost row.
-			std::uint32_t m_board_revision{ };
-			int           m_ghost{ };
-
 			// the host swap's entry as the client would give it.
 			coop::swap_view_t m_swap{ };
 
@@ -247,40 +260,18 @@ namespace p2sr::tests {
 			return panel && panel->showing( );
 		}
 
-		void board_panel_answer( void* context, const char* map, boards::board_panel_t& panel ) {
-			panel         = { };
-			panel.m_count = 1;
-			panel.m_rows[ 0 ].m_entry =
-			    static_cast< std::int32_t >( static_cast< const log_t* >( context )->m_board_revision );
-			copy_text( panel.m_rows[ 0 ].m_name, map );
-		}
-
-		std::uint32_t board_revision_answer( void* context ) {
-			return static_cast< const log_t* >( context )->m_board_revision;
-		}
-
-		int feature_answer( void* context, feature_t which, bool& available ) {
-			available = which == ghost::Ghost::which( );
-			return available ? static_cast< const log_t* >( context )->m_ghost : 0;
-		}
-
-		bool set_feature_action( void* context, feature_t which, int value ) {
-			if( which != ghost::Ghost::which( ) )
-				return false;
-
-			static_cast< log_t* >( context )->m_ghost = value;
-			return log_action( context, value ? "ghost on" : "ghost off" );
-		}
-
 		struct rig_t {
-			log_t               m_log{ };
-			Store               m_store;  // never opened: rows without PBs
-			TestClient          m_client;
+			TestClient          m_client;  // its store is never opened: rows without PBs
 			Ui&                 m_ui{ m_client.ui( ) };
 			Events&             m_events{ m_client.events( ) };
 			game_state_t&       m_state{ m_client.game( ).m_state };
+			log_t               m_log{ };
 			pause::PauseScreen& m_screen{ m_client.get< pause::PauseScreen >( ) };
 			Config*             m_config{ };  // Confirm mode switches lives here when set
+
+			~rig_t( ) {
+				m_screen.remove( );
+			}
 
 			// the Session settings panel, beside the menu that start( ) put in.
 			settings::SessionPanel& add_session_panel( ) {
@@ -317,33 +308,23 @@ namespace p2sr::tests {
 				actions.m_restart_plan     = m_log.m_plan ? &restart_plan_answer : nullptr;
 
 				pause::PauseScreen::sources_t sources{ };
-				sources.m_ui              = &m_ui;
-				sources.m_events          = &m_events;
-				sources.m_state           = &m_state;
-				sources.m_actions         = actions;
-				sources.m_store           = &m_store;
-				sources.m_chamber_actions = chamber_actions( );
-				sources.m_config          = m_config;
+				sources.m_ui      = &m_ui;
+				sources.m_events  = &m_events;
+				sources.m_state   = &m_state;
+				sources.m_actions = actions;
+				sources.m_store   = &m_client.store( );
+				sources.m_config  = m_config;
 
+				// on, also after another row changes.
+				m_screen.*g_works                                                                             = true;
+				m_client.client( ).available( )[ static_cast< std::size_t >( pause::PauseScreen::which( ) ) ] = true;
 				m_screen.switch_to( true );
+
 				return m_screen.install( sources );
 			}
 
-			// the CM browser's actions the panel uses: a one-row board that
-			// names the chamber it was asked for, and the ghost row.
-			cm::cm_actions_t chamber_actions( ) {
-				cm::cm_actions_t chamber{ };
-				chamber.m_context        = &m_log;
-				chamber.m_board_panel    = &board_panel_answer;
-				chamber.m_board_revision = &board_revision_answer;
-				chamber.m_feature        = &feature_answer;
-				chamber.m_set_feature    = &set_feature_action;
-
-				return chamber;
-			}
-
 			void frame( ) {
-				m_events.dispatch( frame_event_t{ 0, 0.0f, &m_state } );
+				m_client.frame( );
 			}
 
 			std::size_t listeners( ) const {
@@ -866,89 +847,103 @@ namespace p2sr::tests {
 			return host && picked && loaded && guest && nothing;
 		}
 
-		// the picked chamber's panel is the CM browser's: it follows the pick and the chapter, B shows its board,
-		// G its ghost toggle, the boards answering rebuild it at the next frame, and Escape still goes back.
-		bool test_screen_select_panel( ) {
-			// the list with the chamber's panel.
-			rig_t rig;
+		// Select chamber's list with the chamber's panel, which has the Ghost row and the boards.
+		bool open_list( rig_t& rig ) {
+			if( !rig.m_client.start< timer::Timer, ghost::Ghost >( ) )
+				return false;
+
+			set_board_runs( rig.m_client.client( ), "sp_a2_laser_intro", { { "fast", 1000 } } );
 
 			if( !rig.start( ) )
 				return false;
 
-			pause::PauseScreen&     screen = rig.m_screen;
-			const cm::ChamberPanel& panel  = screen.panel( );
-			screen.open( );
-			const bool closed = panel.selected( ) < 0;
-			screen.activate( pause::entry_t::select_chamber );
-			const bool opened = panel.selected( ) == cm::map_index( "sp_a1_intro2" ) &&
-			                    text_is( panel.detail( ).m_name, "Portal Carousel" ) &&
-			                    !panel.toggle_value( cm::toggle_t::pb_ghost );
+			rig.m_screen.open( );
+			const bool closed = in_pause( "name" ).empty( );
+			rig.m_screen.activate( pause::entry_t::select_chamber );
+
+			return all_checks( "chamber list", { closed, rig.m_screen.picking( ) } );
+		}
+
+		bool ghost_is_on( rig_t& rig ) {
+			return in_pause( "ghost" ) == "1" && rig.m_client.client( ).feature( ghost::Ghost::which( ) ) == 1;
+		}
+
+		// the picked chamber's panel is the CM browser's: it follows the pick and the chapter, B shows its board,
+		// G its ghost toggle, the boards answering rebuild it at the next frame, and Escape still goes back.
+		bool test_screen_select_panel( ) {
+			rig_t rig;
+			if( !open_list( rig ) )
+				return false;
+
+			pause::PauseScreen&    screen = rig.m_screen;
+			boards::board_panel_t& board  = ( screen.*g_pause_panel ).*g_panel_board;
+			const bool             opened = in_pause( "name" ) == "Portal Carousel" && in_pause( "ghost" ) == "0";
 
 			screen.key( ui_key::down );
-			const bool stepped = panel.selected( ) == cm::map_index( "sp_a1_intro3" ) &&
-			                     text_is( panel.detail( ).m_name, "Portal Gun" );
+			const bool stepped = in_pause( "name" ) == "Portal Gun";
 			screen.key( ui_key::right );
-			const bool chapter = panel.selected( ) == cm::map_index( "sp_a2_laser_intro" ) &&
-			                     panel.selected( ) == screen.picked( );
+			const bool chapter = in_pause( "name" ) == "Laser Intro" &&
+			                     screen.picked( ) == cm::map_index( "sp_a2_laser_intro" );
 
+			// it opens on the board; B shows the runs and the board in turn.
 			screen.key( ui_key::b );
-			const bool board = panel.board_shown( ) && panel.board_panel( ).m_count == 1 &&
-			                   text_is( panel.board_panel( ).m_rows[ 0 ].m_name, "sp_a2_laser_intro" );
+			const bool runs = in_pause( "panel_tab" ) == "0" && board.m_count == 0;
+			screen.key( ui_key::b );
+			const bool shown = in_pause( "panel_tab" ) == "1" && board.m_count == 1 && text_is( board.m_rows[ 0 ].m_name, "fast" );
 			screen.key( ui_key::g );
-			const bool ghost = panel.toggle_value( cm::toggle_t::pb_ghost ) && rig.m_log.m_log == "ghost on;";
+			const bool ghost = ghost_is_on( rig );
 
 			// a frame without news builds nothing; the boards answering rebuild it.
+			board.m_rows[ 0 ].m_name[ 0 ] = '?';
 			rig.frame( );
-			const bool quiet           = panel.board_panel( ).m_rows[ 0 ].m_entry == 0;
-			rig.m_log.m_board_revision = 4;
+			const bool quiet = board.m_rows[ 0 ].m_name[ 0 ] == '?';
+			set_board_runs( rig.m_client.client( ), "sp_a2_laser_intro", { { "faster", 900 } } );
 			rig.frame( );
-			const bool rebuilt = panel.board_panel( ).m_rows[ 0 ].m_entry == 4 && panel.board_shown( );
+			const bool rebuilt = text_is( board.m_rows[ 0 ].m_name, "faster" ) && in_pause( "panel_tab" ) == "1";
 
 			screen.key( ui_key::escape );
 			const bool back = screen.showing( ) && !screen.picking( );
 
-			screen.remove( );
-			return closed && opened && stepped && chapter && board && ghost && quiet && rebuilt && back;
+			return all_checks( "pause panel", { opened, stepped, chapter, runs, shown, ghost, quiet, rebuilt, back } );
 		}
 
-		// the panel takes the CM browser's keys: 1 to 4 open tabs, Tab walks the focus through the run settings and
+		// the panel takes the CM browser's keys: 1 and 2 open tabs, Tab walks the focus through the run settings and
 		// out, a focused setting gets the arrows and Enter, and Escape gives the focus back before it leaves.
 		bool test_screen_select_panel_keys( ) {
-			// the panel inside the chamber list.
 			rig_t rig;
-
-			if( !rig.start( ) )
+			if( !open_list( rig ) )
 				return false;
 
-			pause::PauseScreen&     screen = rig.m_screen;
-			const cm::ChamberPanel& panel  = screen.panel( );
-			screen.open( );
-			screen.activate( pause::entry_t::select_chamber );
+			pause::PauseScreen& screen     = rig.m_screen;
+			const auto          focused_on = []( cm::panel_focus_t focus ) {
+                return in_pause( "panel_focus" ) == std::to_string( static_cast< int >( focus ) );
+			};
 
-			screen.key( ui_key::digit_0 + 1 );
-			const bool board = panel.board_shown( );
 			screen.key( ui_key::digit_0 + 2 );
-			const bool runs = !panel.board_shown( );
+			const bool runs = in_pause( "panel_tab" ) == "0";
+			screen.key( ui_key::digit_0 + 1 );
+			const bool board = in_pause( "panel_tab" ) == "1";
+			screen.key( ui_key::digit_0 + 2 );
 
-			// Tab: the ghost is the one run setting here; the list's arrows stay off it.
+			// Tab: Race against, then the ghost; the list's arrows stay off it.
 			screen.key( ui_key::tab );
-			const bool focused = panel.focus( ) == cm::panel_focus_t::ghost;
+			const bool compare = focused_on( cm::panel_focus_t::compare );
+			screen.key( ui_key::tab );
+			const bool focused = focused_on( cm::panel_focus_t::ghost );
 			const auto picked  = screen.picked( );
 			screen.key( ui_key::down );
-			const bool held = screen.picked( ) == picked && panel.focus( ) == cm::panel_focus_t::ghost;
+			const bool held = screen.picked( ) == picked && focused_on( cm::panel_focus_t::ghost );
 			screen.key( ui_key::enter );
-			const bool toggled = panel.toggle_value( cm::toggle_t::pb_ghost ) && rig.m_log.m_log == "ghost on;" &&
-			                     screen.picking( ) && screen.showing( );
+			const bool toggled = ghost_is_on( rig ) && screen.picking( ) && screen.showing( );
 			screen.key( ui_key::tab );
-			const bool out = panel.focus( ) == cm::panel_focus_t::none;
+			const bool out = focused_on( cm::panel_focus_t::none );
 			screen.key( ui_key::tab, true );
 			screen.key( ui_key::escape );
-			const bool kept = panel.focus( ) == cm::panel_focus_t::none && screen.picking( );
+			const bool kept = focused_on( cm::panel_focus_t::none ) && screen.picking( );
 			screen.key( ui_key::escape );
 			const bool back = !screen.picking( ) && screen.showing( );
 
-			screen.remove( );
-			return board && runs && focused && held && toggled && out && kept && back;
+			return all_checks( "pause panel keys", { runs, board, compare, focused, held, toggled, out, kept, back } );
 		}
 
 		// the host swap's entry is hidden and passed over while no swap is offered; then it shows after Select chamber,
@@ -1481,6 +1476,9 @@ namespace p2sr::tests {
 		    { "pause takeover waits for the client", &test_takeover },
 		};
 	}
+
+	template struct private_member_t< g_pause_panel, &pause::PauseScreen::m_panel >;
+	template struct private_member_t< g_works, &Component::m_works >;
 
 	const add_tests_t add{ tests };
 }

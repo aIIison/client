@@ -1,8 +1,13 @@
 #include "chamber_panel.h"
 
+#include "board_submit/board_submit.h"
+#include "boards/boards.h"
+#include "client.h"
+#include "client_callbacks.h"
 #include "cm_maps.h"
 #include "elements/row_window.h"
 #include "find_or_add.h"
+#include "match_lobby.h"
 #include "run/ghost.h"
 #include "run/restart.h"
 #include "run/timer.h"
@@ -30,36 +35,43 @@ namespace p2sr::cm {
 		}
 	}
 
-	bool ChamberPanel::bind( const sources_t& sources, ui_model_t model ) {
-		if( !sources.m_ui || model == invalid_model )
+	std::uint32_t boards_revision( const Client& client ) {
+		return client.get< boards::Boards >( ).revision( ) + client.get< board_submit::BoardSubmit >( ).revision( );
+	}
+
+	bool compare_with_run( Client& client, const char* map, std::int32_t row ) {
+		// the boards need the run's splits first.
+		if( !client.get< boards::Boards >( ).compare( map, row ) )
 			return false;
 
+		client.get< timer::Timer >( ).set_comparison( timer::comparison_t::board_run );
+		return true;
+	}
+
+	bool ChamberPanel::bind( Client& client, ui_model_t model ) {
 		unbind( );
-		m_sources     = sources;
-		m_model       = model;
-		m_has_board   = m_sources.m_actions.m_board_panel != nullptr;
-		m_can_compare = m_sources.m_actions.m_compare_run != nullptr;
+		m_client    = &client;
+		m_model     = model;
+		m_has_board = client.get< boards::Boards >( ).works( );
 
 		// open on the tab the player left it on.
-		if( Config* config = m_sources.m_config ) {
-			m_tab_setting = find_or_add(
-			    *config, { board_tab_setting, "client", "Menu", "Chamber panel on the board",
-			               "The chamber panel opens on its Board tab while on, else on Your runs.",
-			               setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr, nullptr, 0, setting_store_t::state } );
+		m_tab_setting = find_or_add( client.config( ),
+		                             { board_tab_setting, "client", "Menu", "Chamber panel on the board",
+		                               "The chamber panel opens on its Board tab while on, else on Your runs.",
+		                               setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr, nullptr, 0, setting_store_t::state } );
 
-			if( m_has_board && m_tab_setting != invalid_setting && config->toggle( m_tab_setting ) )
-				m_tab = static_cast< std::int32_t >( panel_tab_t::board );
-		}
+		if( m_has_board && m_tab_setting != invalid_setting && client.config( ).toggle( m_tab_setting ) )
+			m_tab = static_cast< std::int32_t >( panel_tab_t::board );
 
-		m_avatars.set_source( m_sources.m_actions.m_avatar, m_sources.m_actions.m_context );
+		m_avatars.set_source( component_callback< &MatchLobby::avatar >, &client );
 
 		return bind_model( );
 	}
 
 	void ChamberPanel::unbind( ) {
 		// the screen it was bound into.
-		m_sources = { };
-		m_model   = invalid_model;
+		m_client = nullptr;
+		m_model  = invalid_model;
 
 		// the chamber it showed, and where the player was in it.
 		m_index       = -1;
@@ -93,24 +105,19 @@ namespace p2sr::cm {
 	}
 
 	void ChamberPanel::build( ) {
-		m_built_board_revision = board_revision( );
-
-		// the numbers.
-		if( m_sources.m_store )
-			cm::build_detail( *m_sources.m_store, m_sources.m_attempts, m_practice, m_index, board( ), m_detail );
-		else
-			m_detail = { };
+		m_built_board_revision = boards_revision( *m_client );
+		cm::build_detail( *m_client, m_practice, m_index, m_detail );
 
 		// what are the boards still asked for: the numbers, or only the PB history?
-		const cm_actions_t& actions = m_sources.m_actions;
-		m_waiting                   = 0;
+		const boards::Boards& boards = m_client->get< boards::Boards >( );
+		m_waiting                    = 0;
 
-		if( m_index >= 0 && actions.m_board_pending ) {
+		if( m_index >= 0 ) {
 			const char* map = cm_maps[ m_index ].m_file;
 
-			if( actions.m_board_pending( actions.m_context, map, false ) )
+			if( boards.pending( map ) )
 				m_waiting = 2;
-			else if( actions.m_board_pending( actions.m_context, map, true ) )
+			else if( boards.pending( map, true ) )
 				m_waiting = 1;
 		}
 
@@ -121,8 +128,7 @@ namespace p2sr::cm {
 	// the board, which is asked for only while its tab shows. a rebuild keeps the
 	// places in view.
 	void ChamberPanel::build_board( ) {
-		const cm_actions_t& actions = m_sources.m_actions;
-		if( !board_shown( ) || !actions.m_board_panel || m_index < 0 ) {
+		if( !board_shown( ) || m_index < 0 ) {
 			m_panel      = { };
 			m_board_coop = false;
 			m_fresh      = true;
@@ -137,9 +143,6 @@ namespace p2sr::cm {
 
 		// a board opened anew starts around the player's place, else at the
 		// top, once the boards know it.
-		if( m_fresh )
-			read_friends( );
-
 		fill_board( m_fresh ? 0 : m_panel.m_first );
 
 		if( m_fresh && m_panel.m_total > 0 ) {
@@ -153,13 +156,12 @@ namespace p2sr::cm {
 		keep_focus( );
 	}
 
-	// the board's places from first on, their friends' badges and pictures.
+	// the board's places from first on, and their pictures.
 	void ChamberPanel::fill_board( std::int32_t first ) {
-		const cm_actions_t& actions = m_sources.m_actions;
-		m_panel.m_first             = first;
-		actions.m_board_panel( actions.m_context, cm_maps[ m_index ].m_file, m_panel );
+		const timer::comparison_t comparison = m_client->get< timer::Timer >( ).comparison( );
+		m_panel.m_first                      = first;
+		m_client->get< boards::Boards >( ).panel( cm_maps[ m_index ].m_file, m_panel, comparison );
 		show_window_values( );
-		mark_friends( );
 
 		// the pictures of the bound rows, which reach past the view on both
 		// sides, are asked for over the next frames; the rest are kept.
@@ -169,7 +171,7 @@ namespace p2sr::cm {
 
 	// the row window bound from first on, as the list scrolled.
 	void ChamberPanel::show_window( std::int32_t first ) {
-		if( !board_shown( ) || m_index < 0 || !m_sources.m_actions.m_board_panel )
+		if( !board_shown( ) || m_index < 0 )
 			return;
 
 		fill_board( first );
@@ -226,34 +228,11 @@ namespace p2sr::cm {
 	}
 
 	bool ChamberPanel::update( ) {
-		if( board_revision( ) == m_built_board_revision )
+		if( boards_revision( *m_client ) == m_built_board_revision )
 			return false;
 
 		build( );
 		return true;
-	}
-
-	// the player's Steam friends, sorted, read as the board opens.
-	void ChamberPanel::read_friends( ) {
-		const cm_actions_t& actions = m_sources.m_actions;
-		m_friends.clear( );
-
-		if( actions.m_friend_ids && actions.m_friend_ids( actions.m_context, m_friends ) )
-			std::sort( m_friends.begin( ), m_friends.end( ) );
-		else
-			m_friends.clear( );
-	}
-
-	// the rows' runners who are Steam friends get their badge.
-	void ChamberPanel::mark_friends( ) {
-		for( std::size_t row = 0; row < m_panel.m_count; ++row ) {
-			boards::board_row_t& shown = m_panel.m_rows[ row ];
-
-			for( std::size_t runner = 0; runner < 2; ++runner ) {
-				const std::uint64_t id    = shown.m_ids[ runner ];
-				shown.m_friends[ runner ] = id != 0 && std::binary_search( m_friends.begin( ), m_friends.end( ), id );
-			}
-		}
 	}
 
 	// the pictures that arrived show with the next rows the list binds, or
@@ -272,34 +251,26 @@ namespace p2sr::cm {
 		show_row_avatars( m_avatars, m_panel.m_rows.data( ), m_panel.m_count );
 	}
 
-	std::uint32_t ChamberPanel::board_revision( ) const {
-		const cm_actions_t& actions = m_sources.m_actions;
-		return actions.m_board_revision ? actions.m_board_revision( actions.m_context ) : 0;
-	}
-
 	void ChamberPanel::read_settings( ) {
 		read_toggles( );
 		read_comparison( );
 	}
 
 	void ChamberPanel::read_toggles( ) {
-		const cm_actions_t& actions = m_sources.m_actions;
-
 		for( std::size_t index = 0; index < m_toggles.size( ); ++index ) {
-			bool available{ };
-			m_toggles[ index ] = actions.m_feature &&
-			                     actions.m_feature( actions.m_context, info_of( index ).m_feature, available ) != 0;
-			m_toggles_available[ index ] = available;
+			const feature_t feature      = info_of( index ).m_feature;
+			m_toggles[ index ]           = m_client->feature( feature ) != 0;
+			m_toggles_available[ index ] = m_client->feature_available( feature );
 		}
 	}
 
 	void ChamberPanel::read_comparison( ) {
-		const Config*      config  = m_sources.m_config;
-		const setting_id_t setting = config ? config->find( timer::compare_setting ) : invalid_setting;
+		const Config&      config  = m_client->config( );
+		const setting_id_t setting = config.find( timer::compare_setting );
 		m_has_comparison           = setting != invalid_setting;
 
 		timer::comparison_t comparison{ };
-		if( m_has_comparison && timer::comparison_named( config->text( setting ), comparison ) )
+		if( m_has_comparison && timer::comparison_named( config.text( setting ), comparison ) )
 			m_comparison = static_cast< std::int32_t >( comparison );
 	}
 
@@ -307,7 +278,7 @@ namespace p2sr::cm {
 		if( !m_has_comparison || comparison >= timer::comparison_t::count )
 			return false;
 
-		Config& config = *m_sources.m_config;
+		Config& config = m_client->config( );
 		if( !config.set_text( config.find( timer::compare_setting ), timer::comparison_id( comparison ) ) )
 			return false;
 
@@ -323,23 +294,18 @@ namespace p2sr::cm {
 	}
 
 	void ChamberPanel::publish( ) {
-		if( m_sources.m_ui && m_model != invalid_model )
-			m_sources.m_ui->dirty_all( m_model );
+		m_client->ui( ).dirty_all( m_model );
 	}
 
 	// a scroll or an arrived picture changes the board's rows and window
 	// only: the rest of the screen's model isn't read again.
 	void ChamberPanel::publish_rows( ) {
-		if( !m_sources.m_ui || m_model == invalid_model )
-			return;
-
-		m_sources.m_ui->dirty( m_model, "board_rows" );
-		m_sources.m_ui->dirty( m_model, "panel_window" );
+		m_client->ui( ).dirty( m_model, "board_rows" );
+		m_client->ui( ).dirty( m_model, "panel_window" );
 	}
 
 	void ChamberPanel::notice( const char* text ) {
-		if( m_sources.m_ui )
-			m_sources.m_ui->toast( text, toast_t::info );
+		m_client->ui( ).toast( text, toast_t::info );
 	}
 
 	void ChamberPanel::close( ) {
@@ -366,8 +332,8 @@ namespace p2sr::cm {
 		m_tab = value;
 
 		// the panel opens on it the next time.
-		if( m_sources.m_config && m_tab_setting != invalid_setting )
-			m_sources.m_config->set_toggle( m_tab_setting, tab == panel_tab_t::board );
+		if( m_tab_setting != invalid_setting )
+			m_client->config( ).set_toggle( m_tab_setting, tab == panel_tab_t::board );
 
 		build_board( );
 		build_stats( );
@@ -379,11 +345,10 @@ namespace p2sr::cm {
 	}
 
 	bool ChamberPanel::watch_run( std::int32_t row, std::int32_t runner ) {
-		const cm_actions_t& actions = m_sources.m_actions;
-		if( m_index < 0 || !actions.m_watch_run )
+		if( m_index < 0 )
 			return false;
 
-		const bool started = actions.m_watch_run( actions.m_context, cm_maps[ m_index ].m_file, row, runner );
+		const bool started = m_client->get< boards::Boards >( ).watch( cm_maps[ m_index ].m_file, row, runner );
 		if( !started )
 			notice( m_panel.m_downloading ? "Another demo is still downloading" : "This run has no demo to watch" );
 
@@ -396,11 +361,10 @@ namespace p2sr::cm {
 	// the run becomes what the timer compares against; the panel's line
 	// says whose it is and how far its splits got.
 	bool ChamberPanel::compare_run( std::int32_t row ) {
-		const cm_actions_t& actions = m_sources.m_actions;
-		if( m_index < 0 || !actions.m_compare_run )
+		if( m_index < 0 )
 			return false;
 
-		const bool chosen = actions.m_compare_run( actions.m_context, cm_maps[ m_index ].m_file, row );
+		const bool chosen = compare_with_run( *m_client, cm_maps[ m_index ].m_file, row );
 		if( !chosen )
 			notice( "That run can't be compared against" );
 
@@ -412,17 +376,14 @@ namespace p2sr::cm {
 	}
 
 	void ChamberPanel::toggle( toggle_t which ) {
-		const auto          index   = static_cast< std::size_t >( which );
-		const cm_actions_t& actions = m_sources.m_actions;
-
+		const auto index = static_cast< std::size_t >( which );
 		if( index >= m_toggles.size( ) )
 			return;
 
 		// flip it from what it is now.
 		read_toggles( );
 
-		if( !actions.m_set_feature ||
-		    !actions.m_set_feature( actions.m_context, info_of( index ).m_feature, m_toggles[ index ] ? 0 : 1 ) ) {
+		if( !m_client->set_feature( info_of( index ).m_feature, m_toggles[ index ] ? 0 : 1 ) ) {
 			char text[ 64 ];
 			std::snprintf( text, sizeof( text ), "%s isn't available yet", info_of( index ).m_name );
 			notice( text );

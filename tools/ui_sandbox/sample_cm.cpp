@@ -2,14 +2,16 @@
 
 #include "../../tests/private_member.h"
 #include "board_maps.h"
-#include "callback.h"
-#include "components.h"
-#include "run/ghost.h"
-#include "sample_coop_lobby.h"
 #include "boards/board_import.h"
+#include "callback.h"
 #include "clock.h"
+#include "components.h"
 #include "demos/demos.h"
 #include "menus/menu_screen.h"
+#include "practice/practice_screen.h"
+#include "render/avatar_cache.h"
+#include "run/ghost.h"
+#include "sample_coop_lobby.h"
 #include "sandbox_common.h"
 #include "text.h"
 
@@ -112,16 +114,6 @@ namespace p2sr::sandbox {
 			return changes;
 		}
 
-		// a few runners on each board are Steam friends (the first places,
-		// the players of the sample finish screen's friends, and some partners).
-		bool friend_ids( void*, std::vector< std::uint64_t >& ids ) {
-			ids = { 76561198000100001ull, 76561198000100003ull, 76561198000100005ull, 76561198000100014ull,
-			        76561198000100055ull, 76561198000100080ull, 76561198000200002ull, 76561198000200003ull,
-			        76561198000200007ull, 76561198000200064ull };
-
-			return true;
-		}
-
 		// every runner has a picture but the ninth, whose Steam has none.
 		avatar_status_t runner_avatar( void*, std::uint64_t id, avatar_t& out ) {
 			if( id % 9 == 0 )
@@ -134,6 +126,9 @@ namespace p2sr::sandbox {
 
 		bool Component::* g_works{ };
 		run_mode::badge_t run_mode::RunMode::* g_badge{ };
+		std::int64_t boards::Boards::* g_scores_asked_at{ };
+		AvatarCache cm::ChamberPanel::* g_panel_pictures{ };
+		cm::ChamberPanel cm::CmScreen::* g_browser_panel{ };
 	}
 
 	SampleChambers::SampleChambers( Client& client, tests::FakeGame& game ) : m_client( client ), m_game( game ) {
@@ -256,14 +251,14 @@ namespace p2sr::sandbox {
 
 	// the timer and the boards over the store; own_times also gives the boards the player's times.
 	bool SampleChambers::install_parts( bool own_times ) {
-		// the timer, then the features the screen shows as on.
 		m_client.components( ).install( m_timer );
 
 		if( !m_timer.works( ) )
 			return false;
 
-		m_values[ static_cast< std::size_t >( ghost::Ghost::which( ) ) ] = 1;
-		m_values[ static_cast< std::size_t >( demos::Demos::which( ) ) ] = 1;
+		// the features the screens show as on.
+		m_client.features( )[ static_cast< std::size_t >( ghost::Ghost::which( ) ) ] = 1;
+		m_client.features( )[ static_cast< std::size_t >( demos::Demos::which( ) ) ] = 1;
 
 		// boards without a leaderboard: their answers are set by hand.
 		boards::boards_sources_t board_sources{ };
@@ -280,29 +275,27 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
-	cm::cm_actions_t SampleChambers::actions( ) {
-		// the screen's questions and presses go to the members below.
-		cm::cm_actions_t actions{ };
-		actions.m_context        = this;
-		actions.m_board          = member_callback< &SampleChambers::board >;
-		actions.m_feature        = member_callback< &SampleChambers::feature >;
-		actions.m_set_feature    = member_callback< &SampleChambers::set_feature >;
-		actions.m_board_panel    = member_callback< &SampleChambers::panel >;
-		actions.m_watch_run      = member_callback< &SampleChambers::watch_run >;
-		actions.m_compare_run    = member_callback< &SampleChambers::compare_run >;
-		actions.m_board_revision = member_callback< &SampleChambers::revision >;
-		actions.m_board_history  = member_callback< &SampleChambers::history >;
-		actions.m_board_pending  = member_callback< &SampleChambers::pending >;
-		actions.m_friend_ids     = &friend_ids;
-		actions.m_avatar         = &runner_avatar;
-
-		return actions;
-	}
-
 	void SampleChambers::keep_on( FeatureBase& feature, feature_t which ) {
 		feature.*g_works                                            = true;
 		m_client.features( )[ static_cast< std::size_t >( which ) ] = 1;
 		feature.switch_to( true );
+	}
+
+	void SampleChambers::draw_pictures( cm::ChamberPanel& panel ) {
+		( panel.*g_panel_pictures ).set_source( &runner_avatar, nullptr );
+	}
+
+	void SampleChambers::answer_after( std::int32_t frames ) {
+		m_frames_left               = frames;
+		m_boards.*g_scores_asked_at = unix_time( );
+	}
+
+	void SampleChambers::frame( ) {
+		// the boards answer now: the screens see it from what they have.
+		if( m_frames_left > 0 && --m_frames_left == 0 ) {
+			m_boards.*g_scores_asked_at = 0;
+			set_own_times( );
+		}
 	}
 
 	// not with its own install( ), which asks the game's display whether anything can show.
@@ -313,9 +306,8 @@ namespace p2sr::sandbox {
 		auto& check = m_client.get< preflight::PreflightScreen >( );
 		check.use( services );
 		check.ScreenBase::install( );
-		m_checks = check.installed( );
 
-		return m_checks;
+		return check.installed( );
 	}
 
 	bool SampleChambers::set_badge( const run_mode::badge_t& badge ) {
@@ -341,10 +333,12 @@ namespace p2sr::sandbox {
 		return cheats_off;
 	}
 
-	SampleCm::SampleCm( Client& client, tests::FakeGame& game ) : m_ui( client.ui( ) ), m_chambers( client, game ) {
+	SampleCm::SampleCm( Client& client, tests::FakeGame& game ) : m_chambers( client, game ) {
 	}
 
 	SampleCm::~SampleCm( ) {
+		m_client.get< practice::PracticeScreen >( ).remove( );
+		m_preflight.remove( );
 		m_screen.remove( );
 	}
 
@@ -359,20 +353,21 @@ namespace p2sr::sandbox {
 
 		// open it in the badge's mode.
 		const run_mode_t mode = sample_mode( badge );
-		m_events.dispatch( mode_changed_event_t{ mode, run_mode_t::run } );
+		m_client.apply_mode( mode );
 		m_screen.set_badge( sample_badge( badge, mode ) );
-		m_chambers.answer_after( loading ? 60 : 0 );
+
+		if( loading )
+			m_chambers.answer_after( 60 );
 
 		if( !m_screen.open( ) )
 			return false;
 
-		m_screen.panel( ).show_board( board || stats.empty( ) );
+		( m_screen.*g_browser_panel ).show_board( board || stats.empty( ) );
 
 		if( press_play ) {
 			show_setup( true );
 
-			return m_chambers.install_check( ) && m_screen.play( ) &&
-			       m_chambers.client( ).get< preflight::PreflightScreen >( ).holding( );
+			return m_chambers.install_check( ) && m_screen.play( ) && m_preflight.holding( );
 		}
 
 		return true;
@@ -380,63 +375,39 @@ namespace p2sr::sandbox {
 
 	bool SampleCm::install_screen( const std::string& stats ) {
 		// the browser selects Portal Carousel: it is the chamber Continue offers.
-		Config&            config  = m_chambers.config( );
+		Config&            config  = m_client.config( );
 		const setting_id_t chamber = config.add( { menu::MenuScreen::last_chamber_setting, "client", "Menu",
 		                                           "Last chamber", "", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
 		config.set_text( chamber, stats.empty( ) ? "sp_a1_intro2" : stats.c_str( ) );
 
-		// the chambers answer the panel; Play, Practice and Watch too.
-		cm::CmScreen::sources_t sources{ };
-		sources.m_store              = &m_chambers.store( );
-		sources.m_config             = &config;
-		sources.m_actions            = m_chambers.actions( );
-		sources.m_actions.m_play     = member_callback< &SampleChambers::play >;
-		sources.m_actions.m_practice = member_callback< &SampleChambers::practice >;
-		sources.m_actions.m_watch    = member_callback< &SampleChambers::watch >;
-		m_screen.use( { &m_events, &config, &m_chambers.store( ), &m_ui } );
-		return m_screen.install( sources );
+		// without the main menu, which it goes in after.
+		m_screen.install( );
+
+		if( !m_screen.installed( ) )
+			return false;
+
+		m_chambers.draw_pictures( m_screen.*g_browser_panel );
+		m_client.get< practice::PracticeScreen >( ).install( );
+
+		return true;
 	}
 
 	void SampleCm::show_setup( bool cheats ) {
-		Client&                client = m_chambers.client( );
 		run_mode::game_setup_t game{ };
 		game.m_cheats = cheats;
 
 		m_chambers.set_badge(
-		    run_mode::make_badge( run_mode_t::run, client.features( ), client.available( ), false, true, game ) );
+		    run_mode::make_badge( run_mode_t::run, m_client.features( ), m_client.available( ), false, true, game ) );
 	}
 
 	void SampleCm::frame( ) {
 		// at the menu.
-		m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_chambers.state( ) } );
+		m_client.events( ).dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_chambers.state( ) } );
+		m_chambers.frame( );
 
+		// a fix of the check took them off.
 		if( m_chambers.say_commands( ) )
 			show_setup( false );
-	}
-
-	// without --cm play there is no check, and the start runs at once.
-	bool SampleChambers::play( const char* map ) {
-		if( !m_checks )
-			return start_chamber( map, nullptr );
-
-		auto& check = m_client.get< preflight::PreflightScreen >( );
-		return check.start( { member_callback< &SampleChambers::start_chamber >, this, map, nullptr } );
-	}
-
-	bool SampleChambers::start_chamber( const char* map, const char* ) {
-		return say( m_ui, "The game would start %s in challenge mode now", map );
-	}
-
-	bool SampleChambers::practice( const char* map ) {
-		return say( m_ui, "The Practice screen would open at %s now", map );
-	}
-
-	bool SampleChambers::watch( const char* map ) {
-		return say( m_ui, "The game would play the PB demo of %s now", map );
-	}
-
-	bool SampleChambers::board( const char* map, cm::board_entry_t& entry ) {
-		return m_boards.lookup( map, entry );
 	}
 
 	// each chamber's board: the real WR first, made-up runners spread up to the board's time over 500 places (or 40
@@ -594,76 +565,12 @@ namespace p2sr::sandbox {
 		m_store.import_board( timer::cm_category, { pbs.data( ), pbs.size( ) }, { history.data( ), history.size( ) },
 		                      { } );
 	}
-
-	bool SampleChambers::pending( const char*, bool ) const {
-		return m_frames_left > 0;
-	}
-
-	std::size_t SampleChambers::history( const char* map, cm::pb_record_t* records, std::size_t capacity ) {
-		return m_boards.history( map, records, capacity );
-	}
-
-	void SampleChambers::panel( const char* map, boards::board_panel_t& panel ) {
-		m_boards.panel( map, panel, m_timer.comparison( ) );
-	}
-
-	// as in the client: the run becomes what the splits compare against.
-	// without a network the sandbox shows the final-time-only note.
-	bool SampleChambers::compare_run( const char* map, std::int32_t row ) {
-		if( !m_boards.compare( map, row ) )
-			return false;
-
-		m_timer.set_comparison( timer::comparison_t::board_run );
-
-		return true;
-	}
-
-	// the run at that place of a board and one of its two players; false when there is none.
-	bool SampleChambers::picked_row( const char* map, std::int32_t row, std::int32_t runner,
-	                                 boards::board_row_t& picked ) {
-		const auto* entries = m_boards.entries( map );
-
-		if( !entries || row < 0 || static_cast< std::size_t >( row ) >= entries->size( ) )
-			return false;
-
-		if( runner < 0 || runner > 1 )
-			return false;
-
-		picked = boards::entry_row( ( *entries )[ static_cast< std::size_t >( row ) ], row );
-
-		return true;
-	}
-
-	// row is the place on the board, as in the client.
-	bool SampleChambers::watch_run( const char* map, std::int32_t row, std::int32_t runner ) {
-		boards::board_row_t picked{ };
-
-		if( !picked_row( map, row, runner, picked ) || !picked.m_has_demo[ runner ] )
-			return false;
-
-		return say( m_ui, "The game would download %s's run and play it now", picked.m_runners[ runner ] );
-	}
-
-	std::uint32_t SampleChambers::revision( ) {
-		// the browser reads it once a frame, so it counts the frames too.
-		if( m_frames_left > 0 )
-			--m_frames_left;
-
-		return m_boards.revision( ) + ( m_frames_left > 0 ? 0 : 1 );
-	}
-
-	int SampleChambers::feature( feature_t which, bool& available ) const {
-		available = true;
-		return m_values[ static_cast< std::size_t >( which ) ];
-	}
-
-	bool SampleChambers::set_feature( feature_t which, int value ) {
-		m_values[ static_cast< std::size_t >( which ) ] = value;
-		return true;
-	}
 }
 
 namespace p2sr {
 	template struct tests::private_member_t< sandbox::g_works, &Component::m_works >;
 	template struct tests::private_member_t< sandbox::g_badge, &run_mode::RunMode::m_badge >;
+	template struct tests::private_member_t< sandbox::g_scores_asked_at, &boards::Boards::m_scores_first_ask >;
+	template struct tests::private_member_t< sandbox::g_panel_pictures, &cm::ChamberPanel::m_avatars >;
+	template struct tests::private_member_t< sandbox::g_browser_panel, &cm::CmScreen::m_panel >;
 }

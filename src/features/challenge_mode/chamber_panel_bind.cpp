@@ -1,5 +1,7 @@
+#include "boards/boards.h"
 #include "callback.h"
 #include "chamber_panel.h"
+#include "client.h"
 #include "cm_bind.h"
 #include "screen_input.h"
 
@@ -24,8 +26,6 @@ namespace p2sr::cm {
 		      sizeof( boards::board_row_t::m_runners[ 0 ] ) },
 		    { "partner", ui_value_t::text, offsetof( boards::board_row_t, m_runners[ 1 ] ),
 		      sizeof( boards::board_row_t::m_runners[ 1 ] ) },
-		    { "runner_friend", ui_value_t::toggle, offsetof( boards::board_row_t, m_friends[ 0 ] ), 0 },
-		    { "partner_friend", ui_value_t::toggle, offsetof( boards::board_row_t, m_friends[ 1 ] ), 0 },
 		    { "avatar", ui_value_t::text, offsetof( boards::board_row_t, m_avatars[ 0 ] ),
 		      sizeof( boards::board_row_t::m_avatars[ 0 ] ) },
 		    { "partner_avatar", ui_value_t::text, offsetof( boards::board_row_t, m_avatars[ 1 ] ),
@@ -58,9 +58,9 @@ namespace p2sr::cm {
 	}
 
 	bool ChamberPanel::bind_model( ) {
-		model_binder_t bind{ *m_sources.m_ui, m_model, this };
+		model_binder_t bind{ m_client->ui( ), m_model, this };
 		bind_runs( bind );
-		bind.also( m_stats.bind( *m_sources.m_ui, m_sources.m_store, m_model ) );
+		bind.also( m_stats.bind( m_client->ui( ), &m_client->store( ), m_model ) );
 		bind_board( bind );
 		bind_events( bind );
 
@@ -110,8 +110,7 @@ namespace p2sr::cm {
 		bind.value( "download_percent", m_panel.m_download_percent );
 		bind.value( "download", m_panel.m_download );
 
-		// what a row offers, and the run compared against.
-		bind.value( "can_compare", m_can_compare );
+		// the run compared against.
 		bind.value( "comparing", m_panel.m_comparing );
 		bind.value( "compare_line", m_panel.m_compare );
 		bind.value( "compare_note", m_panel.m_compare_note );
@@ -169,9 +168,7 @@ namespace p2sr::cm {
 	}
 
 	void ChamberPanel::cancel_download( ) {
-		const cm_actions_t& actions = m_sources.m_actions;
-		if( actions.m_cancel_download )
-			actions.m_cancel_download( actions.m_context );
+		m_client->get< boards::Boards >( ).cancel_download( );
 	}
 
 	// watch_run(row, runner).

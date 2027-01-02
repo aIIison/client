@@ -1,6 +1,5 @@
 #include "pause_screen.h"
 
-#include "challenge_mode/cm_screen.h"
 #include "client.h"
 #include "client_callbacks.h"
 #include "coop/coop_lobby_screen.h"
@@ -11,7 +10,6 @@
 #include "pause_takeover.h"
 #include "practice/practice_screen.h"
 #include "recorded_partner/recorded_partner.h"
-#include "run/attempts.h"
 #include "run/instant_restart.h"
 #include "run/map_start.h"
 #include "run/preflight_screen.h"
@@ -44,17 +42,14 @@ namespace p2sr::pause {
 		sources_t sources{ };
 
 		// what the menu works with.
-		sources.m_ui       = &ui( );
-		sources.m_events   = &events( );
-		sources.m_state    = &client( ).game_state( );
-		sources.m_actions  = client_actions( );
-		sources.m_store    = &store( );
-		sources.m_config   = &config( );
-		sources.m_attempts = &get< attempts::SessionStats >( );
+		sources.m_ui      = &ui( );
+		sources.m_events  = &events( );
+		sources.m_state   = &client( ).game_state( );
+		sources.m_actions = client_actions( );
+		sources.m_store   = &store( );
+		sources.m_config  = &config( );
 
-		// Select chamber's panel is the challenge mode browser's, with its actions.
-		sources.m_chamber_actions = get< cm::CmScreen >( ).actions( );
-		sources.m_invite_card     = &get< coop_lobby::CoopLobbyScreen >( ).invite_card( );
+		sources.m_invite_card = &get< coop_lobby::CoopLobbyScreen >( ).invite_card( );
 
 		return sources;
 	}

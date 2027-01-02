@@ -1,6 +1,7 @@
 #include "match_lobby.h"
 
 #include "console.h"
+#include "coop/coop_lobby_screen.h"
 #include "text.h"
 
 #include <algorithm>
@@ -11,8 +12,7 @@ namespace p2sr {
 	namespace {
 		// how many friends there are, or -1 without Steam.
 		int friend_count( sdk::ISteamFriends* friends ) {
-			const bool found = friends && &sdk::ISteamFriends::GetFriendCount && &sdk::ISteamFriends::GetFriendByIndex;
-			return found ? sdk::ISteamFriends::GetFriendCount( friends, sdk::k_EFriendFlagImmediate ) : -1;
+			return friends ? sdk::ISteamFriends::GetFriendCount( friends, sdk::k_EFriendFlagImmediate ) : -1;
 		}
 
 		// whether the friend plays Portal 2 now.
@@ -132,9 +132,7 @@ namespace p2sr {
 		const char* name = m_friends ? sdk::ISteamFriends::GetFriendPersonaName( m_friends, invite.m_from ) : nullptr;
 		copy_text( invite.m_name, name && *name ? name : "A friend" );
 
-		// tell the client.
-		if( m_sources.m_changed )
-			m_sources.m_changed( m_sources.m_context );
+		get< coop_lobby::CoopLobbyScreen >( ).session_changed( );
 	}
 
 	void MatchLobby::forget_invite( std::uint64_t lobby ) noexcept {
