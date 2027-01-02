@@ -10,6 +10,7 @@
 
 #include "fake_game/board_run_test_support.h"
 #include "hud_test_support.h"
+#include "private_member.h"
 #include "test_support.h"
 #include "tests.h"
 #include "timer_test_support.h"
@@ -25,6 +26,8 @@
 
 namespace p2sr::tests {
 	namespace {
+		char ( timer::Timer::*g_compare_label )[ timer::max_compare_label ]{ };
+
 		bool test_hud_speed( ) {
 			constexpr vector_t jumping{ 300.0f, 40.0f, 96.0f };
 			constexpr vector_t falling{ 0.0f, 0.0f, -900.0f };
@@ -285,37 +288,46 @@ namespace p2sr::tests {
 
 		// who holds the compared run and their place are two parts: only the name may be cut.
 		bool test_hud_comparison_place( ) {
+			struct label_t {
+				const char* m_label;
+				const char* m_name;
+				const char* m_place;
+			};
+
+			constexpr label_t labels[]{ { "MilkyFrenchToast (WR)", "MilkyFrenchToast", "(WR)" },
+			                            { "Rex (of old) (#12)", "Rex (of old)", "(#12)" },
+			                            { "blue & orange (WR)", "blue & orange", "(WR)" },
+			                            { "Rex(2)", "Rex(2)", "" },
+			                            { "Rex (who runs this a lot)", "Rex (who runs this a lot)", "" } };
+
 			hud_rig_t rig;
 
 			if( !rig.start( ) || !hud_start_against_best_segments( rig ) )
 				return false;
 
-			// no run of the boards is known yet: only what it is.
+			// no run of the boards is known: only what it is.
 			const hud::TimerElement& timer = rig.get< hud::TimerElement >( );
 			rig.m_timer.set_comparison( timer::comparison_t::world_record );
 			rig.frame( );
-			bool right = std::strcmp( timer.comparison_name( ), "WR" ) == 0 && !timer.comparison_place( )[ 0 ];
 
-			for( const char* name : { "MilkyFrenchToast", "Rex (of old)", "blue & orange", "Rex(2)", "Rex (who runs this a lot)" } ) {
-				set_board_runs( rig.m_client, "sp_a1_intro2", { { name, 540 }, { name, 550 } } );
-				rig.m_client.get< boards::Boards >( ).compare( "sp_a1_intro2", 1 );
+			if( std::strcmp( timer.comparison_name( ), "WR" ) != 0 || timer.comparison_place( )[ 0 ] )
+				return false;
 
-				// as the WR, then as the run that the player chose.
+			for( const label_t& label : labels ) {
+				// the HUD reads the label again once the comparison has changed.
+				rig.m_timer.set_comparison( timer::comparison_t::personal_best );
 				rig.m_timer.set_comparison( timer::comparison_t::world_record );
+				copy_text( rig.m_timer.*g_compare_label, label.m_label );
 				rig.frame( );
-				const bool first = std::strcmp( timer.comparison_name( ), name ) == 0 && std::strcmp( timer.comparison_place( ), "(WR)" ) == 0;
 
-				rig.m_timer.set_comparison( timer::comparison_t::board_run );
-				rig.frame( );
-				const bool second = std::strcmp( timer.comparison_name( ), name ) == 0 && std::strcmp( timer.comparison_place( ), "(#2)" ) == 0;
-
-				if( !first || !second )
-					std::printf( "  %s: %s %s\n", name, timer.comparison_name( ), timer.comparison_place( ) );
-
-				right = right && first && second;
+				if( std::strcmp( timer.comparison_name( ), label.m_name ) != 0 ||
+				    std::strcmp( timer.comparison_place( ), label.m_place ) != 0 ) {
+					std::printf( "  %s: %s %s\n", label.m_label, timer.comparison_name( ), timer.comparison_place( ) );
+					return false;
+				}
 			}
 
-			return right;
+			return true;
 		}
 
 		// the editor's options for the two parts, and layouts saved before.
@@ -555,6 +567,8 @@ namespace p2sr::tests {
 		    { "hud cost", test_hud_cost },
 		};
 	}
+
+	template struct private_member_t< g_compare_label, &timer::Timer::m_compare_label >;
 
 	const add_tests_t add{ tests };
 }

@@ -1,11 +1,11 @@
 #include "engine/engine_vgui.h"
+#include "fake_game/run_mode_test_support.h"
 #include "fake_object.h"
 #include "menus/pause_screen.h"
 #include "pause_takeover.h"
 #include "private_member.h"
 #include "run/preflight.h"
 #include "run/preflight_screen.h"
-#include "fake_game/run_mode_test_support.h"
 #include "screen_input.h"
 #include "test_support.h"
 #include "tests.h"
@@ -616,16 +616,21 @@ namespace p2sr::tests {
 			const bool cancelled = !screen.showing( ) && !screen.holding( ) && g_started == "sp_a1_intro2;sp_a1_intro3;";
 			const bool asks      = screen.start( chamber( "sp_a1_intro4" ) ) && screen.holding( );
 
-			// fixed on the screen, Play starts it and forgets the set.
+			// fixed on the screen, where the console takes a moment.
 			screen.key( ui_key::enter );
 			rig.set( "sv_cheats", "0" );
-			const bool fixed  = rig.m_commands == std::vector< std::string >{ "sv_cheats 0" } && rig.lines( ) == 0;
-			const bool played = screen.play( ) && g_started == "sp_a1_intro2;sp_a1_intro3;sp_a1_intro4;" &&
-			                    !screen.showing( );
+			const bool fixed = rig.m_commands == std::vector< std::string >{ "sv_cheats 0" } && rig.lines( ) == 0;
+
+			// the switch to Run clears the last line at once: the focus goes to Play, which starts it and forgets the set.
+			rig.set_mode( run_mode_t::practice );
+			screen.key( ui_key::enter );
+			const bool on_play = rig.lines( ) == 0 && rig.focus( ) == PreflightScreen::play_focus;
+			screen.key( ui_key::enter );
+			const bool played = g_started == "sp_a1_intro2;sp_a1_intro3;sp_a1_intro4;" && !screen.showing( );
 			rig.set( "sv_cheats", "1" );
 			const bool again = screen.start( chamber( "sp_a1_intro4" ) ) && screen.holding( );
 
-			return practice && clean && cancelled && asks && fixed && played && again;
+			return practice && clean && cancelled && asks && fixed && on_play && played && again;
 		}
 
 		// a restart in a running map: the game pauses under the check and runs again on Cancel or Play anyway; over the

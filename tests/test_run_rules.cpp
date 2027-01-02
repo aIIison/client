@@ -2,9 +2,9 @@
 
 #include "console_commands.h"
 #include "events.h"
+#include "fake_game/run_mode_test_support.h"
 #include "feature_table.h"
 #include "run/run_mode.h"
-#include "fake_game/run_mode_test_support.h"
 #include "test_support.h"
 #include "tests.h"
 #include "ticks.h"

@@ -1,8 +1,8 @@
-#include "fake_game/board_run_test_support.h"
 #include "bridge/engine_bridge.h"
 #include "demo_files/demo_runner.h"
-#include "files.h"
+#include "fake_game/board_run_test_support.h"
 #include "fake_game/ghost_test_support.h"
+#include "files.h"
 #include "run/ghost.h"
 #include "run/timer.h"
 #include "test_demo_files.h"
@@ -329,6 +329,26 @@ namespace p2sr::tests {
 
 			return !contents( rig.m_ghost ).m_ready && rig.m_drawn == draws && rig.m_racing_shapes == 0 &&
 			       std::strstr( status, "no ghost for sp_a1_intro4" ) != nullptr;
+		}
+
+		// taken out with the client and started again with it, it still loads its run from the file.
+		bool test_ghost_started_again( ) {
+			const TempFolder folder{ "ghost_again" };
+			rig_t            rig;
+
+			if( !rig.install( folder.path( ) ) )
+				return false;
+
+			rig.load( "sp_a1_intro3" );
+			rig.attempt( 1000, 600, true );
+			rig.m_client.stop( );
+
+			if( contents( rig.m_ghost ).m_ready || !start_timer( rig.m_client ) || !start_ghost( rig.m_client, true ) )
+				return false;
+
+			rig.load( "sp_a1_intro3" );
+
+			return contents( rig.m_ghost ).m_ready && contents( rig.m_ghost ).m_header.m_ticks == 600;
 		}
 
 		bool coop_ghost_saved( const char* folder, robot_t whose ) {
@@ -1269,6 +1289,7 @@ namespace p2sr::tests {
 		    { "ghost format", test_format },
 		    { "ghost replay", test_replay },
 		    { "ghost pb", test_pb_ghost },
+		    { "ghost started again", test_ghost_started_again },
 		    { "ghost robots", test_robot_ghosts },
 		    { "ghost local feet", test_local_feet },
 		    { "ghost rules", test_ghost_rules },

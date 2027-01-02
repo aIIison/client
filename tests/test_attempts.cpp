@@ -203,7 +203,7 @@ namespace p2sr::tests {
 			       attempts::median_ticks( long_session ) == 1038;
 		}
 
-		// the session stats beside a running timer, as in the client: the stats go in first.
+		// the session stats beside a running timer, as in the client.
 		struct rig_t : timer_rig_t {
 			attempts::SessionStats& m_stats{ m_client.get< attempts::SessionStats >( ) };
 
@@ -489,6 +489,7 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
+			rig.load( "sp_a1_intro3" );
 			rig.m_client.stop( );
 			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 20 } );
 

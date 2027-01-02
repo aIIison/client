@@ -1,7 +1,7 @@
 #include "coop/coop_lobby_screen.h"
+#include "fake_game/run_mode_test_support.h"
 #include "private_member.h"
 #include "run/run_mode.h"
-#include "fake_game/run_mode_test_support.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"

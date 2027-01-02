@@ -117,6 +117,7 @@ namespace p2sr::ghost {
 
 		m_worker.join( );
 
+		m_stop        = false;
 		m_installed   = false;
 		m_recording   = false;
 		m_ghost_ready = false;

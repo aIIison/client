@@ -2,12 +2,12 @@
 
 #include "coop/coop_lobby_screen.h"
 #include "events.h"
+#include "fake_game/run_mode_test_support.h"
 #include "fullgame/fullgame.h"
 #include "fullgame_test_support.h"
 #include "game_maps.h"
 #include "report_test_support.h"
 #include "run/run_mode.h"
-#include "fake_game/run_mode_test_support.h"
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
