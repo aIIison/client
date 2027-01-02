@@ -1,17 +1,14 @@
 #include "playback.h"
 
-#include "boards.h"
 #include "bridge/engine_bridge.h"
 #include "chamber_watch.h"
 #include "client.h"
-#include "client_callbacks.h"
 #include "demo_files/demo_positions.h"
 #include "demos/demo_start.h"
 #include "demos/demo_timing.h"
 #include "fullgame/fullgame.h"
 #include "fullgame/fullgame_screen.h"
-#include "hud/hud.h"
-#include "menus/menu_screen.h"
+#include "leaderboard.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -21,52 +18,6 @@
 
 // playing a demo with the controls over it, and what they ask of the client.
 namespace p2sr::boards {
-	PlaybackControls::PlaybackControls( ) : SelfAdding{ "playback", stage_t::menus } {
-		needs< menu::MenuScreen >( );
-	}
-
-	void PlaybackControls::install( ) {
-		if( !install( client_sources( ) ) )
-			fail( "the UI refused its document or data" );
-	}
-
-	// they show with the client's menus.
-	void PlaybackControls::follow( ) {
-		set_enabled( get< menu::MenuScreen >( ).on( ) );
-	}
-
-	PlaybackControls::sources_t PlaybackControls::client_sources( ) const {
-		using demos::DemoStart;
-		hud::Hud& hud = get< hud::Hud >( );
-
-		sources_t sources{ };
-		sources.m_context = &client( );
-
-		// where they show, over any demo.
-		sources.m_ui      = &ui( );
-		sources.m_events  = &events( );
-		sources.m_hud     = hud.works( ) ? &hud.registry( ) : nullptr;
-		sources.m_command = member_callback< &Client::run_command >;
-
-		// they wait until a demo's start is aligned, and open at its tick.
-		sources.m_starting    = component_callback< &DemoStart::starting >;
-		sources.m_seek_parity = component_callback< &DemoStart::seek_parity >;
-		sources.m_jumping     = component_callback< &DemoStart::jump >;
-		sources.m_demo_tick   = component_callback< &demos::DemoStart::playback_tick >;
-		sources.m_demo_ends   = engine_callback< &EngineBridge::demo_ends >;
-
-		// a coop run has a demo from each side.
-		sources.m_other_side      = component_callback< &Boards::other_side >;
-		sources.m_switch_side     = component_callback< &Boards::switch_side >;
-		sources.m_boards_revision = component_callback< &Boards::revision >;
-
-		// a fullgame run has one for each map.
-		sources.m_list      = component_callback< &PlaybackControls::fullgame_run_demos >;
-		sources.m_list_play = component_callback< &fullgame::FullgameScreen::watch, &DemoWatch::jump >;
-
-		return sources;
-	}
-
 	// the maps, times and splits of the fullgame run that plays; 0 when none does.
 	std::size_t PlaybackControls::fullgame_run_demos( list_demo_t* list, std::size_t capacity,
 	                                                  std::size_t& current ) const {

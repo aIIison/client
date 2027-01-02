@@ -85,56 +85,6 @@ namespace p2sr::boards {
 		static constexpr const char* model_name = "playback";
 		static constexpr const char* document   = "screens/playback/playback.rml";
 
-		struct sources_t {
-			Ui*               m_ui;
-			Events*           m_events;
-			hud::HudRegistry* m_hud;  // may be null: the HUD stays when the demo UI hides
-
-			// a console command line (EngineBridge::run_command).
-			bool ( *m_command )( void* context, const char* command );
-			void* m_context;
-
-			// the demo doesn't count as started yet (demos::DemoStart):
-			// the controls wait for it. null: a demo counts from its first frame.
-			bool ( *m_starting )( void* context ){ };
-
-			// the playing demo's own tick, so the position the controls open at
-			// is the demo's (a demo started aligned is a few ticks in). null:
-			// they open at 0.
-			std::int32_t ( *m_demo_tick )( void* context ){ };
-
-			// the parity of the ticks a jump in the playing demo may land on
-			// (demos::DemoStart::seek_parity): 0 even, 1 odd, -1 any.
-			// null: any.
-			std::int32_t ( *m_seek_parity )( void* context ){ };
-
-			// a jump to tick is about to run (demos::DemoStart::jump), in a demo
-			// with a parity: it plays one tick a frame until it runs on aligned.
-			// null: nothing to tell.
-			void ( *m_jumping )( void* context, std::int32_t tick ){ };
-
-			// the coop partner's side of the playing run (Boards::other_side,
-			// switch_side), asked for again when the revision moves. null: no demo
-			// has one.
-			bool ( *m_other_side )( void* context, const char* path, char* label, std::size_t label_size, char* note,
-			                        std::size_t note_size ){ };
-			bool ( *m_switch_side )( void* context, const char* path ){ };
-			std::uint32_t ( *m_boards_revision )( void* context ){ };
-
-			// how many demos played to their stop frame (EngineBridge::
-			// demo_ends): one that did shows its whole length as it goes. null:
-			// the bar stays where the demo's last frame left it.
-			std::uint32_t ( *m_demo_ends )( void* context ){ };
-
-			// the list the demo plays in (a fullgame run's), asked for
-			// when a demo shows: up to capacity demos in order, current the one
-			// that plays; 0 for none, and Previous, Next and the maps don't show.
-			std::size_t ( *m_list )( void* context, list_demo_t* demos, std::size_t capacity, std::size_t& current ){ };
-
-			// plays the list's demo index in place of the one that plays.
-			bool ( *m_list_play )( void* context, std::size_t index ){ };
-		};
-
 		// one step of the seek bar, as RML binds it.
 		struct segment_t {
 			std::int32_t m_index;
@@ -142,10 +92,8 @@ namespace p2sr::boards {
 		};
 
 		PlaybackControls( );
-		~PlaybackControls( ) override;
 
 		void install( ) override;
-		bool install( const sources_t& sources );
 		void remove( ) override;
 		void first_frame( ) override;
 		void follow( ) override;
@@ -280,7 +228,6 @@ namespace p2sr::boards {
 
 	private:
 		// playback_client.cpp: what it asks of the client.
-		sources_t   client_sources( ) const;
 		std::size_t fullgame_run_demos( list_demo_t* list, std::size_t capacity, std::size_t& current ) const;
 		bool        play_file( const char* path );
 
@@ -297,13 +244,10 @@ namespace p2sr::boards {
 		bool run( const char* command );
 
 		// demo_togglepause, question or not.
-		bool          flip_pause( );
-		void          show( const game_state_t& state );
-		void          hide( );
-		void          update( std::int32_t tick );
-		std::uint32_t demo_ends( ) const {
-			return m_sources.m_demo_ends ? m_sources.m_demo_ends( m_sources.m_context ) : 0;
-		}
+		bool flip_pause( );
+		void show( const game_state_t& state );
+		void hide( );
+		void update( std::int32_t tick );
 
 		void show_position( std::int32_t position );
 		void seeking( std::int32_t target );
@@ -316,13 +260,13 @@ namespace p2sr::boards {
 
 		// an absolute seek to target, landing on an aligned tick in the
 		// jump's direction (demos::aligned_tick).
-		bool         jump( std::int32_t target, std::int32_t direction, bool pause );
-		std::int32_t seek_parity( ) const;
-		void         publish( );
-		void         read_side( );
-		void         take_demo( );
-		void         read_list( );
-		void         bar_changed( );
+		bool jump( std::int32_t target, std::int32_t direction, bool pause );
+		void publish( );
+		void read_side( );
+		void take_demo( );
+		void read_list( );
+		void bar_changed( );
+		void lift_hud( bool lifted );
 
 		void on_frame( const frame_event_t& event );
 
@@ -333,7 +277,6 @@ namespace p2sr::boards {
 
 		std::atomic_bool m_enabled{ true };
 
-		sources_t  m_sources{ };
 		ui_model_t m_model{ invalid_model };
 		bool       m_showing{ };
 
