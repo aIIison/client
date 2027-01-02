@@ -1,25 +1,23 @@
 #include "tests.h"
 
 #include "callback.h"
-#include "events.h"
-#include "game_state.h"
 #include "http.h"
 #include "render/ui_image.h"
 #include "screen_input.h"
+#include "store.h"
 #include "test_support.h"
 #include "text.h"
-#include "ui.h"
 #include "workshop/local_maps.h"
 #include "workshop/map_files.h"
 #include "workshop/map_index.h"
 #include "workshop/workshop_maps.h"
 #include "workshop/workshop_pictures.h"
-#include "workshop/workshop_screen.h"
+#include "workshop/workshop_run.h"
+#include "workshop_test_support.h"
 
 #include <atomic>
 #include <chrono>
-#include <cstdio>
-#include <cstring>
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <thread>
@@ -231,183 +229,72 @@ namespace p2sr::tests {
 
 		// -- the page --
 
-		// the page over a made-up Steam, which writes down what it is asked.
-		struct rig_t {
-			Ui             m_ui;
-			Events         m_events;
-			game_state_t   m_state{ };
-			WorkshopScreen m_screen;
-
-			const char*   m_missing{ };
-			bool          m_answers{ true };  // at once
-			std::uint64_t m_here{ 1 };        // how many of the first maps are on this PC
-			request_t     m_request{ };
-			std::string   m_search;
-			int           m_requests{ };
-			download_t    m_download{ };
-			std::string   m_log;
-			std::string   m_details_log;  // the maps whose details were asked for
-			server_t      m_server;
-			LocalMaps*    m_local{ };  // the maps on this PC, in place of made-up ones
-			bool          m_paused{ };
-
-			// a hundred maps a page, two pages.
-			static constexpr std::uint64_t page_size{ 100 };
-
-			bool start( ) {
-				page_sources_t sources{ };
-				sources.m_missing       = member_callback< &rig_t::missing >;
-				sources.m_ask           = member_callback< &rig_t::ask >;
-				sources.m_read_download = member_callback< &rig_t::read_download >;
-				sources.m_download      = member_callback< &rig_t::download >;
-				sources.m_cancel        = member_callback< &rig_t::cancel >;
-				sources.m_play          = member_callback< &rig_t::play >;
-				sources.m_paused        = member_callback< &rig_t::paused >;
-				sources.m_subscribe     = member_callback< &rig_t::subscribe >;
-				sources.m_vote          = member_callback< &rig_t::vote >;
-				sources.m_read_vote     = member_callback< &rig_t::read_vote >;
-				sources.m_read_details  = member_callback< &rig_t::read_details >;
-				sources.m_context       = this;
-
-				m_screen.set_picture_transport( member_callback< &server_t::answer >, &m_server );
-				m_screen.use( { &m_events, nullptr, nullptr, &m_ui } );
-				return m_screen.install( sources );
+		// the page with that map of the client's own, opened at the subscribed maps.
+		struct page_rig_t : workshop_page_rig_t {
+			page_rig_t( ) {
+				add_own( "1001", "map" );
 			}
 
-			bool paused( ) const {
-				return m_paused;
+			int lists_asked( ) const {
+				return g_steam.m_lists_asked;
 			}
 
-			const char* missing( ) {
-				return m_missing;
-			}
-
-			bool ask( const request_t& request ) {
-				m_request = request;
-				m_search  = request.m_search;
-				++m_requests;
-
-				if( m_local && request.m_list == list_t::on_this_pc )
-					return m_local->ask( request );
-
-				if( m_answers )
-					answer( request.m_number );
-
-				return true;
-			}
-
-			// the first maps are on this PC.
-			void answer( std::uint32_t number ) {
-				answer_t answer;
-				answer.m_number = number;
-				answer.m_more   = m_request.m_page == 1 && !whole_list( m_request.m_list );
-
-				const auto first = static_cast< std::uint64_t >( m_request.m_page - 1 ) * page_size + 1;
-
-				for( std::uint64_t id = first; id < first + page_size; ++id ) {
-					const std::string name = "Map " + std::to_string( id );
-					const std::string file = "workshop/" + std::to_string( id ) + "/map";
-					answer.m_maps.push_back( make_map( id, name.c_str( ), "Chell", id <= m_here ? file.c_str( ) : "" ) );
-				}
-
-				m_screen.show_answer( std::move( answer ) );
-			}
-
-			void read_download( download_t& download ) {
-				download = m_download;
-			}
-
-			bool download( const map_t& map ) {
-				m_log += "download:" + std::to_string( map.m_id ) + ";";
-
-				m_download         = { };
-				m_download.m_id    = map.m_id;
-				m_download.m_state = download_t::state_t::running;
-				m_download.m_total = 100;
-
-				return true;
-			}
-
-			void cancel( ) {
-				m_log += "cancel;";
-				m_download.m_state = download_t::state_t::none;
-			}
-
-			bool play( const char* file ) {
-				m_log += std::string( "play:" ) + file + ";";
-				return true;
-			}
-
-			bool subscribe( std::uint64_t id, bool subscribe ) {
-				m_log += ( subscribe ? "subscribe:" : "unsubscribe:" ) + std::to_string( id ) + ";";
-				return true;
-			}
-
-			bool vote( std::uint64_t id, vote_t vote ) {
-				m_log += ( vote == vote_t::up ? "up:" : "down:" ) + std::to_string( id ) + ";";
-				return true;
-			}
-
-			void read_vote( std::uint64_t id ) {
-				m_log += "read_vote:" + std::to_string( id ) + ";";
-			}
-
-			void read_details( std::uint64_t id ) {
-				m_details_log += std::to_string( id ) + ";";
-			}
-
-			void frame( float seconds = 0.01f ) {
-				m_events.dispatch( frame_event_t{ 0, seconds, &m_state } );
-			}
-
-			// what was asked for since the last call.
-			std::string log( ) {
-				return std::exchange( m_log, { } );
-			}
-
-			std::size_t listeners( ) const {
-				return m_events.listener_count( event_t::frame );
+			// in this map, as the page sees it.
+			void enter( const char* map ) {
+				copy_text( m_state.m_map, map );
+				frame( );
+				frame( 1.0f );
 			}
 		};
 
+		// one map, for the question with this number.
+		answer_t one_map( std::uint32_t number ) {
+			answer_t answer;
+			answer.m_number = number;
+			answer.m_maps.push_back( make_map( 7, "An older answer", "Chell" ) );
+
+			return answer;
+		}
+
 		// frames reach it only while it is open, the keys move through rows and lists, and a running map closes it.
 		bool test_page_keys( ) {
-			rig_t rig;
-			if( !rig.start( ) || rig.listeners( ) != 0 )
+			page_rig_t rig;
+			if( !rig.start( ) || rig.frame_listeners( ) != 0 )
 				return false;
 
-			checks_t        check;
-			WorkshopScreen& screen = rig.m_screen;
+			checks_t            check;
+			WorkshopScreen&     screen = rig.m_screen;
+			const WorkshopPage& page   = rig.m_page;
 
-			check( screen.open( ) && rig.listeners( ) == 1 && screen.list( ) == list_t::subscribed );
-			check( screen.map_count( ) == 100 && screen.marked( ) == 0 && text_is( screen.card( ).m_name, "Map 1" ) );
+			check( screen.open( ) && rig.answer( ) && rig.frame_listeners( ) == 1 && page.list( ) == list_t::subscribed );
+			check( page.map_count( ) == 100 && page.marked( ) == 0 && text_is( page.card( ).m_name, "Map 1" ) );
 
 			// the rows, stopping at both ends.
 			screen.key( ui_key::up );
-			check( screen.marked( ) == 0 );
+			check( page.marked( ) == 0 );
 			screen.key( ui_key::end );
-			check( screen.marked( ) == 99 && text_is( screen.row( 99 ).m_name, "Map 100" ) );
+			check( page.marked( ) == 99 && text_is( page.row( 99 ).m_name, "Map 100" ) );
 			screen.key( ui_key::page_up );
-			check( screen.marked( ) == 91 );
+			check( page.marked( ) == 91 );
 			screen.key( ui_key::home );
 			screen.key( ui_key::down );
-			check( screen.marked( ) == 1 );
+			check( page.marked( ) == 1 );
 
 			// the lists, round and round.
 			screen.key( ui_key::left );
-			check( screen.list( ) == list_t::newest );
+			check( page.list( ) == list_t::newest );
 			screen.key( ui_key::right );
-			check( screen.list( ) == list_t::subscribed );
+			check( page.list( ) == list_t::subscribed );
 
 			// Escape closes it, and so does a map.
 			screen.key( ui_key::escape );
 			check( !screen.showing( ) );
 
 			// opened again while it fades out, it goes on; else no frame reaches it after that.
-			check( screen.open( ) && rig.listeners( ) == 1 );
+			check( screen.open( ) && rig.frame_listeners( ) == 1 );
 			screen.close( );
 			rig.frame( 1.0f );
-			check( rig.listeners( ) == 0 );
+			check( rig.frame_listeners( ) == 0 );
 
 			screen.open( );
 			copy_text( rig.m_state.m_map, "sp_a1_intro1" );
@@ -423,130 +310,137 @@ namespace p2sr::tests {
 
 		// the page searches a whole list itself; Steam searches its own, once the player stops typing.
 		bool test_page_search( ) {
-			rig_t rig;
-			if( !rig.start( ) || !rig.m_screen.open( ) )
+			page_rig_t rig;
+			if( !rig.open( ) )
 				return false;
 
-			checks_t        check;
-			WorkshopScreen& screen = rig.m_screen;
+			checks_t            check;
+			WorkshopScreen&     screen = rig.m_screen;
+			const WorkshopPage& page   = rig.m_page;
 
 			screen.search( "map 42" );
-			check( screen.map_count( ) == 1 && rig.m_requests == 1 && text_is( screen.card( ).m_name, "Map 42" ) );
+			check( page.map_count( ) == 1 && rig.lists_asked( ) == 1 && text_is( page.card( ).m_name, "Map 42" ) );
 
 			screen.search( "nothing like it" );
-			check( screen.map_count( ) == 0 && screen.marked( ) == -1 && screen.note( )[ 0 ] );
+			check( page.map_count( ) == 0 && page.marked( ) == -1 && page.note( )[ 0 ] );
 
 			// back among the others, nothing is asked again.
 			screen.search( "" );
-			check( screen.map_count( ) == 100 && rig.m_requests == 1 );
+			check( page.map_count( ) == 100 && rig.lists_asked( ) == 1 );
 
 			screen.show_list( list_t::popular );
-			check( rig.m_requests == 2 );
+			check( rig.lists_asked( ) == 2 );
 			screen.search( "re" );
 			screen.search( "relay" );
 			rig.frame( );
-			check( rig.m_requests == 2 );
+			check( rig.lists_asked( ) == 2 );
 			rig.frame( WorkshopScreen::typing_seconds );
-			check( rig.m_requests == 3 && rig.m_search == "relay" );
+			check( rig.lists_asked( ) == 3 && g_steam.log( ).find( "text relay;" ) != std::string::npos );
 
 			return check.m_passed;
 		}
 
 		// an answer to an older request is dropped, and one that comes after closing too.
 		bool test_page_answers( ) {
-			rig_t rig;
-			rig.m_answers = false;
+			page_rig_t rig;
 			if( !rig.start( ) || !rig.m_screen.open( ) )
 				return false;
 
 			checks_t            check;
 			WorkshopScreen&     screen = rig.m_screen;
-			const std::uint32_t first  = rig.m_request.m_number;
+			const WorkshopPage& page   = rig.m_page;
+			const std::uint32_t first  = page.request( );
 
-			check( screen.map_count( ) == 0 && screen.note( )[ 0 ] );
+			check( page.map_count( ) == 0 && page.note( )[ 0 ] );
 			screen.show_list( list_t::newest );
-			rig.answer( first );
-			check( screen.map_count( ) == 0 );
-			rig.answer( rig.m_request.m_number );
-			check( screen.map_count( ) == 100 );
+			screen.show_answer( one_map( first ) );
+			check( page.map_count( ) == 0 );
+			check( rig.answer( ) && page.map_count( ) == 100 );
 
 			// a list that can't be loaded says why.
 			screen.show_list( list_t::popular );
 			answer_t failed;
-			failed.m_number  = rig.m_request.m_number;
+			failed.m_number  = page.request( );
 			failed.m_problem = "Steam didn't answer.";
 			screen.show_answer( std::move( failed ) );
-			check( text_is( screen.note( ), "Steam didn't answer." ) );
+			check( text_is( page.note( ), "Steam didn't answer." ) );
 
 			// Retry asks once more; there is nothing to try again after that.
-			const int asked = rig.m_requests;
+			const int asked = rig.lists_asked( );
 			screen.key( ui_key::r );
 			screen.key( ui_key::r );
-			check( rig.m_requests == asked + 1 );
-			rig.answer( rig.m_request.m_number );
-			check( screen.map_count( ) == 100 );
+			check( rig.lists_asked( ) == asked + 1 );
+			check( rig.answer( ) && page.map_count( ) == 100 );
 
 			screen.show_list( list_t::newest );
 			screen.close( );
-			rig.answer( rig.m_request.m_number );
-			check( screen.map_count( ) == 0 );
+			screen.show_answer( one_map( page.request( ) ) );
+			check( page.map_count( ) == 0 );
 
 			return check.m_passed;
 		}
 
 		// a map that isn't here is downloaded, and starts once it is there.
 		bool test_page_download( ) {
-			rig_t rig;
-			if( !rig.start( ) || !rig.m_screen.open( ) )
+			page_rig_t rig;
+			if( !rig.open( ) )
 				return false;
 
-			checks_t        check;
-			WorkshopScreen& screen = rig.m_screen;
+			checks_t            check;
+			WorkshopScreen&     screen = rig.m_screen;
+			const WorkshopPage& page   = rig.m_page;
 
 			// the first one is here.
 			screen.key( ui_key::enter );
-			check( rig.log( ) == "play:workshop/1/map;" );
+			check( rig.commands( ) == "disconnect; map workshop/1001/map;" );
 			screen.key( ui_key::d );
-			check( rig.log( ).empty( ) );
+			check( rig.commands( ).empty( ) && !page.progress( ).m_running );
 
 			// the second one comes first.
 			screen.key( ui_key::down );
 			screen.key( ui_key::enter );
-			check( rig.log( ) == "download:2;" && screen.progress( ).m_running );
+			check( page.progress( ).m_running && rig.frames_until_asked( "fetch;" ) );
 
-			rig.m_download.m_received = 34;
+			g_storage.m_received = 34;
+			g_storage.m_total    = 100;
+			rig.frame( MapDownload::look_seconds );
 			rig.frame( );
-			check( text_is( screen.row( 1 ).m_state, "34%" ) && screen.progress( ).m_percent == 34 );
+			check( text_is( page.row( 1 ).m_state, "34%" ) && page.progress( ).m_percent == 34 );
 
-			rig.m_download.m_state = download_t::state_t::done;
-			copy_text( rig.m_download.m_file, "workshop/2/map" );
-			rig.frame( );
-			check( rig.log( ) == "play:workshop/2/map;" && screen.card( ).m_here && !screen.progress( ).m_running );
+			g_storage.answer( sdk::k_EResultOK, 5000, "mymaps/two.bsp" );
+			check( rig.frames_until_asked( "write;" ) && rig.commands( ).empty( ) );
+			put_file( g_storage.m_place, map_bytes( 5000 ) );
+			g_storage.answer( sdk::k_EResultOK );
+			check( rig.frames_until( [ & ] { return !page.progress( ).m_running; } ) && page.card( ).m_here );
+			check( rig.commands( ) == "disconnect; map workshop/1002/two;" );
 
 			// the third one is cancelled with the key that started it, and never starts.
 			screen.key( ui_key::down );
 			screen.key( ui_key::enter );
+			check( page.progress( ).m_running );
 			screen.key( ui_key::d );
 			rig.frame( );
-			check( rig.log( ) == "download:3;cancel;" && !screen.progress( ).m_running && !screen.card( ).m_here );
+			check( !page.progress( ).m_running && !page.card( ).m_here && rig.commands( ).empty( ) );
 
 			// one at a time.
 			screen.key( ui_key::d );
 			screen.key( ui_key::down );
 			screen.key( ui_key::enter );
-			check( rig.log( ) == "download:3;" );
+			check( text_is( page.progress( ).m_name, "Map 3" ) && rig.toasted( "Another map is still downloading" ) );
 
 			return check.m_passed;
 		}
 
 		// a vote and a subscription are sent only when pressed, and show only once Steam did it.
 		bool test_page_account( ) {
-			rig_t rig;
-			if( !rig.start( ) || !rig.m_screen.open( ) )
+			page_rig_t rig;
+			if( !rig.open( ) )
 				return false;
 
-			checks_t        check;
-			WorkshopScreen& screen = rig.m_screen;
+			checks_t            check;
+			WorkshopScreen&     screen = rig.m_screen;
+			const WorkshopPage& page   = rig.m_page;
+			g_steam.log( );
 
 			// moving past maps asks for no vote; resting on one asks once.
 			screen.key( ui_key::down );
@@ -554,43 +448,46 @@ namespace p2sr::tests {
 			screen.key( ui_key::down );
 			rig.frame( WorkshopScreen::rest_seconds );
 			rig.frame( WorkshopScreen::rest_seconds );
-			check( rig.log( ) == "read_vote:3;" );
+			check( g_steam.log( ) == "own vote 3;" + details_of( 3 ) );
 
 			screen.key( ui_key::s );
-			check( rig.log( ) == "subscribe:3;" && !screen.card( ).m_subscribed );
-			screen.set_subscribed( 3, true );
-			check( screen.card( ).m_subscribed );
+			check( g_steam.log( ) == "subscribe 3;" && !page.card( ).m_subscribed );
+			g_steam.answer( sdk::RemoteStorageSubscribePublishedFileResult_t{ sdk::k_EResultOK, 3 } );
+			check( page.card( ).m_subscribed );
 			screen.key( ui_key::s );
-			check( rig.log( ) == "unsubscribe:3;" );
+			check( g_steam.log( ) == "unsubscribe 3;" );
+			g_steam.answer( sdk::RemoteStorageUnsubscribePublishedFileResult_t{ sdk::k_EResultOK, 3 } );
 
 			screen.key( ui_key::t );
-			check( rig.log( ) == "up:3;" && screen.card( ).m_vote == 0 );
-			screen.set_vote( 3, vote_t::up );
+			check( g_steam.log( ) == "up 3;" && page.card( ).m_vote == 0 );
+			g_steam.answer( sdk::SetUserItemVoteResult_t{ 3, sdk::k_EResultOK, true } );
 			screen.key( ui_key::t );
-			check( rig.log( ).empty( ) && screen.card( ).m_vote == 1 );
+			check( g_steam.log( ).empty( ) && page.card( ).m_vote == 1 );
 			screen.key( ui_key::t, true );
-			check( rig.log( ) == "down:3;" );
+			check( g_steam.log( ) == "down 3;" );
 
 			// another map's vote isn't this one's.
 			screen.set_vote( 4, vote_t::down );
-			check( screen.card( ).m_vote == 1 );
+			check( page.card( ).m_vote == 1 );
 
 			return check.m_passed;
 		}
 
 		// without Steam: the maps on this PC, and why the rest is missing.
 		bool test_page_offline( ) {
-			rig_t rig;
-			rig.m_missing = "Steam isn't connected.";
+			page_rig_t rig;
+			rig.add_own( "1002", "next" );
+			g_steam.m_logged_on = false;
 			if( !rig.start( ) || !rig.m_screen.open( ) )
 				return false;
 
-			checks_t        check;
-			WorkshopScreen& screen = rig.m_screen;
+			checks_t            check;
+			WorkshopScreen&     screen = rig.m_screen;
+			const WorkshopPage& page   = rig.m_page;
 
-			check( screen.list( ) == list_t::on_this_pc && screen.map_count( ) == 100 );
+			check( page.list( ) == list_t::on_this_pc && rig.frames_until( [ & ] { return page.map_count( ) == 2; } ) );
 			screen.key( ui_key::enter );
-			check( rig.log( ) == "play:workshop/1/map;" );
+			check( rig.commands( ) == "disconnect; map workshop/1001/map;" );
 
 			// nothing goes to Steam.
 			screen.key( ui_key::s );
@@ -598,50 +495,48 @@ namespace p2sr::tests {
 			screen.key( ui_key::down );
 			screen.key( ui_key::d );
 			rig.frame( WorkshopScreen::rest_seconds );
-			check( rig.log( ).empty( ) );
+			check( g_steam.log( ).empty( ) && g_storage.m_log.empty( ) );
 
 			screen.show_list( list_t::popular );
-			check( screen.map_count( ) == 0 && rig.m_requests == 1 && text_is( screen.note( ), "Steam isn't connected." ) );
+			check( page.map_count( ) == 0 && rig.lists_asked( ) == 0 && text_is( page.note( ), "Steam can't be reached." ) );
 
 			// Steam is back at Retry.
-			rig.m_missing = nullptr;
+			g_steam.m_logged_on = true;
 			screen.key( ui_key::r );
-			check( screen.map_count( ) == 100 && rig.m_requests == 2 );
+			check( rig.answer( ) && page.map_count( ) == 100 && rig.lists_asked( ) == 1 );
 
 			return check.m_passed;
 		}
 
 		// back from a map the page has its list, search and marked map again, without asking for them.
 		bool test_page_return( ) {
-			rig_t rig;
-			if( !rig.start( ) || !rig.m_screen.open( ) )
+			page_rig_t rig;
+			if( !rig.open( ) )
 				return false;
 
-			checks_t        check;
-			WorkshopScreen& screen = rig.m_screen;
+			checks_t            check;
+			WorkshopScreen&     screen = rig.m_screen;
+			const WorkshopPage& page   = rig.m_page;
 
 			screen.search( "map 1" );
 			screen.key( ui_key::enter );
-			check( screen.played( "Workshop/1/MAP" ) && !screen.played( "workshop/1/other" ) && !screen.played( "" ) );
+			check( screen.played( "Workshop/1001/MAP" ) && !screen.played( "workshop/1001/other" ) && !screen.played( "" ) );
 
 			// the map runs, ends, and the menu is there for a frame.
-			copy_text( rig.m_state.m_map, "workshop/1/map" );
-			rig.frame( );
-			rig.frame( 1.0f );
+			rig.enter( "workshop/1001/map" );
 			check( !screen.showing( ) && screen.open_after_leaving( ) );
 			rig.frame( );
-			rig.log( );
-			rig.m_details_log.clear( );
+			g_steam.log( );
 			rig.m_state.m_map[ 0 ] = '\0';
 			rig.frame( );
 			check( !screen.showing( ) );
 			rig.frame( );
-			check( screen.showing( ) && rig.m_requests == 1 && screen.map_count( ) == 12 && screen.marked( ) == 0 );
-			check( rig.listeners( ) == 1 );
+			check( screen.showing( ) && rig.lists_asked( ) == 1 && page.map_count( ) == 12 && page.marked( ) == 0 );
+			check( rig.frame_listeners( ) == 1 );
 
 			// the marked map's card came with that frame, or comes with the next one: nobody scrolls.
 			rig.frame( );
-			check( rig.log( ) == "read_vote:1;" && rig.m_details_log == "1;" );
+			check( g_steam.log( ) == "own vote 1;" + details_of( 1 ) );
 
 			return check.m_passed;
 		}
@@ -649,99 +544,101 @@ namespace p2sr::tests {
 		// over a paused map: it has its list again, stays while the pause does, and the map picked there counts as played
 		// once it starts.
 		bool test_page_over_map( ) {
-			rig_t rig;
-			rig.m_here = 2;
-			if( !rig.start( ) || !rig.m_screen.open( ) )
+			page_rig_t rig;
+			rig.add_own( "1002", "map" );
+			if( !rig.open( ) )
 				return false;
 
-			checks_t        check;
-			WorkshopScreen& screen = rig.m_screen;
+			checks_t            check;
+			WorkshopScreen&     screen = rig.m_screen;
+			const WorkshopPage& page   = rig.m_page;
 			screen.key( ui_key::enter );
 
 			// the map runs: the page at the menu closes, and doesn't open over it without a pause.
-			copy_text( rig.m_state.m_map, "workshop/1/map" );
-			rig.frame( );
-			rig.frame( 1.0f );
+			rig.enter( "workshop/1001/map" );
 			check( !screen.showing( ) && screen.open_over_map( players_t::any ) );
 			rig.frame( );
 			check( !screen.showing( ) );
 
-			rig.m_paused = true;
+			rig.m_pause.set_paused( true );
 			check( screen.open_over_map( players_t::any ) );
 			rig.frame( );
-			check( screen.showing( ) && rig.m_requests == 1 && screen.marked( ) == 0 );
+			check( screen.showing( ) && rig.lists_asked( ) == 1 && page.marked( ) == 0 );
 
-			// the next one, which the check before a run may still call off.
+			// the next one, which may still not start.
 			screen.mark( 1 );
+			rig.m_client.game( ).m_takes_commands = false;
 			screen.key( ui_key::enter );
-			check( screen.played( "workshop/1/map" ) );
-			screen.went_on( "workshop/2/map" );
-			check( screen.played( "workshop/2/map" ) );
+			check( screen.played( "workshop/1001/map" ) && rig.toasted( "The map couldn't start" ) );
+			rig.m_client.game( ).m_takes_commands = true;
+			rig.commands( );
+			screen.key( ui_key::enter );
+			check( screen.played( "workshop/1002/map" ) );
+			check( rig.commands( ) == "gameui_hide;disconnect; map workshop/1002/map;" );
 
 			// the game goes on.
-			rig.m_paused = false;
+			rig.m_pause.set_paused( false );
 			rig.frame( );
 			check( !screen.showing( ) );
 
 			// a session for two: Steam is asked for such maps alone, and P doesn't change that.
-			rig.m_paused = true;
+			rig.m_pause.set_paused( true );
 			screen.show_list( list_t::popular );
-			check( screen.open_over_map( players_t::two ) && rig.m_request.m_players == players_t::two );
+			g_steam.log( );
+			check( screen.open_over_map( players_t::two ) && g_steam.log( ).find( "with Cooperative;" ) != std::string::npos );
 
-			const int requests = rig.m_requests;
+			const int asked = rig.lists_asked( );
 			screen.key( ui_key::p );
-			check( rig.m_requests == requests );
+			check( rig.lists_asked( ) == asked );
 
 			return check.m_passed;
 		}
 
 		// the map after the one played: here, not here, and at the end of what was loaded.
 		bool test_page_next( ) {
-			rig_t rig;
-			rig.m_here = 2;
-			if( !rig.start( ) || !rig.m_screen.open( ) )
+			page_rig_t rig;
+			rig.add_own( "1002", "map" );
+			if( !rig.open( ) )
 				return false;
 
-			checks_t        check;
-			WorkshopScreen& screen = rig.m_screen;
-			bool            more{ };
+			checks_t            check;
+			WorkshopScreen&     screen = rig.m_screen;
+			const WorkshopPage& page   = rig.m_page;
+			bool                more{ };
 
 			check( !screen.next( more ) && !more );
 			screen.key( ui_key::enter );
 
 			const map_t* next = screen.next( more );
-			check( next && next->m_file == "workshop/2/map" && !more );
-			screen.went_on( "workshop/2/map" );
-			check( screen.marked( ) == 1 && screen.played( "workshop/2/map" ) );
+			check( next && next->m_file == "workshop/1002/map" && !more );
+			screen.went_on( "workshop/1002/map" );
+			check( page.marked( ) == 1 && screen.played( "workshop/1002/map" ) );
 
 			next = screen.next( more );
-			check( next && next->m_id == 3 && next->m_file.empty( ) );
+			check( next && next->m_id == 1003 && next->m_file.empty( ) );
 
-			// the last one of the search, in a list that came whole.
+			// one that the list doesn't have.
 			screen.search( "map 2" );
 			screen.show_list( list_t::popular );
+			rig.answer( );
 			screen.search( "" );
-			check( rig.m_requests == 2 );
-			screen.went_on( "workshop/100/map" );
+			check( rig.lists_asked( ) == 2 );
+			screen.went_on( "workshop/1100/map" );
 			check( !screen.next( more ) );
 
 			return check.m_passed;
 		}
 
-		// without a download source the page never opens, and asks nothing.
-		bool test_no_download( ) {
-			rig_t rig;
-			if( !rig.start( ) )
+		// a page whose document or values the UI refused never opens, and asks nothing.
+		bool test_page_refused( ) {
+			workshop_page_rig_t rig;
+			WorkshopScreen&     screen = rig.m_screen;
+			if( !rig.connect( ) )
 				return false;
 
-			page_sources_t sources{ };
-			sources.m_ask     = member_callback< &rig_t::ask >;
-			sources.m_context = &rig;
-
-			WorkshopScreen& screen = rig.m_screen;
-			screen.use( { &rig.m_events, nullptr, nullptr, &rig.m_ui } );
-			return screen.available( ) && screen.install( sources ) && !screen.available( ) && !screen.open( ) &&
-			       !screen.open_after_leaving( ) && !screen.showing( ) && rig.m_requests == 0;
+			screen.remove( );
+			return !screen.installed( ) && !screen.open( ) && !screen.open_after_leaving( ) && !screen.showing( ) &&
+			       g_steam.m_lists_asked == 0;
 		}
 
 		// -- the files --
@@ -762,131 +659,111 @@ namespace p2sr::tests {
 			return check.m_passed;
 		}
 
-		// a map with one entity.
-		std::string make_bsp( const char* class_name ) {
-			return map_text( std::string( "{\n\"classname\" \"" ) + class_name + "\"\n}\n" );
-		}
+		// maps of every kind in both folders, which nobody has read yet.
+		struct local_rig_t : workshop_page_rig_t {
+			bool connect( ) {
+				add_file( game, "11", "relay.bsp", make_bsp( "info_player_start" ) );
+				add_file( game, "11", "thumb77.jpg", "picture" );
+				add_file( game, "12", "both.bsp", make_bsp( "info_coop_spawn" ) );
+				add_file( game, "13", "two words.bsp", make_bsp( "info_player_start" ) );
+				add_file( game, "14", "broken.bsp", "not a map" );
+				add_file( game, "15", "thumb88.jpg", "picture" );
+				add_file( game, "other", "a.bsp", make_bsp( "info_player_start" ) );
+				add_own( "18000000000000000000", "1335760908" );
+				add_own( "11", "relay" );
 
-		// a game folder and the client's own, with maps of every kind.
-		struct local_rig_t {
-			TempFolder m_folder{ "workshop_files" };
-			rig_t      m_page;
-			LocalMaps  m_maps;
-
-			void add( const char* folder, const char* number, const char* file, const std::string& text ) {
-				put_file( m_folder.file( folder ) + "/maps/workshop/" + number + "/" + file, text );
-			}
-
-			bool start( ) {
-				add( "portal2", "11", "relay.bsp", make_bsp( "info_player_start" ) );
-				add( "portal2", "11", "thumb77.jpg", "picture" );
-				add( "portal2", "12", "both.bsp", make_bsp( "info_coop_spawn" ) );
-				add( "portal2", "13", "two words.bsp", make_bsp( "info_player_start" ) );
-				add( "portal2", "14", "broken.bsp", "not a map" );
-				add( "portal2", "15", "thumb88.jpg", "picture" );
-				add( "portal2", "other", "a.bsp", make_bsp( "info_player_start" ) );
-				add( "data/workshop", "18000000000000000000", "1335760908.bsp", make_bsp( "info_player_start" ) );
-				add( "data/workshop", "11", "relay.bsp", make_bsp( "info_player_start" ) );
-
-				m_maps.connect( m_page.m_screen, m_folder.file( "portal2" ), m_folder.file( "data" ) );
-
-				return m_page.start( );
-			}
-
-			// until the worker's list was taken.
-			bool read( ) {
-				const std::uint32_t before   = m_maps.revision( );
-				const auto          deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds( 10 );
-				m_maps.refresh( );
-
-				while( m_maps.revision( ) == before && std::chrono::steady_clock::now( ) < deadline ) {
-					std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
-					m_maps.tick( );
-				}
-
-				return m_maps.revision( ) != before;
+				return workshop_page_rig_t::connect( );
 			}
 		};
 
 		// both folders, coop maps marked, with the file's name until Steam gives one; what isn't a map stays out.
 		bool test_local_maps( ) {
 			local_rig_t rig;
-			if( !rig.start( ) || rig.m_maps.revision( ) != 0 )
+			if( !rig.connect( ) || rig.m_here.revision( ) != 0 )
 				return false;
 
 			// a file says for how many it is before the folders were read.
 			checks_t check;
-			check( rig.m_maps.coop( "workshop/12/both" ) && !rig.m_maps.coop( "workshop/11/relay" ) &&
-			       !rig.m_maps.coop( "workshop/99/gone" ) && !rig.m_maps.coop( "sp_a1_intro2" ) );
+			check( rig.m_here.coop( "workshop/12/both" ) && !rig.m_here.coop( "workshop/11/relay" ) &&
+			       !rig.m_here.coop( "workshop/99/gone" ) && !rig.m_here.coop( "sp_a1_intro2" ) );
 
-			if( !rig.read( ) || rig.m_maps.maps( ).size( ) != 3 )
+			if( !rig.read_folders( ) || rig.m_here.maps( ).size( ) != 3 )
 				return false;
 
-			const auto& maps = rig.m_maps.maps( );
+			const auto& maps = rig.m_here.maps( );
 
 			check( maps[ 0 ].m_name == "both" && maps[ 0 ].m_coop && !maps[ 0 ].m_ours );
-			check( rig.m_maps.coop( "workshop/12/both" ) && !rig.m_maps.coop( "workshop/11/relay" ) );
+			check( rig.m_here.coop( "workshop/12/both" ) && !rig.m_here.coop( "workshop/11/relay" ) );
 			check( maps[ 1 ].m_name == "Map 1335760908" && maps[ 1 ].m_ours && maps[ 1 ].m_number == 18000000000000000000u );
 			check( maps[ 2 ].m_name == "relay" && !maps[ 2 ].m_ours && maps[ 2 ].m_item == 77 && maps[ 2 ].m_size > 0 );
-			check( rig.m_maps.file( 11 ) == "workshop/11/relay" && rig.m_maps.file( 14 ).empty( ) );
+			check( rig.m_here.file( 11 ) == "workshop/11/relay" && rig.m_here.file( 14 ).empty( ) );
 
 			// only a file that is there may start.
-			const std::string root = rig.m_folder.path( );
+			const std::string root = rig.m_folder.path( );  // with the game's folder in it
 			check( map_is_here( root, { }, "workshop/11/relay" ) && !map_is_here( root, { }, "workshop/11/other" ) &&
 			       !map_is_here( root, { }, "workshop/13/two words" ) );
 
 			return check.m_passed;
 		}
 
-		std::int64_t last_played( void*, const std::string& file ) {
-			return file == "workshop/11/relay" ? 100 : 0;
-		}
-
 		// the map played last is the first one.
 		bool test_local_order( ) {
 			local_rig_t rig;
-			if( !rig.start( ) )
+			if( !rig.connect( ) )
 				return false;
 
-			rig.m_maps.set_last_played( &last_played, nullptr );
+			Store& store = rig.m_client.store( );
+			store.open( rig.m_folder.path( ) );
 
-			return rig.read( ) && rig.m_maps.maps( )[ 0 ].m_name == "relay" && rig.m_maps.maps( )[ 1 ].m_name == "both";
+			attempt_t attempt{ };
+			copy_text( attempt.m_map, "workshop/11/relay" );
+			copy_text( attempt.m_category, category );
+			attempt.m_result     = attempt_result_t::finished;
+			attempt.m_ticks      = 600;
+			attempt.m_started_at = 100;
+			store.record_attempt( attempt, nullptr, 0 );
+
+			// its worker has written it once the store closed.
+			store.close( );
+			store.open( rig.m_folder.path( ) );
+
+			return rig.read_folders( ) && rig.m_here.maps( )[ 0 ].m_name == "relay" && rig.m_here.maps( )[ 1 ].m_name == "both";
 		}
 
 		// Steam's names reach the page and are there again without Steam.
 		bool test_local_names( ) {
 			local_rig_t rig;
-			if( !rig.start( ) || !rig.read( ) )
+			if( !rig.connect( ) || !rig.read_folders( ) )
 				return false;
 
 			checks_t check;
-			check( rig.m_maps.take_unnamed( 50 ) == std::vector< std::uint64_t >{ 77 } && rig.m_maps.take_unnamed( 50 ).empty( ) );
-			rig.m_maps.give_back( { 77 } );
-			check( rig.m_maps.take_unnamed( 50 ).size( ) == 1 );
+			check( rig.m_here.take_unnamed( 50 ) == std::vector< std::uint64_t >{ 77 } && rig.m_here.take_unnamed( 50 ).empty( ) );
+			rig.m_here.give_back( { 77 } );
+			check( rig.m_here.take_unnamed( 50 ).size( ) == 1 );
 
 			// a newer version of the item: the older file has its name too.
 			map_t told       = make_map( 999, "Laser\nRelay", "" );
 			told.m_item      = 77;
 			told.m_author_id = 5;
-			rig.m_maps.learn( told );
-			rig.m_maps.learn_author( 5, "Chell" );
-			rig.m_maps.stop( );
-			rig.m_maps.remove( );
+			rig.m_here.learn( told );
+			rig.m_here.learn_author( 5, "Chell" );
+			rig.m_here.stop( );
+			rig.m_here.remove( );
 
 			// the next start reads them, and leaves the coop flag as it was read.
-			rig.m_maps.connect( rig.m_page.m_screen, rig.m_folder.file( "portal2" ), rig.m_folder.file( "data" ) );
-			check( rig.m_maps.name_of( "workshop/11/relay" ) == "Laser Relay" );
-			check( rig.m_maps.name_of( "maps/workshop/11/relay.bsp" ) == "Laser Relay" );
-			check( rig.m_maps.name_of( "workshop/12/both" ).empty( ) && rig.m_maps.name_of( "sp_a1_intro2" ).empty( ) );
+			rig.m_here.connect( rig.m_folder.file( local_rig_t::game ), rig.m_folder.file( "data" ) );
+			check( rig.m_here.name_of( "workshop/11/relay" ) == "Laser Relay" );
+			check( rig.m_here.name_of( "maps/workshop/11/relay.bsp" ) == "Laser Relay" );
+			check( rig.m_here.name_of( "workshop/12/both" ).empty( ) && rig.m_here.name_of( "sp_a1_intro2" ).empty( ) );
 
 			// what it was told before it stopped announces no list now.
-			rig.m_maps.tick( );
-			check( rig.m_maps.revision( ) == 0 );
+			rig.m_here.tick( );
+			check( rig.m_here.revision( ) == 0 );
 
-			check( rig.read( ) && rig.m_maps.maps( ).size( ) == 3 );
-			const workshop_map_t& map = rig.m_maps.maps( )[ 1 ];
+			check( rig.read_folders( ) && rig.m_here.maps( ).size( ) == 3 );
+			const workshop_map_t& map = rig.m_here.maps( )[ 1 ];
 			check( map.m_name == "Laser Relay" && map.m_named && map.m_author == "Chell" && map.m_number == 11 );
-			check( rig.m_maps.maps( )[ 0 ].m_coop && rig.m_maps.take_unnamed( 50 ).empty( ) );
+			check( rig.m_here.maps( )[ 0 ].m_coop && rig.m_here.take_unnamed( 50 ).empty( ) );
 
 			return check.m_passed;
 		}
@@ -894,18 +771,18 @@ namespace p2sr::tests {
 		// a name that comes before the folders were read isn't lost, and neither is its author's after it.
 		bool test_early_names( ) {
 			local_rig_t rig;
-			if( !rig.start( ) )
+			if( !rig.connect( ) )
 				return false;
 
 			map_t told       = make_map( 11, "Laser Relay", "" );
 			told.m_author_id = 5;
-			rig.m_maps.learn( told );
-			rig.m_maps.learn_author( 5, "Chell" );
+			rig.m_here.learn( told );
+			rig.m_here.learn_author( 5, "Chell" );
 
-			if( !rig.read( ) )
+			if( !rig.read_folders( ) )
 				return false;
 
-			const workshop_map_t& map = rig.m_maps.maps( )[ 1 ];
+			const workshop_map_t& map = rig.m_here.maps( )[ 1 ];
 
 			return map.m_name == "Laser Relay" && map.m_author == "Chell";
 		}
@@ -913,23 +790,19 @@ namespace p2sr::tests {
 		// a downloaded map has its page's name, and is a coop map when its file says so.
 		bool test_local_arrival( ) {
 			local_rig_t rig;
-			if( !rig.start( ) || !rig.read( ) )
+			if( !rig.connect( ) || !rig.read_folders( ) )
 				return false;
 
 			// it comes while a scan runs that didn't see it yet.
-			rig.m_maps.refresh( );
-			rig.add( "data/workshop", "20", "new.bsp", make_bsp( "info_coop_spawn" ) );
+			rig.m_here.refresh( );
+			rig.add_file( local_rig_t::own, "20", "new.bsp", make_bsp( "info_coop_spawn" ) );
 			map_t told  = make_map( 20, "A new map", "Chell" );
 			told.m_item = 99;
-			rig.m_maps.arrived( told );
+			rig.m_here.arrived( told );
 
-			const auto deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds( 10 );
-			while( rig.m_maps.file( 20 ).empty( ) && std::chrono::steady_clock::now( ) < deadline ) {
-				std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
-				rig.m_maps.tick( );
-			}
+			waits_until( [ &rig ] { return rig.here_now( 20 ); } );
 
-			for( const workshop_map_t& map : rig.m_maps.maps( ) ) {
+			for( const workshop_map_t& map : rig.m_here.maps( ) ) {
 				if( map.m_number == 20 )
 					return map.m_coop && map.m_ours && map.m_name == "A new map" && map.m_item == 99;
 			}
@@ -940,33 +813,33 @@ namespace p2sr::tests {
 		// On this PC waits for the folders, has coop maps too, and takes names where the rows are.
 		bool test_local_page( ) {
 			local_rig_t rig;
-			if( !rig.start( ) )
+			if( !rig.connect( ) )
 				return false;
 
-			checks_t        check;
-			WorkshopScreen& screen = rig.m_page.m_screen;
-			rig.m_page.m_local     = &rig.m_maps;
+			checks_t            check;
+			WorkshopScreen&     screen = rig.m_screen;
+			const WorkshopPage& page   = rig.m_page;
 
 			screen.open( );
 			screen.show_list( list_t::on_this_pc );
-			check( screen.map_count( ) == 0 && screen.note( )[ 0 ] );
-			check( rig.read( ) && screen.map_count( ) == 3 && screen.map( 2 )->m_name == "relay" );
+			check( page.map_count( ) == 0 && page.note( )[ 0 ] );
+			check( rig.read_folders( ) && page.map_count( ) == 3 && page.map( 2 )->m_name == "relay" );
 
 			map_t told  = make_map( 11, "A name before the others", "Chell" );
 			told.m_item = 77;
-			rig.m_maps.learn( told );
-			rig.m_maps.tick( );
-			check( screen.map( 2 )->m_name == "A name before the others" && screen.map( 2 )->m_author == "Chell" );
+			rig.m_here.learn( told );
+			rig.m_here.tick( );
+			check( page.map( 2 )->m_name == "A name before the others" && page.map( 2 )->m_author == "Chell" );
 
 			// one that was deleted goes from the list.
-			rig.add( "data/workshop", "17", "old.bsp", make_bsp( "info_player_start" ) );
-			check( rig.read( ) && screen.map_count( ) == 4 );
+			rig.add_file( local_rig_t::own, "17", "old.bsp", make_bsp( "info_player_start" ) );
+			check( rig.read_folders( ) && page.map_count( ) == 4 );
 			std::filesystem::remove_all( std::filesystem::u8path( rig.m_folder.path( ) ) / "data/workshop/maps/workshop/17" );
-			check( rig.read( ) && screen.map_count( ) == 3 );
+			check( rig.read_folders( ) && page.map_count( ) == 3 );
 
 			// a map that came since is added at the end.
-			rig.add( "portal2", "16", "new.bsp", make_bsp( "info_player_start" ) );
-			check( rig.read( ) && screen.map_count( ) == 4 && screen.map( 3 )->m_id == 16 );
+			rig.add_file( local_rig_t::game, "16", "new.bsp", make_bsp( "info_player_start" ) );
+			check( rig.read_folders( ) && page.map_count( ) == 4 && page.map( 3 )->m_id == 16 );
 
 			return check.m_passed;
 		}
@@ -999,12 +872,16 @@ namespace p2sr::tests {
 
 		// the card's texts are asked for once the player rests on a map, once for each, and not without Steam.
 		bool test_page_details( ) {
-			rig_t rig;
-			if( !rig.start( ) || !rig.m_screen.open( ) )
+			workshop_page_rig_t rig;
+			rig.add_own( "1001", "map" );
+			rig.add_file( workshop_page_rig_t::own, "1001", "thumb1.jpg", "picture" );
+			if( !rig.open( ) )
 				return false;
 
-			checks_t        check;
-			WorkshopScreen& screen = rig.m_screen;
+			checks_t            check;
+			WorkshopScreen&     screen = rig.m_screen;
+			const WorkshopPage& page   = rig.m_page;
+			g_steam.log( );
 
 			// moving past maps asks nothing.
 			for( int step = 0; step < 5; ++step ) {
@@ -1012,35 +889,36 @@ namespace p2sr::tests {
 				rig.frame( );
 			}
 
-			check( rig.m_details_log.empty( ) && screen.about( ).m_waiting );
+			check( g_steam.log( ).empty( ) && page.about( ).m_waiting );
 			rig.frame( WorkshopScreen::rest_seconds );
 			rig.frame( WorkshopScreen::rest_seconds );
-			check( rig.m_details_log == "6;" );
+			check( g_steam.log( ) == "own vote 6;" + details_of( 6 ) );
 
 			// the answer comes when the player is on the next map already, which doesn't show it.
 			screen.key( ui_key::down );
 			screen.show_details( make_details( 6, "The sixth" ) );
 			screen.show_comments( { 6, 0, {} } );
-			check( !screen.about( ).m_described && !screen.about( ).m_commented );
+			check( !page.about( ).m_described && !page.about( ).m_commented );
 
 			// back on it, nothing is asked again.
 			screen.key( ui_key::up );
-			check( text_is( screen.about( ).m_description, "The sixth" ) && screen.about( ).m_commented );
+			check( text_is( page.about( ).m_description, "The sixth" ) && page.about( ).m_commented );
 			rig.frame( WorkshopScreen::rest_seconds );
-			check( rig.m_details_log == "6;" );
+			check( g_steam.log( ) == "own vote 6;" );
 
 			// without Steam.
 			screen.close( );
-			rig.m_missing = "Steam can't be reached.";
+			g_steam.m_logged_on = false;
 			screen.open( );
+			check( rig.frames_until( [ & ] { return page.map_count( ) == 1; } ) && page.card( ).m_known );
 			rig.frame( WorkshopScreen::rest_seconds );
-			check( rig.m_details_log == "6;" && !screen.about( ).m_waiting && !screen.about( ).m_described );
+			check( g_steam.log( ).empty( ) && !page.about( ).m_waiting && !page.about( ).m_described );
 
 			return check.m_passed;
 		}
 
 		constexpr test_t tests[]{
-		    { "workshop no download", test_no_download },
+		    { "workshop page refused", test_page_refused },
 		    { "workshop lists", test_lists },
 		    { "workshop percent", test_percent },
 		    { "workshop picture addresses", test_picture_addresses },

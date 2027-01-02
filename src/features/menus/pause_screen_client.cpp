@@ -154,7 +154,7 @@ namespace p2sr::pause {
 	const char* PauseScreen::picker_name( ) const {
 		switch( session_picker( ) ) {
 		case picker_t::workshop:
-			return get< workshop::WorkshopScreen >( ).available( ) ? "Workshop page" : nullptr;
+			return get< workshop::WorkshopScreen >( ).installed( ) ? "Workshop page" : nullptr;
 		case picker_t::practice:
 			return get< practice::PracticeScreen >( ).can_open( ) ? "Practice screen" : nullptr;
 		default:

@@ -1,6 +1,11 @@
 #include "cm_test_support.h"
+#include "demos/demos.h"
 #include "events.h"
+#include "fake_game/fake_pause.h"
+#include "fake_game/run_mode_test_support.h"
 #include "game_state.h"
+#include "private_member.h"
+#include "run/restart.h"
 #include "run/run_mode.h"
 #include "run/timer.h"
 #include "screen_input.h"
@@ -8,19 +13,27 @@
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
-#include "ui.h"
-#include "workshop_map.h"
+#include "workshop/map_files.h"
 #include "workshop/workshop_end.h"
 #include "workshop/workshop_finish.h"
 #include "workshop/workshop_run.h"
+#include "workshop_map.h"
+#include "workshop_test_support.h"
 
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 // a workshop map's ends, what an attempt at one stores, and the panel at its end.
 namespace p2sr::tests {
+	namespace {
+		std::string demos::Demos::* g_finished_demo{ };
+	}
+
+	template struct private_member_t< g_finished_demo, &demos::Demos::m_finished >;
+
 	namespace {
 		using workshop::sign_t;
 
@@ -33,70 +46,68 @@ namespace p2sr::tests {
 		constexpr float far_away{ 1000.0f };
 
 		// a game that plays maps, and what the end of one shows.
-		struct workshop_rig_t {
-			TempFolder                        m_folder{ "workshop" };
-			Store                             m_store;
-			Events                            m_events;
-			game_state_t                      m_state{ };
-			bool                              m_from_save{ };
-			bool                              m_coop_map{ };
-			std::uint32_t                     m_not_legal{ };
-			std::vector< workshop::result_t > m_shown;
-			std::vector< workshop::result_t > m_finished;
-			workshop::FinishScreen*           m_panel{ };  // opens too, when there is one
-			workshop::WorkshopRun             m_run;
+		struct workshop_rig_t : run_rig_t {
+			TempFolder              m_folder{ "workshop" };
+			Store&                  m_store{ m_client.store( ) };
+			workshop::WorkshopRun&  m_run{ m_client.get< workshop::WorkshopRun >( ) };
+			workshop::FinishScreen& m_panel{ m_client.get< workshop::FinishScreen >( ) };
+
+			std::vector< workshop::result_t > m_shown;           // what the panel opened with, each time
+			bool                              m_closes{ true };  // it closes after each, so the next one shows
 			bool                              m_installed{ };
-
-			workshop_rig_t( ) {
-				m_store.open( m_folder.path( ) );
-
-				workshop::sources_t sources{ };
-				sources.m_events     = &m_events;
-				sources.m_store      = &m_store;
-				sources.m_state      = &m_state;
-				sources.m_from_save  = &from_save;
-				sources.m_has_entity = &coop_spawn_there;
-				sources.m_not_legal  = &not_legal;
-				sources.m_finished   = &finished;
-				sources.m_show       = &show;
-				sources.m_context    = this;
-				m_installed          = m_run.install( sources );
-			}
+			std::size_t                       m_quiet{ };  // who hears frames while no map is timed
 
 			~workshop_rig_t( ) {
-				m_run.remove( );
+				m_panel.remove( );
+
+				// its folder goes before the client does.
 				m_store.close( );
 			}
 
-			static workshop_rig_t& rig( void* context ) {
-				return *static_cast< workshop_rig_t* >( context );
+			workshop_rig_t( ) {
+				m_store.open( m_folder.path( ) );
+				m_installed = install( ) && m_client.start< workshop::WorkshopRun >( );
+
+				// the panel needs the Workshop page, which doesn't go in here.
+				m_panel.install( );
+				m_quiet = m_events.listener_count( event_t::frame );
+
+				// the demos have one from now on.
+				demos_told( );
 			}
 
-			static bool from_save( void* context ) {
-				return rig( context ).m_from_save;
+			// whether the demos heard of an end since the last look: they forget the demo of the attempt before it then.
+			bool demos_told( ) {
+				std::string& finished = m_client.get< demos::Demos >( ).*g_finished_demo;
+				return std::exchange( finished, "an attempt's demo" ).empty( );
 			}
 
-			static bool coop_spawn_there( void* context, const char* class_name ) {
-				return rig( context ).m_coop_map && std::strcmp( class_name, "info_coop_spawn" ) == 0;
+			// what keeps an attempt from counting.
+			void set_cheats( bool on ) {
+				m_game.set_variable( "sv_cheats", on ? "1" : "0" );
 			}
 
-			static std::uint32_t not_legal( void* context ) {
-				return rig( context ).m_not_legal;
+			// a map for two.
+			void set_coop_map( bool coop ) {
+				m_game.m_classes.clear( );
+
+				if( coop )
+					m_game.m_classes.insert( "info_coop_spawn" );
 			}
 
-			static void finished( void* context, const workshop::result_t& result ) {
-				rig( context ).m_finished.push_back( result );
-			}
+			// whether the panel opened since the last look.
+			void look( ) {
+				if( !m_panel.showing( ) )
+					return;
 
-			static void show( void* context, const workshop::result_t& result ) {
-				rig( context ).m_shown.push_back( result );
+				m_shown.push_back( run_result( m_run ) );
 
-				if( rig( context ).m_panel )
-					rig( context ).m_panel->open( result );
+				if( m_closes )
+					m_panel.close( );
 			}
 
 			void start_level( std::int32_t tick, const char* map, bool from_save ) {
-				m_from_save = from_save;
+				m_game.m_from_save = from_save;
 				copy_text( m_state.m_map, map );
 				m_events.dispatch( level_start_event_t{ m_state.m_map, tick } );
 			}
@@ -123,11 +134,21 @@ namespace p2sr::tests {
 				m_state.m_player.m_known    = true;
 				m_state.m_player.m_position = { 512.0f + distance, -64.0f, 128.0f };
 				step_frame( m_events, m_state );
+				look( );
 			}
 
 			void input( std::int32_t tick, const char* target, const char* class_name, const char* name,
 			            const char* parameter = "" ) {
 				m_events.dispatch( entity_input_event_t{ target, class_name, name, parameter, tick } );
+				look( );
+			}
+
+			// a coop guest hears of the end from its host.
+			bool host_finished( const coop::workshop_end_t& end ) {
+				const bool heard = m_run.host_finished( end );
+				look( );
+
+				return heard;
 			}
 
 			// the relay at a map's exit, with what it always does.
@@ -180,7 +201,7 @@ namespace p2sr::tests {
 
 			bool listens( ) const {
 				return m_events.listener_count( event_t::entity_input ) > 0 ||
-				       m_events.listener_count( event_t::frame ) > 0;
+				       m_events.listener_count( event_t::frame ) > m_quiet;
 			}
 
 			// a level like this one is left alone: nothing listens in it, and its end shows and stores nothing.
@@ -249,11 +270,13 @@ namespace p2sr::tests {
 			rig.start( 70 );
 			rig.frame( 80, far_away );
 			rig.text( 1534 );
+			const bool told = rig.demos_told( );
 			rig.relay( 1534 );
 			rig.relay( 1700 );
 			rig.input( 1800, "@changelevel", "point_changelevel", "Changelevel", "next" );
-			const bool once = rig.m_installed && rig.m_shown.size( ) == 1 && rig.last( ).m_ticks == 1464 &&
-			                  rig.m_finished.size( ) == 1 && !rig.m_finished[ 0 ].m_last_part;
+			const bool told_once = told && !rig.demos_told( );
+			const bool once      = rig.m_installed && rig.m_shown.size( ) == 1 && rig.last( ).m_ticks == 1464 &&
+			                  !rig.last( ).m_last_part;
 			const bool name = std::strcmp( rig.last( ).m_map, first_map ) == 0;
 
 			// the way out alone ends nothing.
@@ -266,7 +289,7 @@ namespace p2sr::tests {
 			const bool later = door.m_shown.size( ) == 1 && door.last( ).m_ticks == 930;
 
 			const bool stored = rig.stored( ).m_attempts == 1 && door.stored( ).m_attempts == 1;
-			return all_checks( "workshop first end", { once, name, way_out, later, stored } );
+			return all_checks( "workshop first end", { once, told_once, name, way_out, later, stored } );
 		}
 
 		// beside the start nothing happens at all, and the end still counts once the player was away.
@@ -308,7 +331,7 @@ namespace p2sr::tests {
 			death.load_save( 2070 );
 			death.relay( 4070 );
 			const bool tries = death.last( ).m_ticks == 3000 + 2000 && death.last( ).m_saved && !death.last( ).m_from_save &&
-			                   death.last( ).m_last_part && death.m_finished.size( ) == 1;
+			                   death.last( ).m_last_part && death.stored( ).m_attempts == 1;
 
 			// each load a little past its save: the level's own clock is the least that it took.
 			workshop_rig_t loads;
@@ -387,9 +410,9 @@ namespace p2sr::tests {
 		bool test_workshop_not_counting( ) {
 			workshop_rig_t rig;
 			rig.start( 70 );
-			rig.m_not_legal = cheats;
+			rig.set_cheats( true );
 			rig.frame( 80, far_away );
-			rig.m_not_legal = 0;
+			rig.set_cheats( false );
 			rig.frame( 90, far_away );
 			rig.relay( 170 );
 			const bool cheated = rig.last( ).m_not_legal == cheats && !rig.last( ).m_saved && rig.last( ).m_ticks == 100;
@@ -398,18 +421,18 @@ namespace p2sr::tests {
 			// also between the last frame and the end.
 			rig.start( 70 );
 			rig.frame( 80, far_away );
-			rig.m_not_legal = practice;
+			rig.set_mode( run_mode_t::practice );
 			rig.relay( 170 );
-			rig.m_not_legal    = 0;
+			rig.set_mode( run_mode_t::run );
 			const bool at_end  = rig.last( ).m_not_legal == practice && !rig.last( ).m_saved;
 			const bool nothing = rig.stored( ).m_attempts == 0;
 			rig.end( 200 );
 
 			// a death doesn't wash it away, a restart does.
 			rig.start( 70 );
-			rig.m_not_legal = cheats;
+			rig.set_cheats( true );
 			rig.frame( 80, far_away );
-			rig.m_not_legal = 0;
+			rig.set_cheats( false );
 			rig.end( 100 );
 			rig.load_save( 90 );
 			rig.relay( 170 );
@@ -464,9 +487,9 @@ namespace p2sr::tests {
 			rig.m_state.m_coop_role = coop_role_t::none;
 
 			// a coop map that somebody starts alone.
-			rig.m_coop_map   = true;
+			rig.set_coop_map( true );
 			const bool alone = rig.untimed( );
-			rig.m_coop_map   = false;
+			rig.set_coop_map( false );
 
 			rig.m_state.m_challenge_mode = true;
 			const bool challenge         = rig.untimed( );
@@ -488,7 +511,7 @@ namespace p2sr::tests {
 		// a map for two: its time begins once both players are there, and it has a PB of its own kind.
 		bool test_workshop_coop_host( ) {
 			workshop_rig_t rig;
-			rig.m_coop_map          = true;
+			rig.set_coop_map( true );
 			rig.m_state.m_coop_role = coop_role_t::host;
 
 			rig.start( 70 );
@@ -513,25 +536,25 @@ namespace p2sr::tests {
 		bool test_workshop_coop_guest( ) {
 			workshop_rig_t             rig;
 			const coop::workshop_end_t end{ 1000, 0, true, true };
-			const bool                 nothing = !rig.m_run.host_finished( end );
+			const bool                 nothing = !rig.host_finished( end );
 
 			rig.m_state.m_coop_role = coop_role_t::guest;
 			rig.start( 70 );
 			rig.frame( 80, far_away );
-			const bool told  = rig.m_run.host_finished( end ) && rig.m_shown.size( ) == 1;
+			const bool told  = rig.host_finished( end ) && rig.m_shown.size( ) == 1;
 			const bool saved = rig.last( ).m_ticks == 1000 && rig.last( ).m_saved && rig.last( ).m_can_go_on;
 			rig.end( 1200 );
 			rig.reopen_store( );
 
 			// what kept the host's attempt from counting keeps this one too.
 			rig.start( 70 );
-			const bool cheated = rig.m_run.host_finished( { 900, 1, true, false } ) && !rig.last( ).m_saved &&
+			const bool cheated = rig.host_finished( { 900, 1, true, false } ) && !rig.last( ).m_saved &&
 			                     rig.last( ).m_previous_pb == 1000;
 			rig.end( 1200 );
 
 			// another level loads at once: no panel.
 			rig.start( 70 );
-			const bool hidden = rig.m_run.host_finished( { 1100, 0, false, false } ) && rig.m_shown.size( ) == 2;
+			const bool hidden = rig.host_finished( { 1100, 0, false, false } ) && rig.m_shown.size( ) == 2;
 
 			return all_checks( "workshop coop guest", { nothing, told, saved, cheated, hidden } );
 		}
@@ -570,9 +593,14 @@ namespace p2sr::tests {
 			rig.relay( 1070 );
 			rig.end( 1100 );
 
-			// an install without a source is refused.
-			workshop::WorkshopRun bare;
-			const bool            refused = !bare.install( { } );
+			// nor does it go in without room for those that hear of the levels.
+			const auto other_level = []( void*, const level_start_event_t& ) {};
+			TestClient crowded;
+
+			for( char& context : contexts )
+				crowded.events( ).add_listener< level_start_event_t >( other_level, &context );
+
+			const bool refused = !crowded.start< workshop::WorkshopRun >( );
 
 			return all_checks( "workshop no room", { nothing, rig.m_shown.empty( ), refused } );
 		}
@@ -586,14 +614,15 @@ namespace p2sr::tests {
 			rig.frame( 80, far_away );
 			rig.input( 1070, "@changelevel", "point_changelevel", "Changelevel", "sp_a1_intro1" );
 
-			const bool hidden = rig.m_shown.empty( );
+			const bool hidden = rig.m_shown.empty( ) && rig.demos_told( );
 
 			// its map isn't there: the level is still running a second later.
 			rig.frame( 1070 + workshop::change_ticks - 1, far_away );
 			const bool waits = rig.m_shown.empty( );
 			rig.frame( 1070 + workshop::change_ticks, far_away );
 			rig.frame( 1071 + workshop::change_ticks, far_away );
-			const bool missing = rig.m_shown.size( ) == 1 && rig.m_finished.size( ) == 1 && !rig.last( ).m_can_go_on && rig.last( ).m_ticks == 1000;
+			const bool missing = rig.m_shown.size( ) == 1 && !rig.last( ).m_can_go_on && rig.last( ).m_ticks == 1000 &&
+			                     !rig.demos_told( );
 
 			const chamber_stats_t stats  = rig.stored( );
 			const bool            stored = stats.m_pb_ticks == 1000 && stats.m_attempts == 1;
@@ -734,106 +763,98 @@ namespace p2sr::tests {
 			return all_checks( "workshop finish not saved", { cheat, mode, save, store } );
 		}
 
-		bool log_next_map( void* context ) {
-			return finish_action( context, "next" );
-		}
+		// the panel over a running map that the Workshop page didn't start.
+		struct panel_rig_t : workshop_page_rig_t {
+			workshop::FinishScreen& m_panel{ m_client.get< workshop::FinishScreen >( ) };
 
-		void next_is_here( void*, workshop::next_map_t& next ) {
-			next.m_here = true;
-		}
-
-		void next_is_away( void*, workshop::next_map_t& next ) {
-			copy_text( next.m_note, "The next map isn't on this PC yet" );
-		}
-
-		bool refuse( void* context ) {
-			finish_action( context, "refused" );
-			return false;
-		}
-
-		// the panel over a running map, with everything it asks for logged.
-		struct panel_rig_t {
-			Ui                         m_ui;
-			Events                     m_events;
-			finish_log_t               m_log;
-			game_state_t               m_state{ };
-			workshop::finish_actions_t m_actions{ };
-			workshop::FinishScreen     m_panel;
+			~panel_rig_t( ) {
+				m_panel.remove( );
+			}
 
 			panel_rig_t( ) {
 				copy_text( m_state.m_map, first_map );
-				m_actions.m_context = &m_log;
-				m_actions.m_restart = log_restart;
-				m_actions.m_leave   = log_leave;
-				m_actions.m_pause   = log_pause;
-				m_actions.m_resume  = log_resume;
-				m_actions.m_paused  = log_paused;
 			}
 
 			bool install( ) {
-				m_panel.use( { &m_events, nullptr, nullptr, &m_ui } );
-				return m_panel.install( m_actions );
+				m_panel.install( );
+				return m_client.start< restart::Restart >( ) && m_panel.installed( );
 			}
 
-			// a new panel, with a clean log, and whether the key did just that.
-			bool key_does( std::int32_t key, const char* log ) {
+			// whether the panel, newly opened, has the game do just that at this key.
+			bool key_does( std::int32_t key, const char* wanted ) {
 				m_panel.open( finished( ) );
-				m_log.m_log.clear( );
+				commands( );
 				m_panel.key( key );
 
-				return text_is( m_log.m_log.c_str( ), log );
+				return text_is( commands( ).c_str( ), wanted );
 			}
 
-			void frame( ) {
-				step_frame( m_events, m_state );
+			const workshop::finish_view_t& shown( ) const {
+				return shown_finish( m_panel );
 			}
 		};
 
+		// Restart and Keep playing let the game run again first. Back's pause ends with the map.
 		bool test_workshop_finish_keys( ) {
 			panel_rig_t rig;
 			const bool  opens = rig.install( ) && rig.m_panel.open( finished( ) ) && rig.m_panel.showing( ) &&
-			                   rig.m_panel.holding( ) && text_is( rig.m_log.m_log.c_str( ), "pause;" );
+			                   rig.m_panel.holding( ) && rig.commands( ) == "gameui_activate;";
 
-			// Restart and Keep playing let the game run again first. Back's pause ends with the map.
-			const bool closes = rig.key_does( ui_key::r, "resume;restart;" ) && !rig.m_panel.showing( ) &&
-			                    rig.key_does( ui_key::enter, "resume;restart;" ) &&
-			                    rig.key_does( ui_key::numpad_enter, "resume;restart;" ) &&
-			                    rig.key_does( ui_key::escape, "resume;" ) && !rig.m_panel.showing( ) &&
-			                    rig.key_does( ui_key::b, "leave;" ) && !rig.m_panel.showing( ) && !rig.m_panel.holding( );
+			// the restart lets it run too, as the pause menu's.
+			const char* const restarts = "gameui_hide;gameui_hide;restart_level;";
+			const bool        closes   = rig.key_does( ui_key::r, restarts ) && !rig.m_panel.showing( ) &&
+			                    rig.key_does( ui_key::enter, restarts ) && rig.key_does( ui_key::numpad_enter, restarts ) &&
+			                    rig.key_does( ui_key::escape, "gameui_hide;" ) && !rig.m_panel.showing( ) &&
+			                    rig.key_does( ui_key::b, "disconnect;" ) && !rig.m_panel.showing( ) && !rig.m_panel.holding( );
 
 			// without a next map its key does nothing, and any other key neither.
-			const bool none = !rig.m_panel.view( ).m_has_next && rig.key_does( ui_key::n, "" ) &&
+			const bool none = !rig.shown( ).m_has_next && rig.key_does( ui_key::n, "" ) && rig.toasted( "There is no next map" ) &&
 			                  rig.key_does( ui_key::w, "" ) && rig.m_panel.showing( );
 
-			// one that isn't on this PC says so.
-			rig.m_actions.m_read_next = next_is_away;
-			rig.m_actions.m_next      = log_next_map;
-			const bool away           = rig.install( ) && rig.key_does( ui_key::n, "" ) && !rig.m_panel.view( ).m_has_next &&
-			                  text_is( rig.m_panel.view( ).m_next_note, "The next map isn't on this PC yet" );
-
-			// a map to go on to. the panel stays until this one goes.
-			rig.m_actions.m_read_next = next_is_here;
-			const bool next           = rig.install( ) && rig.key_does( ui_key::n, "next;" ) &&
-			                  rig.m_panel.view( ).m_has_next && rig.m_panel.showing( ) && rig.m_panel.holding( );
-
-			return all_checks( "workshop finish keys", { opens, closes, none, away, next } );
+			return all_checks( "workshop finish keys", { opens, closes, none } );
 		}
 
-		std::string relay_name( void*, const char* map ) {
-			return text_is( map, first_map ) ? "Laser Relay" : "";
+		// the map after this one in the page's list: one that isn't on this PC says so, and one that is starts.
+		bool test_workshop_finish_next( ) {
+			panel_rig_t rig;
+			rig.m_state.m_map[ 0 ] = '\0';
+			rig.add_own( "1001", "map" );
+
+			if( !rig.install( ) || !rig.open( ) )
+				return false;
+
+			rig.m_screen.key( ui_key::enter );
+			copy_text( rig.m_state.m_map, "workshop/1001/map" );
+			const bool away = rig.key_does( ui_key::n, "" ) && !rig.shown( ).m_has_next &&
+			                  text_is( rig.shown( ).m_next_note, "The next map isn't on this PC yet: Map 2" ) &&
+			                  rig.toasted( "The next map isn't on this PC yet: Map 2" );
+
+			// the panel stays until this map goes.
+			rig.add_own( "1002", "map" );
+			const bool here = rig.read_folders( ) && rig.key_does( ui_key::n, "gameui_hide;disconnect; map workshop/1002/map;" ) &&
+			                  rig.m_panel.showing( ) && rig.m_panel.holding( );
+
+			return all_checks( "workshop finish next", { away, here } );
 		}
 
 		// the panel says the map's name once Steam gave one, else its file's.
 		bool test_workshop_finish_name( ) {
 			panel_rig_t rig;
-			rig.m_actions.m_names.m_find = relay_name;
+			if( !rig.install( ) || !rig.connect( ) )
+				return false;
+
+			workshop::map_t known;
+			known.m_id   = workshop::map_number( first_map );
+			known.m_name = "Laser Relay";
+			rig.add_own( "1789036384593120", "1737396944" );
+			rig.read_folders( );
+			rig.m_here.learn( known );
 
 			workshop::result_t other = finished( );
 			copy_text( other.m_map, "workshop/42/my_map" );
 
-			return rig.install( ) && rig.m_panel.open( finished( ) ) &&
-			       text_is( rig.m_panel.view( ).m_name, "Laser Relay" ) && rig.m_panel.open( other ) &&
-			       text_is( rig.m_panel.view( ).m_name, "my_map" );
+			return rig.m_panel.open( finished( ) ) && text_is( rig.shown( ).m_name, "Laser Relay" ) &&
+			       rig.m_panel.open( other ) && text_is( rig.shown( ).m_name, "my_map" );
 		}
 
 		// nothing behind it but a black picture: only the buttons that do something close it.
@@ -846,23 +867,21 @@ namespace p2sr::tests {
 			rig.m_panel.open( result );
 			rig.m_panel.key( ui_key::escape );
 			rig.m_panel.key( ui_key::escape );
-			const bool stays = rig.m_panel.showing( ) && rig.m_panel.holding( ) &&
-			                   text_is( rig.m_log.m_log.c_str( ), "pause;" );
+			const bool stays = rig.m_panel.showing( ) && rig.m_panel.holding( ) && rig.commands( ) == "gameui_activate;";
 
 			// not even the game running on without it, as after a second Esc that the engine took.
-			rig.m_log.m_paused = true;
+			rig.m_pause.set_paused( true );
 			rig.frame( );
-			rig.m_log.m_paused = false;
+			rig.m_pause.set_paused( false );
 			rig.frame( );
 			const bool runs_on = rig.m_panel.showing( ) && !rig.m_panel.holding( );
 
 			// a restart may still be cancelled in the pre-run check, so it stays until the map goes, with its pause.
-			rig.install( );
-			rig.m_log.m_log.clear( );
+			rig.m_panel.close( );
 			rig.m_panel.open( result );
 			rig.m_panel.key( ui_key::r );
 			const bool waits = rig.m_panel.showing( ) && rig.m_panel.holding( ) &&
-			                   text_is( rig.m_log.m_log.c_str( ), "pause;restart;" );
+			                   rig.commands( ) == "gameui_activate;gameui_hide;restart_level;";
 
 			rig.m_state.m_loading = true;
 			rig.frame( );
@@ -870,13 +889,11 @@ namespace p2sr::tests {
 			const bool restart    = waits && !rig.m_panel.showing( );
 
 			// a Back that didn't work leaves it there, still holding the pause.
-			rig.m_actions.m_leave = refuse;
-			rig.install( );
-			rig.m_log.m_log.clear( );
 			rig.m_panel.open( result );
+			rig.m_client.game( ).m_takes_commands = false;
 			rig.m_panel.key( ui_key::b );
-			const bool refused = rig.m_panel.showing( ) && rig.m_panel.holding( ) &&
-			                     text_is( rig.m_log.m_log.c_str( ), "pause;refused;" );
+			const bool refused = rig.m_panel.showing( ) && rig.m_panel.holding( ) && rig.commands( ) == "gameui_activate;" &&
+			                     rig.toasted( "Couldn't leave the map" );
 
 			return all_checks( "workshop finish over black", { stays, runs_on, restart, refused } );
 		}
@@ -886,38 +903,37 @@ namespace p2sr::tests {
 			panel_rig_t rig;
 			const bool  uninstalled = !rig.m_panel.open( finished( ) ) && !rig.m_panel.showing( );
 			rig.install( );
+			const std::size_t quiet = rig.frame_listeners( );
 
 			// the map loads: its pause went with it.
 			rig.m_panel.open( finished( ) );
 			rig.m_state.m_loading = true;
 			rig.frame( );
 			rig.m_state.m_loading = false;
-			const bool loads      = !rig.m_panel.showing( ) && !rig.m_panel.holding( ) &&
-			                   text_is( rig.m_log.m_log.c_str( ), "pause;" );
+			const bool loads      = !rig.m_panel.showing( ) && !rig.m_panel.holding( ) && rig.commands( ) == "gameui_activate;";
 
 			// the pause ends without it, once it began.
-			rig.m_log.m_log.clear( );
 			rig.m_panel.open( finished( ) );
 			rig.frame( );
-			const bool waits   = rig.m_panel.showing( );
-			rig.m_log.m_paused = true;
+			const bool waits = rig.m_panel.showing( );
+			rig.m_pause.set_paused( true );
 			rig.frame( );
-			rig.m_log.m_paused = false;
+			rig.m_pause.set_paused( false );
 			rig.frame( );
-			const bool elsewhere = waits && !rig.m_panel.showing( ) && text_is( rig.m_log.m_log.c_str( ), "pause;" );
+			const bool elsewhere = waits && !rig.m_panel.showing( ) && rig.commands( ) == "gameui_activate;";
 
 			// a game that can't pause runs on behind it.
-			rig.m_log.m_log.clear( );
-			rig.m_log.m_can_pause = false;
+			rig.m_client.game( ).m_takes_commands = false;
 			rig.m_panel.open( finished( ) );
-			const bool unpaused = rig.m_panel.showing( ) && !rig.m_panel.holding( );
+			rig.m_client.game( ).m_takes_commands = true;
+			const bool unpaused                   = rig.m_panel.showing( ) && !rig.m_panel.holding( );
 			rig.m_panel.key( ui_key::escape );
-			const bool runs = unpaused && !rig.m_panel.showing( ) && text_is( rig.m_log.m_log.c_str( ), "pause;" );
+			const bool runs = unpaused && !rig.m_panel.showing( ) && rig.commands( ).empty( );
 
 			// the client goes while it is open: nothing listens any more.
 			rig.m_panel.open( finished( ) );
 			rig.m_panel.remove( );
-			const bool removed = !rig.m_panel.showing( ) && rig.m_events.listener_count( event_t::frame ) == 0;
+			const bool removed = !rig.m_panel.showing( ) && rig.frame_listeners( ) == quiet;
 
 			return all_checks( "workshop finish endings", { uninstalled, loads, elsewhere, runs, removed } );
 		}
@@ -925,40 +941,39 @@ namespace p2sr::tests {
 		// the run and its panel: the end pauses the game, Keep playing lets the map's own exit run, and its black
 		// picture brings the same result back.
 		bool test_workshop_finish_comes_back( ) {
-			panel_rig_t    panel;
-			workshop_rig_t rig;
-			panel.install( );
-			rig.m_panel = &panel.m_panel;
+			workshop_rig_t                 rig;
+			const FakePause                pause{ rig.m_client.client( ) };
+			workshop::FinishScreen&        panel = rig.m_panel;
+			const workshop::finish_view_t& view  = shown_finish( panel );
+			rig.m_closes                         = false;
 
 			rig.start( 70 );
 			rig.frame( 80, far_away );
 			rig.relay( 1070 );
-			const bool opens = panel.m_panel.showing( ) && panel.m_panel.view( ).m_can_go_on;
-			panel.m_panel.key( ui_key::escape );
-			const bool plays = !panel.m_panel.showing( ) && !panel.m_panel.holding( );
+			const bool opens = panel.showing( ) && view.m_can_go_on;
+			panel.key( ui_key::escape );
+			const bool plays = !panel.showing( ) && !panel.holding( );
 
 			rig.fade( 1172 );
 			rig.way_out( 1192 );
-			const bool back = panel.m_panel.showing( ) && panel.m_panel.holding( ) &&
-			                  !panel.m_panel.view( ).m_can_go_on && text_is( panel.m_panel.view( ).m_time, "16.66" ) &&
-			                  panel.m_panel.view( ).m_new_pb;
+			const bool back = panel.showing( ) && panel.holding( ) && !view.m_can_go_on && text_is( view.m_time, "16.66" ) &&
+			                  view.m_new_pb;
 
 			// a text after it changes the panel that is there.
 			rig.text( 1198 );
-			const bool same = panel.m_panel.showing( ) &&
-			                  text_is( panel.m_log.m_log.c_str( ), "pause;resume;pause;" );
+			const std::vector< std::string > pauses{ "gameui_activate", "gameui_hide", "gameui_activate" };
+			const bool                       same = panel.showing( ) && rig.m_game.m_commands == pauses;
 
 			return all_checks( "workshop finish comes back", { opens, plays, back, same } );
 		}
 
 		// the time is kept without the panel too: its document or the whole UI missing.
 		bool test_workshop_finish_missing( ) {
-			workshop::FinishScreen panel;
-			workshop_rig_t         rig;
-			rig.m_panel = &panel;
+			workshop_rig_t rig;
+			rig.m_panel.remove( );
 			rig.play( 1000 );
 
-			return !panel.showing( ) && rig.stored( ).m_pb_ticks == 1000;
+			return !rig.m_panel.showing( ) && rig.stored( ).m_pb_ticks == 1000;
 		}
 
 		constexpr test_t tests[]{
@@ -982,6 +997,7 @@ namespace p2sr::tests {
 		    { "workshop finish times", test_workshop_finish_times },
 		    { "workshop finish not saved", test_workshop_finish_not_saved },
 		    { "workshop finish keys", test_workshop_finish_keys },
+		    { "workshop finish next", test_workshop_finish_next },
 		    { "workshop finish name", test_workshop_finish_name },
 		    { "workshop finish over black", test_workshop_finish_over_black },
 		    { "workshop finish endings", test_workshop_finish_endings },

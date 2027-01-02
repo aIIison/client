@@ -20,8 +20,6 @@ namespace p2sr::workshop {
 	// and for the maps for two.
 	inline constexpr const char* coop_category{ "workshop_coop" };
 
-	bool workshop_category( const char* category ) noexcept;
-
 	// what the store has of a map, in any case: a map is for one player or for two, so it is in one category at most.
 	bool read_stats( const Store& store, const char* map, chamber_stats_t& stats );
 
@@ -48,44 +46,18 @@ namespace p2sr::workshop {
 		bool          m_coop;
 	};
 
-	struct sources_t {
-		Events*             m_events{ };
-		Store*              m_store{ };
-		const game_state_t* m_state{ };
-
-		// whether the level that starts goes on from a save, and whether it has an entity of this class.
-		bool ( *m_from_save )( void* context ){ };
-		bool ( *m_has_entity )( void* context, const char* class_name ){ };
-
-		// what keeps an attempt from counting right now, as run mode's reason bits.
-		std::uint32_t ( *m_not_legal )( void* context ){ };
-
-		// once for each finished attempt, before m_show. may be null.
-		void ( *m_finished )( void* context, const result_t& result ){ };
-
-		// the map is done; and again when its way out left a black picture, or the level after it didn't load.
-		void ( *m_show )( void* context, const result_t& result ){ };
-		void* m_context{ };
-	};
-
 	// it has no row: switched off, a workshop map would end on a black picture again.
 	class WorkshopRun : public SelfAdding< WorkshopRun, Component > {
 	public:
 		WorkshopRun( );
-		~WorkshopRun( ) override;
 
 		void install( ) override;
-
-		// false when a source is missing, or without room for its listeners.
-		bool install( const sources_t& sources );
 		void remove( ) override;
 
 		// a coop guest, whose game doesn't see the map's end: the host's client tells it. false without an attempt here.
 		bool host_finished( const coop::workshop_end_t& end );
 
 	private:
-		void tell_finished( const result_t& result );  // workshop_run_client.cpp
-
 		enum class state_t : std::uint8_t {
 			idle,
 			running,
@@ -111,11 +83,11 @@ namespace p2sr::workshop {
 		// its end.
 		void finish( sign_t sign, std::int32_t tick );
 		void complete( std::int32_t ticks );
+		void tell_finished( ) const;
 		void show_again( );
 		bool store_result( const char* map ) const;
 
-		sources_t m_sources{ };
-		state_t   m_state{ state_t::idle };
+		state_t m_state{ state_t::idle };
 
 		// the attempt: the tick it began at, and what was played before the level that runs.
 		std::int32_t m_first_tick{ };

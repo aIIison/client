@@ -530,6 +530,10 @@ namespace p2sr::sandbox {
 	// a closed screen comes back after about a second at 60 fps.
 	inline constexpr int reopen_frames{ 60 };
 
+	// what the game was told since the last call, as a toast and in the output, for a --timeline check of which keys acted:
+	// nothing runs it here.
+	void show_commands( Client& client, tests::FakeGame& game );
+
 	// counts the frames a screen has been closed; true when it opens again now.
 	inline bool reopens( bool showing, int& closed_frames ) {
 		closed_frames = showing ? 0 : closed_frames + 1;

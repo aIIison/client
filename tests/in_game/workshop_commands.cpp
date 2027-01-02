@@ -1,9 +1,13 @@
+#include "workshop_commands.h"
+
+#include "../workshop_page.h"
 #include "bridge/engine_bridge.h"
 #include "client.h"
 #include "console.h"
-#include "local_maps.h"
-#include "map_download.h"
-#include "workshop_screen.h"
+#include "workshop/local_maps.h"
+#include "workshop/map_download.h"
+#include "workshop/steam_details.h"
+#include "workshop/steam_lists.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -12,21 +16,17 @@
 #include <utility>
 #include <vector>
 
-// the Workshop page's console commands, only for a scripted check.
 namespace p2sr::workshop {
 	namespace {
 		// the maps p2sr_test_workshop puts in Steam's lists, by their number.
 		std::vector< std::uint64_t > g_test_maps;
 
-		bool ask_test_maps( void*, const request_t& request ) {
-			LocalMaps& here = g_client.get< LocalMaps >( );
-
-			// the maps on this PC are the real ones.
-			if( request.m_list == list_t::on_this_pc )
-				return here.ask( request );
+		// gives the page the maps at once, and Steam no question.
+		std::uint64_t answer_test_maps( ) {
+			WorkshopScreen& page = g_client.get< WorkshopScreen >( );
 
 			answer_t answer;
-			answer.m_number = request.m_number;
+			answer.m_number = tests::WorkshopPage{ page }.request( );
 
 			for( std::uint64_t number : g_test_maps ) {
 				map_t map;
@@ -36,9 +36,39 @@ namespace p2sr::workshop {
 				answer.m_maps.push_back( std::move( map ) );
 			}
 
-			here.refresh( );
-			g_client.get< WorkshopScreen >( ).show_answer( std::move( answer ) );
-			return true;
+			page.show_answer( std::move( answer ) );
+
+			return sdk::k_UGCQueryHandleInvalid;
+		}
+
+		std::uint64_t query_player( sdk::ISteamUGC*, std::uint32_t, std::int32_t, std::int32_t, std::int32_t, std::uint32_t,
+		                            std::uint32_t, std::uint32_t ) {
+			return answer_test_maps( );
+		}
+
+		std::uint64_t query_all( sdk::ISteamUGC*, std::int32_t, std::int32_t, std::uint32_t, std::uint32_t, std::uint32_t ) {
+			return answer_test_maps( );
+		}
+
+		// Steam's library, but every list has the test's maps, and nothing is asked of Steam or told to it.
+		steam_functions_t test_steam( ) {
+			steam_functions_t steam = find_steam_functions( );
+
+			// the lists and the names.
+			steam.m_logged_on    = []( sdk::ISteamUser* ) { return true; };
+			steam.m_ask_name     = []( sdk::ISteamFriends*, std::uint64_t, bool ) { return true; };
+			steam.m_query_player = &query_player;
+			steam.m_query_all    = &query_all;
+			steam.m_query_items  = []( sdk::ISteamUGC*, std::uint64_t*, std::uint32_t ) { return sdk::k_UGCQueryHandleInvalid; };
+
+			// the player's own account: without a call no answer comes.
+			steam.m_subscribed_count = []( sdk::ISteamUGC* ) { return std::uint32_t{ }; };
+			steam.m_subscribe        = []( sdk::ISteamUGC*, std::uint64_t ) { return std::uint64_t{ }; };
+			steam.m_unsubscribe      = []( sdk::ISteamUGC*, std::uint64_t ) { return std::uint64_t{ }; };
+			steam.m_vote             = []( sdk::ISteamUGC*, std::uint64_t, bool ) { return std::uint64_t{ }; };
+			steam.m_read_vote        = []( sdk::ISteamUGC*, std::uint64_t ) { return std::uint64_t{ }; };
+
+			return steam;
 		}
 
 		// p2sr_test_workshop <number>...: Steam's lists on the Workshop page have these maps, and nothing is asked of Steam
@@ -49,22 +79,12 @@ namespace p2sr::workshop {
 			for( int index = 1; index < command.ArgC( ); ++index )
 				g_test_maps.push_back( std::strtoull( command.Arg( index ), nullptr, 10 ) );
 
-			// everything of Steam's goes.
-			WorkshopScreen& page    = g_client.get< WorkshopScreen >( );
-			page_sources_t  sources = page.client_sources( );
+			const steam_functions_t steam = test_steam( );
+			g_client.get< SteamDetails >( ).connect( steam );
+			const bool listed = g_client.get< WorkshopScreen >( ).installed( ) && g_client.get< SteamLists >( ).connect( steam );
 
-			sources.m_ask           = &ask_test_maps;
-			sources.m_download      = []( void*, const map_t& ) { return false; };
-			sources.m_tick          = []( void*, float ) { g_client.get< LocalMaps >( ).tick( ); };
-			sources.m_stop          = []( void* ) { g_client.get< LocalMaps >( ).stop( ); };
-			sources.m_missing       = nullptr;
-			sources.m_is_subscribed = nullptr;
-			sources.m_subscribe     = nullptr;
-			sources.m_vote          = nullptr;
-			sources.m_read_vote     = nullptr;
-
-			const bool listed = page.install( sources );
-			g_client.get< LocalMaps >( ).first_frame( );
+			// nor does the page download one.
+			g_client.get< MapDownload >( ).connect( { } );
 
 			console_print( listed ? "[p2sr] workshop page: %u maps for a test\n" : "[p2sr] workshop page: couldn't take %u maps\n",
 			               static_cast< unsigned >( g_test_maps.size( ) ) );
@@ -100,11 +120,12 @@ namespace p2sr::workshop {
 
 		// p2sr_test_workshop_page: what the page shows.
 		void test_workshop_page_command( const sdk::CCommand& ) {
-			const WorkshopScreen& page   = g_client.get< WorkshopScreen >( );
-			const map_t* const    marked = page.map( page.marked( ) );
+			const WorkshopScreen&     screen = g_client.get< WorkshopScreen >( );
+			const tests::WorkshopPage page{ screen };
+			const map_t* const        marked = page.map( page.marked( ) );
 
 			console_print( "[p2sr] workshop page: %s, list %d, %u maps, marked %s, file %s, PB %s\n",
-			               page.showing( ) ? "open" : "closed", static_cast< int >( page.list( ) ),
+			               screen.showing( ) ? "open" : "closed", static_cast< int >( page.list( ) ),
 			               static_cast< unsigned >( page.map_count( ) ), marked ? marked->m_name.c_str( ) : "none",
 			               marked ? marked->m_file.c_str( ) : "none", page.card( ).m_pb );
 
@@ -128,7 +149,10 @@ namespace p2sr::workshop {
 		}
 	}
 
-	void WorkshopScreen::first_frame( ) {
+	WorkshopCommands::WorkshopCommands( ) : SelfAdding{ "workshop_commands", stage_t::mods } {
+	}
+
+	void WorkshopCommands::first_frame( ) {
 		if( !client( ).test_mode( ) )
 			return;
 

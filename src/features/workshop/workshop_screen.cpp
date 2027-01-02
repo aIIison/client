@@ -1,10 +1,14 @@
 #include "workshop_screen.h"
 
 #include "callback.h"
+#include "client.h"
 #include "local_maps.h"
 #include "map_download.h"
+#include "map_files.h"
+#include "menus/game_menu.h"
 #include "menus/menu_screen.h"
 #include "screen_input.h"
+#include "shell.h"
 #include "steam_details.h"
 #include "steam_lists.h"
 #include "text.h"
@@ -50,14 +54,13 @@ namespace p2sr::workshop {
 		remove( );
 	}
 
-	bool WorkshopScreen::install( const page_sources_t& sources ) {
-		remove( );
-		m_sources = sources;
+	void WorkshopScreen::install( ) {
 		m_pictures.set_backdrop( &m_backdrop );
-		m_pictures.set_own_folder( sources.m_own_folder );
+
+		// where the marked map's saved picture is replaced by a larger one.
+		m_pictures.set_own_folder( client( ).user_data( ) + "/workshop" );
 
 		Screen::install( );
-		return installed( );
 	}
 
 	void WorkshopScreen::bind_values( model_binder_t& bind ) {
@@ -140,7 +143,6 @@ namespace p2sr::workshop {
 		m_pictures.remove( );
 
 		Screen::remove( );
-		m_sources = { };
 	}
 
 	// -- opening and closing --
@@ -161,7 +163,7 @@ namespace p2sr::workshop {
 	}
 
 	bool WorkshopScreen::open_after_leaving( ) {
-		return available( ) && m_return.wait( &events( ), member_callback< &WorkshopScreen::on_returned >, this );
+		return installed( ) && m_return.wait( &events( ), member_callback< &WorkshopScreen::on_returned >, this );
 	}
 
 	void WorkshopScreen::on_returned( ) {
@@ -169,9 +171,6 @@ namespace p2sr::workshop {
 	}
 
 	bool WorkshopScreen::show( bool over_map, bool held ) {
-		if( !available( ) )
-			return false;
-
 		m_over_map = over_map;
 		m_held     = held;
 
@@ -195,11 +194,7 @@ namespace p2sr::workshop {
 		m_searching  = false;
 		m_confirm    = false;
 		m_play_after = 0;
-		m_download   = { };
-
-		if( m_sources.m_read_download )
-			m_sources.m_read_download( m_sources.m_context, m_download );
-
+		get< MapDownload >( ).read( m_download );
 		write_progress( );
 
 		// one that still fades out turns around.
@@ -227,7 +222,7 @@ namespace p2sr::workshop {
 	}
 
 	void WorkshopScreen::read_missing( ) {
-		const char* missing = m_sources.m_missing ? m_sources.m_missing( m_sources.m_context ) : nullptr;
+		const char* const missing = get< SteamLists >( ).missing( );
 		copy_text( m_missing, missing ? missing : "" );
 	}
 
@@ -241,8 +236,7 @@ namespace p2sr::workshop {
 			--m_page;
 		}
 
-		if( m_sources.m_stop )
-			m_sources.m_stop( m_sources.m_context );
+		stop_lists( );
 	}
 
 	// closed: the last frames before nothing reaches it any more.
@@ -274,9 +268,7 @@ namespace p2sr::workshop {
 		}
 
 		// Steam's answers.
-		if( m_sources.m_tick )
-			m_sources.m_tick( m_sources.m_context, event.m_frame_time );
-
+		tick_lists( event.m_frame_time );
 		ask_more( );
 
 		// what waited until the player rests.
@@ -307,9 +299,7 @@ namespace p2sr::workshop {
 	}
 
 	bool WorkshopScreen::overtaken( const frame_event_t& event ) const {
-		const bool paused = m_sources.m_paused && m_sources.m_paused( m_sources.m_context );
-
-		return screen_overtaken( event, m_over_map, paused );
+		return screen_overtaken( event, m_over_map, get< menu::GameMenu >( ).over_pause( ) );
 	}
 
 	// true once, when the time is over.
@@ -324,11 +314,8 @@ namespace p2sr::workshop {
 
 	// true when it went on or ended.
 	bool WorkshopScreen::watch_download( ) {
-		if( !m_sources.m_read_download )
-			return false;
-
 		const download_t before = m_download;
-		m_sources.m_read_download( m_sources.m_context, m_download );
+		get< MapDownload >( ).read( m_download );
 
 		// a step is a whole percent, or any byte while the size is unknown.
 		const bool sized = m_download.m_total > 0 && before.m_total == m_download.m_total;
@@ -441,7 +428,7 @@ namespace p2sr::workshop {
 	// -- playing and downloading --
 
 	void WorkshopScreen::start( const char* file ) {
-		if( !m_sources.m_play || !m_sources.m_play( m_sources.m_context, file ) )
+		if( !play_map( file ) )
 			notify( "The map couldn't start", toast_t::warning );
 		else if( !m_over_map )
 			m_played = file;
@@ -525,7 +512,7 @@ namespace p2sr::workshop {
 			return;
 		}
 
-		if( !m_sources.m_download || !m_sources.m_download( m_sources.m_context, *chosen ) ) {
+		if( !get< MapDownload >( ).start( *chosen ) ) {
 			notify( "The download couldn't start", toast_t::warning );
 			return;
 		}
@@ -542,11 +529,11 @@ namespace p2sr::workshop {
 	}
 
 	void WorkshopScreen::cancel_download( ) {
-		if( !downloading( ) || !m_sources.m_cancel )
+		if( !downloading( ) )
 			return;
 
 		m_play_after = 0;
-		m_sources.m_cancel( m_sources.m_context );
+		get< MapDownload >( ).cancel( );
 	}
 
 	// -- deleting --
@@ -581,14 +568,24 @@ namespace p2sr::workshop {
 
 		// the player deletes one of the game's by hand.
 		if( !m_card.m_ours ) {
-			if( !m_sources.m_open_folder || !m_sources.m_open_folder( m_sources.m_context, chosen->m_id ) )
+			if( !open_folder( chosen->m_id ) )
 				warn( "The folder couldn't be opened" );
 
 			return;
 		}
 
-		if( !m_sources.m_delete || !m_sources.m_delete( m_sources.m_context, chosen->m_id ) )
+		if( !delete_from_disk( chosen->m_id ) )
 			tell_deleted( false );
+	}
+
+	bool WorkshopScreen::delete_from_disk( std::uint64_t number ) {
+		const game_state_t& state = client( ).game_state( );
+
+		return !state.m_loading && map_number( state.m_map ) != number && get< LocalMaps >( ).delete_map( number );
+	}
+
+	bool WorkshopScreen::open_folder( std::uint64_t number ) const {
+		return os::open_folder( get< LocalMaps >( ).folder( number ).c_str( ) );
 	}
 
 	void WorkshopScreen::cancel_delete( ) {

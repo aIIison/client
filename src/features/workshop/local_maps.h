@@ -16,8 +16,6 @@
 // the workshop maps on this PC, with the names Steam gave them. A worker reads the folders when asked to, and tick( )
 // takes what it found; nothing runs by itself. Everything else on the game thread.
 namespace p2sr::workshop {
-	class WorkshopScreen;
-
 	// a map on this PC, for one player or for two.
 	struct workshop_map_t {
 		std::uint64_t m_number{ };  // its file's, the one in its path
@@ -42,13 +40,9 @@ namespace p2sr::workshop {
 		void first_frame( ) override;
 		void remove( ) override;
 
-		// when the player last played a file, in seconds since 1970; 0 for never.
-		using last_played_fn_t = std::int64_t ( * )( void* context, const std::string& file );
-
-		// the page hears of changes. game_folder holds the game's maps, user_data the client's own and the
-		// index, which is read here.
-		void connect( WorkshopScreen& page, const std::string& game_folder, const std::string& user_data );
-		void set_last_played( last_played_fn_t last_played, void* context ) noexcept;
+		// game_folder holds the game's maps, user_data the client's own and the index, which is read here. before it
+		// nothing is read or asked.
+		void connect( const std::string& game_folder, const std::string& user_data );
 
 		// -- the maps --
 
@@ -90,7 +84,7 @@ namespace p2sr::workshop {
 		// whether it is a map for two players. reads the file of one the folders' last look didn't have.
 		bool coop( const char* map ) const;
 
-		// -- what the rest of the client asks (local_maps_client.cpp) --
+		// -- what the rest of the client asks --
 
 		// the names, for what shows a map's.
 		map_names_t names( ) const;
@@ -107,7 +101,7 @@ namespace p2sr::workshop {
 		// has the folders read again.
 		void refresh( );
 
-		// -- what the page asks (page_sources_t) --
+		// -- what the page asks --
 
 		// its list On this PC. the answer comes once the folders were read.
 		bool ask( const request_t& request );
@@ -156,17 +150,16 @@ namespace p2sr::workshop {
 		void sort( );
 		void changed( );
 
+		// in seconds since 1970; 0 for never.
 		std::int64_t last_played( const std::string& file ) const;
 
 		// the rows of the page.
 		std::vector< map_t > rows( ) const;
 
-		WorkshopScreen*  m_page{ };
-		last_played_fn_t m_last_played{ };
-		void*            m_context{ };
-		std::string      m_game_folder;
-		std::string      m_own_folder;
-		std::string      m_index_file;
+		bool        m_connected{ };
+		std::string m_game_folder;
+		std::string m_own_folder;
+		std::string m_index_file;
 
 		// the maps, and what is known of them and of earlier ones.
 		std::vector< workshop_map_t > m_maps;

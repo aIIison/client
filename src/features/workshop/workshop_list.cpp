@@ -1,5 +1,8 @@
 #include "workshop_screen.h"
 
+#include "local_maps.h"
+#include "steam_details.h"
+#include "steam_lists.h"
 #include "stranger_text.h"
 #include "text.h"
 
@@ -90,7 +93,7 @@ namespace p2sr::workshop {
 		request.m_page    = page;
 		request.m_players = whole_list( list( ) ) ? players_t::any : players( );
 
-		if( m_sources.m_ask && m_sources.m_ask( m_sources.m_context, request ) )
+		if( send( request ) )
 			return;
 
 		// nobody will answer.
@@ -98,6 +101,34 @@ namespace p2sr::workshop {
 		none.m_number  = m_request;
 		none.m_problem = "The maps couldn't be loaded.";
 		show_answer( std::move( none ) );
+	}
+
+	// false when it can't be asked for.
+	bool WorkshopScreen::send( const request_t& request ) {
+		LocalMaps& here = get< LocalMaps >( );
+
+		if( request.m_list == list_t::on_this_pc )
+			return here.ask( request );
+
+		// which of Steam's maps are here may have changed too.
+		if( request.m_page == 1 )
+			here.refresh( );
+
+		return get< SteamLists >( ).ask( request );
+	}
+
+	// each frame: what came in since the last one. the maps on this PC first: they tell Steam's part which names are missing.
+	void WorkshopScreen::tick_lists( float seconds ) {
+		get< LocalMaps >( ).tick( );
+		get< SteamLists >( ).tick( seconds );
+		get< SteamDetails >( ).tick( seconds );
+	}
+
+	// closed: no answer is wanted any more.
+	void WorkshopScreen::stop_lists( ) {
+		get< SteamLists >( ).stop( );
+		get< SteamDetails >( ).stop( );
+		get< LocalMaps >( ).stop( );
 	}
 
 	void WorkshopScreen::show_answer( answer_t answer ) {
@@ -137,14 +168,15 @@ namespace p2sr::workshop {
 
 	// what this PC knows of the maps of an answer: their files, and for its own list the subscriptions.
 	void WorkshopScreen::complete( std::vector< map_t >& maps ) const {
-		const bool here = list( ) == list_t::on_this_pc;
+		const LocalMaps& here  = get< LocalMaps >( );
+		SteamLists&      steam = get< SteamLists >( );
 
 		for( map_t& map : maps ) {
-			if( map.m_file.empty( ) && m_sources.m_find_file )
-				map.m_file = m_sources.m_find_file( m_sources.m_context, map.m_id );
+			if( map.m_file.empty( ) )
+				map.m_file = here.file( map.m_id );
 
-			if( here && map.m_item != 0 && m_sources.m_is_subscribed )
-				map.m_subscribed = m_sources.m_is_subscribed( m_sources.m_context, map.m_item );
+			if( list( ) == list_t::on_this_pc && map.m_item != 0 )
+				map.m_subscribed = steam.subscribed( map.m_item );
 		}
 	}
 
@@ -164,8 +196,10 @@ namespace p2sr::workshop {
 		}
 
 		// the others stay in their places.
+		const LocalMaps& local = get< LocalMaps >( );
+
 		for( map_t& shown : m_maps ) {
-			shown.m_file = m_sources.m_find_file ? m_sources.m_find_file( m_sources.m_context, shown.m_id ) : "";
+			shown.m_file = local.file( shown.m_id );
 
 			for( const map_t& map : here ) {
 				if( map.m_id != shown.m_id )

@@ -1,10 +1,13 @@
 #include "sample_workshop_finish.h"
 
+#include "components.h"
+#include "events.h"
+#include "run/restart.h"
 #include "run/run_mode.h"
 #include "sandbox_common.h"
 #include "text.h"
 
-#include <cstdio>
+#include <cstdint>
 
 namespace p2sr::sandbox {
 	namespace {
@@ -28,50 +31,36 @@ namespace p2sr::sandbox {
 
 			return result;
 		}
-
-		void next_is_away( void*, workshop::next_map_t& next ) {
-			copy_text( next.m_note, "The next map isn't on this PC yet: Funnel Vision" );
-		}
 	}
 
-	SampleWorkshopFinish::SampleWorkshopFinish( Ui& ui ) : m_ui( ui ) {
+	SampleWorkshopFinish::SampleWorkshopFinish( Client& client, tests::FakeGame& game, SampleWorkshop& page )
+	    : m_client( client ), m_game( game ), m_page( page ), m_screen( client.get< workshop::FinishScreen >( ) ) {
 	}
 
 	SampleWorkshopFinish::~SampleWorkshopFinish( ) {
 		m_screen.remove( );
 	}
 
-	bool SampleWorkshopFinish::say( void* context, const char* text ) {
-		// printed too, for a --timeline check of which keys acted.
-		std::printf( "workshop finish: %s\n", text );
-		static_cast< SampleWorkshopFinish* >( context )->m_ui.toast( text, toast_t::success );
-
-		return true;
-	}
-
 	bool SampleWorkshopFinish::start( const std::string& state ) {
-		workshop::finish_actions_t actions{ };
-		actions.m_context = this;
-		actions.m_restart = []( void* context ) { return say( context, "The map would restart now" ); };
-		actions.m_leave   = []( void* context ) { return say( context, "The game would leave the map now" ); };
+		m_result = make_result( state );
 
-		if( state == "next" ) {
-			actions.m_read_next = []( void*, workshop::next_map_t& next ) { next.m_here = true; };
-			actions.m_next      = []( void* context ) { return say( context, "The next map would start now" ); };
+		// every map on this PC has its next one there. in Popular the second one isn't.
+		if( state == "next" || state == "away" ) {
+			const std::string map = m_page.play_first( state == "next" ? workshop::list_t::on_this_pc : workshop::list_t::popular );
+			copy_text( m_result.m_map, map );
 		}
 
-		if( state == "away" )
-			actions.m_read_next = &next_is_away;
+		// the panel needs the Workshop page, which goes in only for those two.
+		m_game.enter( m_result.m_map );
+		m_client.components( ).install( m_client.get< restart::Restart >( ) );
+		m_screen.install( );
 
-		m_result = make_result( state );
-		copy_text( m_state.m_map, m_result.m_map );
-
-		m_screen.use( { &m_events, nullptr, nullptr, &m_ui } );
-		return m_screen.install( actions ) && m_screen.open( m_result );
+		return m_screen.open( m_result );
 	}
 
 	void SampleWorkshopFinish::frame( ) {
-		m_events.dispatch( frame_event_t{ 0, 0.0f, &m_state } );
+		m_client.events( ).dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_game.m_state } );
+		show_commands( m_client, m_game );
 
 		if( reopens( m_screen.showing( ), m_closed_frames ) )
 			m_screen.open( m_result );

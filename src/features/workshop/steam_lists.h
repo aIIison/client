@@ -1,7 +1,6 @@
 #pragma once
 
 #include "component.h"
-#include "local_maps.h"
 #include "steam_call.h"
 #include "steam_functions.h"
 #include "steam_names.h"
@@ -16,8 +15,6 @@
 // frame, and the page is told then. It asks only for the open page, and votes and subscribes only when called to. Game
 // thread only.
 namespace p2sr::workshop {
-	class WorkshopScreen;
-
 	class SteamLists : public SelfAdding< SteamLists, Component > {
 	public:
 		static constexpr std::int32_t page_size{ 50 };
@@ -30,19 +27,19 @@ namespace p2sr::workshop {
 		static constexpr float answer_seconds{ 20.0f };
 
 		SteamLists( );
-		~SteamLists( ) override;
 
 		void first_frame( ) override;
+		void remove( ) override;
 
 		// the page hears the answers, and the maps on this PC their names. false when a function is missing: then Steam
 		// counts as out of reach.
-		bool connect( WorkshopScreen& page, LocalMaps& here, const steam_functions_t& functions );
+		bool connect( const steam_functions_t& functions );
 
 		bool connected( ) const noexcept {
-			return m_page;
+			return m_connected;
 		}
 
-		// -- what the page asks (page_sources_t) --
+		// -- what the page asks --
 
 		// null while Steam can be asked.
 		const char* missing( ) const;
@@ -106,8 +103,7 @@ namespace p2sr::workshop {
 		void on_own_vote( const own_vote_answer_t* answer );
 
 		steam_functions_t m_steam{ };
-		WorkshopScreen*   m_page{ };  // null while a function is missing
-		LocalMaps*        m_here{ };
+		bool              m_connected{ };
 		SteamNames        m_names;
 
 		// the question for a page that is open, and how it was answered.

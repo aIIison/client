@@ -12,6 +12,7 @@
 #include "coop/coop_lobby_screen.h"
 #include "coop/host_swap.h"
 #include "events.h"
+#include "fake_game/fake_pause.h"
 #include "fake_game/run_mode_test_support.h"
 #include "feature_table.h"
 #include "fps/partner_view.h"
@@ -51,6 +52,7 @@
 #include "ui_backend.h"
 #include "visuals/crosshair_scale.h"
 #include "workshop/workshop_finish.h"
+#include "workshop_page.h"
 
 #include <algorithm>
 #include <array>
@@ -1218,32 +1220,30 @@ namespace p2sr::tests {
 			events.dispatch( entity_input_event_t{ "@vote", "logic_script", "RunScriptCode", "callvote()", 170 } );
 			console_connect( nullptr );
 
-			const workshop::FinishScreen& panel = runs.m_client.get< workshop::FinishScreen >( );
-			const bool                    told  = g_console.find( "workshop map finished: workshop/42/a_map in 100 ticks, not saved" ) !=
+			const workshop::FinishScreen&  panel = runs.m_client.get< workshop::FinishScreen >( );
+			const workshop::finish_view_t& view  = shown_finish( panel );
+			const bool                     told  = g_console.find( "workshop map finished: workshop/42/a_map in 100 ticks, not saved" ) !=
 			                  std::string::npos;
 
-			return told && panel.showing( ) && std::strcmp( panel.view( ).m_name, "a_map" ) == 0 &&
-			       std::strcmp( panel.view( ).m_time, "1.66" ) == 0 &&
-			       std::strcmp( panel.view( ).m_status, "Not saved \xC2\xB7 practice mode was on" ) == 0;
-		}
-
-		bool pause_holds( void* ) {
-			return true;
+			return told && panel.showing( ) && text_is( view.m_name, "a_map" ) && text_is( view.m_time, "1.66" ) &&
+			       text_is( view.m_status, "Not saved \xC2\xB7 practice mode was on" );
 		}
 
 		// the pause behind that panel stays its own, whatever closes over it: the pause menu, or the console.
-		bool workshop_panel_keeps_pause( Client& client ) {
-			const menu::GameMenu&      menus    = client.get< menu::GameMenu >( );
-			const PauseTakeover&       takeover = client.get< PauseTakeover >( );
-			auto&                      panel    = client.get< workshop::FinishScreen >( );
-			workshop::finish_actions_t actions{ };
-			actions.m_pause = pause_holds;
+		bool workshop_panel_keeps_pause( marked_runs_t& runs ) {
+			const menu::GameMenu& menus    = runs.m_client.get< menu::GameMenu >( );
+			const PauseTakeover&  takeover = runs.m_client.get< PauseTakeover >( );
+			auto&                 panel    = runs.m_client.get< workshop::FinishScreen >( );
 
-			const bool installed = panel.install( actions );
-			const bool before    = menus.panel_holds_pause( ) || takeover.screen_holds_pause( );
-			const bool opened    = panel.open( { } );
+			// a game that can pause, for a panel that opens anew.
+			const FakePause pause{ runs.m_client };
+			runs.m_game.m_takes_commands = true;
+			panel.close( );
 
-			return installed && !before && opened && menus.panel_holds_pause( ) && takeover.screen_holds_pause( );
+			const bool before = menus.panel_holds_pause( ) || takeover.screen_holds_pause( );
+			const bool opened = panel.open( { } );
+
+			return !before && opened && menus.panel_holds_pause( ) && takeover.screen_holds_pause( );
 		}
 
 		bool test_client_workshop_map( ) {
@@ -1255,7 +1255,7 @@ namespace p2sr::tests {
 				return false;
 
 			const bool opens = workshop_end_opens_panel( runs );
-			const bool keeps = workshop_panel_keeps_pause( runs.m_client );
+			const bool keeps = workshop_panel_keeps_pause( runs );
 
 			// the client closes with the panel open.
 			runs.stop( );

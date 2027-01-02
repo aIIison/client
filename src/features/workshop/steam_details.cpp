@@ -13,17 +13,13 @@ namespace p2sr::workshop {
 	}
 
 	void SteamDetails::first_frame( ) {
-		SteamLists& lists = get< SteamLists >( );
-
-		if( lists.connected( ) )
-			connect( get< WorkshopScreen >( ), lists, find_steam_functions( ) );
+		if( get< SteamLists >( ).connected( ) )
+			connect( find_steam_functions( ) );
 	}
 
-	void SteamDetails::connect( WorkshopScreen& page, SteamLists& lists, const steam_functions_t& functions ) {
+	void SteamDetails::connect( const steam_functions_t& functions ) {
 		stop( );
 		m_steam   = functions;
-		m_page    = &page;
-		m_lists   = &lists;
 		m_details = std::make_unique< sdk::SteamUGCDetails_t >( );
 		m_call.connect( m_steam.m_wait, m_steam.m_forget );
 	}
@@ -41,13 +37,10 @@ namespace p2sr::workshop {
 	// -- asking --
 
 	void SteamDetails::read( std::uint64_t item ) {
-		if( !m_page )
-			return;
-
 		stop( );
 
-		if( m_lists->missing( ) || !send( item ) )
-			m_page->fail_details( item );
+		if( get< SteamLists >( ).missing( ) || !send( item ) )
+			get< WorkshopScreen >( ).fail_details( item );
 	}
 
 	bool SteamDetails::send( std::uint64_t item ) {
@@ -102,7 +95,7 @@ namespace p2sr::workshop {
 		drop_query( );
 
 		if( !read )
-			m_page->fail_details( m_item );
+			get< WorkshopScreen >( ).fail_details( m_item );
 	}
 
 	// false when Steam has nothing of the item any more.
@@ -124,18 +117,18 @@ namespace p2sr::workshop {
 			details.m_subscribers = static_cast< std::int64_t >( subscribers );
 
 		m_comments.ask( m_item, details.m_author_id );
-		m_page->show_details( std::move( details ) );
+		get< WorkshopScreen >( ).show_details( std::move( details ) );
 
 		return true;
 	}
 
 	void SteamDetails::show_comments( map_comments_t comments ) {
-		SteamNames& names = m_lists->names( );
+		SteamNames& names = get< SteamLists >( ).names( );
 
 		for( comment_t& comment : comments.m_newest )
 			comment.m_author = clean_line( names.name( comment.m_author_id ), "" );
 
 		names.await_first( comments.m_newest );
-		m_page->show_comments( std::move( comments ) );
+		get< WorkshopScreen >( ).show_comments( std::move( comments ) );
 	}
 }

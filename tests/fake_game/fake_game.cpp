@@ -455,7 +455,8 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::level_from_save( ) const noexcept {
-		return true;
+		const FakeGame* const game = FakeGame::of( *this );
+		return !game || game->m_from_save;
 	}
 
 	bool EngineBridge::fresh_level( ) const noexcept {
@@ -542,8 +543,9 @@ namespace p2sr {
 		return false;
 	}
 
-	bool EngineBridge::server_has( const char* ) const noexcept {
-		return false;
+	bool EngineBridge::server_has( const char* class_name ) const noexcept {
+		const FakeGame* const game = FakeGame::of( *this );
+		return game && game->m_classes.count( class_name ) != 0;
 	}
 
 	bool EngineBridge::server_entity_field( std::int32_t, const char*, std::int64_t& ) const noexcept {
