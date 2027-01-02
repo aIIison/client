@@ -1,5 +1,13 @@
 #include "demo_stamps.h"
 
+#include "bridge/engine_bridge.h"
+#include "client.h"
+#include "fps/frametime_uncap.h"
+#include "fullgame/fullgame.h"
+#include "latency/frame_limiter.h"
+#include "loading/load_uncap.h"
+#include "menus/game_menu.h"
+
 #include <cstdio>
 
 // the timing in a demo: how fast the game ran, the frames the engine clamped, what they were counted under, and what each
@@ -46,16 +54,40 @@ namespace p2sr::demos {
 
 	// -- a frame --
 
+	stamp_frame_t DemoStamps::frame_now( ) const {
+		EngineBridge&          engine      = game( );
+		const FrametimeUncap&  frame_times = get< FrametimeUncap >( );
+		const LoadUncap&       load_uncap  = get< LoadUncap >( );
+		const fullgame::Timer& timer       = get< fullgame::Timer >( );
+
+		// this frame, as the engine has it.
+		stamp_frame_t frame{ };
+		frame.m_times_known = frame_times.frame_times( frame.m_passed, frame.m_counted );
+
+		// what the next ones are counted under.
+		stamp::frame_setup_t& setup = frame.m_setup;
+
+		setup.m_cap_known    = load_uncap.cap( setup.m_cap );
+		setup.m_cap_lifted   = load_uncap.lifted( );
+		setup.m_limits_known = frame.m_times_known;
+		setup.m_floor        = !frame_times.uncapped( );
+		setup.m_step         = engine.rush( ).fixed_step( );
+		setup.m_pacing       = static_cast< float >( get< FrameLimiter >( ).forced_pace_interval( ) );
+
+		// a pause: what it adds up to, by the server and by the timer.
+		frame.m_pause_counts = { engine.idle_ticks( ), timer.wakeup_paused_ticks( ) };
+		frame.m_pauses_count = timer.counts_pauses( );
+		frame.m_pause_cause  = client( ).game_state( ).m_paused ? get< menu::GameMenu >( ).pause_cause( ) : nullptr;
+
+		return frame;
+	}
+
 	// a pause and a level's first frame are followed without a recording too: one that starts later asks for them.
 	void DemoStamps::time_frame( const frame_event_t& event ) {
 		const game_state_t& state   = *event.m_state;
 		const bool          playing = plays_level( state );
 		const bool          came_in = playing && !m_playing;
-
-		stamp_frame_t frame{ };
-
-		if( m_sources.m_frame )
-			m_sources.m_frame( m_sources.m_context, frame );
+		const stamp_frame_t frame   = frame_now( );
 
 		if( came_in ) {
 			keep_first_frame( event, frame );
@@ -105,7 +137,7 @@ namespace p2sr::demos {
 		measure_speed( event );
 
 		// what frames are counted under.
-		if( !m_sources.m_frame || ( m_setup_written && frame.m_setup == m_setup ) )
+		if( m_setup_written && frame.m_setup == m_setup )
 			return;
 
 		m_setup_written = true;

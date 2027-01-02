@@ -41,6 +41,12 @@
 
 namespace p2sr::tests {
 	namespace {
+		std::string fullgame::Timer::* g_level_demo{ };
+	}
+
+	template struct private_member_t< g_level_demo, &fullgame::Timer::m_level_demo >;
+
+	namespace {
 		namespace fs = std::filesystem;
 
 		// sets the header's sign-on length to everything written so far.
@@ -614,23 +620,12 @@ namespace p2sr::tests {
 			       demos::to_prune( index, 6, 2 ) == std::vector< std::string >{ "workshop/12/map_b.dem" };
 		}
 
-		// the demos part over the rig's recorder and store; keep is "Demos to keep".
-		bool start( recording_rig_t& rig, std::size_t keep = 0 ) {
-			g_clock = 1700000000;
-
-			return rig.m_store.open( rig.m_user.c_str( ) ) &&
-			       rig.m_demos.install( { &rig.m_events, &rig.m_store, &rig.m_recorder, rig.m_user + "/demos", keep,
-			                              []( ) { return g_clock; } } );
-		}
-
 		// only an automatic recording requested at the level start identifies its first demo to the timer.
 		bool test_level_demo( ) {
-			std::string            name;
-			recording_rig_t        rig{ "level_demo" };
-			demos::demos_sources_t sources{ &rig.m_events, nullptr, &rig.m_recorder, rig.m_user + "/demos", 0, &fixed_clock };
-			sources.m_context    = &name;
-			sources.m_level_demo = []( void* context, const char* demo ) { *static_cast< std::string* >( context ) = demo; };
-			if( !rig.m_demos.install( sources ) )
+			recording_rig_t    rig{ "level_demo" };
+			const std::string& name = rig.m_client.get< fullgame::Timer >( ).*g_level_demo;
+
+			if( !rig.start( ) )
 				return false;
 
 			rig.m_demos.switch_to( false );
@@ -639,7 +634,7 @@ namespace p2sr::tests {
 			rig.m_demos.switch_to( true );
 			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 40 } );
 
-			return disabled && !name.empty( ) && name == rig.m_recorder.m_name;
+			return disabled && !name.empty( ) && name == base_name( rig.m_recorder.m_name );
 		}
 
 		// a workshop map's attempts leave a demo each, beside the chambers' and under the map's file name, and
@@ -648,7 +643,7 @@ namespace p2sr::tests {
 			recording_rig_t rig{ "demos_workshop" };
 			const char*     map = "workshop/2488879006770265357/my_map";
 
-			if( !start( rig, 2 ) )
+			if( !rig.start( 2 ) )
 				return false;
 
 			// finished, then reset three times.
@@ -673,8 +668,7 @@ namespace p2sr::tests {
 			                                           "my_map_20231114-221322_reset.dem",
 			                                           "my_map_20231114-221323_reset.dem" };
 
-			const bool filed = names_in( rig.m_root / "demos" ) == expected &&
-			                   names_in( rig.m_root / "game" ).empty( );
+			const bool filed = rig.filed( ) == expected && names_in( rig.m_recording ).empty( );
 
 			// their rows, newest first, know the whole map.
 			const std::vector< demo_t > rows    = demos::stored_demos( rig.m_store, map );
@@ -693,25 +687,23 @@ namespace p2sr::tests {
 		// level records again.
 		bool test_no_file( ) {
 			recording_rig_t rig{ "demos_no_file" };
-			const fs::path  game  = rig.m_root / "game";
 			demos::Demos&   demos = rig.m_demos;
 			std::error_code error;
 
-			if( !start( rig ) )
+			if( !rig.start( ) )
 				return false;
 
 			// the folder is gone as the file opens.
-			fs::remove( game, error );
 			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+			fs::remove( rig.m_recording, error );
 			rig.m_recorder.full_update( );
 			const bool stopped = !demos.recording( );
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 665, 565, true } );
 			demos.flush( );
-			const bool nothing = demos.finished_demo( ).empty( ) && names_in( rig.m_root / "demos" ).empty( ) &&
+			const bool nothing = demos.finished_demo( ).empty( ) && rig.filed( ).empty( ) &&
 			                     demos::stored_demos( rig.m_store ).empty( );
 
-			// it is back for the next attempt.
-			fs::create_directory( game, error );
+			// the next attempt makes it again.
 			++g_clock;
 			rig.m_events.dispatch( restart_event_t{ "sp_a1_intro2", 700 } );
 			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
@@ -719,8 +711,7 @@ namespace p2sr::tests {
 			const bool again = demos.recording( );
 			rig.m_events.dispatch( level_end_event_t{ "sp_a1_intro2", 300 } );
 			demos.flush( );
-			const bool filed = names_in( rig.m_root / "demos" ) ==
-			                   std::vector< std::string >{ "sp_a1_intro2_20231114-221321_reset.dem" };
+			const bool filed = rig.filed( ) == std::vector< std::string >{ "sp_a1_intro2_20231114-221321_reset.dem" };
 
 			if( !( stopped && nothing && again && filed ) )
 				std::printf( "  stopped=%d nothing=%d again=%d filed=%d\n", stopped, nothing, again, filed );
@@ -731,11 +722,10 @@ namespace p2sr::tests {
 		// a run's recording that can't open its file for a level: the level's start begins another, the run's as well.
 		bool test_no_file_in_run( ) {
 			recording_rig_t rig{ "demos_no_file_in_run" };
-			const fs::path  game  = rig.m_root / "game";
 			demos::Demos&   demos = rig.m_demos;
 			std::error_code error;
 
-			if( !start( rig ) )
+			if( !rig.start( ) )
 				return false;
 
 			// the first map's file closes in the load, and the second's can't open.
@@ -744,12 +734,11 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( level_end_event_t{ "sp_a1_intro1", 600 } );
 			rig.m_recorder.sign_on_new( );
 			demos.flush( );
-			fs::remove( game, error );
+			fs::remove( rig.m_recording, error );
 			rig.m_recorder.full_update( );
 			const bool stopped = !demos.recording( ) && demos.in_run( );
 
 			// from the level's start on it can again.
-			fs::create_directory( game, error );
 			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 700 } );
 			rig.m_recorder.full_update( );
 			const bool again = demos.recording( );
@@ -820,7 +809,7 @@ namespace p2sr::tests {
 			index_demo( rig.m_store, "fullgame/sp/a_reset/01_my_map.dem", "workshop/12/my_map", 565, ++g_clock, false );
 			rig.m_store.close( );
 
-			if( !start( rig ) )
+			if( !rig.start( ) )
 				return false;
 
 			rig.reopen_store( );
@@ -1071,7 +1060,7 @@ namespace p2sr::tests {
 			recording_rig_t rig{ "demos_workshop_finish" };
 			const char*     map = "workshop/2488879006770265357/My_Map";
 
-			if( !start( rig, 1 ) )
+			if( !rig.start( 1 ) )
 				return false;
 
 			// the attempt's demos: a reset at a death, then its last part, which is the PB.
@@ -1107,7 +1096,7 @@ namespace p2sr::tests {
 
 			checks_t check;
 			check( over );
-			check( names_in( rig.m_root / "demos" ) == expected );
+			check( rig.filed( ) == expected );
 			check( rows.size( ) == 2 && !rows[ 0 ].m_pb && rows[ 0 ].m_ticks == 600 );
 			check( rows.size( ) == 2 && rows[ 1 ].m_pb && rows[ 1 ].m_ticks == 565 );
 

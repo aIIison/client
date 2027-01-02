@@ -10,6 +10,10 @@ namespace p2sr {
 		return m_search_paths;
 	}
 
+	bool EngineBridge::mounted_content( mounted_content_t& content ) const {
+		return m_search_paths.mounted( content );
+	}
+
 	StartHold& EngineBridge::start_hold( ) noexcept {
 		return m_start_hold;
 	}
@@ -30,8 +34,27 @@ namespace p2sr {
 		m_console_capture.set_filter( std::move( rules ) );
 	}
 
-	DemoRecorderData* EngineBridge::demo_recorder_data( ) noexcept {
-		return m_demo_recorder_data.installed( ) && !m_hooks_removed ? &m_demo_recorder_data : nullptr;
+	// -- the demo that is recorded --
+
+	const char* EngineBridge::demo_problem( ) const noexcept {
+		return m_demo_problem;
+	}
+
+	bool EngineBridge::demo_takes_data( ) const {
+		return !m_hooks_removed && m_demo_recorder_data.ready( );
+	}
+
+	bool EngineBridge::write_demo_data( const void* data, std::size_t size ) {
+		return !m_hooks_removed && m_demo_recorder_data.write( data, size );
+	}
+
+	bool EngineBridge::visit_demo_variables( DemoRecorderData::variable_fn_t visit, void* context ) const {
+		return !m_hooks_removed && m_demo_recorder_data.visit_variables( visit, context );
+	}
+
+	void EngineBridge::set_demo_variable_listener( DemoRecorderData::variable_fn_t listener, void* context ) {
+		if( m_demo_recorder_data.installed( ) && !m_hooks_removed )
+			m_demo_recorder_data.set_variable_listener( listener, context );
 	}
 
 	void EngineBridge::set_demo_file_listener( const DemoRecorderData::file_listener_t& listener ) noexcept {

@@ -18,7 +18,7 @@ namespace p2sr::demos {
 
 	void DemoStamps::timer_entry( const char* event, const char* fields ) {
 		char text[ 256 ]{ };
-		stamp::timer_text( text, sizeof( text ), event, m_sources.m_unix_milliseconds( ), fields );
+		stamp::timer_text( text, sizeof( text ), event, m_unix_milliseconds( ), fields );
 
 		write( stamp::text_message( stamp::message_timer, text ), stream_t::timer );
 	}

@@ -3,6 +3,7 @@
 #include "../private_member.h"
 #include "bridge/engine_bridge.h"
 #include "cfg_text.h"
+#include "fake_recorder.h"
 #include "settings/settings_keys.h"
 #include "text.h"
 
@@ -116,6 +117,15 @@ namespace p2sr::tests {
 
 namespace p2sr {
 	using tests::FakeGame;
+	using tests::FakeRecorder;
+
+	namespace {
+		// what records in this bridge's game; null when nothing can.
+		FakeRecorder* recorder_of( const EngineBridge& bridge ) noexcept {
+			const FakeGame* const game = FakeGame::of( bridge );
+			return game ? game->m_recorder : nullptr;
+		}
+	}
 
 	namespace {
 		// the player in that slot, null while nobody is there.
@@ -231,8 +241,13 @@ namespace p2sr {
 		return key == game->m_keys.end( ) ? nullptr : key->second.c_str( );
 	}
 
-	const char* EngineBridge::alias_value( std::string_view ) const noexcept {
-		return nullptr;
+	const char* EngineBridge::alias_value( std::string_view name ) const noexcept {
+		const FakeGame* const game = FakeGame::of( *this );
+		if( !game )
+			return nullptr;
+
+		const auto alias = game->m_aliases.find( name );
+		return alias == game->m_aliases.end( ) ? nullptr : alias->second.c_str( );
 	}
 
 	bool EngineBridge::video_mode( std::int32_t& width, std::int32_t& height, bool& windowed,
@@ -265,6 +280,7 @@ namespace p2sr {
 		if( !game || !game->m_takes_commands )
 			return false;
 
+		CommandWatch::asked( command );
 		game->m_commands.emplace_back( command );
 		game->m_asker = command_watch( ).*tests::g_asker;
 
@@ -355,15 +371,19 @@ namespace p2sr {
 
 	// -- demos, files and savestates: bridge_demos.cpp --
 
-	bool EngineBridge::start_recording( const char* ) {
-		return false;
+	bool EngineBridge::start_recording( const char* name ) {
+		FakeRecorder* const recorder = recorder_of( *this );
+		return recorder && recorder->start( name );
 	}
 
 	void EngineBridge::stop_recording( ) {
+		if( FakeRecorder* const recorder = recorder_of( *this ) )
+			recorder->stop( );
 	}
 
 	bool EngineBridge::recording( ) const noexcept {
-		return false;
+		const FakeRecorder* const recorder = recorder_of( *this );
+		return recorder && recorder->m_recording;
 	}
 
 	bool EngineBridge::play_demo( const char* path ) {
@@ -376,18 +396,45 @@ namespace p2sr {
 	}
 
 	DemoPlayer* EngineBridge::demo_player( ) noexcept {
-		return nullptr;
+		const FakeGame* const game = FakeGame::of( *this );
+		return game ? game->m_demo_player : nullptr;
 	}
 
 	std::uint32_t EngineBridge::demo_ends( ) noexcept {
 		return 0;
 	}
 
-	DemoRecorderData* EngineBridge::demo_recorder_data( ) noexcept {
+	const char* EngineBridge::demo_problem( ) const noexcept {
 		return nullptr;
 	}
 
-	void EngineBridge::set_demo_file_listener( const DemoRecorderData::file_listener_t& ) noexcept {
+	bool EngineBridge::demo_takes_data( ) const {
+		const FakeRecorder* const recorder = recorder_of( *this );
+		return recorder && recorder->takes_data( );
+	}
+
+	bool EngineBridge::write_demo_data( const void* data, std::size_t size ) {
+		FakeRecorder* const recorder = recorder_of( *this );
+		return recorder && recorder->write( data, size );
+	}
+
+	bool EngineBridge::visit_demo_variables( DemoRecorderData::variable_fn_t visit, void* context ) const {
+		const FakeRecorder* const recorder = recorder_of( *this );
+		return recorder && recorder->visit_variables( visit, context );
+	}
+
+	void EngineBridge::set_demo_variable_listener( DemoRecorderData::variable_fn_t listener, void* context ) {
+		FakeRecorder* const recorder = recorder_of( *this );
+		if( !recorder )
+			return;
+
+		recorder->m_listener         = listener;
+		recorder->m_listener_context = context;
+	}
+
+	void EngineBridge::set_demo_file_listener( const DemoRecorderData::file_listener_t& listener ) noexcept {
+		if( FakeRecorder* const recorder = recorder_of( *this ) )
+			recorder->m_files = listener;
 	}
 
 	bool EngineBridge::allow_writes_to( const char* ) {
@@ -444,6 +491,15 @@ namespace p2sr {
 
 	SearchPaths& EngineBridge::search_paths( ) {
 		return m_search_paths;
+	}
+
+	bool EngineBridge::mounted_content( mounted_content_t& content ) const {
+		const FakeGame* const game = FakeGame::of( *this );
+		if( !game || !game->m_mounted )
+			return false;
+
+		content = *game->m_mounted;
+		return true;
 	}
 
 	StartHold& EngineBridge::start_hold( ) noexcept {
@@ -514,7 +570,8 @@ namespace p2sr {
 	// -- the level and its run: bridge_server.cpp, bridge_entities.cpp --
 
 	std::uint32_t EngineBridge::idle_ticks( ) const noexcept {
-		return 0;
+		const FakeGame* const game = FakeGame::of( *this );
+		return game ? game->m_idle_ticks : 0;
 	}
 
 	const char* EngineBridge::level_began( ) const noexcept {

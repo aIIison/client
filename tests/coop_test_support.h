@@ -2,6 +2,7 @@
 
 #include "coop/coop_link.h"
 #include "events.h"
+#include "fake_game/test_client.h"
 #include "fullgame/fullgame.h"
 #include "store.h"
 #include "test_support.h"
@@ -54,7 +55,7 @@ namespace p2sr::tests {
 		Events&          m_events{ m_client.events( ) };
 		Store&           m_store{ m_client.store( ) };
 		timer::Timer&    m_timer{ m_client.get< timer::Timer >( ) };
-		coop::Link       m_link;
+		coop::Link&      m_link{ m_client.get< coop::Link >( ) };
 		fullgame::Timer& m_fullgame{ m_client.get< fullgame::Timer >( ) };  // installed after the link, as in the client
 		game_state_t&    m_state{ m_client.game( ).m_state };
 		std::uint64_t    m_frame{ };
@@ -194,10 +195,15 @@ namespace p2sr::tests {
 				sources.m_mode = []( void* context ) { return static_cast< player_t* >( context )->m_mode; };
 
 			m_link.set_reset_listener( take_reset, this );
+
+			if( !m_store.open( m_folder.path( ) ) || !start_timer( m_client ) || !m_link.install( sources ) ||
+			    !m_client.start< fullgame::Timer >( ) )
+				return false;
+
+			// after the client's start, which takes what isn't in it for off.
 			m_link.switch_to( true );
 
-			return m_store.open( m_folder.path( ) ) && start_timer( m_client ) && m_link.install( sources ) &&
-			       m_client.start< fullgame::Timer >( );
+			return true;
 		}
 
 		// what the game would report.

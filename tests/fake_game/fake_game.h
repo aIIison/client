@@ -4,6 +4,7 @@
 #include "bridge/command_watch.h"
 #include "bridge/coop_guest.h"
 #include "bridge/coop_logic.h"
+#include "bridge/mounted_content.h"
 #include "bridge/savestate_service.h"
 #include "game_state.h"
 #include "robot.h"
@@ -13,6 +14,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -23,6 +25,7 @@
 namespace p2sr {
 	class AssetMounts;
 	class ConsoleLog;
+	class DemoPlayer;
 	class EngineBridge;
 
 	namespace mods {
@@ -37,6 +40,8 @@ namespace p2sr {
 // the game, for programs without one: fake_game.cpp has every function of EngineBridge that talks to it, in place of the
 // real ones.
 namespace p2sr::tests {
+	class FakeRecorder;
+
 	// where the game's camera is, and how big its picture.
 	struct fake_view_t {
 		view_matrix_t m_matrix;
@@ -110,8 +115,9 @@ namespace p2sr::tests {
 		void ( *m_variable_listener )( void* context, const sdk::ConVar* variable ){ };
 		void* m_variable_context{ };
 
-		// what the keys are bound to, by their engine codes.
-		std::map< std::int32_t, std::string > m_keys;
+		// what the keys are bound to, by their engine codes, and what its aliases stand for.
+		std::map< std::int32_t, std::string >             m_keys;
+		std::map< std::string, std::string, std::less<> > m_aliases;
 
 		// every command and variable, for the list of them.
 		std::vector< console_entry_t > m_entries;
@@ -142,6 +148,11 @@ namespace p2sr::tests {
 
 		std::vector< std::string > m_played;  // the demos it was asked to play, in order
 
+		DemoPlayer*   m_demo_player{ };  // the engine's, null while it has none (fake_demo_player.h)
+		FakeRecorder* m_recorder{ };     // what records, null while nothing can (fake_recorder.h)
+
+		std::optional< mounted_content_t > m_mounted;  // where it looks for its files, none while it doesn't say
+
 		// -- the server and its entities --
 
 		// the floor buttons by their entity's number, with who is on them, and the taps they got.
@@ -155,6 +166,7 @@ namespace p2sr::tests {
 		std::optional< map_entities_t > m_map_entities;       // none: no map runs on the server
 		bool                            m_from_save{ true };  // the level goes on from a save; also when nobody knows
 		std::set< std::string >         m_classes;            // what the level has an entity of
+		std::uint32_t                   m_idle_ticks{ };      // the times it ran and simulated nothing, as in a pause
 		player_state_t                  m_players[ 2 ]{ };    // m_known for one that is there; what moves it, moves it here
 		const void*                     m_drivers[ 2 ]{ };    // who sends its commands, null for the player's own keys
 		bool                            m_run_waits{ };       // the level's run is still to start

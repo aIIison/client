@@ -16,38 +16,36 @@
 #include "demos/demo_stamps.h"
 #include "demos/demo_start.h"
 #include "demos/demos.h"
+#include "demos/engine_demo_recorder.h"
+#include "demos/setting_stamps.h"
 #include "demos/stamp_summary.h"
 #include "demos/watched_run.h"
 #include "config.h"
 #include "events.h"
+#include "fake_game/fake_display.h"
+#include "fake_game/fake_recorder.h"
+#include "fake_game/test_client.h"
+#include "hud/crosshair.h"
+#include "job_queue.h"
+#include "game_modules.h"
 #include "os.h"
+#include "private_member.h"
 #include "run/rules.h"
 #include "settings/settings_model.h"
 #include "store.h"
 #include "test_demo_files.h"
+#include "test_support.h"
 #include "text.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace p2sr::tests {
 	// ---- Plugin Demo Data -----------------------------------------
-
-	// one custom data frame as the recorder writes it: a callback, the
-	// cursor, then the message.
-	inline void add_custom( std::vector< std::uint8_t >& bytes, std::int32_t tick, const std::uint8_t* data,
-	                        std::size_t size, std::int32_t callback = 0 ) {
-		add_frame( bytes, sdk::dem_customdata, tick );
-		add_int( bytes, callback );
-		add_int( bytes, static_cast< std::int32_t >( demos::stamp::cursor_bytes + size ) );
-		bytes.insert( bytes.end( ), demos::stamp::cursor_bytes, 0 );
-
-		if( size )
-			bytes.insert( bytes.end( ), data, data + size );
-	}
 
 	inline void add_message( std::vector< std::uint8_t >& bytes, std::int32_t tick,
 	                         const demos::stamp::MessageWriter& message ) {
@@ -59,86 +57,105 @@ namespace p2sr::tests {
 		static_cast< std::vector< std::string >* >( context )->push_back( line );
 	}
 
-	// what the stamps write, kept as the frames of one demo file at a time.
-	class FakeSink final : public demos::StampSink {
+	// the game's engine, loaded from a folder, as the client finds the game: a copy of the test mod's library stands in
+	// for it.
+	class LoadedEngine {
 	public:
-		bool ready( ) override {
-			return m_takes;
+		~LoadedEngine( ) {
+			os::free_library( m_engine );
 		}
 
-		bool write( const void* data, std::size_t size ) override {
-			if( m_refuses )
-				return false;
-
-			add_custom( m_bytes, m_tick, static_cast< const std::uint8_t* >( data ), size );
-			++m_writes;
-
-			for( const demos::stamp::MessageWriter& next : std::exchange( m_after_next, { } ) )
-				add_custom( m_bytes, m_tick, next.data( ), next.size( ) );
-
-			return true;
+		explicit LoadedEngine( const TempFolder& game ) {
+			const std::string path = game.file( "bin/" ) + sdk::module_files::engine;
+			put_file( path, read_text( P2SR_TEST_MOD_LIBRARY ) );
+			m_engine = os::load_library( path.c_str( ) );
 		}
 
-		bool visit_variables( variable_fn_t visit, void* context ) override {
-			if( !m_variables )
-				return m_lists;
+		LoadedEngine( const LoadedEngine& )            = delete;
+		LoadedEngine& operator=( const LoadedEngine& ) = delete;
 
-			visit( context, "sv_cheats", "0" );
-			visit( context, "fps_max", "300" );
+	private:
+		void* m_engine{ };
+	};
 
-			return m_lists;
+	// a folder with a game that runs.
+	struct GameFolder {
+		std::string file( const char* name ) const {
+			return m_folder.file( name );
 		}
 
-		void set_variable_listener( variable_fn_t listener, void* context ) override {
-			m_listener = listener;
-			m_context  = context;
-		}
-
-		void set_file_listener( const file_listener_t& listener ) override {
-			m_files = listener;
-		}
-
-		// the engine opens a file for the level.
-		void open( ) {
-			m_bytes = demo_bytes( "sp_a1_intro3", 60 );
-			m_files.m_ready( m_files.m_context );
-		}
-
-		// the level ends or the recording stops, then the engine writes its stop and closes the file at path.
-		void close( const std::string& path, bool continues ) {
-			if( m_files.m_closing )
-				m_files.m_closing( m_files.m_context, continues );
-
-			add_frame( m_bytes, sdk::dem_stop, m_tick );
-			write_file( path, std::string( m_bytes.begin( ), m_bytes.end( ) ) );
-			m_files.m_closed( m_files.m_context, path.c_str( ), continues );
-		}
-
-		std::vector< std::uint8_t > m_bytes;
-		std::int32_t                m_tick{ };
-		bool                        m_takes{ true };  // false: a level change winds the file down
-		bool                        m_refuses{ };     // the engine doesn't take a write
-		std::size_t                 m_writes{ };
-		bool                        m_variables{ true };  // false: every variable is at its default
-		bool                        m_lists{ true };      // false: the game's variables can't be listed
-
-		std::vector< demos::stamp::MessageWriter > m_after_next;  // these follow the next message in the file
-		variable_fn_t                              m_listener{ };
-		void*                                      m_context{ };
-		file_listener_t                            m_files{ };
+		TempFolder   m_folder{ "game" };
+		LoadedEngine m_engine{ m_folder };
 	};
 
 	inline std::int64_t g_stamp_clock{ 1700000000000 };  // 2023-11-14 22:13:20 UTC
 
-	// what every stamp test installs with: its events, the sink, and Run mode.
-	inline demos::stamps_sources_t stamp_sources( Events& events, FakeSink& sink ) {
-		demos::stamps_sources_t sources{ };
-		sources.m_events         = &events;
-		sources.m_sink           = &sink;
-		sources.m_version        = "test";
-		sources.m_client_library = os::executable_path( );
-		sources.m_state          = []( void*, demos::stamp_state_t& state ) { state.m_mode = run_mode_t::run; };
+	// the stamps' workers.
+	inline JobQueue demos::DemoStamps::* g_stamp_hashing{ };
+	inline demos::ScriptInputs demos::DemoStamps::* g_stamp_scripts{ };
 
-		return sources;
+	template struct private_member_t< g_stamp_hashing, &demos::DemoStamps::m_hashing >;
+	template struct private_member_t< g_stamp_scripts, &demos::DemoStamps::m_scripts >;
+
+	// waits until the stamps' workers did everything asked of them so far.
+	inline void finish_hashing( demos::DemoStamps& stamps ) {
+		( stamps.*g_stamp_hashing ).flush( );
+		( stamps.*g_stamp_scripts ).flush( );
 	}
+
+	// the demo stamps in a client of their own, in Run mode, with a recorder a test drives. demos' files go in its folder.
+	struct stamp_rig_t {
+		~stamp_rig_t( ) {
+			m_client.stop( );
+		}
+
+		stamp_rig_t( ) {
+			g_stamp_clock = 1700000000000;
+			m_stamps.set_clock( []( ) { return g_stamp_clock; } );
+			m_client.set_user_data( m_folder.path( ) );
+			m_state.m_interval_per_tick = default_interval_per_tick;
+		}
+
+		// the stamps, and these after them. everything that is hashed ahead of a demo is when this returns.
+		template < typename... components_t >
+		bool start( ) {
+			const bool all = m_client.start< demos::EngineDemoRecorder, demos::DemoStamps, components_t... >( );
+			flush( );
+
+			// what the rows became at the start is of the menu, and not of the level that loads next.
+			m_events.dispatch( frame_event_t{ 0, 0.0f, &m_state } );
+
+			return all;
+		}
+
+		void flush( ) {
+			finish_hashing( m_stamps );
+		}
+
+		// what the stamps said in a file, which has to be signed and valid: otherwise nothing.
+		static demos::stamp::report_t read( const std::string& path ) {
+			demos::stamp::report_t report;
+			const bool             read = demos::stamp::read_file( path, report ) && demos::stamp::valid( report );
+
+			return read ? report : demos::stamp::report_t{ };
+		}
+
+		std::optional< GameFolder > m_game_folder{ std::in_place };  // without it the client doesn't know the game's
+
+		TempFolder         m_folder{ "stamps" };
+		TestClient         m_client;
+		FakeRecorder       m_recorder{ m_client.game( ) };
+		demos::DemoStamps& m_stamps{ m_client.get< demos::DemoStamps >( ) };
+		Events&            m_events{ m_client.events( ) };
+		game_state_t&      m_state{ m_client.game( ).m_state };
+	};
+
+	// the same with the crosshair, whose pictures are in crosshairs/ of the folder.
+	struct crosshair_stamps_t : stamp_rig_t {
+		bool start( ) {
+			return stamp_rig_t::start< crosshair::Crosshair >( );
+		}
+
+		FakeDisplay m_display{ m_client.client( ) };
+	};
 }

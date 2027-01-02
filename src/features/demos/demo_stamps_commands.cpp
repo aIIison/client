@@ -5,6 +5,7 @@
 #include "command_arguments.h"
 #include "console.h"
 #include "demos.h"
+#include "setting_stamps.h"
 #include "stamp_summary.h"
 #include "store.h"
 
@@ -47,8 +48,8 @@ namespace p2sr::demos {
 		// p2sr_demo_settings: the settings outside the console that a demo starting now
 		// records, with each picture's BLAKE3; the Settings page shows them to players.
 		void demo_settings_command( const sdk::CCommand& ) {
-			g_client.get< DemoStamps >( ).print_settings(
-			    []( void*, const char* line ) { console_print( "[p2sr] demo setting: %s\n", line ); }, nullptr );
+			print_settings(
+			    g_client, []( void*, const char* line ) { console_print( "[p2sr] demo setting: %s\n", line ); }, nullptr );
 		}
 	}
 

@@ -1,6 +1,8 @@
 #include "demo_stamps.h"
 
+#include "bridge/engine_bridge.h"
 #include "callback.h"
+#include "client.h"
 
 #include <utility>
 
@@ -12,14 +14,12 @@ namespace p2sr::demos {
 	// true when it is another than the last time: then the worker looks at everything again.
 	bool DemoStamps::follow_mounts( ) {
 		content_places_t places;
-		places.m_client_folder = m_sources.m_client_folder;
-
-		if( m_sources.m_game_root )
-			places.m_game_root = m_sources.m_game_root( );
+		places.m_client_folder = client( ).user_data( );
+		places.m_game_root     = Client::game_root( );
 
 		// without the game's folder nothing has a name.
-		if( !places.m_game_root.empty( ) && m_sources.m_mounted )
-			places.m_mounts_known = m_sources.m_mounted( m_sources.m_context, places.m_mounted );
+		if( !places.m_game_root.empty( ) )
+			places.m_mounts_known = game( ).mounted_content( places.m_mounted );
 
 		if( places.m_mounts_known == m_places.m_mounts_known && places.m_mounted == m_places.m_mounted )
 			return false;
@@ -108,12 +108,7 @@ namespace p2sr::demos {
 
 	// a file starts: every text of the machines there are goes into it, however long ago it was given.
 	void DemoStamps::start_scripts( ) {
-		const char* problem = "the client doesn't listen";
-
-		if( m_sources.m_scripts_problem )
-			problem = m_sources.m_scripts_problem( m_sources.m_context );
-
-		write( stamp::script_watch( problem ), stream_t::scripts );
+		write( stamp::script_watch( game( ).script_compiler( ).problem( ) ), stream_t::scripts );
 		m_scripts.rewind( );
 		write_scripts( );
 	}

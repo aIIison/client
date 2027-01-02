@@ -4,7 +4,6 @@
 #include "boards/boards.h"
 #include "callback.h"
 #include "client.h"
-#include "client_callbacks.h"
 #include "cm_maps.h"
 #include "console.h"
 #include "demo_files/demo_positions.h"
@@ -131,39 +130,6 @@ namespace p2sr::demos {
 		needs< timer::Timer >( );
 	}
 
-	WatchedRun::~WatchedRun( ) {
-		remove( );
-	}
-
-	// read from the file, never stored.
-	void WatchedRun::install( ) {
-		watched_run_sources_t sources{ };
-		sources.m_context = &client( );
-
-		// the timer that shows it, and the files it is read with.
-		sources.m_timer     = &get< timer::Timer >( );
-		sources.m_store     = &store( );
-		sources.m_folder    = get< Demos >( ).folder( );
-		sources.m_user_data = client( ).user_data( );
-		sources.m_game_root = &Client::game_root;
-
-		// a board run's time is the board's.
-		sources.m_board_run = component_callback< &boards::Boards::watched_run >;
-
-		install( sources );
-	}
-
-	bool WatchedRun::install( const watched_run_sources_t& sources ) {
-		remove( );
-
-		if( !sources.m_timer )
-			return false;
-
-		m_sources = sources;
-
-		return true;
-	}
-
 	void WatchedRun::remove( ) {
 		if( m_thread.joinable( ) )
 			m_thread.join( );
@@ -171,17 +137,16 @@ namespace p2sr::demos {
 		m_reading = false;
 
 		// the timer mustn't ask a reader that is gone.
-		if( m_sources.m_timer )
-			m_sources.m_timer->stop_watching( );
-
-		m_sources = { };
+		get< timer::Timer >( ).stop_watching( );
 	}
 
 	// -- watching a demo --
 
 	bool WatchedRun::watch( const char* path, std::int32_t start_tick ) {
-		if( !m_sources.m_timer || !path )
+		if( !works( ) || !path )
 			return false;
+
+		timer::Timer& timer = get< timer::Timer >( );
 
 		// a read still running was the last demo's.
 		if( m_thread.joinable( ) )
@@ -190,7 +155,7 @@ namespace p2sr::demos {
 		m_reading = false;
 
 		sdk::demoheader_t header{ };
-		const std::string name = index_name( path, m_sources.m_folder.c_str( ) );
+		const std::string name = index_name( path, get< Demos >( ).folder( ).c_str( ) );
 		const bool        read = read_header( path, header );
 
 		// a demo from outside the demo folder: its time and segments if the boards have it.
@@ -198,8 +163,8 @@ namespace p2sr::demos {
 
 		m_segments.clear( );
 
-		if( read && name.empty( ) && m_sources.m_board_run )
-			final_ticks = m_sources.m_board_run( m_sources.m_context, path, m_segments );
+		if( read && name.empty( ) )
+			final_ticks = get< boards::Boards >( ).watched_run( path, m_segments );
 
 		const bool board_run = final_ticks != no_time;
 
@@ -210,7 +175,7 @@ namespace p2sr::demos {
 
 		// another demo plays: whatever was watched ends.
 		if( !read || !challenge_mode_demo( known ? own.m_map : header.mapname, name, board_run ) ) {
-			m_sources.m_timer->stop_watching( );
+			timer.stop_watching( );
 			return false;
 		}
 
@@ -224,7 +189,7 @@ namespace p2sr::demos {
 		const cm_map_t* chamber = find_cm_map( header.mapname );
 		const bool      coop    = chamber && chamber->m_mode == cm_mode_t::coop;
 
-		m_game_root = m_sources.m_game_root ? m_sources.m_game_root( ) : std::string{ };
+		m_game_root = Client::game_root( );
 		m_coop      = board_run && coop;
 
 		// the time runs from the first frame the timer follows, start_tick into the demo; the splits follow once
@@ -233,10 +198,10 @@ namespace p2sr::demos {
 		m_run   = run_times( final_ticks, header.playback_ticks, reset );
 		m_run.m_offset += m_shift;
 
-		if( !m_sources.m_timer->watch( header.mapname, member_callback< &WatchedRun::poll >, this ) )
+		if( !timer.watch( header.mapname, member_callback< &WatchedRun::poll >, this ) )
 			return false;
 
-		m_sources.m_timer->set_watched_run( m_run );
+		timer.set_watched_run( m_run );
 
 		m_path = path;
 		m_map  = header.mapname;
@@ -247,10 +212,10 @@ namespace p2sr::demos {
 
 	// what the demo index has for one of the player's demos; an empty one when it doesn't know the demo.
 	demo_t WatchedRun::indexed_demo( const std::string& name ) const {
-		if( name.empty( ) || !m_sources.m_store )
+		if( name.empty( ) )
 			return { };
 
-		for( const demo_t& demo : stored_demos( *m_sources.m_store ) ) {
+		for( const demo_t& demo : stored_demos( store( ) ) ) {
 			if( name == demo.m_file )
 				return demo;
 		}
@@ -288,7 +253,7 @@ namespace p2sr::demos {
 		if( console_details( ) ) {
 			char final_time[ 16 ];
 			timer::format_time( run.m_ticks, final_time, sizeof( final_time ),
-			                    m_sources.m_timer->interval_per_tick( ) );
+			                    get< timer::Timer >( ).interval_per_tick( ) );
 			console_detail(
 			    "[p2sr] demo: %s shows its run: %u splits, final %s, the run %d ticks in at the demo's start (%s)\n",
 			    m_map.c_str( ), static_cast< unsigned >( run.m_split_count ), final_time,
@@ -296,11 +261,6 @@ namespace p2sr::demos {
 		}
 
 		return true;
-	}
-
-	void WatchedRun::flush( ) {
-		if( m_thread.joinable( ) )
-			m_thread.join( );
 	}
 
 	std::string WatchedRun::status( ) const {
@@ -339,7 +299,7 @@ namespace p2sr::demos {
 	void WatchedRun::replay( found_t& found ) {
 		boards::demo_replay_t demo{ };
 		demo.m_path        = m_path.c_str( );
-		demo.m_user_data   = m_sources.m_user_data.c_str( );
+		demo.m_user_data   = client( ).user_data( ).c_str( );
 		demo.m_map         = m_map.c_str( );
 		demo.m_game_root   = m_game_root.empty( ) ? nullptr : m_game_root.c_str( );
 		demo.m_final_ticks = m_run.m_ticks;
@@ -378,7 +338,7 @@ namespace p2sr::demos {
 		// else a board run's segments: the boards read them from the demo's SAR data as it was recorded, entity rules
 		// too.
 		if( !stamped && !m_segments.empty( ) ) {
-			const boards::run_status_t status = boards::board_splits( m_sources.m_user_data.c_str( ), m_map.c_str( ),
+			const boards::run_status_t status = boards::board_splits( client( ).user_data( ).c_str( ), m_map.c_str( ),
 			                                                          { m_segments.data( ), m_segments.size( ) },
 			                                                          own.data( ), own.size( ), count );
 

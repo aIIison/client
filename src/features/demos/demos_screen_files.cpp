@@ -1,6 +1,7 @@
 #include "demos_screen.h"
 
 #include "demos.h"
+#include "shell.h"
 #include "text.h"
 
 #include <algorithm>
@@ -139,9 +140,8 @@ namespace p2sr::demos {
 		ask( confirm_t::none );
 
 		// a run goes as a whole.
-		const demos_actions_t& actions = m_sources.m_actions;
-		const bool             in_run  = run_demo( chosen.m_file );
-		const bool             deleted = actions.m_delete && actions.m_delete( actions.m_context, chosen.m_file );
+		const bool in_run  = run_demo( chosen.m_file );
+		const bool deleted = get< Demos >( ).delete_demo( chosen.m_file );
 
 		drop_deleted( );
 
@@ -191,8 +191,6 @@ namespace p2sr::demos {
 	}
 
 	bool DemosScreen::open_folder( ) {
-		const demos_actions_t& actions = m_sources.m_actions;
-
-		return actions.m_open_folder && actions.m_open_folder( actions.m_context, m_folder.c_str( ) );
+		return os::open_folder( m_folder.c_str( ) );
 	}
 }

@@ -1,6 +1,6 @@
 #include "held_stamps.h"
 
-#include "demo_stamps.h"
+#include "bridge/engine_bridge.h"
 
 #include <algorithm>
 #include <cstring>
@@ -16,8 +16,8 @@ namespace p2sr::demos {
 
 		static_assert( std::size( stream_names ) == stream_count );
 
-		bool put( StampSink& sink, const stamp::MessageWriter& message ) {
-			return sink.write( message.data( ), message.size( ) );
+		bool put( EngineBridge& game, const stamp::MessageWriter& message ) {
+			return game.write_demo_data( message.data( ), message.size( ) );
 		}
 
 		std::uint64_t next_order( ) noexcept {
@@ -57,7 +57,7 @@ namespace p2sr::demos {
 		same->m_last = moment;
 	}
 
-	bool HeldStamps::deliver( StampSink& sink ) {
+	bool HeldStamps::deliver( EngineBridge& game ) {
 		std::size_t written = 0;
 
 		// each after the moment it is of. the loaded-plugin record has none: before it, the demo lists nobody whose
@@ -65,10 +65,10 @@ namespace p2sr::demos {
 		for( const held_t& held : m_held ) {
 			const bool has_moment = held.m_stream != stream_t::libraries;
 
-			if( has_moment && !put( sink, stamp::held( held.m_moment, held.m_part ) ) )
+			if( has_moment && !put( game, stamp::held( held.m_moment, held.m_part ) ) )
 				break;
 
-			if( !put( sink, held.m_message ) )
+			if( !put( game, held.m_message ) )
 				break;
 
 			--m_counts[ static_cast< std::size_t >( held.m_stream ) ];
@@ -85,7 +85,7 @@ namespace p2sr::demos {
 			const lost_t& lost = m_lost.front( );
 			const char*   name = stream_names[ static_cast< std::size_t >( lost.m_stream ) ];
 
-			if( !put( sink, stamp::dropped( lost.m_count, name, lost.m_reason, lost.m_first, lost.m_last ) ) )
+			if( !put( game, stamp::dropped( lost.m_count, name, lost.m_reason, lost.m_first, lost.m_last ) ) )
 				return false;
 
 			m_lost.erase( m_lost.begin( ) );

@@ -18,7 +18,6 @@
 #include "run_id.h"
 #include "run_messages.h"
 #include "script_inputs.h"
-#include "setting_stamps.h"
 #include "stamp_format.h"
 #include "stamped_files.h"
 #include "store.h"
@@ -35,52 +34,11 @@
 #include <string>
 #include <vector>
 
-namespace p2sr::fullgame {
-	class Timer;
-}
-
 // the client's demo data: every demo the game records, the client's or not, carries what a verifier needs, in
-// the moderators' Plugin Demo Data format (stamp_format.h). DemoStamps::install( ) starts it; from then on it
-// writes at a file's start, on changes and at its end, never as a matter of course per frame.
+// the moderators' Plugin Demo Data format (stamp_format.h). they are written at a file's start, on changes and at its
+// end, never as a matter of course per frame.
 namespace p2sr::demos {
-	// how the stamps reach the recording: the engine's recorder data (engine/demo_recorder_data.h) behind
-	// EngineDemoRecorder.
-	class StampSink {
-	public:
-		using variable_fn_t = void ( * )( void* context, const char* name, const char* value );
-
-		// a demo file takes data now, also one that a savestate load goes on in; a demo file closed (its full path),
-		// with whether the recording goes on into another.
-		struct file_listener_t {
-			void ( *m_ready )( void* context ){ };
-			void ( *m_closed )( void* context, const char* path, bool continues ){ };
-
-			// the file takes its last messages now: its level is over, or the recording stops in it.
-			void ( *m_closing )( void* context, bool level_over ){ };
-
-			// a savestate load took the file back to an earlier tick: what was written after it is gone.
-			void ( *m_rewound )( void* context ){ };
-
-			// the recording is over without a file to keep: a savestate load went back to before it, or none was open.
-			void ( *m_undone )( void* context ){ };
-			void* m_context{ };
-		};
-
-		virtual ~StampSink( ) = default;
-
-		// custom data can be written now; write( ) is one message.
-		virtual bool ready( )                                    = 0;
-		virtual bool write( const void* data, std::size_t size ) = 0;
-
-		// the variables a demo records that aren't at their defaults, and from set_variable_listener on, each
-		// change of one (null stops). visiting is false when some of them may be missing.
-		virtual bool visit_variables( variable_fn_t visit, void* context )          = 0;
-		virtual void set_variable_listener( variable_fn_t listener, void* context ) = 0;
-
-		virtual void set_file_listener( const file_listener_t& listener ) = 0;
-	};
-
-	// -- what the client tells the stamps --
+	// -- what they record of the client --
 
 	// one feature row as the client has it now.
 	struct stamp_feature_t {
@@ -101,37 +59,18 @@ namespace p2sr::demos {
 		run_mode::badge_t                           m_badge;  // the run badge now
 	};
 
-	// the single player start chosen now when it loads a save: the start's id, the time it gives a run, the save
-	// file's name and its hash as this level was loaded from it (zeros: not known).
-	struct stamp_run_save_t {
-		const char*     m_start{ };
-		std::int32_t    m_ticks{ };
-		std::string     m_file;
-		blake3_digest_t m_hash{ };
-	};
-
-	// a loaded native mod: its id and its library's path.
-	struct stamp_mod_t {
-		std::string m_id;
-		std::string m_library;
-	};
-
 	// the fullgame timer's running (or last) run.
 	struct stamp_run_t {
 		run_id_t     m_id{ };
 		bool         m_waits{ };  // it stands still: the level isn't one of the run's
 		std::int32_t m_ticks{ };  // its time now
 
-		// its visits (null: not known), what it is timed by, and whose recording this is.
-		const fullgame::run_history_t* m_history{ };
-		fullgame::run_rules_t          m_rules{ };
-		stamp::run_side_t              m_side{ };
+		// what it is timed by, and whose recording this is.
+		fullgame::run_rules_t m_rules{ };
+		stamp::run_side_t     m_side{ };
 
 		bool m_unknown{ };  // while no run goes: a coop guest whose host may have one it didn't send
 	};
-
-	// the timer's. sent: this coop host sent it to its partner.
-	stamp_run_t stamp_of( const fullgame::Timer& timer, const game_state_t& game, bool sent );
 
 	// what the client sees of a frame, for the timing messages.
 	struct stamp_frame_t {
@@ -150,91 +89,6 @@ namespace p2sr::demos {
 		const char*    m_pause_cause{ };
 	};
 
-	// every callback with a context gets m_context.
-	struct stamps_sources_t {
-		Events*    m_events{ };
-		StampSink* m_sink{ };
-
-		// the client itself.
-		std::string                m_version;
-		std::vector< std::string > m_binaries;        // its own files, for their checksum
-		std::string                m_client_library;  // the core library: the record lists it as client_name
-
-		// where signatures are appended (Demos' worker); null: the stamps' own.
-		JobQueue* m_files{ };
-
-		// the Portal 2 folder, empty until the game's engine is loaded; the worker asks again until it knows.
-		// null: no game files are checked.
-		std::string ( *m_game_root )( ){ };
-
-		// the client's own data, which demos call "client".
-		std::string m_client_folder;
-
-		// what the game looks in for its files now; false when it doesn't say. null: the demos say that it isn't known.
-		bool ( *m_mounted )( void* context, mounted_content_t& content ){ };
-
-		// why nobody tells of the scripts (script_input), null while somebody does. without this: nobody does.
-		const char* ( *m_scripts_problem )(void* context){ };
-
-		// the client's mode, run status and feature rows now.
-		void ( *m_state )( void* context, stamp_state_t& state ){ };
-		void* m_context{ };
-
-		// wall clock in milliseconds; null uses the system clock.
-		std::int64_t ( *m_unix_milliseconds )( ){ };
-
-		// what the client's pieces are really doing now. null: the demos don't say.
-		void ( *m_report )( void* context, Report& report ){ };
-
-		// the loaded native mods (the mod loader's). null: none.
-		void ( *m_native_mods )( void* context, std::vector< stamp_mod_t >& mods ){ };
-
-		// whether a module is a server plugin (the engine bridge's). null: none is.
-		bool ( *m_server_plugin )( std::uintptr_t base ){ };
-
-		// whether the session is a game test run (-p2sr_test, the run badge's). null: "off".
-		bool ( *m_test_mode )( void* context ){ };
-
-		// the client settings outside the console the demos record; without a Config, none.
-		recorded_settings_t m_settings{ };
-
-		// the modpacks mounted now, first wins. null: none.
-		void ( *m_modpacks )( void* context, std::vector< stamp::modpack_t >& packs ){ };
-
-		// the loaded content mods, and their HUD elements showing now. null: none.
-		void ( *m_content_mods )( void* context, std::vector< stamp::content_mod_t >& mods ){ };
-		void ( *m_content_hud )( void* context, std::vector< stamp::content_element_t >& elements ){ };
-
-		// the Settings rows' values by place holding now, written at each file's start. null: none.
-		void ( *m_places )( void* context, std::vector< stamp::place_t >& places ){ };
-
-		// the custom actions that could run now (stamp::custom_action), written at each file's start. null: none.
-		void ( *m_ready_actions )( void* context, std::vector< stamp::MessageWriter >& actions ){ };
-
-		// asked once a frame. null: no frame's length is known, and no pause is timed.
-		void ( *m_frame )( void* context, stamp_frame_t& frame ){ };
-
-		// the save start chosen for fullgame runs: true and save filled when the chosen start loads a save. a run
-		// that starts with it records the start, its ticks and the save's hash in every file. null: none.
-		bool ( *m_run_save )( void* context, stamp_run_save_t& save ){ };
-
-		// which fullgame run it is. null: the demos don't say.
-		void ( *m_run )( void* context, stamp_run_t& run ){ };
-
-		// what the client sees of the level, asked once a frame. null: the demos don't say.
-		void ( *m_sight )( void* context, gameplay_sight_t& sight ){ };
-
-		// why the client doesn't hear of the console's commands, and of those the game refused; null while it does. null:
-		// the demos don't say.
-		void ( *m_command_sight )( void* context, const char*& problem, const char*& refusals_problem ){ };
-
-		// a file begins, or goes on elsewhere: whoever tells of the level tells once more what is there. null: nobody does.
-		void ( *m_look_again )( void* context ){ };
-
-		// a demo that closed lacks some of this data or its signature. once per recording. null: nobody is told.
-		void ( *m_incomplete )( void* context ){ };
-	};
-
 	// a feature row's message value: "<value> <active|off|unavailable> <run status>".
 	void feature_text( char* out, std::size_t size, feature_t which, const stamp_feature_t& feature ) noexcept;
 
@@ -251,13 +105,37 @@ namespace p2sr::demos {
 		static constexpr std::size_t max_segments{ max_store_splits };
 
 		DemoStamps( );
-		~DemoStamps( ) override;
 
 		void install( ) override;
-		bool install( const stamps_sources_t& sources );
 		void remove( ) override;
 		void first_frame( ) override;
+
+		// a feature's value, the HUD's or the mode.
 		void follow( ) override;
+
+		// the wall clock in milliseconds, before install( ).
+		void set_clock( std::int64_t ( *unix_milliseconds )( ) ) noexcept {
+			m_unix_milliseconds = unix_milliseconds;
+		}
+
+		// -- the recording, as EngineDemoRecorder tells of it. nothing while they don't work --
+
+		// a file takes data now, also one that a savestate load goes on in.
+		void file_ready( );
+
+		// it takes its last messages now: its level is over, or the recording stops in it.
+		void file_closing( bool level_over );
+
+		// a savestate load took it back to an earlier tick: what was written after it is gone.
+		void file_rewound( );
+
+		// its full path, and whether the recording goes on into another.
+		void file_closed( const char* path, bool continues );
+
+		// the recording is over without a file to keep: a savestate load went back to before it, or none was open.
+		void recording_undone( );
+
+		// -- what the client tells them --
 
 		// what is mounted of the modpacks may have changed: a recording writes the list again when it did.
 		// called on the modpacks' changes, never per frame.
@@ -268,8 +146,7 @@ namespace p2sr::demos {
 		void script_machine_gone( const void* machine );
 		void script_input( const void* machine, const char* name, const char* text );
 
-		// demo_stamps_gameplay.cpp: what happens in the level (GameplayWatch), and a slot of its entities got the serial that
-		// the player asked for.
+		// what happens in the level (GameplayWatch), and a slot of its entities got the serial that the player asked for.
 		void entity_input( const seen_input_t& input );
 		void portal_seen( const seen_portal_t& portal );
 		void crouch_fly_seen( const seen_crouch_fly_t& crouch_fly );
@@ -284,9 +161,9 @@ namespace p2sr::demos {
 		// demo too. called as the client applies its rows, never per frame.
 		void state_changed( );
 
-		// demo_stamps_input.cpp: the console ran a command, or the game refused it, for this reason. also without a
-		// recording: one that starts later in the level has it too.
-		void command_seen( const seen_command_t& command, const char* refusal );
+		// the console ran a command, or the game refused it. also without a recording: one that starts later in the level
+		// has it too.
+		void command_ran( const seen_command_t& command );
 
 		// a custom action ran or ended (custom_actions::run_text), or could run from now on (ready_actions).
 		void action_ran( std::uint32_t id, const std::string& run );
@@ -304,27 +181,6 @@ namespace p2sr::demos {
 
 		// the pictures of a recorded setting were loaded: at their tick.
 		void write_pictures( const char* setting );
-
-		// the client settings a demo starting now records (p2sr_demo_settings).
-		void print_settings( print_fn_t print, void* context ) const {
-			demos::print_settings( m_sources.m_settings, print, context );
-		}
-
-		// a demo file takes the client's data now.
-		bool stamping( ) const noexcept {
-			return m_stamping;
-		}
-
-		// the checksum of the client's binaries; 0 until the worker has it.
-		std::uint32_t binaries_checksum( ) const noexcept {
-			return m_binaries_crc.load( std::memory_order_acquire );
-		}
-
-		// waits until the workers hashed everything asked of them so far (tests).
-		void flush_hashes( ) {
-			m_hashing.flush( );
-			m_scripts.flush( );
-		}
 
 		// PluginDataHost: what the native mods write through (demo_stamps_mods.cpp).
 		bool register_name( const char* library, const char* name, std::uint8_t version ) override;
@@ -361,14 +217,10 @@ namespace p2sr::demos {
 			std::uint8_t m_version;
 		};
 
-		// demo_stamps_client.cpp: what it hears of the game and asks of the client.
-		stamps_sources_t client_sources( ) const;
-		void             listen_to_scripts( );
-		void             listen_to_gameplay( );
-		void             leave_game( );
-		void             command_ran( const seen_command_t& command );
-
-		bool listen( );
+		// what they hear of the game.
+		void listen_to_events( );
+		void listen_to_scripts( );
+		void listen_to_gameplay( );
 
 		// one message: now, or once the demo takes data again. true when it's in the demo. write keeps it for the level's
 		// history too, when it is of something that was done; put doesn't.
@@ -379,36 +231,34 @@ namespace p2sr::demos {
 		stamp::moment_t now( ) const;
 
 		// a demo file from its start to its end.
-		void file_ready( );
 		void start_file( );
-		void file_closing( bool level_over );
-		void file_rewound( );
-		void file_closed( const char* path, bool continues );
-		void recording_undone( );
 		void recording_ended( );
 		void seal( std::string path );
 		void write_client( );
 		void tell_incomplete( );
 
-		// demo_stamps_input.cpp: what was done in the level so far, for a recording that starts later.
+		// demo_stamps_input.cpp: what was done in the level so far, for a recording that starts later. refusal: why the
+		// game didn't run the command, null when it did.
 		void restart_history( const char* why );
 		void remember( const stamp::MessageWriter& message, stream_t stream );
 		void add_history( HeldStamps& waited ) const;
 		void start_input( );
 		void write_buttons( );
+		void command_seen( const seen_command_t& command, const char* refusal );
 
-		// the client's state, and what it has changed of it.
-		void write_state( bool all );
-		void write_reports( bool all );
-		void write_report( const char* name, const char* text );
-		void write_badge( const run_mode::badge_t& badge );
-		void write_settings( );
-		void write_modpacks( bool always );
-		void write_content_mods( );
-		void write_content_hud( bool always );
-		void write_places( );
-		void write_ready_actions( );
-		void write_variable( const char* name, const char* value );
+		// demo_stamps_state.cpp: the client's state, and what it has changed of it.
+		stamp_state_t state_now( ) const;
+		void          write_state( bool all );
+		void          write_reports( bool all );
+		void          write_report( const char* name, const char* text );
+		void          write_badge( const run_mode::badge_t& badge );
+		void          write_settings( );
+		void          write_modpacks( bool always );
+		void          write_content_mods( );
+		void          write_content_hud( bool always );
+		void          write_places( );
+		void          write_ready_actions( );
+		void          write_variable( const char* name, const char* value );
 
 		// demo_stamps_content.cpp: the game's files, VPKs and scripts.
 		bool follow_mounts( );
@@ -439,24 +289,26 @@ namespace p2sr::demos {
 		bool        run_written( ) const noexcept;
 
 		// demo_stamps_timing.cpp: the game's speed, its frames and its pauses.
-		void start_timing( );
-		void finish_timing( );
-		void time_frame( const frame_event_t& event );
-		void keep_first_frame( const frame_event_t& event, const stamp_frame_t& frame );
-		void write_frame( const frame_event_t& event, const stamp_frame_t& frame );
-		void add_clamped( const frame_event_t& event, const stamp_frame_t& frame );
-		void write_clamped( );
-		void measure_speed( const frame_event_t& event );
-		void interrupt_speed( );
-		void follow_pause( const frame_event_t& event, const stamp_frame_t& frame, bool came_in );
-		void describe_pause( const game_state_t& state, const stamp_frame_t& frame );
-		void write_pause( bool goes_on );
+		stamp_frame_t frame_now( ) const;
+		void          start_timing( );
+		void          finish_timing( );
+		void          time_frame( const frame_event_t& event );
+		void          keep_first_frame( const frame_event_t& event, const stamp_frame_t& frame );
+		void          write_frame( const frame_event_t& event, const stamp_frame_t& frame );
+		void          add_clamped( const frame_event_t& event, const stamp_frame_t& frame );
+		void          write_clamped( );
+		void          measure_speed( const frame_event_t& event );
+		void          interrupt_speed( );
+		void          follow_pause( const frame_event_t& event, const stamp_frame_t& frame, bool came_in );
+		void          describe_pause( const game_state_t& state, const stamp_frame_t& frame );
+		void          write_pause( bool goes_on );
 
 		// demo_stamps_gameplay.cpp: what happens in the level.
-		void start_gameplay( );
-		void follow_gameplay( );
-		void write_inputs( );
-		void partner_finished( const timer_finish_event_t& event );
+		gameplay_sight_t sight_now( ) const;
+		void             start_gameplay( );
+		void             follow_gameplay( );
+		void             write_inputs( );
+		void             partner_finished( const timer_finish_event_t& event );
 
 		// demo_stamps_record.cpp: the loaded-plugin record.
 		// the libraries it lists now, each hashed; each also joins m_seen. one that can't be read has a zero hash,
@@ -469,6 +321,11 @@ namespace p2sr::demos {
 		const char* hash( const std::string& path, blake3_digest_t& digest );
 		bool        hashed_before( const std::string& folded, blake3_digest_t& digest );
 		void        prefetch( );
+
+		// the checksum of the client's binaries; 0 until the worker has it.
+		std::uint32_t binaries_checksum( ) const noexcept {
+			return m_binaries_crc.load( std::memory_order_acquire );
+		}
 
 		// demo_stamps_record.cpp: the worker's jobs.
 		void        hash_files( );
@@ -491,9 +348,8 @@ namespace p2sr::demos {
 		void on_setting( setting_id_t setting );
 		void attempt_left( );
 
-		stamps_sources_t m_sources{ };
-		bool             m_installed{ };
-		bool             m_hears_game{ };  // the game's listeners are its own
+		std::int64_t ( *m_unix_milliseconds )( );
+		std::string m_client_library;  // the core library's path: the record lists it as client_name
 
 		// a file is open and hasn't had its first tick yet.
 		bool m_file_waits{ };

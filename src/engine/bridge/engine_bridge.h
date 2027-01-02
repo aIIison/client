@@ -98,8 +98,9 @@ namespace p2sr {
 		// with the reason in p2sr_status, when the file system isn't found or can't be hooked.
 		bool redirect_saves( const char* run_saves );
 
-		// the client's folders among the game's search paths.
+		// the client's folders among the game's search paths, and everywhere the game looks now (SearchPaths::mounted).
 		SearchPaths& search_paths( );
+		bool         mounted_content( mounted_content_t& content ) const;
 
 		// modpacks (docs/re/modpacks.md): the file system's VPK list and the material
 		// system's reloads. null before the first frame event, or when either wasn't found.
@@ -234,13 +235,13 @@ namespace p2sr {
 		bool play_demo( const char* path );
 
 		// why the last play_demo( ) played nothing, for the player; null when it played.
-		const char* demo_problem( ) const noexcept {
-			return m_demo_problem;
-		}
+		const char* demo_problem( ) const noexcept;
 
-		// the recorder's custom data and the variables a demo is recorded with, for the demo stamps; null before the
-		// engine is there, after the hooks came out, or where the recorder's slot isn't known.
-		DemoRecorderData* demo_recorder_data( ) noexcept;
+		// the recorder's custom data and a demo's variables (DemoRecorderData). nothing while the recorder isn't hooked.
+		bool demo_takes_data( ) const;
+		bool write_demo_data( const void* data, std::size_t size );
+		bool visit_demo_variables( DemoRecorderData::variable_fn_t visit, void* context ) const;
+		void set_demo_variable_listener( DemoRecorderData::variable_fn_t listener, void* context );
 
 		// told of every demo file the engine opens for data and closes; kept from before the recorder is hooked.
 		void set_demo_file_listener( const DemoRecorderData::file_listener_t& listener ) noexcept;

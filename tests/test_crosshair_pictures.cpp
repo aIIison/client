@@ -2,6 +2,7 @@
 
 #include "crosshair_test_support.h"
 #include "demo_support.h"
+#include "png_test_support.h"
 #include "test_support.h"
 #include "tests.h"
 
@@ -57,86 +58,6 @@ namespace p2sr::tests {
 		using crosshair::style_setting;
 
 		// ---- pictures ---------------------------------------------------
-
-		void put_u32( std::string& out, std::uint32_t value ) {
-			// PNG numbers are big-endian.
-			out += static_cast< char >( value >> 24 );
-			out += static_cast< char >( value >> 16 );
-			out += static_cast< char >( value >> 8 );
-			out += static_cast< char >( value );
-		}
-
-		void put_chunk( std::string& out, const char* type, const std::string& data ) {
-			put_u32( out, static_cast< std::uint32_t >( data.size( ) ) );
-			const std::string body = std::string( type, 4 ) + data;
-			out += body;
-			put_u32( out, crc32( body.data( ), body.size( ) ) );
-		}
-
-		// a PNG of straight RGBA pixels (8-bit, colour type 6), its zlib
-		// stream in stored blocks: enough to check the decoder without
-		// checked-in pictures.
-		std::string make_png( std::uint32_t width, std::uint32_t height, const std::vector< std::uint8_t >& rgba ) {
-			// the rows, each behind its filter byte.
-			std::string raw;
-
-			for( std::uint32_t y = 0; y < height; ++y ) {
-				raw += '\0';  // filter: none
-				raw.append( reinterpret_cast< const char* >( rgba.data( ) ) +
-				                static_cast< std::size_t >( y ) * width * 4,
-				            static_cast< std::size_t >( width ) * 4 );
-			}
-
-			// wrap them in stored zlib blocks.
-			std::string zlib{ '\x78', '\x01' };
-			std::size_t at = 0;
-
-			do {
-				const std::size_t length = std::min< std::size_t >( raw.size( ) - at, 65535 );
-				zlib += static_cast< char >( at + length == raw.size( ) ? 1 : 0 );
-				zlib += static_cast< char >( length & 0xFF );
-				zlib += static_cast< char >( length >> 8 );
-				zlib += static_cast< char >( ~length & 0xFF );
-				zlib += static_cast< char >( ( ~length >> 8 ) & 0xFF );
-				zlib.append( raw, at, length );
-				at += length;
-			} while( at < raw.size( ) );
-
-			// end the stream with its adler32.
-			std::uint32_t a = 1, b = 0;
-
-			for( const char character : raw ) {
-				a = ( a + static_cast< std::uint8_t >( character ) ) % 65521;
-				b = ( b + a ) % 65521;
-			}
-
-			put_u32( zlib, b << 16 | a );
-
-			// the signature and the three chunks.
-			std::string png{ '\x89', 'P', 'N', 'G', '\r', '\n', '\x1A', '\n' };
-			std::string header;
-			put_u32( header, width );
-			put_u32( header, height );
-			header += std::string{ '\x08', '\x06', '\0', '\0', '\0' };
-			put_chunk( png, "IHDR", header );
-			put_chunk( png, "IDAT", zlib );
-			put_chunk( png, "IEND", std::string( ) );
-
-			return png;
-		}
-
-		std::string solid_png( std::uint32_t width, std::uint32_t height, std::uint32_t argb ) {
-			std::vector< std::uint8_t > rgba( static_cast< std::size_t >( width ) * height * 4 );
-
-			for( std::size_t index = 0; index < rgba.size( ); index += 4 ) {
-				rgba[ index ]     = static_cast< std::uint8_t >( argb >> 16 );
-				rgba[ index + 1 ] = static_cast< std::uint8_t >( argb >> 8 );
-				rgba[ index + 2 ] = static_cast< std::uint8_t >( argb );
-				rgba[ index + 3 ] = static_cast< std::uint8_t >( argb >> 24 );
-			}
-
-			return make_png( width, height, rgba );
-		}
 
 		// PNG files decode as RGBA, premultiplied or straight; decode_image
 		// tells them by their signature; a cut file is refused.
@@ -597,42 +518,20 @@ namespace p2sr::tests {
 
 		// -- what a demo says of them --
 
-		// the crosshair's loaded pictures, as the stamps ask for them.
-		void loaded_files( void* context, const char* setting, std::vector< demos::setting_file_t >& files ) {
-			std::vector< crosshair::picture_file_t > loaded;
-			static_cast< Crosshair* >( context )->picture_files( setting, loaded );
-
-			for( const crosshair::picture_file_t& file : loaded )
-				files.push_back( { file.m_name, file.m_digest } );
-		}
-
 		// the pictures a demo opened now says it has, in its order: "<file> <BLAKE3>;". change runs while it records, and
 		// then only what the demo says from there on counts.
-		std::string recorded_pictures( crosshair_rig_t& rig, const TempFolder& folder, void ( *change )( Config& ) = nullptr ) {
-			FakeSink                sink;
-			demos::DemoStamps&      stamps  = rig.m_client.get< demos::DemoStamps >( );
-			demos::stamps_sources_t sources = stamp_sources( rig.m_client.events( ), sink );
-
-			sources.m_settings.m_config  = &rig.m_config;
-			sources.m_settings.m_names   = { style_setting, scaling_setting, quickhud_style_setting };
-			sources.m_settings.m_context = &rig.m_crosshair;
-			sources.m_settings.m_files   = &loaded_files;
-
-			if( !stamps.install( sources ) )
-				return "not installed";
-
-			sink.m_tick = 2;
-			sink.open( );
-			sink.m_tick = 20;
+		std::string recorded_pictures( crosshair_stamps_t& game, void ( *change )( Config& ) = nullptr ) {
+			game.m_recorder.m_tick = 2;
+			game.m_recorder.open( );
+			game.m_recorder.m_tick = 20;
 
 			if( change )
-				change( rig.m_config );
+				change( game.m_client.config( ) );
 
-			const std::string path = folder.file( "pictures.dem" );
-			sink.m_tick            = 30;
-			sink.close( path, false );
-			stamps.flush_hashes( );
-			stamps.remove( );
+			const std::string path = game.m_folder.file( "pictures.dem" );
+			game.m_recorder.m_tick = 30;
+			game.m_recorder.close( path, false );
+			game.flush( );
 
 			demos::stamp::report_t report;
 			if( !demos::stamp::read_file( path, report ) || !demos::stamp::valid( report ) )
@@ -662,51 +561,47 @@ namespace p2sr::tests {
 		// a demo names the pictures that were loaded, whatever their files became since; a real reload names the new ones,
 		// also while it records.
 		bool test_recorded_pictures( ) {
-			const TempFolder  folder( "crosshair_recorded" );
 			const std::string first  = solid_png( 4, 4, 0xFFFFFFFFu );
 			const std::string second = solid_png( 4, 4, 0xFF00FF00u );
 			const std::string a      = hash_of( first );
 			const std::string b      = hash_of( second );
 
-			auto rig = std::make_unique< crosshair_rig_t >( );
-			rig->m_client.set_user_data( folder.path( ) );
+			crosshair_stamps_t game;
+			const TempFolder&  folder = game.m_folder;
 
 			if( !( write_set( folder, "crosshairs/set1", first ) && write_file( folder.file( "crosshairs/Dot.PNG" ), first ) &&
-			       rig->install( ) ) )
+			       game.start( ) ) )
 				return false;
 
-			Config&            config  = rig->m_config;
+			Config&            config  = game.m_client.config( );
 			const setting_id_t style   = config.find( style_setting );
 			const setting_id_t set     = config.find( quickhud_style_setting );
 			const std::string  first_a = "Dot.PNG " + a + ";" + set_text( a, a );
 
 			// the game's own look: no picture.
-			bool passed = recorded_pictures( *rig, folder ).empty( ) && config.set_text( style, "picture:Dot" ) &&
-			              config.set_text( set, "pictures:set1" ) && recorded_pictures( *rig, folder ) == first_a;
+			bool passed = recorded_pictures( game ).empty( ) && config.set_text( style, "picture:Dot" ) &&
+			              config.set_text( set, "pictures:set1" ) && recorded_pictures( game ) == first_a;
 
 			// other files under the same names, and then one gone: the loaded ones are still drawn.
 			passed = passed && write_file( folder.file( "crosshairs/Dot.PNG" ), second ) &&
 			         write_file( folder.file( "crosshairs/set1/blue_empty.png" ), second ) &&
-			         recorded_pictures( *rig, folder ) == first_a;
+			         recorded_pictures( game ) == first_a;
 
 			std::error_code error;
 			std::filesystem::remove( std::filesystem::u8path( folder.file( "crosshairs/Dot.PNG" ) ), error );
-			passed = passed && recorded_pictures( *rig, folder ) == first_a &&
+			passed = passed && recorded_pictures( game ) == first_a &&
 			         write_file( folder.file( "crosshairs/Dot.PNG" ), second );
 
 			// Point loads them again, here while a demo records.
 			const auto        point    = []( Config& changed ) { changed.set_text( changed.find( scaling_setting ), point_choice ); };
 			const std::string second_b = "Dot.PNG " + b + ";" + set_text( b, a );
-			passed                     = passed && recorded_pictures( *rig, folder, point ) == second_b &&
-			         recorded_pictures( *rig, folder ) == second_b;
+			passed                     = passed && recorded_pictures( game, point ) == second_b && recorded_pictures( game ) == second_b;
 
 			// pictures that can't be used, for which shapes are drawn: named, without a hash. one spoils its set.
 			const auto smooth = []( Config& changed ) { changed.set_text( changed.find( scaling_setting ), "smooth" ); };
 			passed            = passed && write_file( folder.file( "crosshairs/Dot.PNG" ), "not a picture" ) &&
 			         write_file( folder.file( "crosshairs/set1/orange_placed.png" ), "not a picture" ) &&
-			         recorded_pictures( *rig, folder, smooth ) == "Dot.PNG unreadable;" + set_text( "unreadable", "unreadable" );
-
-			rig->m_client.stop( );
+			         recorded_pictures( game, smooth ) == "Dot.PNG unreadable;" + set_text( "unreadable", "unreadable" );
 
 			return passed;
 		}

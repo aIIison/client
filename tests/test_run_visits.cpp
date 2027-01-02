@@ -29,28 +29,21 @@ namespace p2sr::tests {
 
 		// one player's demos: a file per level, with what the client says of its run.
 		struct recording_t {
-			explicit recording_t( Events& events, const fullgame::Timer& timer, const game_state_t& state )
-			    : m_timer( timer ), m_state( state ) {
-				demos::stamps_sources_t sources = stamp_sources( events, m_sink );
-				sources.m_context               = this;
-				sources.m_run                   = &run_now;
-
-				m_stamps.install( sources );
-				m_stamps.flush_hashes( );
-				m_sink.m_takes = false;
+			// the demos hear of each event before what is put into this client after them.
+			explicit recording_t( TestClient& client )
+			    : m_client( client ), m_recorder( client.game( ) ), m_stamps( client.get< demos::DemoStamps >( ) ) {
+				client.start< demos::EngineDemoRecorder, demos::DemoStamps >( );
+				finish_hashing( m_stamps );
+				m_recorder.m_takes = false;
 			}
 
-			// what the client tells the demos of the run.
-			static void run_now( void* context, demos::stamp_run_t& run ) {
-				const auto& recording = *static_cast< const recording_t* >( context );
-				const bool  sent      = recording.m_link && recording.m_link->sent_run( recording.m_timer.run_id( ) );
-
-				run = demos::stamp_of( recording.m_timer, recording.m_state, sent );
+			~recording_t( ) {
+				m_client.stop( );
 			}
 
 			void open( ) {
-				m_sink.m_takes = true;
-				m_sink.open( );
+				m_recorder.m_takes = true;
+				m_recorder.open( );
 			}
 
 			std::string path( std::size_t file ) const {
@@ -60,22 +53,20 @@ namespace p2sr::tests {
 			// the file is over, and read back.
 			stamp::report_t& close( bool continues = true ) {
 				const std::string file = path( m_reports.size( ) );
-				m_sink.close( file, continues );
-				m_sink.m_takes = false;
-				m_stamps.flush_hashes( );
+				m_recorder.close( file, continues );
+				m_recorder.m_takes = false;
+				finish_hashing( m_stamps );
 
 				stamp::read_file( file, m_reports.emplace_back( ) );
 
 				return m_reports.back( );
 			}
 
-			const fullgame::Timer& m_timer;
-			const game_state_t&    m_state;
-			const coop::Link*      m_link{ };  // a coop player's
-
+			GameFolder                    m_game_folder;
 			TempFolder                    m_folder{ "run_visits" };
-			FakeSink                      m_sink;
-			demos::DemoStamps             m_stamps;
+			TestClient&                   m_client;
+			FakeRecorder                  m_recorder;
+			demos::DemoStamps&            m_stamps;
 			std::deque< stamp::report_t > m_reports;  // a further one leaves the ones before where they are
 		};
 
@@ -117,7 +108,7 @@ namespace p2sr::tests {
 			}
 
 			fullgame_rig_t m_game;
-			recording_t    m_demos{ m_game.m_events, m_game.m_timer, m_game.m_state };
+			recording_t    m_demos{ m_game.m_test_client };
 		};
 
 		// -- what a demo says --
@@ -461,9 +452,6 @@ namespace p2sr::tests {
 
 		struct recorded_pair_t {
 			bool install( ) {
-				m_host.m_link  = &m_pair.m_host.m_link;
-				m_guest.m_link = &m_pair.m_guest.m_link;
-
 				if( !m_pair.install( ) || !m_pair.m_host.m_fullgame.set_category( "coop_any", false ) )
 					return false;
 
@@ -504,8 +492,8 @@ namespace p2sr::tests {
 			}
 
 			pair_t      m_pair;
-			recording_t m_host{ m_pair.m_host.m_events, m_pair.m_host.m_fullgame, m_pair.m_host.m_state };
-			recording_t m_guest{ m_pair.m_guest.m_events, m_pair.m_guest.m_fullgame, m_pair.m_guest.m_state };
+			recording_t m_host{ m_pair.m_host.m_client };
+			recording_t m_guest{ m_pair.m_guest.m_client };
 		};
 
 		// a run over two level changes: both players' demos have the same run, visit for visit, and say that they do.

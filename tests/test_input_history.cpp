@@ -1,5 +1,9 @@
 #include "bridge/command_watch.h"
+#include "bridge/engine_bridge.h"
 #include "bridge/key_releases.h"
+#include "callback.h"
+#include "client.h"
+#include "custom_actions/key_runs.h"
 #include "demo_support.h"
 #include "demos/buttons_down.h"
 #include "demos/demo_commands.h"
@@ -7,7 +11,6 @@
 #include "demos/recorded_commands.h"
 #include "demos/stamp_summary.h"
 #include "events.h"
-#include "fake_game/test_client.h"
 #include "fake_object.h"
 #include "game_options/held_keys.h"
 #include "inputsystem/button_code.h"
@@ -36,12 +39,23 @@ namespace p2sr::tests {
 		using sdk::KEY_W;
 		using sdk::MOUSE_LEFT;
 
+		// the input system's events, as the client takes them after the game's read.
+		void read_events( KeyReleases& keys, std::vector< sdk::InputEvent_t > events ) {
+			fake_object_t input;
+			input.m_table[ 19 ]   = reinterpret_cast< void* >( &note0< 19 > );
+			input.m_table[ 20 ]   = reinterpret_cast< void* >( &note0< 20 > );
+			input.m_results[ 19 ] = reinterpret_cast< void* >( events.size( ) );
+			input.m_results[ 20 ] = events.data( );
+
+			keys.read_keys( reinterpret_cast< sdk::IInputSystem* >( &input ) );
+		}
+
 		// -- a console, and the demos of its game --
 
 		class RecordedConsole;
 		RecordedConsole* g_console{ };  // the one there is: the client's hook on the recorder is one for the program
 
-		class RecordedConsole {
+		class RecordedConsole : public stamp_rig_t {
 		public:
 			RecordedConsole( ) {
 				g_console = this;
@@ -53,22 +67,17 @@ namespace p2sr::tests {
 
 				// the watch hears of what the console tells the recorder.
 				m_watch.install( recorder( ), cvar( ), Module::containing( recorder_table ) );
-				m_watch.set_alias_value( &alias_value, this );
-				m_watch.listen( &command_seen, this );
+				m_watch.set_alias_value( member_callback< &EngineBridge::alias_value >, &m_client.client( ).game( ) );
 
-				// the demos.
-				demos::stamps_sources_t sources = stamp_sources( m_events, m_sink );
-				sources.m_command_sight         = &command_sight;
-				m_stamps.install( sources );
-				m_stamps.flush_hashes( );
-
-				m_game.m_interval_per_tick = 1.0f / 60.0f;
+				// the demos, and what the client does with the keys.
+				m_client.game( ).m_variables[ "sv_cheats" ] = "0";
+				start< custom_actions::KeyRuns >( );
 				frame( );
 			}
 
 			~RecordedConsole( ) {
+				m_client.stop( );
 				m_watch.remove( );
-				m_stamps.remove( );
 				g_console = nullptr;
 			}
 
@@ -79,45 +88,46 @@ namespace p2sr::tests {
 
 			// a level begins to load.
 			void load( const char* map ) {
-				copy_text( m_game.m_map, map );
-				m_game.m_loading = true;
-				m_game.m_tick    = 0;
+				copy_text( m_state.m_map, map );
+				m_state.m_loading = true;
+				m_state.m_tick    = 0;
 				m_events.dispatch( map_loaded_event_t{ map } );
 				frame( );
 			}
 
 			// the engine opens a file, and the level is played.
 			void open( ) {
-				m_game.m_loading = false;
-				m_sink.m_takes   = true;
-				m_sink.open( );
+				m_state.m_loading = false;
+				m_recorder.open( );
 			}
 
 			void end_level( ) {
-				m_events.dispatch( level_end_event_t{ m_game.m_map, m_game.m_tick } );
+				m_events.dispatch( level_end_event_t{ m_state.m_map, m_state.m_tick } );
 			}
 
-			// a frame of a tick: what the client asked for runs first.
+			// a frame of a tick: what the client asked for runs first, and the binds of its keys last.
 			void frame( ) {
-				for( const std::string& line : std::exchange( m_waiting, { } ) ) {
+				for( const std::string& line : std::exchange( m_client.game( ).m_commands, { } ) ) {
 					for( const std::string& command : commands_of( line ) )
 						run( command );
 				}
 
-				m_sink.m_tick = ++m_game.m_tick;
-				m_events.dispatch( frame_event_t{ ++m_frames, 1.0f / 60.0f, &m_game } );
+				m_recorder.m_tick = ++m_state.m_tick;
+				m_events.dispatch( frame_event_t{ ++m_frames, 1.0f / 60.0f, &m_state } );
+
+				for( const auto& [ code, pressed ] : std::exchange( m_pressed, { } ) )
+					run_bind( code, pressed );
+
 				m_watch.next_frame( );
-				m_keys.clear( );
 			}
 
 			stamp::report_t close( bool continues = false ) {
 				const std::string path = m_folder.file( "demo.dem" );
 				stamp::report_t   report;
 
-				m_sink.close( path, continues );
-				m_file         = m_sink.m_bytes;
-				m_sink.m_takes = false;
-				m_stamps.flush_hashes( );
+				m_recorder.close( path, continues );
+				m_file = m_recorder.m_bytes;
+				flush( );
 
 				if( !stamp::read_file( path, report ) || !stamp::valid( report ) )
 					std::printf( "  the demo isn't valid\n" );
@@ -148,50 +158,25 @@ namespace p2sr::tests {
 
 			// the engine takes no message of the demo's.
 			void refuse_writes( bool refuses ) {
-				m_sink.m_refuses = refuses;
+				m_recorder.m_refuses = refuses;
 			}
 
 			// the client asks for a line, which runs with the next frame.
 			void ask( const command_asker_t& asker, const char* command ) {
 				const CommandWatch::SourceScope from{ m_watch, asker };
-				queue( this, command );
+				m_client.client( ).run_command( command );
 			}
 
 			// -- the keys --
 
-			// the game gives the console all of the bind, with the key's code after it when it begins with a '+'. that
-			// one is a '-' as the key goes up, and the others stay.
+			// for the next frame.
 			void key( std::int32_t code, bool pressed ) {
-				std::string bind   = m_binds[ code ];
-				const bool  button = bind[ 0 ] == '+';
-				m_keys.push_back( { code, pressed } );
+				sdk::InputEvent_t event{ };
+				event.m_nType = pressed ? sdk::IE_ButtonPressed : sdk::IE_ButtonReleased;
+				event.m_nData = code;
 
-				if( button )
-					bind += " " + std::to_string( code );
-
-				if( !pressed )
-					bind = button ? "-" + bind.substr( 1 ) : "";
-
-				for( const std::string& command : commands_of( bind ) ) {
-					const auto alias = m_aliases.find( command );
-					run( command );
-
-					// the console gets an alias, then what it stands for.
-					if( alias != m_aliases.end( ) )
-						run( alias->second );
-				}
-
-				if( !pressed )
-					release( code );
-			}
-
-			// and the client lets go of the rest.
-			void release( std::int32_t code ) {
-				const CommandWatch::SourceScope from{ m_watch, { command_origin_t::release, code } };
-				game_options::release_key( m_client.client( ).game( ), code );
-
-				for( const std::string& line : std::exchange( m_client.game( ).m_commands, { } ) )
-					queue( this, line.c_str( ) );
+				read_events( m_client.client( ).game( ).key_releases( ), { event } );
+				m_pressed.push_back( { code, pressed } );
 			}
 
 			void add_variable( const char* name, const char* value, int flags = 0 ) {
@@ -204,11 +189,8 @@ namespace p2sr::tests {
 				m_known.emplace_back( name, flags );
 			}
 
-			TestClient                             m_client;  // what lets go of the keys
 			std::map< std::int32_t, std::string >& m_binds{ m_client.game( ).m_keys };
-			std::map< std::string, std::string >   m_aliases;
-			CommandWatch                           m_watch;
-			demos::DemoStamps                      m_stamps;
+			CommandWatch&                          m_watch{ m_client.client( ).game( ).command_watch( ) };
 			std::vector< std::uint8_t >            m_file;  // the last demo's bytes
 
 		private:
@@ -223,6 +205,29 @@ namespace p2sr::tests {
 				}
 
 				return found;
+			}
+
+			// the game gives the console all of the bind, with the key's code after it when it begins with a '+'. that
+			// one is a '-' as the key goes up, and the others stay.
+			void run_bind( std::int32_t code, bool pressed ) {
+				const auto& aliases = m_client.game( ).m_aliases;
+				std::string bind    = m_binds[ code ];
+				const bool  button  = bind[ 0 ] == '+';
+
+				if( button )
+					bind += " " + std::to_string( code );
+
+				if( !pressed )
+					bind = button ? "-" + bind.substr( 1 ) : "";
+
+				for( const std::string& command : commands_of( bind ) ) {
+					const auto alias = aliases.find( command );
+					run( command );
+
+					// the console gets an alias, then what it stands for.
+					if( alias != aliases.end( ) )
+						run( alias->second );
+				}
 			}
 
 			// a command or a variable of the game's.
@@ -268,56 +273,19 @@ namespace p2sr::tests {
 				return found == m_known.end( ) ? nullptr : &*found;
 			}
 
-			// -- as the client does it --
-
-			static bool queue( void* context, const char* command ) {
-				auto& self = *static_cast< RecordedConsole* >( context );
-				CommandWatch::asked( command );
-				self.m_waiting.push_back( command );
-
-				return true;
-			}
-
-			static void command_seen( void* context, const seen_command_t& command ) {
-				auto&          self = *static_cast< RecordedConsole* >( context );
-				seen_command_t seen = command;
-
-				for( const auto& [ code, pressed ] : self.m_keys ) {
-					const char* const bind = self.m_binds[ code ].c_str( );
-
-					if( seen.m_source.m_origin == command_origin_t::unknown &&
-					    game_options::key_runs( bind, pressed, code, seen.m_text, &alias_value, context ) )
-						seen.m_source = { command_origin_t::key, code };
-				}
-
-				self.m_stamps.command_seen( seen, seen.m_ran ? nullptr : stamp::refusal_text( seen.m_flags, false, false ) );
-			}
-
-			static void command_sight( void*, const char*& problem, const char*& refusals_problem ) {
-				problem          = g_console->m_watch.problem( );
-				refusals_problem = nullptr;
-			}
-
-			static const char* alias_value( void* context, std::string_view name ) {
-				const auto& aliases = static_cast< RecordedConsole* >( context )->m_aliases;
-				const auto  found   = aliases.find( std::string{ name } );
-
-				return found == aliases.end( ) ? nullptr : found->second.c_str( );
-			}
-
 			// -- the game's objects --
 
 			// a recording demo gets the command as a frame of its own.
 			static void __fastcall record_command( void*, __edx, const char* command ) {
-				FakeSink& sink = g_console->m_sink;
+				FakeRecorder& file = g_console->m_recorder;
 
-				if( !g_console->m_stamps.recording( ) || !sink.m_takes )
+				if( !file.takes_data( ) )
 					return;
 
 				const std::size_t size = std::strlen( command ) + 1;
-				add_frame( sink.m_bytes, sdk::dem_consolecmd, sink.m_tick );
-				add_int( sink.m_bytes, static_cast< std::int32_t >( size ) );
-				sink.m_bytes.insert( sink.m_bytes.end( ), command, command + size );
+				add_frame( file.m_bytes, sdk::dem_consolecmd, file.m_tick );
+				add_int( file.m_bytes, static_cast< std::int32_t >( size ) );
+				file.m_bytes.insert( file.m_bytes.end( ), command, command + size );
 			}
 
 			static void* __fastcall find_base( void*, __edx, const char* name ) {
@@ -351,13 +319,8 @@ namespace p2sr::tests {
 			};
 
 			std::deque< known_t >      m_known;
-			std::vector< std::string > m_waiting;  // asked for, and not run yet
-			std::vector< key_event_t > m_keys;     // of this frame
-			game_state_t               m_game{ };
+			std::vector< key_event_t > m_pressed;  // for the next frame, or let go
 			std::uint64_t              m_frames{ };
-			Events                     m_events;
-			FakeSink                   m_sink;
-			TempFolder                 m_folder{ "input_history" };
 		};
 
 		// -- reading a demo --
@@ -444,7 +407,7 @@ namespace p2sr::tests {
 			return same( "commands", commands( report ), { } ) &&
 			       same( "history", told( report, { stamp::message_history_start } ),
 			             { "before: history begins as the game left the menu, buttons held: none" } ) &&
-			       same( "sight", stamp::commands_text( report ), "seen, with the refused ones; 0 commands" );
+			       same( "sight", stamp::commands_text( report ), "seen, the refused ones not (the client didn't find the game's command dispatcher); 0 commands" );
 		}
 
 		// what was done in the level before is that level's. one recording after another in a level has all of the level.
@@ -681,8 +644,8 @@ namespace p2sr::tests {
 		// what an alias runs is the key's, and the alias isn't a command. a key that a menu takes runs nothing.
 		bool test_alias_and_taken_key( ) {
 			RecordedConsole console;
-			console.m_binds            = { { KEY_F, "hop" } };
-			console.m_aliases[ "hop" ] = "+jump";
+			console.m_binds                             = { { KEY_F, "hop" } };
+			console.m_client.game( ).m_aliases[ "hop" ] = "+jump";
 			console.load( "sp_a1_intro3" );
 			console.open( );
 			console.key( KEY_F, true );
@@ -847,14 +810,8 @@ namespace p2sr::tests {
 				for( int index = 0; index < count; ++index )
 					events[ static_cast< std::size_t >( index ) ].m_nData = index + 1;
 
-				fake_object_t input;
-				input.m_table[ 19 ]   = reinterpret_cast< void* >( &note0< 19 > );
-				input.m_table[ 20 ]   = reinterpret_cast< void* >( &note0< 20 > );
-				input.m_results[ 19 ] = reinterpret_cast< void* >( static_cast< std::intptr_t >( count ) );
-				input.m_results[ 20 ] = events.data( );
-
 				KeyReleases keys;
-				keys.read_keys( reinterpret_cast< sdk::IInputSystem* >( &input ) );
+				read_events( keys, std::move( events ) );
 
 				// its keys stay until the next read's: their binds run after it.
 				std::int32_t taken{ }, seen{ };
@@ -900,6 +857,18 @@ namespace p2sr::tests {
 			return same( "older", stamp::commands_text( { } ), "not recorded" );
 		}
 
+		// where the client found the game's dispatcher it sees the refused ones too.
+		bool test_all_commands_seen( ) {
+			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro3", 20 );
+			add_message( bytes, 5, stamp::command_sight( nullptr, nullptr ) );
+			add_frame( bytes, sdk::dem_stop, 20 );
+
+			stamp::report_t report;
+			stamp::read( bytes.data( ), bytes.size( ), report );
+
+			return same( "sight", stamp::commands_text( report ), "seen, with the refused ones; 0 commands" );
+		}
+
 		constexpr test_t tests[]{
 		    { "input history: a value set and put back before the recording", &test_setup_before_recording },
 		    { "input history: a level nobody touched", &test_untouched_level },
@@ -920,6 +889,7 @@ namespace p2sr::tests {
 		    { "input history: the buttons that are down", &test_buttons_down },
 		    { "input history: more keys than there is room for", &test_key_buffer },
 		    { "input history: a demo from before", &test_older_demo },
+		    { "input history: every command is seen", &test_all_commands_seen },
 		};
 
 		const add_tests_t add{ tests };

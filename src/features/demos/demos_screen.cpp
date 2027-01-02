@@ -1,12 +1,18 @@
 #include "demos_screen.h"
 
+#include "boards/playback.h"
+#include "bridge/engine_bridge.h"
 #include "callback.h"
+#include "client.h"
+#include "client_callbacks.h"
+#include "console.h"
 #include "demos.h"
 #include "display_format.h"
 #include "game_maps.h"
 #include "menus/menu_screen.h"
 #include "screen_input.h"
 #include "text.h"
+#include "workshop/local_maps.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -80,18 +86,9 @@ namespace p2sr::demos {
 		needs< menu::MenuScreen >( );
 	}
 
-	DemosScreen::~DemosScreen( ) {
-		remove( );
-	}
-
-	bool DemosScreen::install( const sources_t& sources ) {
-		if( !sources.m_folder )
-			return false;
-
-		remove( );
-		m_sources         = sources;
-		m_folder          = sources.m_folder;
-		m_can_open_folder = sources.m_actions.m_open_folder != nullptr;
+	void DemosScreen::install( ) {
+		m_folder = get< Demos >( ).folder( );
+		m_names  = get< workshop::LocalMaps >( ).names( );
 
 		// what is listed has its buffers from here on, so opening never grows them.
 		m_sizes.assign( max_listed, missing_file );
@@ -107,7 +104,22 @@ namespace p2sr::demos {
 		m_watch.install( watch );
 
 		Screen::install( );
-		return installed( );
+	}
+
+	namespace {
+		// p2sr_demos_play <file>: the screen's Play, for one demo of the index.
+		void play_command( const sdk::CCommand& command ) {
+			const char* file   = command.Arg( 1 );
+			const bool  played = g_client.get< DemosScreen >( ).play_file( file );
+
+			console_print( played ? "[p2sr] demos screen: playing %s\n" : "[p2sr] demos screen: %s couldn't play\n",
+			               file );
+		}
+	}
+
+	void DemosScreen::first_frame( ) {
+		game( ).add_command( "p2sr_demos_play", "Play a recorded demo through the Demos screen: p2sr_demos_play <file>.",
+		                     &play_command );
 	}
 
 	// the list, its filters and its order.
@@ -124,7 +136,6 @@ namespace p2sr::demos {
 		bind.value( "total", m_total );
 		bind.value( "selected", m_selected );
 		bind.value( "confirm", m_confirm );
-		bind.value( "can_open_folder", m_can_open_folder );
 
 		bind_card( bind );
 		bind_map_list( bind );
@@ -190,7 +201,6 @@ namespace p2sr::demos {
 
 		m_index_count = 0;
 		m_row_count   = 0;
-		m_sources     = { };
 	}
 
 	// -- opening and closing --
@@ -295,7 +305,7 @@ namespace p2sr::demos {
 				m_maps.emplace_back( m_index[ entry ].m_map );
 		}
 
-		std::sort( m_maps.begin( ), m_maps.end( ), map_order_t{ m_sources.m_names } );
+		std::sort( m_maps.begin( ), m_maps.end( ), map_order_t{ m_names } );
 
 		const auto found = std::find( m_maps.begin( ), m_maps.end( ), filter );
 		const bool kept  = !filter.empty( ) && found != m_maps.end( );
@@ -313,7 +323,7 @@ namespace p2sr::demos {
 		filter.m_map      = map;
 		filter.m_pbs_only = m_pbs_only;
 		filter.m_search   = m_search;
-		filter.m_names    = m_sources.m_names;
+		filter.m_names    = m_names;
 
 		m_row_count = build_rows( m_index.data( ), m_sizes.data( ), m_index_count, filter, m_rows.data( ),
 		                          m_rows.size( ) );
@@ -321,7 +331,7 @@ namespace p2sr::demos {
 
 		// what stands above them.
 		m_total = static_cast< std::int32_t >( m_index_count );
-		copy_text( m_map_row.m_value, map ? m_sources.m_names.shown( map ) : "All maps" );
+		copy_text( m_map_row.m_value, map ? m_names.shown( map ) : "All maps" );
 		write_subtitle( );
 
 		// the selection stays when it passes the filters, else the top row.
@@ -364,7 +374,7 @@ namespace p2sr::demos {
 		const demo_t&      chosen = demo( m_selected );
 		const std::int64_t size   = m_sizes[ static_cast< std::size_t >( m_selected ) ];
 
-		copy_text( m_name, m_sources.m_names.shown( chosen.m_map ) );
+		copy_text( m_name, m_names.shown( chosen.m_map ) );
 		copy_text( m_file, chosen.m_file );
 		std::snprintf( m_category, sizeof( m_category ), "%s%s", demo_category( chosen ),
 		               shows_last_part( chosen ) ? " \xC2\xB7 last part only" : "" );
@@ -450,7 +460,7 @@ namespace p2sr::demos {
 		list.add( "All maps", m_map_filter < 0 );
 
 		for( std::size_t map = 0; map < m_maps.size( ); ++map )
-			list.add( m_sources.m_names.shown( m_maps[ map ].c_str( ) ).c_str( ), static_cast< std::int32_t >( map ) == m_map_filter );
+			list.add( m_names.shown( m_maps[ map ].c_str( ) ).c_str( ), static_cast< std::int32_t >( map ) == m_map_filter );
 
 		return true;
 	}
@@ -543,11 +553,11 @@ namespace p2sr::demos {
 
 		const std::string path = m_folder + "/" + chosen.m_file;
 
-		const std::string title = demo_title( chosen, m_sources.m_names.shown( chosen.m_map ) );
+		const std::string title = demo_title( chosen, m_names.shown( chosen.m_map ) );
 
 		if( !m_watch.play( path.c_str( ), title.c_str( ) ) ) {
-			const demos_actions_t& actions = m_sources.m_actions;
-			notify( boards::play_problem_text( actions.m_play_problem, actions.m_context ), toast_t::info );
+			notify( boards::play_problem_text( engine_callback< &EngineBridge::demo_problem >, &client( ) ),
+			        toast_t::info );
 
 			return false;
 		}
@@ -559,9 +569,7 @@ namespace p2sr::demos {
 	}
 
 	bool DemosScreen::play_path( const char* path, const char* title ) {
-		const demos_actions_t& actions = m_sources.m_actions;
-
-		return actions.m_play && actions.m_play( actions.m_context, path, title );
+		return get< boards::PlaybackControls >( ).play( path, title );
 	}
 
 	bool DemosScreen::play_file( const char* file ) {
