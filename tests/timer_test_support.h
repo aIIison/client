@@ -1,52 +1,57 @@
 #pragma once
 
 #include "events.h"
+#include "fake_game/test_client.h"
+#include "run/run_mode.h"
+#include "run/timer.h"
 #include "store.h"
 #include "test_support.h"
-#include "run/timer.h"
+#include "text.h"
+#include "ticks.h"
 
+#include <cstdint>
 #include <cstdio>
-#include <cstring>
 #include <string>
 
-// what the test files split from test_timer.cpp share.
+// a running timer, for every test that needs one.
 namespace p2sr::tests {
-	// hands a canned run's splits to the timer, as many as it has room for.
-	inline void give_splits( timer::board_run_t& run, const split_t* splits, std::size_t count ) {
-		run.m_split_count = run.m_split_capacity < count ? run.m_split_capacity : count;
+	// the timer, in a game where an attempt counts: Run mode beside it finds sv_cheats and host_timescale on the first
+	// frame, which this runs. the attempts go to the client's store once that is open.
+	inline bool start_timer( TestClient& client ) {
+		FakeGame& game                       = client.game( );
+		game.m_variables[ "sv_cheats" ]      = "0";
+		game.m_variables[ "host_timescale" ] = "1";
 
-		for( std::size_t index = 0; index < run.m_split_count; ++index )
-			run.m_splits[ index ] = splits[ index ];
+		if( !client.start< timer::Timer, run_mode::RunMode >( ) )
+			return false;
+
+		client.frame( );
+		return true;
 	}
 
-	// drives a Timer with synthetic engine events the way the engine bridge will.
-	struct rig_t {
-		Events        m_events;
-		Store         m_store;
-		timer::Timer  m_timer;
-		game_state_t  m_state{ };
+	// that timer in challenge mode, driven with the events of the game.
+	struct timer_rig_t {
+		TestClient    m_client;
+		timer::Timer& m_timer{ m_client.get< timer::Timer >( ) };
+		Store&        m_store{ m_client.store( ) };
+		Events&       m_events{ m_client.events( ) };
+		game_state_t& m_state{ m_client.game( ).m_state };
 		std::uint64_t m_frame{ };
-		std::uint32_t m_not_legal{ };  // run mode's reasons right now
 
-		static std::uint32_t read_not_legal( void* context ) {
-			return static_cast< rig_t* >( context )->m_not_legal;
-		}
-
-		bool install( const char* folder ) {
+		// without a folder its store stays closed.
+		bool install( const char* folder = nullptr ) {
 			m_state.m_interval_per_tick = default_interval_per_tick;
 			m_state.m_challenge_mode    = true;
-			timer::timer_sources_t sources{ &m_events, &m_store, &fixed_clock };
-			sources.m_not_legal = read_not_legal;
-			sources.m_context   = this;
 
-			return m_store.open( folder ) && m_timer.install( sources );
+			return ( !folder || m_store.open( folder ) ) && start_timer( m_client );
+		}
+
+		void set_mode( run_mode_t mode ) {
+			m_client.client( ).apply_mode( mode );
 		}
 
 		void load( const char* map ) {
-			const std::size_t length = std::strlen( map ) < sizeof( m_state.m_map ) ? std::strlen( map )
-			                                                                        : sizeof( m_state.m_map ) - 1;
-			std::memcpy( m_state.m_map, map, length );
-			m_state.m_map[ length ] = '\0';
+			copy_text( m_state.m_map, map );
 			m_events.dispatch( map_loaded_event_t{ map } );
 			m_events.dispatch( level_start_event_t{ map, m_state.m_tick } );
 		}
@@ -72,6 +77,17 @@ namespace p2sr::tests {
 		bool flush( const char* folder ) {
 			m_store.close( );
 			return m_store.open( folder );
+		}
+
+		// the map's PB of 900 ticks, with splits a at 300 and b at 600.
+		bool make_pb( const char* map, const char* folder ) {
+			load( map );
+			start( 0 );
+			m_timer.split( "a", 300 );
+			m_timer.split( "b", 600 );
+			stop( 900, 900, true );
+
+			return flush( folder );
 		}
 	};
 

@@ -407,7 +407,7 @@ Example: `p2sr_preflight`, which prints the pre-run check.
 
 1. Put the work in a function of the feature: `PreflightScreen::print( )`.
 2. Add the command with `game( ).add_command( name, help, function )` in the class's `first_frame( )`, here in
-   `src/features/run/preflight_client.cpp`. What still belongs to a part has its commands in
+   `src/features/run/preflight_screen.cpp`. What still belongs to a part has its commands in
    `add_commands( )` of that part.
 3. Use it from a game script, as `tests/game/preflight.cfg` does.
 
@@ -444,8 +444,8 @@ Example: the pre-run check.
    `Screen< PreflightScreen >` (`src/features/menus/screen.h`). Its name is the document's and the model's.
    `bind_values( )` names what the document uses, `prepare( )` fills it as it opens, and `frame( )` runs while it is
    open. The badge, the HUD editor and closing all screens reach it from there.
-4. What it asks of the client: `src/features/run/preflight_client.cpp`, with its `install( )` and its command. No list
-   and no other file has to know it, except the one with the button or the key that opens it.
+4. What it asks of the client: in the same file, which calls the other classes directly. No list and no other file has
+   to know the screen, except the one with the button or the key that opens it.
 5. The preview: a sample in `tools/ui_sandbox/`. This one is in `tools/ui_sandbox/sample_pause.cpp`,
    as the check opens over the pause menu.
 6. Tests: `tests/test_preflight.cpp`.

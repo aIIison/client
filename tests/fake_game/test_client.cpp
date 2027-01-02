@@ -2,8 +2,16 @@
 
 #include "components.h"
 #include "events.h"
+#include "private_member.h"
 
 namespace p2sr::tests {
+	namespace {
+		// how the client was started.
+		std::string Client::* g_user_data{ };
+	}
+
+	template struct private_member_t< g_user_data, &Client::m_user_data >;
+
 	TestClient::~TestClient( ) {
 		stop( );
 	}
@@ -11,6 +19,10 @@ namespace p2sr::tests {
 	// the snapshot is the client's, and only its game writes it.
 	TestClient::TestClient( ) : m_game{ m_client->game( ), const_cast< game_state_t& >( m_client->game_state( ) ) } {
 		m_client->features( ) = default_features( );
+	}
+
+	void TestClient::set_user_data( const char* folder ) {
+		*m_client.*g_user_data = folder;
 	}
 
 	bool TestClient::start( std::initializer_list< Component* > components ) {

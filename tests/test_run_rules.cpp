@@ -4,7 +4,7 @@
 #include "events.h"
 #include "feature_table.h"
 #include "run/run_mode.h"
-#include "run_mode_test_support.h"
+#include "fake_game/run_mode_test_support.h"
 #include "test_support.h"
 #include "tests.h"
 #include "ticks.h"
@@ -15,7 +15,6 @@
 #include <cstring>
 #include <limits>
 #include <string>
-#include <vector>
 
 namespace p2sr::tests {
 	namespace {
@@ -280,35 +279,23 @@ namespace p2sr::tests {
 			       std::strcmp( text, "rate was changed from the game's 30000 (the rules ban changing it)" ) == 0;
 		}
 
-		// fake variables for every rule, each at a value it allows.
-		struct rule_fakes_t {
-			std::vector< sdk::ConVar >                   m_fakes;
-			std::array< const sdk::ConVar*, rule_count > m_watched{ };
+		// the game has every rule's setting, each at a value it allows.
+		void give_settings( FakeGame& game ) {
+			for( const rule_t& rule : rules )
+				game.m_variables[ rule.m_name ] = std::to_string( inside_value( rule ) );
+		}
 
-			rule_fakes_t( ) {
-				m_fakes.reserve( rule_count );
+		// its text changed without a word to the client.
+		void change_silently( FakeGame& game, const char* name, const char* value ) {
+			game.m_variables[ name ] = value;
+			game.variable( name );
+		}
 
-				for( std::size_t index = 0; index < rule_count; ++index ) {
-					m_fakes.push_back( variable( rules[ index ].m_name, "", inside_value( rules[ index ] ) ) );
-					m_watched[ index ] = &m_fakes.back( );
-				}
-			}
-
-			// sets one and tells the run mode, as the console's change callback does.
-			void set( RunMode& run_mode, const char* name, float value ) {
-				sdk::ConVar& fake = m_fakes[ rule_index( name ) ];
-				fake.m_fValue     = value;
-				run_mode.variable_changed( &fake );
-			}
-		};
-
-		// handed in and when told of a change the setting is read, not by the frames.
-		bool fps_read_when_told( run_rig_t& rig, rule_fakes_t& fakes, sdk::ConVar& cheats ) {
-			// handed in with fps_max outside.
-			const std::size_t fps         = rule_index( "fps_max" );
-			fakes.m_fakes[ fps ].m_fValue = 1000.0f;
-			rig.m_run_mode.watch_rules( fakes.m_watched.data( ) );
-			std::string status;
+		// the setting is read as the game is found and when it is set, not by the frames.
+		bool fps_read_when_set( run_rig_t& rig ) {
+			// the game began with fps_max outside.
+			const std::size_t fps = rule_index( "fps_max" );
+			std::string       status;
 			rig.m_run_mode.print_status( &append_line, &status );
 			const bool outside = shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run isn't legal" ) &&
 			                     rig.m_run_mode.badge( ).has( reason_t::rules ) &&
@@ -316,15 +303,15 @@ namespace p2sr::tests {
 			                     status.find( "[p2sr]     - fps_max is outside the rules (allowed 30\xE2\x80\x93"
 			                                  "999)\n" ) != std::string::npos;
 
-			// set back without telling: the frames don't read it.
-			fakes.m_fakes[ fps ].m_fValue = 999.0f;
+			// set back without a word: the frames don't read it.
+			change_silently( rig.m_game, "fps_max", "999" );
 			rig.frames( 10 );
 			const bool not_per_frame = rig.m_run_mode.badge( ).has( reason_t::rules );
 
 			// another variable changing reads nothing either.
-			rig.m_run_mode.variable_changed( &cheats );
+			rig.m_game.set_variable( "sv_cheats", "0" );
 			const bool others = rig.m_run_mode.badge( ).has( reason_t::rules );
-			rig.m_run_mode.variable_changed( &fakes.m_fakes[ fps ] );
+			rig.m_game.set_variable( "fps_max", "999" );
 			const bool back = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run is legal" );
 
 			if( !( outside && not_per_frame && others && back ) )
@@ -335,18 +322,16 @@ namespace p2sr::tests {
 		}
 
 		// cl_fov outside is named, and Run mode beginning reads it again.
-		bool fov_read_as_run_begins( run_rig_t& rig, rule_fakes_t& fakes ) {
-			const std::size_t fov         = rule_index( "cl_fov" );
-			fakes.m_fakes[ fov ].m_fValue = 150.0f;
-			rig.m_run_mode.variable_changed( &fakes.m_fakes[ fov ] );
+		bool fov_read_as_run_begins( run_rig_t& rig ) {
+			rig.m_game.set_variable( "cl_fov", "150" );
 			std::string status;
 			rig.m_run_mode.print_status( &append_line, &status );
 			const bool fov_named = status.find( "cl_fov is outside the rules (allowed 45\xE2\x80\x93"
 			                                    "140)" ) != std::string::npos &&
 			                       status.find( "fps_max" ) == std::string::npos;
-			rig.m_run_mode.update( run_mode_t::practice, rig.m_values, rig.m_available );
-			fakes.m_fakes[ fov ].m_fValue = 90.0f;
-			rig.m_run_mode.update( run_mode_t::run, rig.m_values, rig.m_available );
+			rig.set_mode( run_mode_t::practice );
+			change_silently( rig.m_game, "cl_fov", "90" );
+			rig.set_mode( run_mode_t::run );
 			const bool run_start = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run is legal" );
 
 			if( !( fov_named && run_start ) )
@@ -355,51 +340,44 @@ namespace p2sr::tests {
 			return fov_named && run_start;
 		}
 
-		// the rules' settings are read when they are handed in, when one is set and when Run mode begins, never per
-		// frame; p2sr_status names each one outside the rules.
+		// the rules' settings are read as the game is found, when one is set and when Run mode begins, never per frame;
+		// p2sr_status names each one outside the rules.
 		bool test_rules_on_change( ) {
 			run_rig_t rig;
-
-			if( !rig.install( ) )
-				return false;
-
-			sdk::ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
-			sdk::ConVar timescale = variable( "host_timescale", "1", 1.0f );
-			rig.m_run_mode.watch( &cheats, &timescale );
-			rule_fakes_t fakes;
+			give_settings( rig.m_game );
+			rig.m_game.m_variables[ "fps_max" ] = "1000";
 
 			// each step goes on from the one before.
-			return fps_read_when_told( rig, fakes, cheats ) && fov_read_as_run_begins( rig, fakes );
+			return rig.install( ) && fps_read_when_set( rig ) && fov_read_as_run_begins( rig );
 		}
 
 		// rate as the game starts it (30000 from Steam's setting) is the game's own; 50000 isn't, and neither is
 		// cl_cmdrate 100. setting them back clears the reason.
 		bool test_rate_start( ) {
 			run_rig_t rig;
+			give_settings( rig.m_game );
+			rig.m_game.m_variables[ "rate" ] = "30000";
 
 			if( !rig.install( ) )
 				return false;
 
-			rule_fakes_t fakes;
-			fakes.m_fakes[ rule_index( "rate" ) ].m_fValue = 30000.0f;
-			rig.m_run_mode.watch_rules( fakes.m_watched.data( ) );
 			const bool started = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run is legal" ) &&
 			                     rig.m_run_mode.rule_start( rule_index( "rate" ) ) == 30000.0f;
 
 			// rate changed, then set back.
-			fakes.set( rig.m_run_mode, "rate", 50000.0f );
+			rig.m_game.set_variable( "rate", "50000" );
 			std::string status;
 			rig.m_run_mode.print_status( &append_line, &status );
 			const bool changed = shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run isn't legal" ) &&
 			                     status.find( "rate was changed from the game's 30000 (the rules ban changing it)" ) !=
 			                         std::string::npos;
-			fakes.set( rig.m_run_mode, "rate", 30000.0f );
+			rig.m_game.set_variable( "rate", "30000" );
 			const bool back = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run is legal" );
 
 			// the same for cl_cmdrate.
-			fakes.set( rig.m_run_mode, "cl_cmdrate", 100.0f );
+			rig.m_game.set_variable( "cl_cmdrate", "100" );
 			const bool commands = rig.m_run_mode.badge( ).m_rules == 1u << rule_index( "cl_cmdrate" );
-			fakes.set( rig.m_run_mode, "cl_cmdrate", 30.0f );
+			rig.m_game.set_variable( "cl_cmdrate", "30" );
 
 			return started && changed && back && commands &&
 			       shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run is legal" );
@@ -443,46 +421,43 @@ namespace p2sr::tests {
 		// one they set during the load.
 		bool test_load_uncap_rule( ) {
 			run_rig_t rig;
+			give_settings( rig.m_game );
 
 			if( !rig.install( ) )
 				return false;
 
 			// a run that is going on its first map.
-			bool         lifted{ };
-			rule_fakes_t fakes;
-			rig.m_run_mode.set_load_uncap_source( read_flag, &lifted );
-			rig.m_run_mode.watch_rules( fakes.m_watched.data( ) );
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a2_laser_intro" );
 			rig.frames( 1 );
 			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a2_laser_intro", "sp_ch2", 0 } );
 
 			// a load lifts the cap, and gives it back after the next map's first frame.
 			rig.m_state.m_loading = true;
-			lifted                = true;
-			fakes.set( rig.m_run_mode, "fps_max", 0.0f );
+			rig.set_cap_lifted( true );
+			rig.m_game.set_variable( "fps_max", "0" );
 			rig.frames( 2 );
 			rig.m_state.m_loading = false;
 			rig.frames( 1 );
-			lifted = false;
-			fakes.set( rig.m_run_mode, "fps_max", 300.0f );
+			rig.set_cap_lifted( false );
+			rig.m_game.set_variable( "fps_max", "300" );
 			rig.frames( 1 );
 			const bool unmarked = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run is legal" );
 
 			// the player's own value from inside a load, which stays.
 			rig.m_state.m_loading = true;
-			lifted                = true;
-			fakes.set( rig.m_run_mode, "fps_max", 0.0f );
-			fakes.set( rig.m_run_mode, "fps_max", 1000.0f );
+			rig.set_cap_lifted( true );
+			rig.m_game.set_variable( "fps_max", "0" );
+			rig.m_game.set_variable( "fps_max", "1000" );
 			rig.m_state.m_loading = false;
 			rig.frames( 1 );
-			lifted = false;
-			fakes.set( rig.m_run_mode, "fps_max", 300.0f );
+			rig.set_cap_lifted( false );
+			rig.m_game.set_variable( "fps_max", "300" );
 			const bool own_in_load = rig.m_run_mode.badge( ).has( reason_t::rules );
 
 			// and no cap at all while the map is played.
 			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a2_laser_intro", "sp_ch2", 0 } );
 			const bool afresh = !rig.m_run_mode.badge( ).has( reason_t::rules );
-			fakes.set( rig.m_run_mode, "fps_max", 0.0f );
+			rig.m_game.set_variable( "fps_max", "0" );
 			const bool own_zero = rig.m_run_mode.badge( ).has( reason_t::rules );
 
 			std::printf( "  unmarked=%d own_in_load=%d afresh=%d own_zero=%d\n", unmarked, own_in_load, afresh, own_zero );
@@ -493,12 +468,11 @@ namespace p2sr::tests {
 		// reset forgets it. one outside as the attempt starts counts too.
 		bool test_rules_remembered( ) {
 			run_rig_t rig;
+			give_settings( rig.m_game );
 
 			if( !rig.install( ) )
 				return false;
 
-			rule_fakes_t fakes;
-			rig.m_run_mode.watch_rules( fakes.m_watched.data( ) );
 			rig.m_state.m_challenge_mode = true;
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro3" );
 			rig.frames( 1 );
@@ -507,14 +481,14 @@ namespace p2sr::tests {
 			const std::size_t         interp = rule_index( "cl_interp" );
 
 			// no attempt going: nothing is remembered.
-			fakes.set( rig.m_run_mode, "cl_interp", 0.0f );
-			fakes.set( rig.m_run_mode, "cl_interp", 0.1f );
+			rig.m_game.set_variable( "cl_interp", "0" );
+			rig.m_game.set_variable( "cl_interp", "0.1" );
 			const bool live = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run is legal" );
 
 			// outside and back during an attempt.
 			rig.m_events.dispatch( cm_start );
-			fakes.set( rig.m_run_mode, "cl_interp", 0.0f );
-			fakes.set( rig.m_run_mode, "cl_interp", 0.1f );
+			rig.m_game.set_variable( "cl_interp", "0" );
+			rig.m_game.set_variable( "cl_interp", "0.1" );
 			std::string status;
 			rig.m_run_mode.print_status( &append_line, &status );
 			const badge_t& badge = rig.m_run_mode.badge( );
@@ -526,9 +500,9 @@ namespace p2sr::tests {
 			const bool reset = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run is legal" );
 
 			// outside as it starts, then set back.
-			fakes.set( rig.m_run_mode, "net_fakelag", 100.0f );
+			rig.m_game.set_variable( "net_fakelag", "100" );
 			rig.m_events.dispatch( cm_start );
-			fakes.set( rig.m_run_mode, "net_fakelag", 0.0f );
+			rig.m_game.set_variable( "net_fakelag", "0" );
 			const bool at_start = rig.m_run_mode.badge( ).m_rules_earlier == 1u << rule_index( "net_fakelag" );
 			rig.m_events.dispatch( cm_reset );
 

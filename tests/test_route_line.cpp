@@ -1,9 +1,12 @@
+#include "bridge/engine_bridge.h"
+#include "fake_game/ghost_test_support.h"
 #include "files.h"
 #include "run/ghost.h"
 #include "run/route_line.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
+#include "timer_test_support.h"
 #include "vector_maths.h"
 
 #include <algorithm>
@@ -266,15 +269,14 @@ namespace p2sr::tests {
 			       std::fabs( tick_from( route, 340, spot ) - 350.0f ) < 4.0f;
 		}
 
-		// the client's parts the line needs, with a PB on disk and the ghost off.
+		// the line with a PB on disk and the ghost off.
 		struct rig_t {
-			Events                       m_events;
-			std::unique_ptr< WorldDraw > m_draw{ std::make_unique< WorldDraw >( ) };
-			ghost::Ghost                 m_ghost;
-			RouteLine                    m_line;
-			game_state_t                 m_state{ };
-
-			robot_t m_robot{ robot_t::none };
+			TestClient    m_client;
+			Events&       m_events{ m_client.events( ) };
+			WorldDraw&    m_draw{ m_client.client( ).game( ).world_draw( ) };
+			ghost::Ghost& m_ghost{ m_client.get< ghost::Ghost >( ) };
+			RouteLine     m_line;
+			game_state_t& m_state{ m_client.game( ).m_state };
 
 			// a PB's file; each robot has its own.
 			bool write_pb( const char* folder, const run_t& run, robot_t robot ) {
@@ -288,22 +290,14 @@ namespace p2sr::tests {
 				return write_file( path, ghost::write_ghost( header, run.m_samples.data( ), run.m_samples.size( ) ) );
 			}
 
-			static robot_t robot( void* context ) {
-				return static_cast< rig_t* >( context )->m_robot;
-			}
-
 			bool install( const char* folder, const run_t& run ) {
 				if( !write_pb( folder, run, robot_t::none ) )
 					return false;
 
-				ghost::ghost_sources_t sources{ };
-				sources.m_events    = &m_events;
-				sources.m_user_data = folder;
-				sources.m_draw      = m_draw.get( );
-				sources.m_robot     = robot;
-				sources.m_context   = this;
+				m_client.set_user_data( folder );
 
-				if( !m_ghost.install( sources ) || !m_line.install( m_events, m_ghost, m_draw.get( ) ) )
+				if( !start_timer( m_client ) || !start_ghost( m_client, false ) ||
+				    !m_line.install( m_events, m_ghost, &m_draw ) )
 					return false;
 
 				// a challenge mode level.
@@ -311,7 +305,7 @@ namespace p2sr::tests {
 				m_state.m_player.m_known    = true;
 				m_state.m_interval_per_tick = default_interval_per_tick;
 				m_events.dispatch( map_loaded_event_t{ "sp_a1_intro3" } );
-				m_ghost.flush( );
+				settle( m_ghost );
 
 				return true;
 			}
@@ -323,7 +317,7 @@ namespace p2sr::tests {
 					m_events.dispatch( frame_event_t{ 0, default_interval_per_tick, &m_state } );
 				}
 
-				return m_draw->count( );
+				return m_draw.count( );
 			}
 
 			// the line and an attempt start, at the run's start.
@@ -370,8 +364,8 @@ namespace p2sr::tests {
 			// on: the run is followed and recorded, but no ghost is drawn.
 			rig.start( );
 			const std::size_t shapes = rig.frames( 20 );
-			const bool        shows  = shapes > 0 && shapes == rig.m_line.shapes( ) && rig.m_ghost.drawn( ) == 0 &&
-			                   rig.m_ghost.recorded_samples( ) == 20;
+			const bool        shows  = shapes > 0 && shapes == rig.m_line.shapes( ) && !contents( rig.m_ghost ).m_shown &&
+			                   contents( rig.m_ghost ).m_recorded == 20;
 
 			// out of challenge mode, and back.
 			rig.m_state.m_challenge_mode = false;
@@ -443,9 +437,9 @@ namespace p2sr::tests {
 			const bool shown = rig.frames( 20 ) > 0;
 
 			// the other robot's PB, loaded by the next frame.
-			rig.m_robot = robot_t::orange;
+			rig.m_client.game( ).m_robot = robot_t::orange;
 			rig.frames( 1 );
-			rig.m_ghost.flush( );
+			settle( rig.m_ghost );
 			const bool ready = rig.m_ghost.route( ) != nullptr;
 			const bool fades = rig.frames( 1 ) == 0 && rig.frames( 3 ) == 0;
 

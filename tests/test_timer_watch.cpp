@@ -1,6 +1,7 @@
 #include "bridge/bridge_logic.h"
 #include "checkpoints.h"
 #include "events.h"
+#include "private_member.h"
 #include "run/timer.h"
 #include "store.h"
 #include "test_support.h"
@@ -12,11 +13,13 @@
 
 namespace p2sr::tests {
 	namespace {
+		std::size_t timer::Timer::* g_compared_players{ };  // how many splits of players the comparison has
+
 		// loading a savestate brings back the attempt's time and splits; it is practice from then on and never
 		// stored. a snapshot of another map changes nothing.
 		bool test_timer_snapshot( ) {
-			TempFolder folder{ "timer" };
-			rig_t      rig;
+			TempFolder  folder{ "timer" };
+			timer_rig_t rig;
 
 			if( !rig.install( folder.path( ) ) )
 				return false;
@@ -79,7 +82,7 @@ namespace p2sr::tests {
 
 		// the demo plays from the menu: its map loads, then playback. the run was 5 ticks in at
 		// the demo's first tick and finished at 850.
-		bool starts_watched_run( rig_t& rig ) {
+		bool starts_watched_run( timer_rig_t& rig ) {
 			const split_t splits[]{ { "a", 290 }, { "b", 590 } };
 			if( !( rig.m_timer.watch( "sp_a1_intro3" ) && rig.m_timer.watching( ) &&
 			       rig.m_timer.state( ) == timer::timer_state_t::idle &&
@@ -117,7 +120,7 @@ namespace p2sr::tests {
 
 		// a seek back: playback stops, the map loads again, and the demo resumes at an earlier
 		// tick of its own.
-		bool rewinds( rig_t& rig ) {
+		bool rewinds( timer_rig_t& rig ) {
 			// playback stops and the level ends.
 			rig.m_state.m_demo_playback = false;
 			rig.m_events.dispatch( level_end_event_t{ "sp_a1_intro3", 5400 } );
@@ -137,7 +140,7 @@ namespace p2sr::tests {
 		}
 
 		// 2x gives both splits at their own times, and a pause holds the run.
-		bool keeps_demo_pace( rig_t& rig ) {
+		bool keeps_demo_pace( timer_rig_t& rig ) {
 			std::int32_t tick = 5100;
 			while( tick < 5590 ) {
 				tick += 2;
@@ -158,7 +161,7 @@ namespace p2sr::tests {
 
 		// the demo stops on its last tick without showing it, and a frame can show every second
 		// tick, so the run is finished from two ticks before its end.
-		bool finishes_with_demo( rig_t& rig ) {
+		bool finishes_with_demo( timer_rig_t& rig ) {
 			rig.frame( 5842 );
 			if( !( rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == 847 ) )
 				return false;
@@ -179,7 +182,7 @@ namespace p2sr::tests {
 		}
 
 		// the demo ends at the game's menu, and the watch with it.
-		bool ends_at_menu( rig_t& rig ) {
+		bool ends_at_menu( timer_rig_t& rig ) {
 			rig.m_state.m_demo_playback = false;
 			rig.m_state.m_map[ 0 ]      = '\0';
 
@@ -193,8 +196,8 @@ namespace p2sr::tests {
 		// a watched demo's run follows the demo's ticks forward, back, at 2x and paused, against the PB,
 		// and none of it is stored or sent as a timer event.
 		bool test_timer_watch( ) {
-			TempFolder folder{ "timer" };
-			rig_t      rig;
+			TempFolder  folder{ "timer" };
+			timer_rig_t rig;
 
 			if( !rig.install( folder.path( ) ) )
 				return false;
@@ -246,7 +249,7 @@ namespace p2sr::tests {
 		};
 
 		// the engine bridge: one sample per simulated server tick.
-		void server_tick( rig_t& rig, CmTimerTracker& game, std::int32_t base, std::int32_t at, std::int32_t& resets ) {
+		void server_tick( timer_rig_t& rig, CmTimerTracker& game, std::int32_t base, std::int32_t at, std::int32_t& resets ) {
 			constexpr float         interval = default_interval_per_tick;
 			const cm_timer_change_t change   = game.sample( true, static_cast< float >( at - base ) * interval, at,
 			                                                interval );
@@ -267,7 +270,7 @@ namespace p2sr::tests {
 		bool attempt_across_pause( bool reset, paused_attempt_t& result ) {
 			constexpr float interval = default_interval_per_tick;
 			TempFolder      folder{ "timer" };
-			rig_t           rig;
+			timer_rig_t     rig;
 			CmTimerTracker  game;
 
 			if( !rig.install( folder.path( ) ) )
@@ -533,7 +536,7 @@ namespace p2sr::tests {
 		}
 
 		// a run played here: Blue first at the ground, Orange first at the flags.
-		bool merges_pairs( rig_t& rig, const char* folder ) {
+		bool merges_pairs( timer_rig_t& rig, const char* folder ) {
 			constexpr split_t hits[]{ { "Ground Blue", 141 },
 			                          { "Ground Orange", 149 },
 			                          { "Portal", 241 },
@@ -563,7 +566,7 @@ namespace p2sr::tests {
 
 		// the next attempt is a host's, followed; each player compares against the same player
 		// in the PB.
-		bool follows_host( rig_t& rig ) {
+		bool follows_host( timer_rig_t& rig ) {
 			if( !( rig.m_timer.follow_start( 3000 ) && rig.m_timer.compare_split_count( ) == 3 &&
 			       rig.m_timer.compare_splits( )[ 2 ].m_ticks == 374 && rig.m_timer.chamber_sum_of_best( ) == 374 &&
 			       rig.m_timer.follow_split( "Ground Orange", 120 ) &&
@@ -583,15 +586,15 @@ namespace p2sr::tests {
 
 			return pill_is( ground.m_players[ 0 ], "Ground Blue", 139, 141, true ) &&
 			       pill_is( ground.m_players[ 1 ], "Ground Orange", 120, 149, true ) &&
-			       rig.m_timer.compare_player_count( ) == 4;
+			       rig.m_timer.*g_compared_players == 4;
 		}
 
 		// a coop pair of splits is one checkpoint at the later hit: for
 		// a run played here in both orders, compared against its PB, and for a
 		// guest that gets the host's splits by name.
 		bool test_timer_checkpoints( ) {
-			TempFolder folder{ "timer_checkpoints" };
-			rig_t      rig;
+			TempFolder  folder{ "timer_checkpoints" };
+			timer_rig_t rig;
 
 			if( !rig.install( folder.path( ) ) )
 				return false;
@@ -608,7 +611,7 @@ namespace p2sr::tests {
 
 		// the demo's run, Orange first at the ground and ahead of the PB; a seek back takes its
 		// splits back, one ahead again.
-		bool follows_demo( rig_t& rig ) {
+		bool follows_demo( timer_rig_t& rig ) {
 			// watch the demo.
 			constexpr split_t    run[]{ { "Ground Orange", 120 }, { "Ground Blue", 139 }, { "Portal", 230 } };
 			timer::watched_run_t watched{ 0, 290, run, 3 };
@@ -650,8 +653,8 @@ namespace p2sr::tests {
 		// a watched coop demo compares like a live attempt: rows against the PB and a pill per player,
 		// taken back by a seek back.
 		bool test_timer_watched_coop( ) {
-			TempFolder folder{ "timer_watched_coop" };
-			rig_t      rig;
+			TempFolder  folder{ "timer_watched_coop" };
+			timer_rig_t rig;
 
 			if( !rig.install( folder.path( ) ) )
 				return false;
@@ -684,6 +687,8 @@ namespace p2sr::tests {
 		    { "timer snapshot", test_timer_snapshot },
 		};
 	}
+
+	template struct private_member_t< g_compared_players, &timer::Timer::m_compare_player_count >;
 
 	const add_tests_t add{ tests };
 }

@@ -3,6 +3,7 @@
 #include "cm_test_support.h"
 #include "config.h"
 #include "events.h"
+#include "fake_game/test_client.h"
 #include "run/run_mode.h"
 #include "run/timer.h"
 #include "screen_input.h"
@@ -326,25 +327,21 @@ namespace p2sr::tests {
 		// comparison picked on it changes only the tab: the setting, the
 		// timer and the next opening keep theirs.
 		bool test_cm_finish_compare( ) {
-			Ui                     ui;
-			Events                 events;
-			Config                 config;
-			timer::Timer           timer;
-			timer::timer_sources_t timer_sources{ &events, nullptr, nullptr };
-			timer_sources.m_config = &config;
+			TestClient          client;
+			Config&             config = client.config( );
+			const timer::Timer& timer  = client.get< timer::Timer >( );
 
-			const setting_id_t setting{ timer.install( timer_sources ) ? config.find( timer::compare_setting )
-			                                                           : invalid_setting };
+			const setting_id_t setting{ client.start< timer::Timer >( ) ? config.find( timer::compare_setting )
+			                                                            : invalid_setting };
 			if( setting == invalid_setting || !config.set_text( setting, "best" ) )
 				return false;
 
-			// the comparisons as the client's timer would build them: the
+			// the comparisons as the client's timer would build them.
 			cm::finish_actions_t actions{ };
 			actions.m_comparison = fake_comparison;
 
 			cm::CmFinishScreen screen;
-
-			screen.use( { &events, nullptr, nullptr, &ui } );
+			screen.use( { &client.events( ), nullptr, nullptr, &client.ui( ) } );
 
 			if( !screen.install( { actions, nullptr, { }, nullptr, &config } ) )
 				return false;
@@ -383,8 +380,6 @@ namespace p2sr::tests {
 			const bool reopened = screen.open( view, false ) &&
 			                      screen.comparison( ) == timer::comparison_t::personal_best &&
 			                      text_is( shown.m_gap_label, "Gap to PB" ) && text_is( shown.m_gap, dash );
-			screen.close( );
-			timer.remove( );
 
 			return defaulted && picked && refused && reopened;
 		}

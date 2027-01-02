@@ -5,6 +5,7 @@
 #include "components.h"
 #include "config.h"
 #include "events.h"
+#include "fake_game/test_client.h"
 #include "game_state.h"
 #include "hud/hud.h"
 #include "hud/hud_connection.h"
@@ -131,14 +132,15 @@ namespace p2sr::tests {
 	// the HUD with every element in it, for a client that isn't started: the elements read that client's timer, store and
 	// so on, which a test fills.
 	struct hud_world_t {
-		Client  m_client;
-		Events& m_events{ m_client.events( ) };
-		Config& m_config{ m_client.config( ) };
-		Ui&     m_ui{ m_client.ui( ) };
+		TestClient m_test_client;
+		Client&    m_client{ m_test_client.client( ) };
+		Events&    m_events{ m_client.events( ) };
+		Config&    m_config{ m_client.config( ) };
+		Ui&        m_ui{ m_client.ui( ) };
 
 		FedHud                                      m_hud;
 		std::vector< std::unique_ptr< Component > > m_components{ make_components( ) };
-		game_state_t                                m_state{ };
+		game_state_t&                               m_state{ m_test_client.game( ).m_state };
 
 		hud_world_t( ) {
 			replace< FedConnection >( );

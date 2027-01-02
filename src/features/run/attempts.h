@@ -86,26 +86,15 @@ namespace p2sr::attempts {
 	// the median of the newest max_session_times finished times; no_time without one.
 	std::int32_t median_ticks( const chamber_session_t& chamber ) noexcept;
 
-	// what SessionStats watches; install takes it.
-	struct session_sources_t {
-		Events*             m_events;
-		const timer::Timer* m_timer;
-	};
-
 	// this session's attempts, run and practice apart, counted as the timer ends them (timer_finish,
 	// timer_reset). the raw game events behind that would count some twice: a coop guest sees its own and
 	// the host's, and they go on after the attempt ended.
 	class SessionStats : public SelfAdding< SessionStats, Component > {
 	public:
 		SessionStats( );
-		~SessionStats( ) override;
 
 		void        install( ) override;
 		std::string status( ) const override;
-
-		// listens to the events; false without events or a timer, or when a listener couldn't be added.
-		bool install( const session_sources_t& sources );
-		void remove( ) override;
 
 		// null before the chamber's first attempt this session, and for a map outside the challenge mode list,
 		// whose attempts count for the whole session only.
@@ -131,7 +120,6 @@ namespace p2sr::attempts {
 		using chamber_key_t = std::pair< const cm_map_t*, bool >;
 		std::map< chamber_key_t, chamber_session_t > m_chambers;
 
-		session_sources_t                 m_sources{ };
 		std::array< attempt_counts_t, 2 > m_session{ };
 		std::uint32_t                     m_revision{ };
 	};

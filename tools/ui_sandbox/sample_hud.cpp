@@ -1,10 +1,13 @@
 #include "sample_hud.h"
 
+#include "../../tests/private_member.h"
 #include "callback.h"
+#include "challenge_mode/cm_model.h"
 #include "hud/hud_connection.h"
 #include "hud/hud_performance.h"
 #include "hud/hud_position.h"
 #include "hud/hud_status.h"
+#include "run/run_mode.h"
 #include "sandbox_common.h"
 #include "screen_input.h"
 #include "subtitles/subtitle_hud.h"
@@ -35,26 +38,19 @@ namespace p2sr::sandbox {
 		    { "Flags Blue", 374 },
 		};
 
-		// the boards' WR here is the real one, 23.63 (1418 ticks).
-		bool board_run( void*, const char* map, timer::comparison_t comparison, timer::board_run_t& run ) {
-			// the boards know the WR only: the player's PB is the local one.
-			if( comparison != timer::comparison_t::world_record )
-				return false;
+		boards::RunCache boards::Boards::* g_runs{ };
 
-			// Doors gets each player's splits, the other maps a time only.
-			if( std::strcmp( map, "mp_coop_doors" ) == 0 ) {
-				run.m_ticks       = 374;
-				run.m_split_count = std::min( run.m_split_capacity, std::size( doors_record ) );
-				std::copy_n( doors_record, run.m_split_count, run.m_splits );
-				copy_text( run.m_label, "Doors (WR)" );
+		// a board with its WR only; the runs have no demo. the changelog id leads to its splits.
+		std::vector< leaderboard::board_entry_t > record_of( const char* name, std::int32_t centiseconds,
+		                                                     std::int64_t changelog ) {
+			leaderboard::board_entry_t entry{ };
+			entry.m_rank                        = 1;
+			entry.m_score                       = centiseconds;
+			entry.m_runner_count                = 1;
+			entry.m_runners[ 0 ].m_changelog_id = changelog;
+			copy_text( entry.m_runners[ 0 ].m_name, name );
 
-				return true;
-			}
-
-			run.m_ticks = 1418;
-			copy_text( run.m_label, "i spider (WR)" );
-
-			return true;
+			return { entry };
 		}
 
 		// the eye is a standing player's.
@@ -165,8 +161,8 @@ namespace p2sr::sandbox {
 		m_hud.remove( );
 		m_fullgame.remove( );
 		m_link.remove( );
-		m_timer.remove( );
-		m_attempts.remove( );
+		m_boards.remove( );
+		m_client.components( ).remove( stage_t::start, stage_t::display );
 		m_store.close( );
 
 		// and the temp folder goes.
@@ -294,12 +290,39 @@ namespace p2sr::sandbox {
 	}
 
 	bool SampleHud::install_timer( ) {
-		timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
-		timer_sources.m_config    = &m_client.config( );
-		timer_sources.m_triggers  = &m_matcher;
-		timer_sources.m_board_run = &board_run;
+		// an attempt counts where Run mode finds these.
+		m_game.m_variables = { { "sv_cheats", "0" }, { "host_timescale", "1" } };
 
-		return m_attempts.install( { &m_events, &m_timer } ) && m_timer.install( timer_sources );
+		Components& components = m_client.components( );
+		components.install( m_timer );
+		components.install( m_attempts );
+		components.install( m_client.get< run_mode::RunMode >( ) );
+		m_timer.switch_to( true );
+		m_events.dispatch( frame_event_t{ 0, 0.0f, &m_state } );
+
+		return m_attempts.works( ) && m_timer.works( ) && set_world_records( );
+	}
+
+	// the boards' WR of Portal Carousel is the real one, 23.63. Doors' has each player's splits too.
+	bool SampleHud::set_world_records( ) {
+		boards::boards_sources_t sources{ };
+		sources.m_config = &m_client.config( );
+		sources.m_store  = &m_store;
+
+		if( !m_boards.install( sources ) )
+			return false;
+
+		m_boards.switch_to( true );
+
+		const auto source = leaderboard::source_t::new_boards;
+		m_boards.set_board( "sp_a1_intro2", record_of( "i spider", 2363, 1 ), board_status_t::ok, source, 1 );
+		m_boards.set_board( "mp_coop_doors", record_of( "Doors", 623, 2 ), board_status_t::ok, source, 1 );
+
+		boards::cached_run_t& doors = ( m_boards.*g_runs ).take( { cm::map_index( "mp_coop_doors" ), 0, source, 2 } );
+		doors.m_status              = boards::run_status_t::ready;
+		doors.m_splits.assign( std::begin( doors_record ), std::end( doors_record ) );
+
+		return true;
 	}
 
 	// this session so far: resets on the way to Button (twice), Entry and
@@ -770,4 +793,8 @@ namespace p2sr::sandbox {
 
 		return true;
 	}
+}
+
+namespace p2sr {
+	template struct tests::private_member_t< sandbox::g_runs, &boards::Boards::m_runs >;
 }

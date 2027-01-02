@@ -1,8 +1,7 @@
 #pragma once
 
+#include "client.h"
 #include "coop/host_swap.h"
-#include "events.h"
-#include "game_state.h"
 #include "menus/pause_screen.h"
 #include "run/preflight_screen.h"
 #include "sample_cm.h"
@@ -59,7 +58,6 @@ namespace p2sr::sandbox {
 		void read_badge_setup( const std::string& badge, bool preflight );
 		void start_swap( bool partner_in_map );
 		bool install_screen( bool swap );
-		bool start_preflight( );
 		void show_badge( );
 
 		// the menu's actions say what the game would do.
@@ -78,33 +76,28 @@ namespace p2sr::sandbox {
 		void swap_view( coop::swap_view_t& view );
 		bool swap_host( );
 
-		// the pre-run check's actions.
-		void read_setup( preflight::setup_t& setup ) const;
-		bool fix_setup( preflight::fix_t fix, feature_t feature );
-		bool paused( ) const;
 		bool open_preflight( );
 
 		Ui&                     m_ui;
-		Events                  m_events;
-		game_state_t            m_state{ };
 		SampleChambers          m_chambers;  // the chamber list's PBs and the panel's boards
+		Client&                 m_client{ m_chambers.client( ) };
+		Events&                 m_events{ m_client.events( ) };
+		game_state_t&           m_state{ m_chambers.state( ) };
 		coop_lobby::InviteCard  m_invite;
-		pause::PauseScreen      m_screen;
+		pause::PauseScreen&     m_screen{ m_client.get< pause::PauseScreen >( ) };
 		settings::SessionPanel* m_panel{ };
 		coop::HostSwap          m_swap;
 		lobby_state_t           m_lobby{ };
 
-		// the pre-run check's made-up setup: what its fixes change.
-		preflight::PreflightScreen m_preflight;
-		feature_values_t           m_values{ };
-		bool                       m_cheats{ true };
-		bool                       m_plugins{ true };
-		bool                       m_development_build{ };
-		bool                       m_mods{ true };
-		bool                       m_mods_off{ };
-		bool                       m_modpacks{ true };
-		run_mode_t                 m_mode{ run_mode_t::run };
-		std::string                m_badge;
-		int                        m_closed_frames{ };
+		// the made-up setup that the pre-run check judges. its fixes change the mode, the rows and sv_cheats; no mod and
+		// no modpack is really there to switch off.
+		preflight::PreflightScreen& m_preflight{ m_client.get< preflight::PreflightScreen >( ) };
+		bool                        m_cheats{ true };
+		bool                        m_plugins{ true };
+		bool                        m_development_build{ };
+		bool                        m_mods{ true };
+		bool                        m_modpacks{ true };
+		std::string                 m_badge;
+		int                         m_closed_frames{ };
 	};
 }

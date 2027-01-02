@@ -14,33 +14,6 @@
 // the setup when it opens, after every fix and whenever the badge changes. it also comes up before a start that could
 // be submitted (start( )), holds it, and offers Play anyway and Cancel. game thread only.
 namespace p2sr::preflight {
-	// what the screen asks of the client. any may be null.
-	struct preflight_actions_t {
-		void ( *m_read )( void* context, setup_t& setup );
-
-		// carry out a line's fix; feature is the row for feature_off.
-		bool ( *m_fix )( void* context, fix_t fix, feature_t feature );
-
-		// rule_value's fix: set a console variable to a value.
-		bool ( *m_set_variable )( void* context, const char* name, float value );
-
-		// in a map, the game's UI is still up (the pause menu); null: always.
-		bool ( *m_paused )( void* context );
-
-		// the client's pause menu, or a panel, holds the game's pause: a start held in a map waits over it.
-		bool ( *m_menu_up )( void* context );
-
-		// a start held in a running map: pause the game under the check, as
-		// the run-finished panel does; true when it did. null: such a start
-		// isn't held, it runs.
-		bool ( *m_pause )( void* context );
-
-		// let the game run again after m_pause, when the start is cancelled
-		// or goes ahead.
-		bool ( *m_resume )( void* context );
-		void* m_context;
-	};
-
 	// a start the check may hold: what runs it, and its words, which
 	// the screen copies.
 	struct start_t {
@@ -56,22 +29,11 @@ namespace p2sr::preflight {
 
 	class PreflightScreen : public Screen< PreflightScreen > {
 	public:
-		struct sources_t {
-			const game_state_t* m_state;  // whether a map runs when it opens; null: none does
-			preflight_actions_t m_actions;
-		};
-
 		PreflightScreen( );
-		~PreflightScreen( ) override;
 
 		void install( ) override;
 		void first_frame( ) override;
 		void remove( ) override;
-
-		bool install( const sources_t& sources );
-
-		// what the client gives it (preflight_client.cpp), also for a test with nothing to draw on.
-		sources_t client_sources( ) const;
 
 		// reads the setup and shows it; true when it is up. closing it drops a held start (Cancel).
 		bool open( );
@@ -114,23 +76,6 @@ namespace p2sr::preflight {
 		// the focus on Play anyway.
 		static constexpr std::int32_t play_focus{ static_cast< std::int32_t >( max_lines ) };
 
-		std::int32_t focus( ) const noexcept {
-			return m_focus;
-		}
-
-		// every line, the counting ones first.
-		std::size_t line_count( ) const noexcept {
-			return m_count;
-		}
-
-		const line_t& line( std::size_t index ) const noexcept {
-			return m_lines[ index ];
-		}
-
-		bool legal( ) const noexcept {
-			return m_count == 0;
-		}
-
 		// p2sr_preflight, for development and the game tests: the setup read
 		// again, then one line per line of the check, or that it is legal.
 		void print( print_fn_t print, void* context );
@@ -148,30 +93,28 @@ namespace p2sr::preflight {
 		void move_focus( std::int32_t step );
 		void focus_line( std::int32_t index );
 
-		// a line's fix, through the client; false when it couldn't.
-		bool carry_out( const line_t& line ) const;
-
 		// puts the check in front of a start, the game paused under it; false when it can't show.
 		bool hold( const start_t& start );
 		void keep( const start_t& start );
 		bool map_running( ) const noexcept;
 
-		// what it does with the client (preflight_client.cpp).
-		void read_setup( setup_t& setup );
+		// whether the pause menu or a workshop map's panel has the game paused. a cancelled start goes back to it.
+		bool paused_below( ) const;
+
+		// what the lines are made from.
+		void read_setup( setup_t& setup ) const;
 		void read_mods( setup_t& setup ) const;
 		void read_modpacks( setup_t& setup ) const;
+
+		// a line's fix; false when it couldn't.
+		bool carry_out( const line_t& line );
 		bool apply_fix( fix_t fix, feature_t feature );
 		bool switch_mods_off( );
 		bool switch_modpacks_off( );
-		bool set_game_variable( const char* name, float value );
 
-		// by the pause menu or a workshop map's panel, which a cancelled start goes back to.
-		bool paused_below( ) const;
-
-		sources_t m_sources{ };
-		bool      m_in_map{ };       // a map ran when it opened
-		bool      m_pause_seen{ };   // the game was paused under it
-		bool      m_paused_game{ };  // m_pause paused it for a held start
+		bool m_in_map{ };       // a map ran when it opened
+		bool m_pause_seen{ };   // the game was paused under it
+		bool m_paused_game{ };  // the check paused it, for a held start
 
 		// the held start, its words copied, and the set of problems
 		// last played anyway this session.

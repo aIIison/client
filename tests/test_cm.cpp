@@ -12,13 +12,13 @@
 #include "render/ui_images.h"
 #include "run/attempts.h"
 #include "run/restart.h"
-#include "run/timer.h"
 #include "screen_input.h"
 #include "store.h"
 #include "test_support.h"
 #include "report_test_support.h"
 #include "tests.h"
 #include "text.h"
+#include "timer_test_support.h"
 #include "ui.h"
 
 #include <chrono>
@@ -164,13 +164,10 @@ namespace p2sr::tests {
 			if( !store.m_store.open( store.m_folder.path( ) ) )
 				return false;
 
-			Events                 events;
-			timer::Timer           timer;
-			attempts::SessionStats session;
-			game_state_t           state{ };
-			state.m_interval_per_tick = default_interval_per_tick;
+			timer_rig_t                   rig;
+			const attempts::SessionStats& session = rig.m_client.get< attempts::SessionStats >( );
 
-			if( !session.install( { &events, &timer } ) || !timer.install( { &events, nullptr, nullptr } ) )
+			if( !rig.install( ) || !rig.m_client.start< attempts::SessionStats >( ) )
 				return false;
 
 			cm::detail_t detail{ };
@@ -178,15 +175,11 @@ namespace p2sr::tests {
 			const bool panel = detail_panel_is_right( detail );
 
 			// two attempts this session: one reset, one finished.
-			events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
-			state.m_tick = 100;
-			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-			events.dispatch( cm_timer_start_event_t{ 100 } );
-			events.dispatch( restart_event_t{ "", 150 } );
-			state.m_tick = 200;
-			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-			events.dispatch( cm_timer_start_event_t{ 200 } );
-			events.dispatch( cm_timer_stop_event_t{ 800, 600, true } );
+			rig.load( "sp_a1_intro2" );
+			rig.start( 100 );
+			rig.m_events.dispatch( restart_event_t{ "", 150 } );
+			rig.start( 200 );
+			rig.stop( 800, 600, true );
 			cm::build_detail( store.m_store, &session, false, 1, { nullptr, nullptr, nullptr }, detail );
 			const bool played = text_is( detail.m_session, "This session 1 of 2 \xC2\xB7 best 10.00" ) &&
 			                    text_is( detail.m_rank, dash ) && text_is( detail.m_gap, dash ) && !detail.m_has_gap;
@@ -198,9 +191,6 @@ namespace p2sr::tests {
 			const bool fresh = detail.m_bar_count == 0 && !detail.m_shows_pb &&
 			                   text_is( detail.m_session, "" ) && text_is( detail.m_pb, dash );
 			cm::build_detail( store.m_store, nullptr, false, -1, { nullptr, nullptr, nullptr }, detail );
-
-			timer.remove( );
-			session.remove( );
 
 			return panel && played && fresh && detail.m_index == -1;
 		}
@@ -783,17 +773,14 @@ namespace p2sr::tests {
 		}
 
 		// the choice is hidden without a timer; with one a press applies.
-		bool compare_row_picks( cm::CmScreen& screen, Events& events, Config& config, cm_store_t& store,
-		                        timer::Timer& timer ) {
+		bool compare_row_picks( cm::CmScreen& screen, TestClient& client ) {
+			timer::Timer&           timer  = client.get< timer::Timer >( );
 			const cm::ChamberPanel& panel  = screen.panel( );
 			const bool              hidden = !panel.comparison_shown( ) &&
 			                    !screen.panel( ).choose_comparison( timer::comparison_t::personal_best );
 			screen.close( );
 
-			timer::timer_sources_t timer_sources{ &events, &store.m_store, nullptr };
-			timer_sources.m_config = &config;
-
-			if( !timer.install( timer_sources ) || !screen.open( ) )
+			if( !client.start< timer::Timer >( ) || !screen.open( ) )
 				return false;
 
 			const bool shown = panel.comparison_shown( ) && panel.comparison( ) == timer::comparison_t::personal_best;
@@ -835,27 +822,19 @@ namespace p2sr::tests {
 			if( !store.fill( ) )
 				return false;
 
-			Ui                      ui;
-			Config                  config;
-			Events                  events;
+			TestClient              client;
 			cm_actions_log_t        log;
 			cm::CmScreen            screen;
 			cm::CmScreen::sources_t sources{ };
 			sources.m_store   = &store.m_store;
-			sources.m_config  = &config;
+			sources.m_config  = &client.config( );
 			sources.m_actions = log.actions( );
-			timer::Timer timer;
-			screen.use( { &events, &config, &store.m_store, &ui } );
+			screen.use( { &client.events( ), &client.config( ), &store.m_store, &client.ui( ) } );
 
 			if( !screen.install( sources ) || !screen.open( ) )
 				return false;
 
-			const bool listed  = compare_row_picks( screen, events, config, store, timer );
-			const bool stepped = listed && compare_row_steps( screen, timer );
-			screen.close( );
-			timer.remove( );
-
-			return stepped;
+			return compare_row_picks( screen, client ) && compare_row_steps( screen, client.get< timer::Timer >( ) );
 		}
 
 		// P practises, 2 opens the runs tab and R switches what the delta compares against.
@@ -920,26 +899,21 @@ namespace p2sr::tests {
 			if( !store.fill( ) )
 				return false;
 
-			Ui                      ui;
-			Config                  config;
-			Events                  events;
+			TestClient              client;
+			timer::Timer&           timer = client.get< timer::Timer >( );
 			cm_actions_log_t        log;
-			timer::Timer            timer;
-			timer::timer_sources_t  timer_sources{ &events, &store.m_store, nullptr };
 			cm::CmScreen            screen;
 			cm::CmScreen::sources_t sources{ };
-			timer_sources.m_config = &config;
-			sources.m_store        = &store.m_store;
-			sources.m_config       = &config;
-			sources.m_actions      = log.actions( );
-			screen.use( { &events, &config, &store.m_store, &ui } );
+			sources.m_store   = &store.m_store;
+			sources.m_config  = &client.config( );
+			sources.m_actions = log.actions( );
+			screen.use( { &client.events( ), &client.config( ), &store.m_store, &client.ui( ) } );
 
-			if( !timer.install( timer_sources ) || !screen.install( sources ) || !screen.open( ) )
+			if( !client.start< timer::Timer >( ) || !screen.install( sources ) || !screen.open( ) )
 				return false;
 
 			const bool actions  = keys_reach_the_actions( screen, log, timer );
 			const bool settings = keys_walk_the_run_settings( screen, log, timer );
-			timer.remove( );
 
 			return actions && settings;
 		}

@@ -6,7 +6,7 @@
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
-#include "run/timer.h"
+#include "timer_test_support.h"
 
 #include <cstring>
 #include <string>
@@ -203,39 +203,20 @@ namespace p2sr::tests {
 			       attempts::median_ticks( long_session ) == 1038;
 		}
 
-		// a timer and the session stats on the same events, as in the client:
-		// the stats installed first.
-		struct rig_t {
-			Events                 m_events;
-			attempts::SessionStats m_stats;
-			timer::Timer           m_timer;
-			game_state_t           m_state{ };
+		// the session stats beside a running timer, as in the client: the stats go in first.
+		struct rig_t : timer_rig_t {
+			attempts::SessionStats& m_stats{ m_client.get< attempts::SessionStats >( ) };
 
 			bool install( ) {
-				m_state.m_interval_per_tick = default_interval_per_tick;
-				return m_stats.install( { &m_events, &m_timer } ) && m_timer.install( { &m_events, nullptr, nullptr } );
+				return timer_rig_t::install( ) && m_client.start< attempts::SessionStats >( );
 			}
 
 			void load( const char* map ) {
 				m_events.dispatch( map_loaded_event_t{ map } );
 			}
 
-			void start( std::int32_t tick ) {
-				m_state.m_tick = tick;
-				m_events.dispatch( frame_event_t{ 0, 0.0f, &m_state } );
-				m_events.dispatch( cm_timer_start_event_t{ tick } );
-			}
-
 			void restart( ) {
 				m_events.dispatch( restart_event_t{ "", m_state.m_tick } );
-			}
-
-			void mode( run_mode_t mode, run_mode_t previous ) {
-				m_events.dispatch( mode_changed_event_t{ mode, previous } );
-			}
-
-			void stop( std::int32_t tick, std::int32_t ticks, bool finished ) {
-				m_events.dispatch( cm_timer_stop_event_t{ tick, ticks, finished } );
 			}
 
 			// a level restart as the bridge reports it: the game's timer stops unfinished at the shutdown, the level
@@ -303,8 +284,8 @@ namespace p2sr::tests {
 		// mode again.
 		bool session_counts_practice_apart( rig_t& rig ) {
 			rig.start( 2000 );
-			rig.mode( run_mode_t::practice, run_mode_t::run );
-			rig.mode( run_mode_t::run, run_mode_t::practice );
+			rig.set_mode( run_mode_t::practice );
+			rig.set_mode( run_mode_t::run );
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 2100, 100, true } );
 
 			rig.start( 2200 );
@@ -501,29 +482,18 @@ namespace p2sr::tests {
 			       rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_stats.revision( ) == 3;
 		}
 
-		// no install without its sources, and no counting after remove.
+		// taken out, it no longer counts.
 		bool test_session_lifecycle( ) {
-			Events                 events;
-			timer::Timer           timer;
-			attempts::SessionStats stats;
+			rig_t rig;
 
-			// a source missing: no install.
-			if( stats.install( { nullptr, &timer } ) || stats.install( { &events, nullptr } ) ||
-			    stats.chamber( "sp_a1_intro3", false ) )
+			if( !rig.install( ) )
 				return false;
 
-			if( !stats.install( { &events, &timer } ) || events.listener_count( event_t::timer_reset ) != 1 ||
-			    !timer.install( { &events, nullptr, nullptr } ) )
-				return false;
+			rig.m_client.stop( );
+			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 20 } );
 
-			// removed, it no longer listens.
-			stats.remove( );
-			events.dispatch( map_loaded_event_t{ "sp_a1_intro3" } );
-			events.dispatch( cm_timer_start_event_t{ 10 } );
-			events.dispatch( restart_event_t{ "sp_a1_intro3", 20 } );
-
-			return events.listener_count( event_t::timer_reset ) == 0 && stats.revision( ) == 0 &&
-			       stats.session( false ).m_attempts == 0 && !stats.chamber( "sp_a1_intro3", false );
+			return rig.m_stats.revision( ) == 0 && rig.m_stats.session( false ).m_attempts == 0 &&
+			       !rig.m_stats.chamber( "sp_a1_intro3", false );
 		}
 
 		// ---- the stats view --------------------------------------------------

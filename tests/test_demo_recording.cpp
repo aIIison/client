@@ -27,6 +27,7 @@
 #include "tests.h"
 #include "text.h"
 #include "ticks.h"
+#include "timer_test_support.h"
 
 #include <chrono>
 #include <cstdio>
@@ -1084,10 +1085,11 @@ namespace p2sr::tests {
 			recording_rig_t   rig{ "demos_watched_reset" };
 			const std::string folder = rig.m_user + "/demos";
 			const std::string path   = folder + "/my try.dem";
-			timer::Timer      timer;
+			TestClient        client;
+			timer::Timer&     timer = client.get< timer::Timer >( );
 			demos::WatchedRun watched;
 
-			if( !start_deleting( rig ) || !timer.install( { &rig.m_events, &rig.m_store, nullptr } ) ||
+			if( !start_deleting( rig ) || !start_timer( client ) ||
 			    !watched.install( { &timer, &rig.m_store, folder, rig.m_user } ) )
 				return false;
 
@@ -1104,14 +1106,14 @@ namespace p2sr::tests {
 			watched.flush( );
 
 			// played to its end and past it, the time runs on.
-			game_state_t state{ };
+			client.game( ).enter( "sp_a1_intro2" );
+			game_state_t& state       = client.game( ).m_state;
 			state.m_interval_per_tick = default_interval_per_tick;
 			state.m_demo_playback     = true;
-			copy_text( state.m_map, "sp_a1_intro2" );
 
 			for( std::int32_t tick = 100; tick <= 700; tick += 200 ) {
 				state.m_tick = tick;
-				rig.m_events.dispatch( frame_event_t{ static_cast< std::uint64_t >( tick ), 0.016f, &state } );
+				client.frame( );
 			}
 
 			const bool running = timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == 600;

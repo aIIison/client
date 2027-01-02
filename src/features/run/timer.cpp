@@ -3,8 +3,6 @@
 #include "boards/boards.h"
 #include "callback.h"
 #include "checkpoints.h"
-#include "client.h"
-#include "client_callbacks.h"
 #include "clock.h"
 #include "run_mode.h"
 #include "text.h"
@@ -21,31 +19,44 @@ namespace p2sr::timer {
 		goes_in( stage_t::timer );
 	}
 
-	Timer::~Timer( ) {
-		remove( );
+	void Timer::install( ) {
+		// a compared run's path loads into this, never growing it; without the memory there is just no pace.
+		try {
+			m_path.resize( max_path_points );
+		} catch( const std::bad_alloc& ) {
+			m_path.clear( );
+		}
+
+		// it hears them while it is off too: an attempt that runs still ends.
+		const bool added =
+		    events( ).add_listener< map_loaded_event_t >( member_callback< &Timer::on_map_loaded >, this ) &&
+		    events( ).add_listener< cm_timer_start_event_t >( member_callback< &Timer::on_start >, this ) &&
+		    events( ).add_listener< cm_timer_stop_event_t >( member_callback< &Timer::on_stop >, this ) &&
+		    events( ).add_listener< restart_event_t >( member_callback< &Timer::on_restart >, this ) &&
+		    events( ).add_listener< level_end_event_t >( member_callback< &Timer::on_level_end >, this ) &&
+		    events( ).add_listener< mode_changed_event_t >( member_callback< &Timer::on_mode_changed >, this ) &&
+		    events( ).add_listener< frame_event_t >( member_callback< &Timer::on_frame >, this );
+		if( !added ) {
+			fail( "there is no room for its listeners" );
+			return;
+		}
+
+		add_compare_setting( );
+		load_comparison( );
 	}
 
-	void Timer::install( ) {
-		timer_sources_t sources{ };
-		sources.m_context = &client( );
+	void Timer::remove( ) {
+		events( ).remove_listeners( this );
 
-		// what it follows, and where it records attempts.
-		sources.m_events   = &events( );
-		sources.m_store    = &store( );
-		sources.m_config   = &config( );
-		sources.m_triggers = &get< triggers::SplitTriggers >( ).matcher( );
+		if( m_listening )
+			config( ).remove_listener( member_callback< &Timer::on_setting >, this );
 
-		// the board run that the splits compare against. the boards install later, but nobody asks them before an
-		// attempt starts.
-		sources.m_board_run      = component_callback< &boards::Boards::board_run >;
-		sources.m_view_board_run = component_callback< &boards::Boards::view_run >;
-		sources.m_board_revision = component_callback< &boards::Boards::runs_revision >;
-
-		// an attempt counts only while its run badge is legal.
-		sources.m_not_legal = component_callback< &run_mode::RunMode::attempt_not_legal >;
-
-		if( !install( sources ) )
-			fail( "there is no room for its listeners" );
+		m_listening       = false;
+		m_compare_setting = invalid_setting;
+		m_state           = timer_state_t::idle;
+		m_ticks           = 0;
+		m_following       = false;
+		m_held_finish     = no_time;
 	}
 
 	std::string Timer::status( ) const {
@@ -64,66 +75,6 @@ namespace p2sr::timer {
 		format_history( store( ), m_map, history, sizeof( history ), m_interval );
 
 		return std::string{ line } + "\n" + history;
-	}
-
-	bool Timer::install( const timer_sources_t& sources ) {
-		if( !sources.m_events )
-			return false;
-
-		remove( );
-		m_sources = sources;
-
-		if( !m_sources.m_unix_time )
-			m_sources.m_unix_time = &unix_time;
-
-		// a compared run's path loads into this, never growing it; without
-		// the memory there is just no pace.
-		if( m_sources.m_board_run ) {
-			try {
-				m_path.resize( max_path_points );
-			} catch( const std::bad_alloc& ) {
-				m_path.clear( );
-			}
-		}
-
-		// listen to the attempt's events, all of them or none.
-		Events& events = *m_sources.m_events;
-
-		const bool added =
-		    events.add_listener< map_loaded_event_t >( member_callback< &Timer::on_map_loaded >, this ) &&
-		    events.add_listener< cm_timer_start_event_t >( member_callback< &Timer::on_start >, this ) &&
-		    events.add_listener< cm_timer_stop_event_t >( member_callback< &Timer::on_stop >, this ) &&
-		    events.add_listener< restart_event_t >( member_callback< &Timer::on_restart >, this ) &&
-		    events.add_listener< level_end_event_t >( member_callback< &Timer::on_level_end >, this ) &&
-		    events.add_listener< mode_changed_event_t >( member_callback< &Timer::on_mode_changed >, this ) &&
-		    events.add_listener< frame_event_t >( member_callback< &Timer::on_frame >, this );
-		if( !added ) {
-			remove( );
-			return false;
-		}
-
-		if( m_sources.m_config )
-			add_compare_setting( *m_sources.m_config );
-
-		load_comparison( );
-
-		return true;
-	}
-
-	void Timer::remove( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-
-		if( m_listening && m_sources.m_config )
-			m_sources.m_config->remove_listener( member_callback< &Timer::on_setting >, this );
-
-		m_listening       = false;
-		m_compare_setting = invalid_setting;
-		m_sources         = { };
-		m_state           = timer_state_t::idle;
-		m_ticks           = 0;
-		m_following       = false;
-		m_held_finish     = no_time;
 	}
 
 	void Timer::on_map_loaded( const map_loaded_event_t& event ) {
@@ -192,13 +143,13 @@ namespace p2sr::timer {
 		// a board, or a compared board run's splits or path, arrived: the
 		// PB (the player's own run may beat the local one) and the
 		// comparison are worked out again, once.
-		if( m_sources.m_board_revision && m_sources.m_board_revision( m_sources.m_context ) != m_board_revision ) {
+		if( get< boards::Boards >( ).runs_revision( ) != m_board_revision ) {
 			pick_pb( );
 			load_comparison( );
 		}
 
 		// another trigger set: the route and the finish's name may have changed with it.
-		else if( m_sources.m_triggers && m_sources.m_triggers->revision( ) != m_route_revision ) {
+		else if( matcher( ).revision( ) != m_route_revision ) {
 			load_pb( );
 			pick_pb( );
 			load_comparison( );
@@ -358,7 +309,7 @@ namespace p2sr::timer {
 		m_start_tick  = tick;
 		m_ticks       = 0;
 		m_split_count = 0;
-		m_started_at  = m_sources.m_unix_time ? m_sources.m_unix_time( ) : 0;
+		m_started_at  = unix_time( );
 		m_practice    = m_practice_mode;
 		m_golds_shown = !m_practice_mode;
 		m_not_legal   = 0;
@@ -376,9 +327,7 @@ namespace p2sr::timer {
 		pick_pb( );
 		load_comparison( );
 
-		if( m_sources.m_events )
-			m_sources.m_events->dispatch(
-			    timer_start_event_t{ timer_kind_t::challenge_mode, m_map, cm_category, tick } );
+		events( ).dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, m_map, cm_category, tick } );
 
 		// after the start went out: run mode forgets the last attempt's
 		// settings there, so they don't mark this one.
@@ -396,25 +345,23 @@ namespace p2sr::timer {
 		// a gold or a finished attempt.
 		m_saved = false;
 
-		if( Store* store = m_sources.m_store; store && m_map[ 0 ] && counts( ) )
-			m_saved = store_attempt( *store, result, ticks );
+		if( m_map[ 0 ] && counts( ) )
+			m_saved = store_attempt( result, ticks );
 
 		// tell the others.
-		if( Events* events = m_sources.m_events ) {
-			if( result == attempt_result_t::finished )
-				events->dispatch(
-				    timer_finish_event_t{ timer_kind_t::challenge_mode, ticks, m_interval,
-				                          static_cast< double >( ticks ) * static_cast< double >( m_interval ) } );
-			else
-				events->dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, ticks } );
-		}
+		if( result == attempt_result_t::finished )
+			events( ).dispatch(
+			    timer_finish_event_t{ timer_kind_t::challenge_mode, ticks, m_interval,
+			                          static_cast< double >( ticks ) * static_cast< double >( m_interval ) } );
+		else
+			events( ).dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, ticks } );
 
 		// a reset leaves no time.
 		if( result == attempt_result_t::reset )
 			m_ticks = 0;
 	}
 
-	bool Timer::store_attempt( Store& store, attempt_result_t result, std::int32_t ticks ) {
+	bool Timer::store_attempt( attempt_result_t result, std::int32_t ticks ) {
 		attempt_t attempt{ };
 		copy_text( attempt.m_map, m_map );
 		copy_text( attempt.m_category, cm_category );
@@ -432,19 +379,18 @@ namespace p2sr::timer {
 		// the finish, without a time, after the splits: its segment's gold.
 		std::size_t count = m_split_count;
 		if( result == attempt_result_t::finished && count > 0 ) {
-			copy_text( splits[ count ].m_name, finish_name( ) );
+			copy_text( splits[ count ].m_name, matcher( ).finish_name( ) );
 			splits[ count++ ].m_ticks = no_time;
 		}
 
-		store.record_attempt( attempt, splits.data( ), count );
+		store( ).record_attempt( attempt, splits.data( ), count );
 
 		// a store that couldn't open drops the write; the panel then mustn't say "Saved".
-		return store.opened( );
+		return store( ).opened( );
 	}
 
 	void Timer::check_legal( ) {
-		if( m_sources.m_not_legal )
-			m_not_legal |= m_sources.m_not_legal( m_sources.m_context );
+		m_not_legal |= get< run_mode::RunMode >( ).attempt_not_legal( );
 	}
 
 	void Timer::end_running( ) {
@@ -518,10 +464,9 @@ namespace p2sr::timer {
 		update_checkpoints( );
 
 		// the CM timer's splits all come from split triggers.
-		if( m_sources.m_events )
-			m_sources.m_events->dispatch( timer_split_event_t{ timer_kind_t::challenge_mode, live.m_split.m_name,
-			                                                   static_cast< std::int32_t >( m_split_count - 1 ),
-			                                                   live.m_split.m_ticks, live.m_segment, true } );
+		events( ).dispatch( timer_split_event_t{ timer_kind_t::challenge_mode, live.m_split.m_name,
+		                                         static_cast< std::int32_t >( m_split_count - 1 ),
+		                                         live.m_split.m_ticks, live.m_segment, true } );
 
 		return true;
 	}
@@ -544,8 +489,7 @@ namespace p2sr::timer {
 		// the pairs still to come: the trigger set's, and the comparison's
 		// players without a set, as update_checkpoints waits for them.
 		const char* names[ 2 * max_store_splits ]{ };
-		std::size_t name_count = m_sources.m_triggers ? m_sources.m_triggers->split_names( names, max_store_splits )
-		                                              : 0;
+		std::size_t name_count = matcher( ).split_names( names, max_store_splits );
 
 		for( std::size_t index = 0; index < m_compare_player_count; ++index )
 			names[ name_count++ ] = m_compare_players[ index ].m_name;
@@ -560,8 +504,7 @@ namespace p2sr::timer {
 
 	void Timer::players( const char* row, row_players_t& players ) const noexcept {
 		const char*       rules[ max_store_splits ]{ };
-		const std::size_t rule_count =
-		    m_sources.m_triggers ? m_sources.m_triggers->split_names( rules, max_store_splits ) : 0;
+		const std::size_t rule_count = matcher( ).split_names( rules, max_store_splits );
 		row_players( row, { rules, rule_count }, { m_splits.data( ), m_split_count },
 		             { m_compare_players.data( ), m_compare_player_count }, players );
 	}
@@ -602,8 +545,7 @@ namespace p2sr::timer {
 
 	void Timer::update_checkpoints( ) noexcept {
 		const char*       names[ max_store_splits ]{ };
-		const std::size_t name_count =
-		    m_sources.m_triggers ? m_sources.m_triggers->split_names( names, max_store_splits ) : 0;
+		const std::size_t name_count = matcher( ).split_names( names, max_store_splits );
 
 		// a checkpoint only one player has reached isn't one yet: its other
 		// half is in the trigger set, or in the comparison without a set.

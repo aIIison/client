@@ -10,6 +10,7 @@
 #include "store.h"
 #include "test_demo_files.h"
 #include "test_support.h"
+#include "timer_test_support.h"
 #include "triggers/triggers.h"
 
 #include <atomic>
@@ -246,11 +247,14 @@ namespace p2sr::tests {
 
 	struct boards_rig_t {
 		TempFolder            m_folder{ "boards" };
-		Store                 m_store;
-		Config                m_config;
+		TestClient            m_client;
+		Store&                m_store{ m_client.store( ) };
+		Config&               m_config{ m_client.config( ) };
+		Events&               m_events{ m_client.events( ) };
+		timer::Timer&         m_timer{ m_client.get< timer::Timer >( ) };
 		fake_boards_network_t m_network;
-		Leaderboard           m_leaderboard;
-		boards::Boards        m_boards;
+		Leaderboard&          m_leaderboard{ m_client.get< Leaderboard >( ) };
+		boards::Boards&       m_boards{ m_client.get< boards::Boards >( ) };
 		boards_log_t          m_log;
 
 		~boards_rig_t( ) {
@@ -287,6 +291,18 @@ namespace p2sr::tests {
 			m_boards.switch_to( true );
 			return true;
 		}
+
+		// a timer on a map, comparing against the runs of these boards.
+		bool start_timer( const char* map ) {
+			if( !tests::start_timer( m_client ) )
+				return false;
+
+			// only the boards' own start leaves them on.
+			m_boards.switch_to( true );
+			m_events.dispatch( map_loaded_event_t{ map } );
+
+			return true;
+		}
 	};
 
 	// --- the run compared against ---
@@ -302,29 +318,6 @@ namespace p2sr::tests {
 		ticks = run.m_ticks;
 
 		return run.m_split_count;
-	}
-
-	// a timer on a map, comparing against the runs of these boards as the client wires it.
-	inline bool install_timer( boards_rig_t& rig, Events& events, timer::Timer& timer, const char* map ) {
-		timer::timer_sources_t sources{ &events, &rig.m_store, nullptr };
-		sources.m_config    = &rig.m_config;
-		sources.m_board_run = []( void* context, const char* run_map, timer::comparison_t comparison,
-		                          timer::board_run_t& run ) {
-			return static_cast< boards::Boards* >( context )->board_run( run_map, comparison, run );
-		};
-
-		sources.m_board_revision = []( void* context ) {
-			return static_cast< boards::Boards* >( context )->runs_revision( );
-		};
-
-		sources.m_context = &rig.m_boards;
-
-		if( !timer.install( sources ) )
-			return false;
-
-		events.dispatch( map_loaded_event_t{ map } );
-
-		return true;
 	}
 
 	// --- the boards' own splits ---

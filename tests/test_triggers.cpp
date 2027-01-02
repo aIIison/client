@@ -2,6 +2,7 @@
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
+#include "timer_test_support.h"
 #include "trigger_test_support.h"
 #include "triggers/triggers.h"
 
@@ -192,12 +193,13 @@ namespace p2sr::tests {
 
 		// the same set with the splits going into the CM timer.
 		bool splits_the_cm_timer( trigger_set_t& doors ) {
-			Events       timed;
-			timer::Timer timer;
-			Matcher      to_timer;
+			TestClient    client;
+			Events&       timed = client.events( );
+			timer::Timer& timer = client.get< timer::Timer >( );
+			Matcher       to_timer;
 			doors.m_conditions.m_coop = -1;
 
-			if( !timer.install( { &timed, nullptr, nullptr } ) || !to_timer.install( timed, timer_listener( timer ) ) ||
+			if( !start_timer( client ) || !to_timer.install( timed, timer_listener( timer ) ) ||
 			    !to_timer.set( doors, true, "cm" ) )
 				return false;
 

@@ -182,7 +182,7 @@ namespace p2sr::sandbox {
 
 	bool SampleCmFinish::start( const std::string& state ) {
 		// the chambers behind the panel.
-		if( !m_chambers.start( m_events ) )
+		if( !m_chambers.start( ) )
 			return false;
 
 		// the attempt the panel shows, then its view.

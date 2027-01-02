@@ -1,24 +1,41 @@
-#include "events.h"
-#include "game_state.h"
+#include "engine/engine_vgui.h"
+#include "fake_object.h"
+#include "menus/pause_screen.h"
+#include "pause_takeover.h"
+#include "private_member.h"
 #include "run/preflight.h"
 #include "run/preflight_screen.h"
+#include "fake_game/run_mode_test_support.h"
 #include "screen_input.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
-#include "ui.h"
 
+#include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 namespace p2sr::tests {
 	namespace {
 		using preflight::fix_t;
 		using preflight::line_t;
+		using preflight::PreflightScreen;
 		using run_mode::reason_bit;
 		using run_mode::reason_t;
+
+		// the check's lines and its focus, which only its document reads.
+		std::array< line_t, preflight::max_lines > PreflightScreen::* g_lines{ };
+		std::size_t PreflightScreen::* g_count{ };
+		std::int32_t PreflightScreen::* g_focus{ };
+
+		// what the game's pause goes through, and whether the client's pause menu is up.
+		sdk::IEngineVGui* PauseTakeover::*         g_engine_vgui{ };
+		Hook< void( sdk::CBaseModPanel* panel ) >* g_menu_hook{ };
+		bool pause::PauseScreen::* g_menu_up{ };
 
 		// a Run mode setup with every row installed, at its default, and fps_max at 1000 for the rules reason. no row
 		// is pending approval, so the fixes reason gives the line for what it can't name.
@@ -314,83 +331,69 @@ namespace p2sr::tests {
 			return preflight::build_lines( setup, one, 1 ) == 1 && preflight::build_lines( setup, nullptr, 4 ) == 0;
 		}
 
-		// what the screen's fixes did, and the setup they change.
-		struct log_t {
-			std::string        m_log;
-			preflight::setup_t m_setup{ };
-			bool               m_paused{ true };
-		};
-
-		// the screen's actions; their context is the log.
-		void read_setup( void* context, preflight::setup_t& setup ) {
-			setup = static_cast< const log_t* >( context )->m_setup;
+		void stock_menu_opens( sdk::CBaseModPanel* ) {
 		}
 
-		bool game_paused( void* context ) {
-			return static_cast< const log_t* >( context )->m_paused;
-		}
+		// the check in a client in Run mode, over a game that is paused.
+		struct rig_t : run_rig_t {
+			PreflightScreen&            m_screen{ m_client.get< PreflightScreen >( ) };
+			fake_object_t               m_game_ui;
+			std::size_t                 m_listeners{ };  // to frames, with the check closed
+			std::vector< std::string >& m_commands{ m_game.m_commands };
 
-		// Switch to Run clears the practice line, Turn them off the modpacks'.
-		bool apply_fix( void* context, fix_t fix, feature_t ) {
-			auto& log = *static_cast< log_t* >( context );
-
-			if( fix == fix_t::run_mode ) {
-				log.m_setup.m_badge.m_reasons &= ~reason_bit( reason_t::practice );
-				log.m_log += "run;";
-
-				return true;
+			~rig_t( ) {
+				g_menu_hook->remove( );
 			}
-
-			if( fix == fix_t::modpacks_off ) {
-				log.m_setup.m_badge.m_reasons &= ~reason_bit( reason_t::modpacks );
-				log.m_log += "packs;";
-
-				return true;
-			}
-
-			log.m_log += "other;";
-
-			return false;
-		}
-
-		// a setting set back inside the rules clears its line.
-		bool set_variable( void* context, const char* name, float value ) {
-			auto& log = *static_cast< log_t* >( context );
-			log.m_log += std::string{ name } + " " + std::to_string( static_cast< int >( value ) ) + ";";
-			log.m_setup.m_badge.m_reasons &= ~reason_bit( reason_t::rules );
-			log.m_setup.m_badge.m_rules = 0;
-
-			return true;
-		}
-
-		struct rig_t {
-			Ui                         m_ui;
-			Events                     m_events;
-			game_state_t               m_state{ };
-			log_t                      m_log{ };
-			preflight::PreflightScreen m_screen;
 
 			bool start( ) {
-				m_log.m_setup =
-				    stock_setup( reason_bit( reason_t::practice ) | reason_bit( reason_t::plugins ) | reason_bit( reason_t::modpacks ) );
+				auto* const engine_vgui = reinterpret_cast< sdk::IEngineVGui* >( &m_game_ui );
 
-				preflight::preflight_actions_t actions{ };
-				actions.m_context      = &m_log;
-				actions.m_read         = read_setup;
-				actions.m_fix          = apply_fix;
-				actions.m_paused       = game_paused;
-				actions.m_set_variable = set_variable;
+				*( &engine_vgui->IsGameUIVisible ).m_slot       = reinterpret_cast< void* >( &note0< 2 > );
+				m_client.get< PauseTakeover >( ).*g_engine_vgui = engine_vgui;
+				pause( true );
 
-				m_screen.use( { &m_events, nullptr, nullptr, &m_ui } );
-				return m_screen.install( { &m_state, actions } );
+				if( !install( ) )
+					return false;
+
+				m_listeners = m_events.listener_count( event_t::frame );
+				m_screen.ScreenBase::install( );
+
+				return m_screen.installed( );
 			}
 
-			void frame( ) {
-				m_events.dispatch( frame_event_t{ 0, 0.0f, &m_state } );
+			// the game stands still with its UI up, or runs.
+			void pause( bool paused ) {
+				m_game_ui.m_results[ 2 ] = reinterpret_cast< void* >( std::uintptr_t{ paused } );
 			}
 
-			std::size_t listeners( ) const {
-				return m_events.listener_count( event_t::frame );
+			// the client opens its menus in place of the game's, so that it can pause it.
+			bool can_pause( ) {
+				void** const entry = &m_game_ui.m_table[ 0 ];
+				*entry             = reinterpret_cast< void* >( &note0< 0 > );
+
+				return g_menu_hook->install_in_object< &stock_menu_opens >( { entry }, Module::containing( *entry ) );
+			}
+
+			// the console sets it, which the badge shows a frame later at the latest.
+			void set( const char* variable, const char* value ) {
+				m_game.set_variable( variable, value );
+				m_client.frame( );
+			}
+
+			bool listens( ) const {
+				return m_events.listener_count( event_t::frame ) > m_listeners;
+			}
+
+			std::size_t lines( ) const {
+				return m_screen.*g_count;
+			}
+
+			const line_t& line( std::size_t index ) const {
+				return ( m_screen.*g_lines )[ index ];
+			}
+
+			std::int32_t focus( ) const {
+				return m_screen.*g_focus;
 			}
 		};
 
@@ -398,63 +401,69 @@ namespace p2sr::tests {
 		// the line follows the setup the fix changed.
 		bool test_screen_fixes( ) {
 			rig_t rig;
+			rig.m_game.m_server_plugins         = true;
+			rig.m_game.m_variables[ "fps_max" ] = "1000";
 
-			if( !rig.start( ) || rig.listeners( ) != 0 )
+			if( !rig.start( ) || rig.listens( ) )
 				return false;
 
 			// it listens only while open.
-			preflight::PreflightScreen& screen = rig.m_screen;
-			const bool                  opened = screen.open( ) && screen.showing( ) &&
-			                    rig.m_ui.showing( screen.name( ) ) && rig.listeners( ) == 1;
+			rig.set_mode( run_mode_t::practice );
+			PreflightScreen& screen = rig.m_screen;
+			const bool       opened = screen.open( ) && screen.showing( ) &&
+			                    rig.m_client.ui( ).showing( screen.name( ) ) && rig.listens( );
 
-			// practice (fix), plugins (next start), modpacks (fix).
-			const bool lines = screen.line_count( ) == 3 && screen.focus( ) == 0 && !screen.legal( ) &&
-			                   !screen.line( 1 ).m_can_fix;
+			// practice (fix), plugins (next start), fps_max (fix).
+			const bool lines = rig.lines( ) == 3 && rig.focus( ) == 0 && !rig.line( 1 ).m_can_fix;
 
 			// Enter switches to Run.
 			screen.key( ui_key::enter );
-			const bool run = rig.m_log.m_log == "run;" && screen.line_count( ) == 2 &&
-			                 text_is( screen.line( 0 ).m_title, "A server plugin is loaded" ) && screen.focus( ) == 1;
+			const bool run = rig.m_client.client( ).mode( ) == run_mode_t::run && rig.lines( ) == 2 &&
+			                 text_is( rig.line( 0 ).m_title, "A server plugin is loaded" ) && rig.focus( ) == 1;
 
 			// down from the last fix stays; up skips the plugin line, which has none.
 			screen.key( ui_key::down );
 			screen.key( ui_key::up );
-			const bool stays = screen.focus( ) == 1;
+			const bool stays = rig.focus( ) == 1;
 
-			// the modpacks' fix, and lines without one do nothing.
-			const bool fixed = screen.fix( 1 ) && rig.m_log.m_log == "run;packs;" && screen.line_count( ) == 1 &&
-			                   screen.focus( ) == -1;
-			const bool none = !screen.fix( 0 ) && !screen.fix( 7 ) && rig.m_log.m_log == "run;packs;";
+			// fps_max's fix, and lines without one do nothing.
+			const bool fixed = screen.fix( 1 ) && rig.m_commands == std::vector< std::string >{ "fps_max 999" };
+			rig.set( "fps_max", "999" );
+			const bool none = rig.lines( ) == 1 && !screen.fix( 0 ) && !screen.fix( 7 ) && rig.m_commands.size( ) == 1;
+
+			// the last line with a fix goes: nothing has the focus.
+			rig.set_mode( run_mode_t::practice );
+			screen.key( ui_key::up );
+			screen.key( ui_key::enter );
+			const bool no_focus = rig.lines( ) == 1 && rig.focus( ) == -1;
 
 			// nothing left: legal.
-			rig.m_log.m_setup = stock_setup( 0 );
-			screen.refresh( );
-			const bool legal = screen.legal( ) && screen.line_count( ) == 0;
+			rig.m_game.m_server_plugins = false;
+			rig.m_events.dispatch( map_loaded_event_t{ "" } );
+			const bool legal = screen.showing( ) && rig.lines( ) == 0;
 
 			// Escape closes it, and removed it opens no more.
 			screen.key( ui_key::escape );
-			const bool closed = !screen.showing( ) && !rig.m_ui.showing( screen.name( ) ) &&
-			                    rig.listeners( ) == 0;
+			const bool closed = !screen.showing( ) && !rig.m_client.ui( ).showing( screen.name( ) ) && !rig.listens( );
 			screen.remove( );
 
-			return opened && lines && run && stays && fixed && none && legal && closed && !screen.open( );
+			return opened && lines && run && stays && fixed && none && no_focus && legal && closed && !screen.open( );
 		}
 
-		// a setting outside the rules: its fix sets the nearest allowed value through the client, and the line goes.
+		// a setting outside the rules: its fix sets the nearest allowed value in the console, and the line goes.
 		bool test_screen_rule_fix( ) {
 			rig_t rig;
+			rig.m_game.m_variables[ "fps_max" ] = "1000";
 
 			if( !rig.start( ) )
 				return false;
 
 			// one rule line, then its fix.
-			rig.m_log.m_setup                  = stock_setup( reason_bit( reason_t::rules ) );
-			preflight::PreflightScreen& screen = rig.m_screen;
-			const bool                  opened = screen.open( ) && screen.line_count( ) == 1 && screen.focus( ) == 0;
-			const bool                  fixed  = screen.fix( 0 ) && rig.m_log.m_log == "fps_max 999;" && screen.legal( );
-			screen.remove( );
+			const bool opened = rig.m_screen.open( ) && rig.lines( ) == 1 && rig.focus( ) == 0;
+			const bool fixed  = rig.m_screen.fix( 0 ) && rig.m_commands == std::vector< std::string >{ "fps_max 999" };
+			rig.set( "fps_max", "999" );
 
-			return opened && fixed;
+			return opened && fixed && rig.lines( ) == 0;
 		}
 
 		// from the menus a map starting closes it; over the pause menu the game resuming or the map ending does.
@@ -465,30 +474,29 @@ namespace p2sr::tests {
 				return false;
 
 			// in the menus it stays until a map starts.
-			preflight::PreflightScreen& screen = rig.m_screen;
+			PreflightScreen& screen = rig.m_screen;
 			screen.open( );
-			rig.frame( );
+			rig.frames( 1 );
 			const bool menu_stays = screen.showing( );
 			copy_text( rig.m_state.m_map, "sp_a1_intro2" );
-			rig.frame( );
-			const bool started = !screen.showing( ) && rig.listeners( ) == 0;
+			rig.frames( 1 );
+			const bool started = !screen.showing( ) && !rig.listens( );
 
 			// over the pause menu it stays until the game resumes.
 			screen.open( );
-			rig.frame( );
+			rig.frames( 1 );
 			const bool paused_stays = screen.showing( );
-			rig.m_log.m_paused      = false;
-			rig.frame( );
+			rig.pause( false );
+			rig.frames( 1 );
 			const bool resumed = !screen.showing( );
 
 			// or until the map ends.
-			rig.m_log.m_paused = true;
+			rig.pause( true );
 			screen.open( );
 			rig.m_state.m_loading = true;
-			rig.frame( );
-			const bool ended = !screen.showing( ) && rig.listeners( ) == 0;
+			rig.frames( 1 );
+			const bool ended = !screen.showing( ) && !rig.listens( );
 
-			screen.remove( );
 			return menu_stays && started && paused_stays && resumed && ended;
 		}
 
@@ -528,81 +536,24 @@ namespace p2sr::tests {
 			return practice && first && repeat && changed && clean && back;
 		}
 
-		// what the held starts did.
-		struct starts_t {
-			std::string m_log;
-			bool        m_menu_up{ };
-			bool        m_can_pause{ true };
-		};
+		// the starts that ran.
+		std::string g_started;
 
-		starts_t g_starts;
-
-		bool run_start( void* context, const char* target, const char* extra ) {
-			auto& starts = *static_cast< starts_t* >( context );
-			starts.m_log += std::string{ "start " } + ( target ? target : "" ) +
-			                ( extra && extra[ 0 ] ? std::string{ " " } + extra : "" ) + ";";
-
+		bool run_start( void*, const char* target, const char* ) {
+			g_started += std::string{ target } + ";";
 			return true;
 		}
 
 		preflight::start_t chamber( const char* map ) {
-			return { &run_start, &g_starts, map, nullptr };
+			return { &run_start, nullptr, map, nullptr };
 		}
 
-		// the gate's actions: only the cheats fix, a menu that may be up, and a pause that may fail.
-		bool turn_cheats_off( void* context, fix_t fix, feature_t ) {
-			auto& log = *static_cast< log_t* >( context );
-
-			if( fix != fix_t::cheats )
-				return false;
-
-			log.m_setup.m_badge.m_reasons &= ~reason_bit( reason_t::cheats );
-			log.m_log += "cheats;";
-
-			return true;
-		}
-
-		bool menu_is_up( void* ) {
-			return g_starts.m_menu_up;
-		}
-
-		bool pause_game( void* context ) {
-			if( !g_starts.m_can_pause )
-				return false;
-
-			static_cast< log_t* >( context )->m_log += "pause;";
-
-			return true;
-		}
-
-		bool resume_game( void* context ) {
-			static_cast< log_t* >( context )->m_log += "resume;";
-
-			return true;
-		}
-
-		// the rig in Run mode with cheats on, and the pause the check asks for.
+		// the rig with cheats on.
 		bool start_gate( rig_t& rig ) {
-			g_starts = { };
+			g_started.clear( );
+			rig.m_game.m_variables[ "sv_cheats" ] = "1";
 
-			if( !rig.start( ) )
-				return false;
-
-			// installed again, with the gate's actions.
-			rig.m_log.m_setup = stock_setup( reason_bit( reason_t::cheats ) );
-			rig.m_screen.remove( );
-
-			preflight::preflight_actions_t actions{ };
-			actions.m_context = &rig.m_log;
-			actions.m_read    = read_setup;
-			actions.m_fix     = turn_cheats_off;
-			actions.m_paused  = game_paused;
-			actions.m_menu_up = menu_is_up;
-			actions.m_pause   = pause_game;
-			actions.m_resume  = resume_game;
-
-			rig.m_screen.use( { &rig.m_events, nullptr, nullptr, &rig.m_ui } );
-			return rig.m_screen.install( { &rig.m_state, actions } );
+			return rig.start( );
 		}
 
 		// a Run-mode chamber start with a problem waits behind the check; Play anyway, after the fixes, starts it, and
@@ -614,28 +565,26 @@ namespace p2sr::tests {
 				return false;
 
 			// the start is held.
-			preflight::PreflightScreen& screen = rig.m_screen;
-
-			const bool held = screen.start( chamber( "sp_a1_intro2" ) ) && screen.holding( ) && screen.showing( ) &&
-			                  g_starts.m_log.empty( ) && rig.m_log.m_log.empty( );
+			PreflightScreen& screen = rig.m_screen;
+			const bool       held   = screen.start( chamber( "sp_a1_intro2" ) ) && screen.holding( ) && screen.showing( ) &&
+			                  g_started.empty( ) && rig.m_commands.empty( );
 
 			// Turn cheats off, then Play anyway's stop below it.
-			const bool focus = screen.focus( ) == 0;
+			const bool focus = rig.focus( ) == 0;
 			screen.key( ui_key::down );
-			const bool play_stop = screen.focus( ) == preflight::PreflightScreen::play_focus;
+			const bool play_stop = rig.focus( ) == PreflightScreen::play_focus;
 			screen.key( ui_key::down );
-			const bool stays = screen.focus( ) == preflight::PreflightScreen::play_focus;
+			const bool stays = rig.focus( ) == PreflightScreen::play_focus;
 			screen.key( ui_key::enter );
-			const bool played = g_starts.m_log == "start sp_a1_intro2;" && !screen.showing( ) && !screen.holding( );
+			const bool played = g_started == "sp_a1_intro2;" && !screen.showing( ) && !screen.holding( );
 
 			// a quick restart with the same problem: no check.
 			const bool repeat = screen.start( chamber( "sp_a1_intro2" ) ) && !screen.showing( ) &&
-			                    g_starts.m_log == "start sp_a1_intro2;start sp_a1_intro2;";
+			                    g_started == "sp_a1_intro2;sp_a1_intro2;";
 
 			// another problem joins: the check again.
-			rig.m_log.m_setup  = stock_setup( reason_bit( reason_t::cheats ) | reason_bit( reason_t::modpacks ) );
+			rig.m_run_mode.set_unapproved_modpack( "textures" );
 			const bool changed = screen.start( chamber( "sp_a1_intro3" ) ) && screen.holding( ) && screen.showing( );
-			screen.remove( );
 
 			return held && focus && play_stop && stays && played && repeat && changed;
 		}
@@ -649,35 +598,32 @@ namespace p2sr::tests {
 				return false;
 
 			// Practice mode.
-			preflight::PreflightScreen& screen = rig.m_screen;
-			rig.m_log.m_setup                  = stock_setup( reason_bit( reason_t::practice ) | reason_bit( reason_t::cheats ) );
-			rig.m_log.m_setup.m_mode           = run_mode_t::practice;
-			const bool practice                = screen.start( chamber( "sp_a1_intro2" ) ) && !screen.showing( ) &&
-			                      g_starts.m_log == "start sp_a1_intro2;";
+			PreflightScreen& screen = rig.m_screen;
+			rig.set_mode( run_mode_t::practice );
+			const bool practice = screen.start( chamber( "sp_a1_intro2" ) ) && !screen.showing( ) &&
+			                      g_started == "sp_a1_intro2;";
 
 			// no problems.
-			rig.m_log.m_setup = stock_setup( 0 );
-			const bool clean  = screen.start( chamber( "sp_a1_intro3" ) ) && !screen.showing( ) &&
-			                   g_starts.m_log == "start sp_a1_intro2;start sp_a1_intro3;";
+			rig.set_mode( run_mode_t::run );
+			rig.set( "sv_cheats", "0" );
+			const bool clean = screen.start( chamber( "sp_a1_intro3" ) ) && !screen.showing( ) &&
+			                   g_started == "sp_a1_intro2;sp_a1_intro3;";
 
 			// Cancel: nothing starts, and the next start asks again.
-			rig.m_log.m_setup = stock_setup( reason_bit( reason_t::cheats ) );
+			rig.set( "sv_cheats", "1" );
 			screen.start( chamber( "sp_a1_intro4" ) );
 			screen.key( ui_key::escape );
-			const bool cancelled = !screen.showing( ) && !screen.holding( ) &&
-			                       g_starts.m_log == "start sp_a1_intro2;start sp_a1_intro3;";
-			const bool asks = screen.start( chamber( "sp_a1_intro4" ) ) && screen.holding( );
+			const bool cancelled = !screen.showing( ) && !screen.holding( ) && g_started == "sp_a1_intro2;sp_a1_intro3;";
+			const bool asks      = screen.start( chamber( "sp_a1_intro4" ) ) && screen.holding( );
 
 			// fixed on the screen, Play starts it and forgets the set.
 			screen.key( ui_key::enter );
-			const bool fixed = rig.m_log.m_log == "cheats;" && screen.legal( ) &&
-			                   screen.focus( ) == preflight::PreflightScreen::play_focus;
-			screen.key( ui_key::enter );
-			const bool played = g_starts.m_log == "start sp_a1_intro2;start sp_a1_intro3;start sp_a1_intro4;" &&
+			rig.set( "sv_cheats", "0" );
+			const bool fixed  = rig.m_commands == std::vector< std::string >{ "sv_cheats 0" } && rig.lines( ) == 0;
+			const bool played = screen.play( ) && g_started == "sp_a1_intro2;sp_a1_intro3;sp_a1_intro4;" &&
 			                    !screen.showing( );
-			rig.m_log.m_setup = stock_setup( reason_bit( reason_t::cheats ) );
-			const bool again  = screen.start( chamber( "sp_a1_intro4" ) ) && screen.holding( );
-			screen.remove( );
+			rig.set( "sv_cheats", "1" );
+			const bool again = screen.start( chamber( "sp_a1_intro4" ) ) && screen.holding( );
 
 			return practice && clean && cancelled && asks && fixed && played && again;
 		}
@@ -687,39 +633,37 @@ namespace p2sr::tests {
 		bool test_start_in_map( ) {
 			rig_t rig;
 
-			if( !start_gate( rig ) )
+			if( !start_gate( rig ) || !rig.can_pause( ) )
 				return false;
 
 			// the restart is held and pauses the game.
-			preflight::PreflightScreen& screen = rig.m_screen;
+			PreflightScreen& screen = rig.m_screen;
 			copy_text( rig.m_state.m_map, "sp_a1_intro2" );
-			rig.m_log.m_paused = false;
-			const bool held    = screen.start( chamber( "restart" ) ) && screen.holding_game( ) &&
-			                  rig.m_log.m_log == "pause;";
+			rig.pause( false );
+			const bool held = screen.start( chamber( "restart" ) ) && screen.holding_game( ) &&
+			                  rig.m_commands == std::vector< std::string >{ "gameui_activate" };
 
 			// the pause comes a frame later; until then it stays.
-			rig.frame( );
-			const bool waits   = screen.showing( );
-			rig.m_log.m_paused = true;
-			rig.frame( );
+			rig.frames( 1 );
+			const bool waits = screen.showing( );
+			rig.pause( true );
+			rig.frames( 1 );
 			screen.key( ui_key::escape );
-			const bool cancelled = !screen.showing( ) && rig.m_log.m_log == "pause;resume;" && g_starts.m_log.empty( );
+			const std::vector< std::string > paused_once{ "gameui_activate", "gameui_hide" };
+			const bool                       cancelled = !screen.showing( ) && rig.m_commands == paused_once && g_started.empty( );
 
 			// over the pause menu: no pause of its own, Play anyway starts it.
-			g_starts.m_menu_up = true;
-			const bool menu    = screen.start( chamber( "restart" ) ) && screen.holding( ) && !screen.holding_game( ) &&
-			                  rig.m_log.m_log == "pause;resume;";
-			const bool played = screen.play( ) && g_starts.m_log == "start restart;" &&
-			                    rig.m_log.m_log == "pause;resume;";
+			bool& menu_up     = rig.m_client.get< pause::PauseScreen >( ).*g_menu_up;
+			menu_up           = true;
+			const bool menu   = screen.start( chamber( "restart" ) ) && screen.holding( ) && !screen.holding_game( );
+			const bool played = screen.play( ) && g_started == "restart;" && rig.m_commands == paused_once;
 
 			// a changed set where the game can't pause: the restart runs.
-			g_starts.m_menu_up   = false;
-			g_starts.m_can_pause = false;
-			rig.m_log.m_paused   = false;
-			rig.m_log.m_setup    = stock_setup( reason_bit( reason_t::cheats ) | reason_bit( reason_t::modpacks ) );
-			const bool runs      = screen.start( chamber( "restart" ) ) && !screen.showing( ) &&
-			                  g_starts.m_log == "start restart;start restart;";
-			screen.remove( );
+			menu_up = false;
+			rig.pause( false );
+			g_menu_hook->remove( );
+			rig.m_run_mode.set_unapproved_modpack( "textures" );
+			const bool runs = screen.start( chamber( "restart" ) ) && !screen.showing( ) && g_started == "restart;restart;";
 
 			return held && waits && cancelled && menu && played && runs;
 		}
@@ -804,27 +748,32 @@ namespace p2sr::tests {
 			if( !start_gate( rig ) )
 				return false;
 
+			// an attempt is played with cheats on, they go off, and the chamber loads again.
+			rig.m_game.enter( "sp_a1_intro3" );
+			rig.m_state.m_challenge_mode = true;
+			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 } );
+			rig.frames( 1 );
+			rig.m_state.m_loading = true;
+			rig.set( "sv_cheats", "0" );
+
 			// a restart.
-			preflight::PreflightScreen& screen = rig.m_screen;
-			rig.m_log.m_setup                  = stock_setup( reason_bit( reason_t::cheats_earlier ) );
-			const bool restarted               = screen.start( chamber( "restart" ) ) && !screen.showing( ) &&
-			                       g_starts.m_log == "start restart;";
-			const bool listed = screen.open( ) && screen.line_count( ) == 1 &&
-			                    text_is( screen.line( 0 ).m_title, "Cheats were on" );
+			PreflightScreen& screen    = rig.m_screen;
+			const bool       restarted = screen.start( chamber( "restart" ) ) && !screen.showing( ) && g_started == "restart;";
+			const bool       listed    = screen.open( ) && rig.lines( ) == 1 &&
+			                    text_is( rig.line( 0 ).m_title, "Cheats were on" );
 			screen.close( );
 
 			// going on with the run, from a save.
 			preflight::start_t goes_on = chamber( "save" );
 			goes_on.m_run_goes_on      = true;
 
-			const bool held   = screen.start( goes_on ) && screen.holding( ) && g_starts.m_log == "start restart;";
+			const bool held   = screen.start( goes_on ) && screen.holding( ) && g_started == "restart;";
 			const bool played = screen.play( ) && screen.start( goes_on ) && !screen.showing( ) &&
-			                    g_starts.m_log == "start restart;start save;start save;";
+			                    g_started == "restart;save;save;";
 
 			// cheats still on hold the restart.
-			rig.m_log.m_setup = stock_setup( reason_bit( reason_t::cheats ) );
-			const bool on     = screen.start( chamber( "restart" ) ) && screen.holding( );
-			screen.remove( );
+			rig.set( "sv_cheats", "1" );
+			const bool on = screen.start( chamber( "restart" ) ) && screen.holding( );
 
 			return restarted && listed && held && played && on;
 		}
@@ -848,6 +797,13 @@ namespace p2sr::tests {
 		    { "preflight lets a restart clear earlier cheats", &test_start_clears },
 		};
 	}
+
+	template struct private_member_t< g_lines, &PreflightScreen::m_lines >;
+	template struct private_member_t< g_count, &PreflightScreen::m_count >;
+	template struct private_member_t< g_focus, &PreflightScreen::m_focus >;
+	template struct private_member_t< g_engine_vgui, &PauseTakeover::m_engine_vgui >;
+	template struct private_member_t< g_menu_hook, &PauseTakeover::m_OnGameUIActivated >;
+	template struct private_member_t< g_menu_up, &pause::PauseScreen::m_open >;
 
 	const add_tests_t add{ tests };
 }

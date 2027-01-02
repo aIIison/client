@@ -82,7 +82,7 @@ namespace p2sr::sandbox {
 	}
 
 	bool SamplePause::start( const std::string& badge, bool preflight, bool invite, const std::string& state ) {
-		if( !m_chambers.start( m_events ) )
+		if( !m_chambers.start( ) )
 			return false;
 
 		// what the menu is open over.
@@ -104,13 +104,14 @@ namespace p2sr::sandbox {
 		if( invite )
 			sample_invite( m_invite );
 
-		if( !install_screen( swap ) || !start_preflight( ) )
+		if( !install_screen( swap ) || !m_chambers.install_check( ) )
 			return false;
 
-		// the mode, then the badge the menu shows.
-		if( m_mode == run_mode_t::practice )
-			m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+		// the badge opens the check.
+		g_badge_click = { member_callback< &SamplePause::open_preflight >, this };
 
+		// the mode, then the badge the menu shows.
+		m_client.apply_mode( sample_mode( m_badge ) );
 		show_badge( );
 
 		return m_screen.open( ) && ( !preflight || m_preflight.open( ) );
@@ -121,9 +122,6 @@ namespace p2sr::sandbox {
 	void SamplePause::read_badge_setup( const std::string& badge, bool preflight ) {
 		m_badge = badge.empty( ) && preflight ? "all" : badge;
 
-		// which of the check's lines have something on them.
-		m_mode = sample_mode( m_badge );
-
 		// which parts of the setup are dirty.
 		const bool all      = m_badge == "all";
 		m_cheats            = all || m_badge == "cheats";
@@ -131,7 +129,7 @@ namespace p2sr::sandbox {
 		m_development_build = all || m_badge == "devbuild";
 		m_mods              = all || m_badge == "mods" || m_badge == "both";
 		m_modpacks          = all || m_badge == "modpacks";
-		m_values[ static_cast< std::size_t >( row_named( "no_viewmodel_shadow" ) ) ] =
+		m_client.features( )[ static_cast< std::size_t >( row_named( "no_viewmodel_shadow" ) ) ] =
 		    all || m_badge == "fixes" || m_badge == "both" ? 1 : 0;
 	}
 
@@ -169,7 +167,7 @@ namespace p2sr::sandbox {
 		sources.m_chamber_actions = m_chambers.actions( );
 		sources.m_invite_card     = &m_invite;
 
-		m_screen.switch_to( true );
+		m_chambers.keep_on( m_screen, pause::PauseScreen::which( ) );
 		return m_screen.install( sources );
 	}
 
@@ -198,15 +196,13 @@ namespace p2sr::sandbox {
 	}
 
 	void SamplePause::set_mode( run_mode_t mode ) {
-		m_mode = mode;
-		m_events.dispatch(
-		    mode_changed_event_t{ mode, mode == run_mode_t::run ? run_mode_t::practice : run_mode_t::run } );
+		m_client.apply_mode( mode );
 		show_badge( );
 	}
 
 	// a chamber attempt runs in Run mode, so leaving it asks first.
 	bool SamplePause::run_going( ) const {
-		return m_mode == run_mode_t::run;
+		return m_client.mode( ) == run_mode_t::run;
 	}
 
 	bool SamplePause::session_settings( ) {
@@ -244,81 +240,10 @@ namespace p2sr::sandbox {
 	}
 
 	void SamplePause::show_badge( ) {
-		const run_mode::badge_t shown = setup_badge( m_mode, m_values, m_mods, m_modpacks, m_cheats, m_plugins,
-		                                             m_development_build, m_badge );
-		m_screen.set_badge( shown );
-		m_preflight.refresh( );
-	}
-
-	// the badge opens it; each fix changes the setup as the client's would
-	// and says what the game would do.
-	bool SamplePause::start_preflight( ) {
-		preflight::preflight_actions_t actions{ };
-		actions.m_context = this;
-		actions.m_read    = member_callback< &SamplePause::read_setup >;
-		actions.m_fix     = member_callback< &SamplePause::fix_setup >;
-		actions.m_paused  = member_callback< &SamplePause::paused >;
-
-		g_badge_click = { member_callback< &SamplePause::open_preflight >, this };
-
-		m_preflight.use( { &m_events, nullptr, nullptr, &m_ui } );
-
-		return m_preflight.install( { &m_state, actions } );
-	}
-
-	void SamplePause::read_setup( preflight::setup_t& setup ) const {
-		setup.m_badge  = setup_badge( m_mode, m_values, m_mods, m_modpacks, m_cheats, m_plugins, m_development_build,
-		                              m_badge );
-		setup.m_mode   = m_mode;
-		setup.m_values = m_values;
-		setup.m_available.fill( true );
-		setup.m_mods_next_off = m_mods_off;
-	}
-
-	bool SamplePause::fix_setup( preflight::fix_t fix, feature_t ) {
-		// change what the fix would change, then say so.
-		switch( fix ) {
-		case preflight::fix_t::run_mode:
-			m_mode = run_mode_t::run;
-			m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
-			break;
-
-		case preflight::fix_t::restart:
-			say( "The game would restart without instant savestates now" );
-			break;
-
-		case preflight::fix_t::cheats:
-			m_cheats = false;
-			say( "The game would run sv_cheats 0 now" );
-			break;
-
-		case preflight::fix_t::feature_off:
-			m_values[ static_cast< std::size_t >( row_named( "no_viewmodel_shadow" ) ) ] = 0;
-			say( "The portal gun would receive shadows again now" );
-			break;
-
-		case preflight::fix_t::mods_off:
-			m_mods_off = true;
-			say( "The mods would stay off from the next start" );
-			break;
-
-		case preflight::fix_t::modpacks_off:
-			m_modpacks = false;
-			say( "The modpacks would come out now" );
-			break;
-
-		default:
-			return false;
-		}
-
-		// the badge and the check follow.
-		show_badge( );
-
-		return true;
-	}
-
-	bool SamplePause::paused( ) const {
-		return m_screen.showing( );
+		const run_mode::badge_t shown = setup_badge( m_client.mode( ), m_client.features( ), m_mods, m_modpacks, m_cheats,
+		                                             m_plugins, m_development_build, m_badge );
+		if( m_chambers.set_badge( shown ) )
+			m_screen.set_badge( shown );
 	}
 
 	bool SamplePause::open_preflight( ) {
@@ -327,6 +252,12 @@ namespace p2sr::sandbox {
 
 	void SamplePause::frame( ) {
 		m_events.dispatch( frame_event_t{ 0, 0.0f, &m_state } );
+
+		// what a fix of the check changed.
+		if( m_chambers.say_commands( ) )
+			m_cheats = false;
+
+		show_badge( );
 
 		if( reopens( m_screen.showing( ), m_closed_frames ) )
 			m_screen.open( );
