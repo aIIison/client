@@ -44,7 +44,7 @@ namespace p2sr::game_options {
 
 	private:
 		custom_actions::CustomActions& actions( ) const noexcept {
-			return *m_model.custom_actions( );
+			return m_model.custom_actions( );
 		}
 
 		// " instead of Jump", or empty for a key that did nothing there.

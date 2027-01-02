@@ -7,6 +7,7 @@
 #include "demos/recorded_commands.h"
 #include "demos/stamp_summary.h"
 #include "events.h"
+#include "fake_game/test_client.h"
 #include "fake_object.h"
 #include "game_options/held_keys.h"
 #include "inputsystem/button_code.h"
@@ -186,13 +187,11 @@ namespace p2sr::tests {
 
 			// and the client lets go of the rest.
 			void release( std::int32_t code ) {
-				game_options::held_sources_t sources{ };
-				sources.m_context = this;
-				sources.m_binding = &binding;
-				sources.m_command = &queue;
-
 				const CommandWatch::SourceScope from{ m_watch, { command_origin_t::release, code } };
-				game_options::release_key( sources, code );
+				game_options::release_key( m_client.client( ).game( ), code );
+
+				for( const std::string& line : std::exchange( m_client.game( ).m_commands, { } ) )
+					queue( this, line.c_str( ) );
 			}
 
 			void add_variable( const char* name, const char* value, int flags = 0 ) {
@@ -205,11 +204,12 @@ namespace p2sr::tests {
 				m_known.emplace_back( name, flags );
 			}
 
-			std::map< std::int32_t, std::string > m_binds;
-			std::map< std::string, std::string >  m_aliases;
-			CommandWatch                          m_watch;
-			demos::DemoStamps                     m_stamps;
-			std::vector< std::uint8_t >           m_file;  // the last demo's bytes
+			TestClient                             m_client;  // what lets go of the keys
+			std::map< std::int32_t, std::string >& m_binds{ m_client.game( ).m_keys };
+			std::map< std::string, std::string >   m_aliases;
+			CommandWatch                           m_watch;
+			demos::DemoStamps                      m_stamps;
+			std::vector< std::uint8_t >            m_file;  // the last demo's bytes
 
 		private:
 			// each command of a console line: "a; b".
@@ -276,10 +276,6 @@ namespace p2sr::tests {
 				self.m_waiting.push_back( command );
 
 				return true;
-			}
-
-			static const char* binding( void* context, std::int32_t code ) {
-				return static_cast< RecordedConsole* >( context )->m_binds[ code ].c_str( );
 			}
 
 			static void command_seen( void* context, const seen_command_t& command ) {

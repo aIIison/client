@@ -8,7 +8,7 @@
 #include <vector>
 
 // what the key map says: for the place picked over it, what every key does there, which keys differ from everywhere
-// else, and everything a key can do. read off the model's binds and the custom actions. portable and UI-free.
+// else, and everything a key can do. read off the model's binds and the custom actions. UI-free.
 namespace p2sr::game_options {
 	class GameOptionsModel;
 

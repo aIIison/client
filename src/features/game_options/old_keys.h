@@ -1,7 +1,8 @@
 #pragma once
 
+#include "component.h"
 #include "config.h"
-#include "game_options_model.h"
+#include "events.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -95,13 +96,13 @@ namespace p2sr::game_options {
 
 	// gives every key that holds an old command its new one in its place;
 	// the key's other commands stay. returns how many keys it bound again.
-	std::size_t move_old_commands( const sources_t& sources );
+	std::size_t move_old_commands( EngineBridge& game );
 
 	// the mark that the move is done, a state value.
 	inline constexpr const char* old_keys_moved_setting{ "game_options.old_keys_moved" };
 
 	// whether a key has the game's own restart_level, which a first start gives to Restart.
-	bool game_restart_bound( const sources_t& sources );
+	bool game_restart_bound( EngineBridge& game );
 
 	// what a player with such a key is told, at a first start and in the SAR import.
 	inline constexpr const char* restart_moved_text{
@@ -111,5 +112,19 @@ namespace p2sr::game_options {
 	// at a first start: the keys of the old settings become game binds, and Restart takes the place of the game's
 	// restart_level, or else R while the player has nothing on it. then sets the mark. only once the game has run
 	// its config, which starts with unbindall. returns how many binds it made; none once the mark is set.
-	std::size_t move_old_keys( Config& config, const sources_t& sources );
+	std::size_t move_old_keys( Config& config, EngineBridge& game );
+
+	// does all of it as the first level starts. at the first frame it would be too early: the game's config runs a
+	// second time a little later and starts with unbindall.
+	class OldKeys : public SelfAdding< OldKeys, Component > {
+	public:
+		OldKeys( );
+
+		void install( ) override;
+
+	private:
+		void on_level_start( const level_start_event_t& );
+
+		bool m_moved{ };  // once per session
+	};
 }

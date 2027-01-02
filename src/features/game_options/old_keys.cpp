@@ -1,8 +1,12 @@
 #include "old_keys.h"
 
+#include "bridge/engine_bridge.h"
+#include "console.h"
 #include "find_or_add.h"
+#include "game_options_model.h"
 #include "settings/settings_keys.h"
 #include "text.h"
+#include "ui.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -36,10 +40,10 @@ namespace p2sr::game_options {
 		using replace_fn_t = std::string ( * )( const std::string& command );
 
 		// binds every key again that holds a command to be replaced, with its other commands. returns how many.
-		std::size_t replace_commands( const sources_t& sources, replace_fn_t replace ) {
+		std::size_t replace_commands( EngineBridge& game, replace_fn_t replace ) {
 			std::size_t bound{ };
 			for( std::int32_t code = 0; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
-				const char* held = sources.m_binding( sources.m_context, code );
+				const char* held = game.key_binding( code );
 				const char* name = held && held[ 0 ] ? settings::engine_key_name( code ) : nullptr;
 				if( !name )
 					continue;
@@ -56,7 +60,7 @@ namespace p2sr::game_options {
 				}
 
 				const std::string line = std::string{ "bind \"" } + name + "\" \"" + bind + "\"";
-				if( replaced && sources.m_command( sources.m_context, line.c_str( ) ) )
+				if( replaced && game.run_command( line.c_str( ) ) )
 					++bound;
 			}
 
@@ -84,9 +88,9 @@ namespace p2sr::game_options {
 		}
 
 		// whether any key does.
-		bool any_key_runs( const sources_t& sources, const char* command ) {
+		bool any_key_runs( EngineBridge& game, const char* command ) {
 			for( std::int32_t code = 0; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
-				if( runs_command( sources.m_binding( sources.m_context, code ), command ) )
+				if( runs_command( game.key_binding( code ), command ) )
 					return true;
 			}
 
@@ -99,13 +103,13 @@ namespace p2sr::game_options {
 		}
 	}
 
-	std::size_t move_old_commands( const sources_t& sources ) {
-		return sources.m_binding && sources.m_command ? replace_commands( sources, current_command ) : 0;
+	std::size_t move_old_commands( EngineBridge& game ) {
+		return replace_commands( game, current_command );
 	}
 
-	bool game_restart_bound( const sources_t& sources ) {
+	bool game_restart_bound( EngineBridge& game ) {
 		for( std::int32_t code = 0; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
-			const std::vector< std::string > parts = settings::bind_parts( sources.m_binding( sources.m_context, code ) );
+			const std::vector< std::string > parts = settings::bind_parts( game.key_binding( code ) );
 			if( std::any_of( parts.begin( ), parts.end( ), game_restart ) )
 				return true;
 		}
@@ -113,10 +117,7 @@ namespace p2sr::game_options {
 		return false;
 	}
 
-	std::size_t move_old_keys( Config& config, const sources_t& sources ) {
-		if( !sources.m_binding || !sources.m_command )
-			return 0;
-
+	std::size_t move_old_keys( Config& config, EngineBridge& game ) {
 		// the mark that the move is done, kept with the old values so they are written together.
 		setting_info_t mark{ };
 		mark.m_name        = old_keys_moved_setting;
@@ -131,7 +132,7 @@ namespace p2sr::game_options {
 			return 0;
 
 		// the keys that restarted with the game's own command.
-		std::size_t bound = replace_commands( sources, first_start_command );
+		std::size_t bound = replace_commands( game, first_start_command );
 
 		for( const old_key_t& old : old_keys ) {
 			setting_info_t info{ };
@@ -157,21 +158,50 @@ namespace p2sr::game_options {
 
 			// bound, unless the key does it already.
 			const char* name = settings::engine_key_name( code );
-			const char* held = sources.m_binding( sources.m_context, code );
+			const char* held = game.key_binding( code );
 			if( !name || runs_command( held, old.m_command ) )
 				continue;
 
 			// nobody picked a default key: it is bound only while it is free and no other key runs the command.
-			if( !picked && ( !free_key( held ) || any_key_runs( sources, old.m_command ) ) )
+			if( !picked && ( !free_key( held ) || any_key_runs( game, old.m_command ) ) )
 				continue;
 
 			char line[ 96 ];
 			std::snprintf( line, sizeof( line ), "bind \"%s\" \"%s\"", name, old.m_command );
-			if( sources.m_command( sources.m_context, line ) )
+			if( game.run_command( line ) )
 				++bound;
 		}
 
 		config.set_toggle( moved, true );
 		return bound;
+	}
+
+	// -- when they move --
+
+	OldKeys::OldKeys( ) : SelfAdding{ "old_keys", stage_t::settings } {
+	}
+
+	void OldKeys::install( ) {
+		listen< &OldKeys::on_level_start >( );
+	}
+
+	void OldKeys::on_level_start( const level_start_event_t& ) {
+		if( m_moved )
+			return;
+
+		m_moved = true;
+
+		const bool restarted = game_restart_bound( game( ) );
+		move_old_commands( game( ) );
+		const std::size_t moved = move_old_keys( config( ), game( ) );
+
+		// tell the player how many keys changed.
+		if( moved > 0 )
+			console_detail( "[p2sr] binds: %u key%s got the client's commands (the Keys & mouse page lists them)\n",
+			                static_cast< unsigned >( moved ), moved == 1 ? "" : "s" );
+
+		// a key that restarted only the level starts a whole run again from now on.
+		if( moved > 0 && restarted )
+			ui( ).toast( restart_moved_text, toast_t::warning );
 	}
 }

@@ -235,10 +235,7 @@ namespace p2sr::game_options {
 	}
 
 	const custom_actions::action_t* KeyMap::action_of( const key_job_t& job ) const noexcept {
-		if( job.m_source != key_source_t::action || !m_model.custom_actions( ) )
-			return nullptr;
-
-		return m_model.custom_actions( )->find( job.m_action );
+		return job.m_source == key_source_t::action ? m_model.custom_actions( ).find( job.m_action ) : nullptr;
 	}
 
 	job_name_t KeyMap::name_of( const std::string& command ) const {
@@ -487,11 +484,10 @@ namespace p2sr::game_options {
 		std::vector< map_action_t > actions;
 
 		for( const GameOptionsModel::key_command_t& row : m_model.key_commands( ) ) {
-
 			// an action made here for one command shows as that command.
 			std::uint32_t id{ };
-			if( m_model.custom_actions( ) && custom_actions::parse_action_bind( row.m_command, id ) ) {
-				const custom_actions::action_t* const action = m_model.custom_actions( )->find( id );
+			if( custom_actions::parse_action_bind( row.m_command, id ) ) {
+				const custom_actions::action_t* const action = m_model.custom_actions( ).find( id );
 
 				if( !action || does_nothing( *action ) || name_of( action_job( *action ) ).m_kind != job_kind_t::own )
 					continue;

@@ -1,5 +1,7 @@
 #include "held_keys.h"
 
+#include "bridge/engine_bridge.h"
+#include "game_options_model.h"
 #include "text.h"
 
 #include <cstdio>
@@ -137,9 +139,10 @@ namespace p2sr::game_options {
 		return search.m_found;
 	}
 
-	void release_key( const held_sources_t& sources, std::int32_t code ) noexcept {
+	void release_key( EngineBridge& game, std::int32_t code ) noexcept {
 		char line[ max_bind_length + 32 ];
-		if( missing_releases( sources.m_binding( sources.m_context, code ), code, line, sizeof( line ) ) )
-			sources.m_command( sources.m_context, line );
+
+		if( missing_releases( game.key_binding( code ), code, line, sizeof( line ) ) )
+			game.run_command( line );
 	}
 }

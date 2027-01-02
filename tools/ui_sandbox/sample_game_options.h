@@ -1,28 +1,24 @@
 #pragma once
 
-#include "config.h"
-#include "custom_actions/custom_actions.h"
+#include "../../tests/fake_game/fake_game.h"
+#include "client.h"
 #include "game_options/game_options_screen.h"
-#include "settings/menu_sounds.h"
-#include "settings/settings_screen.h"
-#include "ui.h"
-
-#include <cstdint>
-#include <map>
-#include <string>
 
 // the game's options and Keys & mouse in Settings over a made-up game, its cvars and a config.cfg's
-// worth of binds. edits change the fake cvars; the menu sounds' rows change the sandbox's own settings.
+// worth of binds. edits change the made-up game; the menu sounds' rows change the sandbox's own settings.
 namespace p2sr::sandbox {
 	class SampleGameOptions {
 	public:
-		SampleGameOptions( Client& client, settings::SettingsScreen& settings, settings::MenuSounds& menu_sounds );
+		SampleGameOptions( Client& client, tests::FakeGame& game );
 		~SampleGameOptions( );
 		SampleGameOptions( const SampleGameOptions& )            = delete;
 		SampleGameOptions& operator=( const SampleGameOptions& ) = delete;
 
 		// the settings screen is installed already; this adds the page.
 		bool start( );
+
+		// the menu sounds' rows are commands of the client, which the made-up game doesn't know.
+		void frame( );
 
 		// the rows before a page opened, as the client makes them once the
 		// main menu shows (GameOptionsScreen::fill).
@@ -33,11 +29,6 @@ namespace p2sr::sandbox {
 		// a Settings row's bind from its menu, as the client hands it over.
 		bool capture_setting_bind( const char* command ) {
 			return m_screen.capture_setting_bind( command );
-		}
-
-		// the player's custom actions, whose keys Your keys lists; before start( ).
-		void set_custom_actions( custom_actions::CustomActions* actions ) noexcept {
-			m_actions = actions;
 		}
 
 		// a bind of the made-up game's config.cfg, on top of the sample's own.
@@ -51,25 +42,9 @@ namespace p2sr::sandbox {
 		// start's steps.
 		void set_sample_variables( );
 		void set_sample_binds( );
-		bool install_screen( );
 
-		// the made-up game's answers to the screen.
-		bool        variable( const char* name, float& value ) const;
-		bool        command( const char* command );
-		void        change_bind( const char* quoted, bool bind );
-		const char* binding( std::int32_t code ) const;
-		bool        setting_text( const char* setting, const char*& label, const char*& description ) const;
-		const char* setting_section( const char* setting ) const;
-		static bool video_mode( void* context, game_options::video_mode_t& mode );
-
-		Ui&                                   m_ui;
-		Config&                               m_config;
-		settings::SettingsScreen&             m_settings;
-		settings::MenuSounds&                 m_menu_sounds;
-		std::map< std::string, float >        m_variables;
-		std::map< std::int32_t, std::string > m_binds;
-		game_options::GameOptionsScreen&      m_screen;
-		custom_actions::CustomActions*        m_actions{ };
-		std::map< std::string, std::string >  m_extra_binds;
+		Client&                          m_client;
+		tests::FakeGame&                 m_game;
+		game_options::GameOptionsScreen& m_screen;
 	};
 }

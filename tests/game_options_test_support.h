@@ -1,11 +1,15 @@
 #pragma once
 
+#include "fake_game/test_client.h"
 #include "feature_table.h"
 #include "game_options/game_options_model.h"
 #include "game_options/game_options_screen.h"
 #include "game_options/old_keys.h"
-#include "settings/settings_keys.h"
+#include "in_game/game_options_commands.h"
+#include "private_member.h"
 #include "screen_input.h"
+#include "settings/open_settings.h"
+#include "settings/settings_keys.h"
 #include "settings/settings_model.h"
 #include "settings/settings_screen.h"
 #include "test_support.h"
@@ -13,8 +17,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <map>
 #include <string>
+#include <vector>
 
 // what the test files split from test_game_options.cpp share.
 namespace p2sr::tests {
@@ -24,150 +28,83 @@ namespace p2sr::tests {
 
 	using game_options::GameOptionsScreen;
 
+	using game_options::KeyMapScreen;
+
 	using game_options::move_old_commands;
 
 	using game_options::option_kind_t;
 
 	using game_options::option_row_t;
 
-	using game_options::sources_t;
+	namespace {
+		std::size_t GameOptionsModel::* g_setting_bind_count{ };
 
-	using game_options::video_mode_t;
+		// the picture's keys, and what the chosen one does.
+		std::vector< game_options::key_view_t > KeyMapScreen::* g_keys{ };
+		std::vector< game_options::job_view_t > KeyMapScreen::* g_jobs{ };
+		std::size_t KeyMapScreen::* g_job_count{ };
+	}
 
-	// a made-up game: its cvars, its binds, the commands it was sent, and
-	// a video mode. "<cvar> <value>", bind and unbind lines change them,
-	// as the console would.
-	struct fake_game_t {
-		std::map< std::string, float >        m_variables;
-		std::map< std::int32_t, std::string > m_binds;
-		std::string                           m_log;
+	template struct private_member_t< g_setting_bind_count, &GameOptionsModel::m_setting_bind_count >;
+	template struct private_member_t< g_keys, &KeyMapScreen::m_keys >;
+	template struct private_member_t< g_jobs, &KeyMapScreen::m_jobs >;
+	template struct private_member_t< g_job_count, &KeyMapScreen::m_job_count >;
 
-		bool                       m_waits{ };  // the console runs what it is sent only when run_waiting says
-		std::vector< std::string > m_waiting;
-		std::string                m_changed;  // "<variable> <value>;" per row the page set
-		video_mode_t               m_mode{ 1920, 1080, display_mode_t::unknown };
+	// a client whose game has the variables that the options show. its console runs each line at once, so a row that is read
+	// again has what was set. Settings, with its pages, is there after start_pages( ).
+	struct options_bench_t {
+		TestClient                m_client;
+		FakeGame&                 m_game{ m_client.game( ) };
+		GameOptionsScreen&        m_screen{ m_client.get< GameOptionsScreen >( ) };
+		GameOptionsModel&         m_model{ m_screen.model( ) };
+		settings::SettingsScreen& m_settings{ m_client.get< settings::OpenSettings >( ).screen( ) };
 
-		// bind "<key>" "<command>" and unbind "<key>", as the pages send them.
-		void apply_bind( const char* command ) {
-			const bool bind = std::strncmp( command, "bind \"", 6 ) == 0;
-			if( !bind && std::strncmp( command, "unbind \"", 8 ) != 0 )
-				return;
+		options_bench_t( ) {
+			m_game.m_runs_at_once = true;
+			m_game.m_view         = fake_view_t{ { }, 1920.0f, 1080.0f };  // the size is known, the display mode isn't
 
-			const char*        key_start = std::strchr( command, '"' ) + 1;
-			const char*        key_end   = std::strchr( key_start, '"' );
-			const std::string  key( key_start, key_end );
-			const std::int32_t code = settings::key_named( key.c_str( ) );
-
-			if( !bind ) {
-				m_binds.erase( code );
-				return;
-			}
-
-			const char* bind_start = std::strchr( key_end + 1, '"' ) + 1;
-			m_binds[ code ].assign( bind_start, std::strchr( bind_start, '"' ) );
+			m_game.m_variables = {
+			    { "mat_monitorgamma", "2.2" },
+			    { "mat_viewportscale", "1" },
+			    { "fps_max", "300" },
+			    { "mat_vsync", "0" },
+			    { "mat_antialias", "4" },
+			    { "mat_forceaniso", "3" },
+			    { "gpu_level", "3" },
+			    { "cpu_level", "2" },
+			    { "mat_motion_blur_enabled", "1" },
+			    { "cl_fov", "90" },
+			    { "r_portal_use_pvs_optimization", "1" },
+			    { "save_screenshot", "1" },
+			    { "volume", "0.35" },
+			    { "snd_musicvolume", "0" },
+			    { "voice_scale", "1" },
+			    { "snd_mute_losefocus", "1" },
+			    { "sensitivity", "0.42" },
+			    { "m_pitch", "0.022" },
+			    { "m_rawinput", "1" },
+			};
 		}
 
-		static bool read_variable( void* context, const char* name, float& value ) {
-			auto&      game  = *static_cast< fake_game_t* >( context );
-			const auto found = game.m_variables.find( name );
-			if( found == game.m_variables.end( ) )
-				return false;
-
-			value = found->second;
-			return true;
-		}
-
-		void apply( const char* command ) {
-			apply_bind( command );
-
-			const char* space = std::strchr( command, ' ' );
-			if( !space )
-				return;
-
-			const std::string name( command, space );
-			if( m_variables.count( name ) )
-				m_variables[ name ] = std::strtof( space + 1, nullptr );
-		}
-
-		static bool run_command( void* context, const char* command ) {
-			auto& game = *static_cast< fake_game_t* >( context );
-			game.m_log += command;
-			game.m_log += ";";
-
-			if( game.m_waits )
-				game.m_waiting.push_back( command );
-			else
-				game.apply( command );
-
-			return true;
-		}
-
-		// the game's next frame.
-		void run_waiting( ) {
-			for( const std::string& command : m_waiting )
-				apply( command.c_str( ) );
-
-			m_waiting.clear( );
-		}
-
-		static bool read_video_mode( void* context, video_mode_t& mode ) {
-			mode = static_cast< fake_game_t* >( context )->m_mode;
-			return true;
-		}
-
-		static const char* read_binding( void* context, std::int32_t code ) {
-			const auto& binds = static_cast< fake_game_t* >( context )->m_binds;
-			const auto  found = binds.find( code );
-
-			return found == binds.end( ) ? nullptr : found->second.c_str( );
-		}
-
-		static void note_changed( void* context, const char* variable, float value ) {
-			char line[ 64 ];
-			std::snprintf( line, sizeof( line ), "%s %g;", variable, value );
-			static_cast< fake_game_t* >( context )->m_changed += line;
-		}
-
-		// the fake game as the model's sources.
-		sources_t sources( ) {
-			sources_t sources{ };
-			sources.m_variable   = read_variable;
-			sources.m_command    = run_command;
-			sources.m_video_mode = read_video_mode;
-			sources.m_binding    = read_binding;
-			sources.m_changed    = note_changed;
-
-			sources.m_context = this;
-			return sources;
+		bool start_pages( ) {
+			return m_client.start_settings( ) && m_client.start< GameOptionsScreen >( );
 		}
 	};
 
-	inline fake_game_t sample_game( ) {
-		fake_game_t game;
-		game.m_variables = {
-		    { "mat_monitorgamma", 2.2f },
-		    { "mat_viewportscale", 1.0f },
-		    { "p2sr_intensity", 1.0f },
-		    { "fps_max", 300.0f },
-		    { "mat_vsync", 0.0f },
-		    { "mat_antialias", 4.0f },
-		    { "mat_forceaniso", 3.0f },
-		    { "gpu_level", 3.0f },
-		    { "cpu_level", 2.0f },
-		    { "mat_motion_blur_enabled", 1.0f },
-		    { "cl_fov", 90.0f },
-		    { "r_portal_use_pvs_optimization", 1.0f },
-		    { "save_screenshot", 1.0f },
-		    { "volume", 0.35f },
-		    { "snd_musicvolume", 0.0f },
-		    { "voice_scale", 1.0f },
-		    { "snd_mute_losefocus", 1.0f },
-		    { "sensitivity", 0.42f },
-		    { "m_pitch", 0.022f },
-		    { "m_rawinput", 1.0f },
-		};
+	// every line the game got, each with a ';' after it.
+	inline std::string sent( const FakeGame& game ) {
+		std::string text;
 
-		return game;
+		for( const std::string& line : game.m_commands )
+			text += line + ";";
+
+		return text;
+	}
+
+	// a variable of the game as a number; 0 for none.
+	inline float value_of( const FakeGame& game, const char* variable ) {
+		const auto found = game.m_variables.find( variable );
+		return found == game.m_variables.end( ) ? 0.0f : std::strtof( found->second.c_str( ), nullptr );
 	}
 
 	// a key row by its label; null for none.
@@ -241,11 +178,10 @@ namespace p2sr::tests {
 		return true;
 	}
 
-	// p2sr_options refresh: the pages read the game again.
+	// the pages read the game again.
 	inline void refresh_pages( GameOptionsScreen& screen ) {
-		std::string printed;
 		const char* refresh[]{ "p2sr_options", "refresh" };
-		screen.command( 2, refresh, append_line, &printed );
+		game_options::options_answer( screen, 2, refresh );
 	}
 
 	// feature row sources that do nothing, everything available.

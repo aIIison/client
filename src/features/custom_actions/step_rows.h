@@ -11,7 +11,7 @@
 
 // what a custom action's step can set: the Settings rows and game options a player sets by hand,
 // listed for the step picker, and the way a step reads and sets them: the calls the rows' own
-// controls make. portable; called as the page opens or a key is pressed, never per frame.
+// controls make. called as the page opens or a key is pressed, never per frame.
 namespace p2sr::custom_actions {
 	// the control a step's value gets.
 	enum class value_kind_t : std::int32_t {

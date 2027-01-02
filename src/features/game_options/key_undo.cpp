@@ -24,10 +24,8 @@ namespace p2sr::game_options {
 
 	GameOptionsModel::before_t GameOptionsModel::before_edit( ) const {
 		before_t before;
-		before.m_binds = std::make_unique< bind_table_t >( m_binds );
-
-		if( m_sources.m_actions )
-			before.m_actions = m_sources.m_actions->actions( );
+		before.m_binds   = std::make_unique< bind_table_t >( m_binds );
+		before.m_actions = custom_actions( ).actions( );
 
 		return before;
 	}
@@ -64,11 +62,8 @@ namespace p2sr::game_options {
 	}
 
 	std::vector< GameOptionsModel::action_change_t > GameOptionsModel::changed_actions( const before_t& before ) const {
-		std::vector< action_change_t > changes;
-		if( !m_sources.m_actions )
-			return changes;
-
-		const std::vector< custom_actions::action_t >& now = m_sources.m_actions->actions( );
+		const std::vector< custom_actions::action_t >& now = custom_actions( ).actions( );
+		std::vector< action_change_t >                 changes;
 
 		// the new ones come first: undo takes them away before one that went comes back, as a full list has no room.
 		for( const custom_actions::action_t& action : now ) {
@@ -119,7 +114,7 @@ namespace p2sr::game_options {
 	}
 
 	bool GameOptionsModel::undo_action( const action_change_t& change ) {
-		custom_actions::CustomActions& actions = *m_sources.m_actions;
+		custom_actions::CustomActions& actions = custom_actions( );
 
 		// one the edit made goes.
 		const bool          made = change.m_before.m_id == 0;

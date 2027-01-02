@@ -95,9 +95,6 @@ namespace p2sr::game_options {
 		if( place.empty( ) )
 			return add_everywhere( code, command );
 
-		if( !m_model.custom_actions( ) )
-			return false;
-
 		const std::uint32_t action = action_for( command, place );
 		if( action == 0 )
 			return false;
@@ -110,7 +107,7 @@ namespace p2sr::game_options {
 
 	bool KeyEditor::add_everywhere( std::int32_t code, const std::string& command ) {
 		std::uint32_t id{ };
-		const bool    custom = m_model.custom_actions( ) && custom_actions::parse_action_bind( command.c_str( ), id );
+		const bool    custom = custom_actions::parse_action_bind( command.c_str( ), id );
 
 		// one that works in a place only has its keys itself.
 		const custom_actions::action_t* const action = custom ? actions( ).find( id ) : nullptr;
@@ -327,9 +324,6 @@ namespace p2sr::game_options {
 		bool done = m_model.bind( from, to_bind.c_str( ) );
 		done      = m_model.bind( to, from_bind.c_str( ) ) && done;
 
-		if( !m_model.custom_actions( ) )
-			return done;
-
 		// the actions' own keys and their "Key does..." steps.
 		const std::string                             from_name = settings::engine_key_name( from );
 		const std::string                             to_name   = settings::engine_key_name( to );
@@ -357,9 +351,6 @@ namespace p2sr::game_options {
 	}
 
 	bool KeyEditor::swap_there( std::int32_t from, std::int32_t to, map_place_t place ) {
-		if( !m_model.custom_actions( ) )
-			return false;
-
 		jobs_there_t from_jobs = jobs_there( from, place );
 		jobs_there_t to_jobs   = jobs_there( to, place );
 
@@ -452,7 +443,7 @@ namespace p2sr::game_options {
 
 	// the action behind a job. one of the game's binds gets an action in its place on the key.
 	std::uint32_t KeyEditor::action_of( std::int32_t code, const key_job_t& job ) {
-		if( job.m_source == key_source_t::remap || !m_model.custom_actions( ) )
+		if( job.m_source == key_source_t::remap )
 			return 0;
 
 		if( job.m_source == key_source_t::action )
@@ -523,7 +514,7 @@ namespace p2sr::game_options {
 	}
 
 	bool KeyEditor::set_condition( std::uint32_t action, settings::condition_t condition ) {
-		const custom_actions::action_t* const found = m_model.custom_actions( ) ? actions( ).find( action ) : nullptr;
+		const custom_actions::action_t* const found = actions( ).find( action );
 		if( !found )
 			return false;
 
@@ -563,9 +554,6 @@ namespace p2sr::game_options {
 	// -- the actions themselves --
 
 	std::uint32_t KeyEditor::new_action( ) {
-		if( !m_model.custom_actions( ) )
-			return 0;
-
 		const auto          before = m_model.before_edit( );
 		const std::string   name   = actions( ).free_name( "New action" );
 		const std::uint32_t action = actions( ).add( name.c_str( ) );
@@ -577,7 +565,7 @@ namespace p2sr::game_options {
 
 	// moves an action's keys where its place says: into the action, or to the game's binds.
 	bool KeyEditor::settle( std::uint32_t action ) {
-		const custom_actions::action_t* const found = m_model.custom_actions( ) ? actions( ).find( action ) : nullptr;
+		const custom_actions::action_t* const found = actions( ).find( action );
 		if( !found )
 			return false;
 

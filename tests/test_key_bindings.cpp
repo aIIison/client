@@ -1,3 +1,5 @@
+#include "bridge/engine_bridge.h"
+#include "client_callbacks.h"
 #include "config.h"
 #include "config_file.h"
 #include "files.h"
@@ -30,8 +32,6 @@ namespace p2sr::tests {
 
 		using game_options::game_restart_bound;
 
-		using game_options::held_sources_t;
-
 		using game_options::key_commands;
 
 		using game_options::key_source_t;
@@ -56,9 +56,11 @@ namespace p2sr::tests {
 
 		// every key a player binds is a game bind with a row on Keys & mouse, the client's actions too.
 		bool test_key_rows( ) {
-			fake_game_t game                           = sample_game( );
-			game.m_binds[ settings::key_named( "r" ) ] = "p2sr_restart";
-			GameOptionsModel model( game.sources( ) );
+			options_bench_t   bench;
+			FakeGame&         game  = bench.m_game;
+			GameOptionsModel& model = bench.m_model;
+
+			game.m_keys[ settings::key_named( "r" ) ] = "p2sr_restart";
 			model.refresh( );
 
 			// the client's commands.
@@ -87,9 +89,11 @@ namespace p2sr::tests {
 
 		// Your keys is listed even while no key is bound, its heading's note saying so.
 		bool test_keys_section( ) {
-			fake_game_t game = sample_game( );
-			game.m_binds.clear( );
-			GameOptionsModel model( game.sources( ) );
+			options_bench_t   bench;
+			FakeGame&         game  = bench.m_game;
+			GameOptionsModel& model = bench.m_model;
+
+			game.m_keys.clear( );
 			model.refresh( );
 			const option_row_t* heading{ };
 
@@ -289,19 +293,17 @@ namespace p2sr::tests {
 		// a Your keys entry's Change key moves all its jobs to the key pressed (one undoable edit), Clear takes them
 		// all off, a custom action's step with them.
 		bool test_key_job_actions( ) {
-			custom_actions::CustomActions actions;
-			const std::uint32_t           scroll = actions.add( "Scroll" );
+			options_bench_t                bench;
+			FakeGame&                      game    = bench.m_game;
+			GameOptionsModel&              model   = bench.m_model;
+			custom_actions::CustomActions& actions = bench.m_client.get< custom_actions::CustomActions >( );
+			const std::uint32_t            scroll  = actions.add( "Scroll" );
 			actions.add_step( scroll, { custom_actions::step_kind_t::key_remap, "MWHEELUP", "+duck" } );
 
-			fake_game_t game;
-			game.m_binds      = { { settings::key_named( "SPACE" ), "+jump" },
-			                      { settings::key_named( "w" ), "+forward; +use" },
-			                      { settings::key_named( "e" ), "+attack" },
-			                      { settings::key_named( "MWHEELUP" ), "+jump" } };
-			sources_t sources = game.sources( );
-			sources.m_actions = &actions;
-
-			GameOptionsModel model( sources );
+			game.m_keys = { { settings::key_named( "SPACE" ), "+jump" },
+			                { settings::key_named( "w" ), "+forward; +use" },
+			                { settings::key_named( "e" ), "+attack" },
+			                { settings::key_named( "MWHEELUP" ), "+jump" } };
 			model.refresh( );
 
 			// the rows: the key, its jobs, the conflict flagged, a remap not.
@@ -318,40 +320,29 @@ namespace p2sr::tests {
 			    std::strcmp( wheel->m_description, "Jump \xC2\xB7 Keys & mouse; Scroll makes it Duck while on" ) == 0;
 
 			// Change key moves the key's jobs, keeping what the new key did; Undo moves them back.
-			game.m_log.clear( );
+			game.m_commands.clear( );
 			const bool moved =
 			    model.begin_capture( key_option( model, "w" ) ) && model.capture_key( settings::key_named( "e" ) ) &&
-			    game.m_log == "bind \"e\" \"+attack; +forward\";bind \"e\" \"+attack; +forward; +use\";unbind \"w\";" &&
-			    game.m_binds[ settings::key_named( "w" ) ].empty( ) && model.can_undo( ) && model.undo( ) &&
-			    game.m_binds[ settings::key_named( "w" ) ] == "+forward; +use" &&
-			    game.m_binds[ settings::key_named( "e" ) ] == "+attack";
+			    sent( game ) == "bind \"e\" \"+attack; +forward\";bind \"e\" \"+attack; +forward; +use\";unbind \"w\";" &&
+			    game.m_keys[ settings::key_named( "w" ) ].empty( ) && model.can_undo( ) && model.undo( ) &&
+			    game.m_keys[ settings::key_named( "w" ) ] == "+forward; +use" &&
+			    game.m_keys[ settings::key_named( "e" ) ] == "+attack";
 
 			// clearing Space leaves Jump on Wheel Up; Change key and Clear move and clear the remap too.
 			const bool cleared = model.clear_key( key_option( model, "SPACE" ) ) &&
-			                     game.m_binds[ settings::key_named( "SPACE" ) ].empty( ) &&
+			                     game.m_keys[ settings::key_named( "SPACE" ) ].empty( ) &&
 			                     keys_are( model, "+jump", "Wheel Up" ) &&
 			                     model.begin_capture( key_option( model, "MWHEELUP" ) ) &&
 			                     model.capture_key( settings::key_named( "MWHEELDOWN" ) ) &&
-			                     game.m_binds[ settings::key_named( "MWHEELDOWN" ) ] == "+jump" &&
+			                     game.m_keys[ settings::key_named( "MWHEELDOWN" ) ] == "+jump" &&
 			                     actions.find( scroll )->m_steps[ 0 ].m_row == "MWHEELDOWN" &&
 			                     model.clear_key( key_option( model, "MWHEELDOWN" ) ) &&
-			                     game.m_binds[ settings::key_named( "MWHEELDOWN" ) ].empty( ) &&
+			                     game.m_keys[ settings::key_named( "MWHEELDOWN" ) ].empty( ) &&
 			                     actions.find( scroll )->m_steps.empty( );
 			if( !( rows && moved && cleared ) )
-				std::printf( "\n  rows=%d moved=%d cleared=%d (%s)\n", rows, moved, cleared, game.m_log.c_str( ) );
+				std::printf( "\n  rows=%d moved=%d cleared=%d (%s)\n", rows, moved, cleared, sent( game ).c_str( ) );
 
 			return rows && moved && cleared;
-		}
-
-		// the text of the one setting these binds name.
-		bool feature_hud_text( void*, const char* setting, const char*& label, const char*& description ) {
-			if( std::strcmp( setting, "feature_hud" ) != 0 )
-				return false;
-
-			label       = "HUD";
-			description = "Draw the in-run HUD.";
-
-			return true;
 		}
 
 		// adds the HUD's "off while held" bind from its row, and binds it to L.
@@ -364,7 +355,7 @@ namespace p2sr::tests {
 		// both binds are listed; the one whose row has a name says it.
 		bool setting_binds_listed( const GameOptionsModel& model ) {
 			const std::size_t held  = model.find( "+p2sr_hold feature_hud" );
-			const bool        shown = model.setting_bind_count( ) == 2 && held >= GameOptionsModel::setting_bind_base &&
+			const bool        shown = model.*g_setting_bind_count == 2 && held >= GameOptionsModel::setting_bind_base &&
 			                   keys_are( model, "+p2sr_hold feature_hud", "K" ) &&
 			                   keys_are( model, "p2sr_toggle mystery_row", "J" ) && row_of( model, "K" ) &&
 			                   std::strcmp( row_of( model, "K" )->m_description, "HUD: on while held \xC2\xB7 HUD" ) ==
@@ -375,12 +366,12 @@ namespace p2sr::tests {
 		}
 
 		// one from a row's menu: listed without a key, then bound.
-		bool setting_bind_added( fake_game_t& game, GameOptionsModel& model ) {
+		bool setting_bind_added( FakeGame& game, GameOptionsModel& model ) {
 			const std::size_t off   = model.add_setting_bind( "+p2sr_setting_off feature_hud" );
-			const bool        added = off != GameOptionsModel::no_option && model.setting_bind_count( ) == 3 &&
+			const bool        added = off != GameOptionsModel::no_option && model.*g_setting_bind_count == 3 &&
 			                   keys_are( model, "+p2sr_setting_off feature_hud", "" ) && model.begin_capture( off ) &&
 			                   model.capture_key( settings::key_named( "l" ) ) &&
-			                   game.m_log == "bind \"l\" \"+p2sr_setting_off feature_hud\";" &&
+			                   sent( game ) == "bind \"l\" \"+p2sr_setting_off feature_hud\";" &&
 			                   keys_are( model, "+p2sr_setting_off feature_hud", "L" ) &&
 			                   model.add_setting_bind( "+p2sr_setting_off feature_hud" ) ==
 			                       model.find( "+p2sr_setting_off feature_hud" ) &&
@@ -390,23 +381,23 @@ namespace p2sr::tests {
 		}
 
 		// clearing a row's last key, or the menu's Remove, takes the row away.
-		bool cleared_rows_go( fake_game_t& game, GameOptionsModel& model ) {
-			game.m_log.clear( );
+		bool cleared_rows_go( FakeGame& game, GameOptionsModel& model ) {
+			game.m_commands.clear( );
 
 			// clearing a row's last key takes the row away at once, and only
 			// that kind's; binding it again brings it back.
 			const bool cleared = model.clear_key( model.find( "+p2sr_hold feature_hud" ) ) &&
-			                     game.m_log == "unbind \"k\";" && model.setting_bind_count( ) == 2 &&
+			                     sent( game ) == "unbind \"k\";" && model.*g_setting_bind_count == 2 &&
 			                     !row_of( model, "K" ) &&
 			                     model.find( "+p2sr_hold feature_hud" ) == GameOptionsModel::option_count( ) &&
 			                     keys_are( model, "+p2sr_setting_off feature_hud", "L" );
 			const bool by_key = model.remove_key( model.find( "+p2sr_setting_off feature_hud" ),
 			                                      settings::key_named( "l" ) ) &&
-			                    model.setting_bind_count( ) == 1;
+			                    model.*g_setting_bind_count == 1;
 
 			// so does the Settings row menu's Remove.
 			const bool by_menu = bind_hud_off_to_l( model ) && model.clear_command( "+p2sr_setting_off feature_hud" ) &&
-			                     model.setting_bind_count( ) == 1 && !row_of( model, "L" );
+			                     model.*g_setting_bind_count == 1 && !row_of( model, "L" );
 
 			return cleared && by_key && by_menu;
 		}
@@ -427,14 +418,16 @@ namespace p2sr::tests {
 		// after their row, and bound and cleared as any other key row; one
 		// picked from a row's menu waits there without a key.
 		bool test_setting_binds( ) {
-			fake_game_t game                           = sample_game( );
-			game.m_binds[ settings::key_named( "k" ) ] = "+p2sr_hold feature_hud";
-			game.m_binds[ settings::key_named( "j" ) ] = "+jump; p2sr_toggle mystery_row";
-			sources_t sources                          = game.sources( );
-			sources.m_setting_text                     = feature_hud_text;
+			options_bench_t   bench;
+			FakeGame&         game  = bench.m_game;
+			GameOptionsModel& model = bench.m_model;
 
-			// the model over them.
-			GameOptionsModel model( sources );
+			game.m_keys[ settings::key_named( "k" ) ] = "+p2sr_hold feature_hud";
+			game.m_keys[ settings::key_named( "j" ) ] = "+jump; p2sr_toggle mystery_row";
+
+			// Settings has the row of one of them.
+			bench.m_client.config( ).add( { "feature_hud", "client", "HUD", "HUD", "Draw the in-run HUD.",
+			                                setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 			model.refresh( );
 
 			const bool shown   = setting_binds_listed( model );
@@ -449,11 +442,14 @@ namespace p2sr::tests {
 		// an old key setting becomes a game bind once, over what the game bound to the key, unless it
 		// runs the command already; the old setting goes back to its default and a mark is set.
 		bool test_old_keys( ) {
-			fake_game_t game                            = sample_game( );
-			game.m_binds[ settings::key_named( "g" ) ]  = "+mouse_menu";
-			game.m_binds[ settings::key_named( "F7" ) ] = "load quick";
-			game.m_binds[ settings::key_named( "F8" ) ] = "say hi; p2sr_trigger zone";
-			Config config;
+			TestClient client;
+			FakeGame&  game                            = client.game( );
+			Config&    config                          = client.config( );
+			game.m_keys[ settings::key_named( "g" ) ]  = "+mouse_menu";
+			game.m_keys[ settings::key_named( "F7" ) ] = "load quick";
+			game.m_keys[ settings::key_named( "F8" ) ] = "say hi; p2sr_trigger zone";
+			game.m_runs_at_once                        = true;
+
 			config.add( { "noclip_key", "client", "Practice", "Noclip", "An old key.", setting_type_t::key, 0.0, 0.0,
 			              0.0, nullptr } );
 			config.add( { "timescale_key", "client", "Practice", "Timescale", "An old key.", setting_type_t::key, 0.0,
@@ -465,16 +461,16 @@ namespace p2sr::tests {
 			config.set_key( config.find( "trigger_zone_key" ), settings::key_named( "F8" ) );
 
 			// move the old keys.
-			const sources_t   sources = game.sources( );
-			const std::size_t made    = move_old_keys( config, sources );
+			EngineBridge&     engine = client.client( ).game( );
+			const std::size_t made   = move_old_keys( config, engine );
 
 			// noclip on V, the timescale over G's +mouse_menu, restart on the
 			// free R; F8 runs its command already, and nobody picked a key for the editor.
-			const bool bound = made == 3 && game.m_binds[ settings::key_named( "v" ) ] == "noclip" &&
-			                   game.m_binds[ settings::key_named( "r" ) ] == "p2sr_restart" &&
-			                   game.m_binds[ settings::key_named( "F7" ) ] == "load quick" &&
-			                   game.m_binds[ settings::key_named( "F8" ) ] == "say hi; p2sr_trigger zone" &&
-			                   game.m_binds[ settings::key_named( "g" ) ] == "p2sr_timescale";
+			const bool bound = made == 3 && game.m_keys[ settings::key_named( "v" ) ] == "noclip" &&
+			                   game.m_keys[ settings::key_named( "r" ) ] == "p2sr_restart" &&
+			                   game.m_keys[ settings::key_named( "F7" ) ] == "load quick" &&
+			                   game.m_keys[ settings::key_named( "F8" ) ] == "say hi; p2sr_trigger zone" &&
+			                   game.m_keys[ settings::key_named( "g" ) ] == "p2sr_timescale";
 			bool cleared = true;
 
 			// each old setting is back at its default.
@@ -487,9 +483,9 @@ namespace p2sr::tests {
 			cleared = cleared && config.toggle( config.find( old_keys_moved_setting ) );
 
 			// the player moved R to something else since: nothing comes back.
-			game.m_binds[ settings::key_named( "r" ) ] = "";
-			const bool once                            = move_old_keys( config, sources ) == 0 &&
-			                  game.m_binds[ settings::key_named( "r" ) ].empty( );
+			game.m_keys[ settings::key_named( "r" ) ] = "";
+			const bool once                           = move_old_keys( config, engine ) == 0 &&
+			                  game.m_keys[ settings::key_named( "r" ) ].empty( );
 
 			// never listed in Settings.
 			bool hidden = true;
@@ -507,30 +503,33 @@ namespace p2sr::tests {
 			write_file( folder.file( config_file_name ),
 			            "version = 2\nrestart_key = 0\nnoclip_key = " + std::to_string( settings::key_named( "v" ) ) +
 			                "\ntrigger_editor_key = 98\ntrigger_zone_key = 0\n" );
-			fake_game_t game                            = sample_game( );
-			game.m_binds[ settings::key_named( "r" ) ]  = "";
-			game.m_binds[ settings::key_named( "F7" ) ] = "load quick";
-			const sources_t sources                     = game.sources( );
-			std::size_t     made{ };
+			TestClient    client;
+			FakeGame&     game   = client.game( );
+			EngineBridge& engine = client.client( ).game( );
+
+			game.m_keys[ settings::key_named( "F7" ) ] = "load quick";
+			game.m_runs_at_once                        = true;
+
+			std::size_t made{ };
 			{
 				Config config;
-				made = config.load( folder.path( ) ) ? move_old_keys( config, sources ) : 99;
+				made = config.load( folder.path( ) ) ? move_old_keys( config, engine ) : 99;
 				config.save( );
 			}
 
 			// what was written.
 			const std::string written = read_text( folder.file( "settings.ini" ) ) +
 			                            read_text( folder.file( "state.ini" ) );
-			const bool moved = made == 2 && game.m_binds[ settings::key_named( "v" ) ] == "noclip" &&
-			                   game.m_binds[ settings::key_named( "F7" ) ] == "p2sr_trigger edit" &&
-			                   game.m_binds[ settings::key_named( "r" ) ].empty( ) &&
+			const bool moved = made == 2 && game.m_keys[ settings::key_named( "v" ) ] == "noclip" &&
+			                   game.m_keys[ settings::key_named( "F7" ) ] == "p2sr_trigger edit" &&
+			                   game.m_keys[ settings::key_named( "r" ) ].empty( ) &&
 			                   written.find( "_key =" ) == std::string::npos &&
 			                   written.find( "old_keys_moved = on" ) != std::string::npos;
 
 			// a second start: nothing moves, nothing old is added, nothing to save.
 			Config     config;
-			const bool again = config.load( folder.path( ) ) && move_old_keys( config, sources ) == 0 &&
-			                   game.m_binds[ settings::key_named( "r" ) ].empty( ) && !config.save( );
+			const bool again = config.load( folder.path( ) ) && move_old_keys( config, engine ) == 0 &&
+			                   game.m_keys[ settings::key_named( "r" ) ].empty( ) && !config.save( );
 			bool gone = true;
 
 			// the old settings are gone.
@@ -545,18 +544,20 @@ namespace p2sr::tests {
 
 		// what a first start with these binds leaves. a console that waits runs what it is sent a frame later.
 		binds_t first_start( const binds_t& before, bool waits ) {
-			fake_game_t game = sample_game( );
-			game.m_waits     = waits;
+			TestClient client;
+			FakeGame&  game     = client.game( );
+			game.m_runs_at_once = !waits;
 
 			for( const auto& [ key, bind ] : before )
-				game.m_binds[ settings::key_named( key.c_str( ) ) ] = bind;
+				game.m_keys[ settings::key_named( key.c_str( ) ) ] = bind;
 
-			Config config;
-			move_old_keys( config, game.sources( ) );
-			game.run_waiting( );
+			move_old_keys( client.config( ), client.client( ).game( ) );
+
+			if( waits )
+				game.run_commands( );
 
 			binds_t after;
-			for( const auto& [ code, bind ] : game.m_binds ) {
+			for( const auto& [ code, bind ] : game.m_keys ) {
 				if( !bind.empty( ) )
 					after[ settings::engine_key_name( code ) ] = bind;
 			}
@@ -619,43 +620,48 @@ namespace p2sr::tests {
 			TempFolder folder{ "restart_key_named" };
 			write_file( folder.file( config_file_name ), "version = 2\nrestart_key = 28\n" );
 
-			const std::int32_t key  = settings::key_named( "r" );
-			fake_game_t        game = sample_game( );
-			game.m_binds[ key ]     = "+use";
+			const std::int32_t key = settings::key_named( "r" );
+			TestClient         client;
+			FakeGame&          game   = client.game( );
+			Config&            config = client.config( );
+			game.m_keys[ key ]        = "+use";
+			game.m_runs_at_once       = true;
 
-			Config config;
-			return config.load( folder.path( ) ) && move_old_keys( config, game.sources( ) ) == 1 &&
-			       game.m_binds[ key ] == "p2sr_restart";
+			return config.load( folder.path( ) ) && move_old_keys( config, client.client( ).game( ) ) == 1 &&
+			       game.m_keys[ key ] == "p2sr_restart";
 		}
 
 		// a player who binds restart_level again after the first start means the game's own command.
 		bool test_restart_level_later( ) {
-			const std::int32_t key  = settings::key_named( "t" );
-			fake_game_t        game = sample_game( );
-			game.m_binds[ key ]     = "restart_level";
-			const sources_t sources = game.sources( );
-			Config          config;
-			const bool      first = move_old_keys( config, sources ) == 1 && game.m_binds[ key ] == "p2sr_restart";
+			const std::int32_t key = settings::key_named( "t" );
+			TestClient         client;
+			FakeGame&          game   = client.game( );
+			EngineBridge&      engine = client.client( ).game( );
+			Config&            config = client.config( );
+			game.m_keys[ key ]        = "restart_level";
+			game.m_runs_at_once       = true;
+
+			const bool first = move_old_keys( config, engine ) == 1 && game.m_keys[ key ] == "p2sr_restart";
 
 			// every later start.
-			game.m_binds[ key ] = "restart_level";
+			game.m_keys[ key ] = "restart_level";
 
-			return first && move_old_commands( sources ) == 0 && move_old_keys( config, sources ) == 0 &&
-			       game.m_binds[ key ] == "restart_level";
+			return first && move_old_commands( engine ) == 0 && move_old_keys( config, engine ) == 0 &&
+			       game.m_keys[ key ] == "restart_level";
 		}
 
 		// a key with the game's own restart is found in any case and beside other commands. with an argument it isn't one.
 		bool test_game_restart_bound( ) {
-			const std::int32_t key     = settings::key_named( "t" );
-			fake_game_t        game    = sample_game( );
-			const sources_t    sources = game.sources( );
+			TestClient    client;
+			EngineBridge& engine = client.client( ).game( );
+			std::string&  bind   = client.game( ).m_keys[ settings::key_named( "t" ) ];
 
-			game.m_binds[ key ] = "say hi; Restart_Level";
-			const bool found    = game_restart_bound( sources );
+			bind             = "say hi; Restart_Level";
+			const bool found = game_restart_bound( engine );
 
-			game.m_binds[ key ] = "restart_level 1; mp_restart_level";
+			bind = "restart_level 1; mp_restart_level";
 
-			return found && !game_restart_bound( sources );
+			return found && !game_restart_bound( engine );
 		}
 
 		// the shortened commands: a bind's old one becomes the new one, its slot or setting kept.
@@ -689,27 +695,32 @@ namespace p2sr::tests {
 			}
 
 			// in a bind, beside what else the key runs.
-			const std::int32_t key  = settings::key_named( "F9" );
-			fake_game_t        game = sample_game( );
-			game.m_binds[ key ]     = "+jump; p2sr_viewsnap next";
+			const std::int32_t key = settings::key_named( "F9" );
+			TestClient         client;
+			FakeGame&          game = client.game( );
+			game.m_keys[ key ]      = "+jump; p2sr_viewsnap next";
+			game.m_runs_at_once     = true;
 
-			return move_old_commands( game.sources( ) ) == 1 && game.m_binds[ key ] == "+jump; p2sr_snap next";
+			return move_old_commands( client.client( ).game( ) ) == 1 && game.m_keys[ key ] == "+jump; p2sr_snap next";
 		}
 
 		// the keys page's old quick save and load become the game's own
 		// commands; whatever else a key runs stays.
 		bool test_old_commands( ) {
-			fake_game_t game                            = sample_game( );
-			game.m_binds[ settings::key_named( "F6" ) ] = "save_quick";
-			game.m_binds[ settings::key_named( "F9" ) ] = "say hi; load_quick; +jump";
-			const sources_t sources                     = game.sources( );
-			const bool      moved                       = move_old_commands( sources ) == 2 &&
-			                   game.m_binds[ settings::key_named( "F6" ) ] == "save quick" &&
-			                   game.m_binds[ settings::key_named( "F9" ) ] == "say hi; load quick; +jump" &&
-			                   move_old_commands( sources ) == 0;
+			options_bench_t   bench;
+			FakeGame&         game   = bench.m_game;
+			GameOptionsModel& model  = bench.m_model;
+			EngineBridge&     engine = bench.m_client.client( ).game( );
+
+			game.m_keys[ settings::key_named( "F6" ) ] = "save_quick";
+			game.m_keys[ settings::key_named( "F9" ) ] = "say hi; load_quick; +jump";
+
+			const bool moved = move_old_commands( engine ) == 2 &&
+			                   game.m_keys[ settings::key_named( "F6" ) ] == "save quick" &&
+			                   game.m_keys[ settings::key_named( "F9" ) ] == "say hi; load quick; +jump" &&
+			                   move_old_commands( engine ) == 0;
 
 			// the page shows them on Quick save and Quick load.
-			GameOptionsModel model( sources );
 			model.refresh( );
 
 			return moved && keys_are( model, "save quick", "F6" ) && keys_are( model, "load quick", "F9" ) &&
@@ -720,33 +731,35 @@ namespace p2sr::tests {
 		// a key runs a game action, a setting bind and a command the page
 		// doesn't know; each can go without the others.
 		bool test_several_commands( ) {
-			fake_game_t game                           = sample_game( );
-			game.m_binds[ settings::key_named( "k" ) ] = "+jump; say hi";
-			GameOptionsModel model( game.sources( ) );
+			options_bench_t   bench;
+			FakeGame&         game  = bench.m_game;
+			GameOptionsModel& model = bench.m_model;
+
+			game.m_keys[ settings::key_named( "k" ) ] = "+jump; say hi";
 			model.refresh( );
 
 			// a command that isn't held goes before one that is: the game runs a
 			// bind that starts with "+" again when the key goes up.
 			const bool mixed = model.begin_capture( model.add_setting_bind( "p2sr_toggle feature_hud" ) ) &&
 			                   model.capture_key( settings::key_named( "k" ) ) &&
-			                   game.m_binds[ settings::key_named( "k" ) ] == "p2sr_toggle feature_hud; +jump; say hi" &&
-			                   model.setting_bind_count( ) == 1 && keys_are( model, "+jump", "K" ) &&
+			                   game.m_keys[ settings::key_named( "k" ) ] == "p2sr_toggle feature_hud; +jump; say hi" &&
+			                   model.*g_setting_bind_count == 1 && keys_are( model, "+jump", "K" ) &&
 			                   row_of( model, "Jump" )->m_other_count == 2;
 
 			// the row's own remove buttons: the setting bind, then the text.
 			const std::size_t jump = model.find( "+jump" );
 			const bool        one  = model.remove_other( jump, 0 ) &&
-			                 game.m_binds[ settings::key_named( "k" ) ] == "+jump; say hi" &&
-			                 model.setting_bind_count( ) == 0 && !model.remove_other( jump, 1 );
-			const bool all = model.remove_other( jump, 0 ) && game.m_binds[ settings::key_named( "k" ) ] == "+jump" &&
+			                 game.m_keys[ settings::key_named( "k" ) ] == "+jump; say hi" &&
+			                 model.*g_setting_bind_count == 0 && !model.remove_other( jump, 1 );
+			const bool all = model.remove_other( jump, 0 ) && game.m_keys[ settings::key_named( "k" ) ] == "+jump" &&
 			                 !model.remove_other( jump, 0 );
 
 			// more than the game's console takes on one line: nothing is lost.
 			const std::string full( 490, 'x' );
-			game.m_binds[ settings::key_named( "k" ) ] = full;
+			game.m_keys[ settings::key_named( "k" ) ] = full;
 			model.refresh( );
 			const bool kept = model.begin_capture( jump ) && !model.capture_key( settings::key_named( "k" ) ) &&
-			                  game.m_binds[ settings::key_named( "k" ) ] == full && row_of( model, "Jump" )->m_conflict;
+			                  game.m_keys[ settings::key_named( "k" ) ] == full && row_of( model, "Jump" )->m_conflict;
 
 			return mixed && one && all && kept;
 		}
@@ -765,13 +778,6 @@ namespace p2sr::tests {
 			return ran;
 		}
 
-		const char* test_key_binding( void*, std::int32_t code ) {
-			if( code == 20 )
-				return "+jump; +use";
-
-			return code == 21 ? "+duck" : "";
-		}
-
 		// the releases the game leaves out when a key runs several
 		// commands.
 		bool test_held_keys( ) {
@@ -788,14 +794,11 @@ namespace p2sr::tests {
 			                   !missing( nullptr )[ 0 ];
 
 			// releasing keys sends what the game leaves out.
-			std::string    log;
-			held_sources_t sources{ };
-			sources.m_binding = test_key_binding;
-			sources.m_command = log_command;
-			sources.m_context = &log;
+			TestClient client;
+			client.game( ).m_keys = { { 20, "+jump; +use" }, { 21, "+duck" } };
 
 			for( std::int32_t code = 19; code < 23; ++code )
-				release_key( sources, code );
+				release_key( client.client( ).game( ), code );
 
 			// what a press and a release run, the client's releases
 			// last; the game's release of "+jump; +use" presses use again.
@@ -807,14 +810,16 @@ namespace p2sr::tests {
 			                 commands_of( "+duck", false ) == "-duck" && commands_of( nullptr, true ).empty( ) &&
 			                 commands_of( "", false ).empty( );
 
-			return lines && log == "-use 20" && ran;
+			return lines && sent( client.game( ) ) == "-use 20;" && ran;
 		}
 
 		// Reset sets the game's value; a row the game picks for the hardware has none.
 		bool test_defaults( ) {
-			fake_game_t game              = sample_game( );
-			game.m_variables[ "m_pitch" ] = -0.03f;
-			GameOptionsModel model( game.sources( ) );
+			options_bench_t   bench;
+			FakeGame&         game  = bench.m_game;
+			GameOptionsModel& model = bench.m_model;
+
+			game.m_variables[ "m_pitch" ] = "-0.03";
 			model.refresh( );
 
 			// Reset shows on a row that has a default and isn't at it.
@@ -827,13 +832,13 @@ namespace p2sr::tests {
 			const settings::row_t volume_row = value_row( model, "Master volume" );
 			const bool            ends       = volume_row.m_minimum == 0.0f && volume_row.m_maximum == 100.0f;
 
-			const bool reset = model.reset( model.find( "volume" ) ) && game.m_variables[ "volume" ] == 1.0f &&
+			const bool reset = model.reset( model.find( "volume" ) ) && value_of( game, "volume" ) == 1.0f &&
 			                   !value_row( model, "Master volume" ).m_changed && !model.can_undo( ) &&
 			                   !model.reset( model.find( "mat_antialias" ) );
 
 			// Invert mouse goes back to not inverted at the same sensitivity.
 			const bool invert = model.reset( model.find( "m_pitch" ) ) &&
-			                    std::fabs( game.m_variables[ "m_pitch" ] - 0.03f ) < 1e-6f;
+			                    std::fabs( value_of( game, "m_pitch" ) - 0.03f ) < 1e-6f;
 
 			// say which part failed.
 			if( !( rows && ends && reset && invert ) )
@@ -845,23 +850,25 @@ namespace p2sr::tests {
 		// Clear and Reset on key rows can be taken back, but never over
 		// a key that changed since; Restore default binds keeps the client's.
 		bool test_bind_undo( ) {
-			fake_game_t game                                    = sample_game( );
-			game.m_binds[ settings::key_named( "w" ) ]          = "+forward; +remote_view";
-			game.m_binds[ settings::key_named( "SPACE" ) ]      = "+jump";
-			game.m_binds[ settings::key_named( "MWHEELDOWN" ) ] = "+jump";
-			game.m_binds[ settings::key_named( "r" ) ]          = "p2sr_restart";
-			GameOptionsModel model( game.sources( ) );
+			options_bench_t   bench;
+			FakeGame&         game  = bench.m_game;
+			GameOptionsModel& model = bench.m_model;
+
+			game.m_keys[ settings::key_named( "w" ) ]          = "+forward; +remote_view";
+			game.m_keys[ settings::key_named( "SPACE" ) ]      = "+jump";
+			game.m_keys[ settings::key_named( "MWHEELDOWN" ) ] = "+jump";
+			game.m_keys[ settings::key_named( "r" ) ]          = "p2sr_restart";
 			model.refresh( );
 
 			// clear and reset key rows.
 			const std::size_t jump = model.find( "+jump" );
 
-			const bool cleared = model.clear_key( jump ) && game.m_binds[ settings::key_named( "SPACE" ) ].empty( ) &&
+			const bool cleared = model.clear_key( jump ) && game.m_keys[ settings::key_named( "SPACE" ) ].empty( ) &&
 			                     model.can_undo( ) &&
 			                     std::strcmp( model.undo_text( ), "Cleared the keys of Jump" ) == 0;
 			const std::uint32_t serial = model.undo_serial( );
-			const bool          undone = model.undo( ) && game.m_binds[ settings::key_named( "SPACE" ) ] == "+jump" &&
-			                    game.m_binds[ settings::key_named( "MWHEELDOWN" ) ] == "+jump" && !model.can_undo( ) &&
+			const bool          undone = model.undo( ) && game.m_keys[ settings::key_named( "SPACE" ) ] == "+jump" &&
+			                    game.m_keys[ settings::key_named( "MWHEELDOWN" ) ] == "+jump" && !model.can_undo( ) &&
 			                    keys_are( model, "+jump", "Space, Wheel Down" );
 
 			// a key bound again after the clear keeps its new bind.
@@ -869,33 +876,33 @@ namespace p2sr::tests {
 			model.begin_capture( model.find( "+use" ) );
 			model.capture_key( settings::key_named( "SPACE" ) );
 			const bool added = model.undo_serial( ) == serial + 2 && model.undo( ) &&
-			                   game.m_binds[ settings::key_named( "SPACE" ) ].empty( );
-			game.m_binds[ settings::key_named( "SPACE" ) ] = "+use";
+			                   game.m_keys[ settings::key_named( "SPACE" ) ].empty( );
+			game.m_keys[ settings::key_named( "SPACE" ) ] = "+use";
 			model.refresh( );
-			const bool kept = added && model.undo( ) && game.m_binds[ settings::key_named( "SPACE" ) ] == "+use" &&
-			                  game.m_binds[ settings::key_named( "MWHEELDOWN" ) ] == "+jump";
+			const bool kept = added && model.undo( ) && game.m_keys[ settings::key_named( "SPACE" ) ] == "+use" &&
+			                  game.m_keys[ settings::key_named( "MWHEELDOWN" ) ] == "+jump";
 
 			// one key off its row goes back too.
 			const bool removed = model.remove_key( jump, settings::key_named( "MWHEELDOWN" ) ) &&
 			                     std::strcmp( model.undo_text( ), "Jump taken off Wheel Down" ) == 0 && model.undo( ) &&
-			                     game.m_binds[ settings::key_named( "MWHEELDOWN" ) ] == "+jump";
+			                     game.m_keys[ settings::key_named( "MWHEELDOWN" ) ] == "+jump";
 
 			// Reset: the game's keys only, after what they do already.
-			game.m_binds[ settings::key_named( "SPACE" ) ] = "";
+			game.m_keys[ settings::key_named( "SPACE" ) ] = "";
 			model.refresh( );
 			const bool reset = !row_of( model, "Jump" )->m_at_default && model.reset( jump ) &&
-			                   game.m_binds[ settings::key_named( "SPACE" ) ] == "+jump" &&
-			                   game.m_binds[ settings::key_named( "MWHEELDOWN" ) ].empty( ) &&
+			                   game.m_keys[ settings::key_named( "SPACE" ) ] == "+jump" &&
+			                   game.m_keys[ settings::key_named( "MWHEELDOWN" ) ].empty( ) &&
 			                   row_of( model, "Jump" )->m_at_default && !row_of( model, "Restart" )->m_resettable;
 
 			// every action the game binds, and the client's Restart stays.
-			const bool restored = model.restore_keys( ) && game.m_binds[ settings::key_named( "w" ) ] == "+forward" &&
-			                      game.m_binds[ settings::key_named( "TAB" ) ] == "+remote_view" &&
-			                      game.m_binds[ settings::key_named( "CTRL" ) ] == "+duck" &&
-			                      game.m_binds[ settings::key_named( "r" ) ] == "p2sr_restart" &&
+			const bool restored = model.restore_keys( ) && game.m_keys[ settings::key_named( "w" ) ] == "+forward" &&
+			                      game.m_keys[ settings::key_named( "TAB" ) ] == "+remote_view" &&
+			                      game.m_keys[ settings::key_named( "CTRL" ) ] == "+duck" &&
+			                      game.m_keys[ settings::key_named( "r" ) ] == "p2sr_restart" &&
 			                      std::strcmp( model.undo_text( ), "Restored the defaults" ) == 0;
-			const bool back = model.undo( ) && game.m_binds[ settings::key_named( "w" ) ] == "+forward; +remote_view" &&
-			                  game.m_binds[ settings::key_named( "TAB" ) ].empty( );
+			const bool back = model.undo( ) && game.m_keys[ settings::key_named( "w" ) ] == "+forward; +remote_view" &&
+			                  game.m_keys[ settings::key_named( "TAB" ) ].empty( );
 
 			// say which part failed.
 			if( !( cleared && undone && kept && removed && reset && restored && back ) )
@@ -921,13 +928,14 @@ namespace p2sr::tests {
 
 		// with the same value now, a demo tells no key, one that switches and one that holds apart before any is pressed.
 		bool test_ready_binds( ) {
-			fake_game_t          game;
+			TestClient           client;
+			FakeGame&            game = client.game( );
 			Report               report;
 			settings::ReadyBinds ready;
-			ready.set_source( &fake_game_t::read_binding, &game );
+			ready.set_source( engine_callback< &EngineBridge::key_binding >, &client.client( ) );
 
-			std::string& k = game.m_binds[ settings::key_named( "k" ) ];
-			std::string& l = game.m_binds[ settings::key_named( "l" ) ];
+			std::string& k = game.m_keys[ settings::key_named( "k" ) ];
+			std::string& l = game.m_keys[ settings::key_named( "l" ) ];
 
 			// the last one is what follows with nothing changed.
 			const bool none = told_binds( ready, report ) == "none" && told_binds( ready, report ).empty( );

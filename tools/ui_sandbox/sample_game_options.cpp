@@ -1,19 +1,28 @@
 #include "sample_game_options.h"
 
-#include "callback.h"
-#include "client.h"
+#include "../../tests/private_member.h"
+#include "display_adjustments.h"
+#include "game_display.h"
+#include "settings/menu_sounds.h"
 #include "settings/settings_keys.h"
-#include "settings/settings_layout.h"
-#include "text.h"
 
-#include <cstdlib>
-#include <cstring>
+#include <string>
+#include <utility>
+
+namespace p2sr::tests {
+	namespace {
+		// the client's work on the game's picture, and whether it is in.
+		DisplayAdjustments GameDisplay::* g_adjustments{ };
+		bool DisplayAdjustments::* g_installed{ };
+	}
+
+	template struct private_member_t< g_adjustments, &GameDisplay::m_adjustments >;
+	template struct private_member_t< g_installed, &DisplayAdjustments::m_installed >;
+}
 
 namespace p2sr::sandbox {
-	SampleGameOptions::SampleGameOptions( Client& client, settings::SettingsScreen& settings,
-	                                      settings::MenuSounds& menu_sounds )
-	    : m_ui( client.ui( ) ), m_config( client.config( ) ), m_settings( settings ), m_menu_sounds( menu_sounds ),
-	      m_screen( client.get< game_options::GameOptionsScreen >( ) ) {
+	SampleGameOptions::SampleGameOptions( Client& client, tests::FakeGame& game )
+	    : m_client( client ), m_game( game ), m_screen( client.get< game_options::GameOptionsScreen >( ) ) {
 	}
 
 	// the client's parts go after every sample, and the screen's end makes Settings list its rows once more.
@@ -21,110 +30,45 @@ namespace p2sr::sandbox {
 		m_screen.remove( );
 	}
 
-	bool SampleGameOptions::setting_text( const char* setting, const char*& label, const char*& description ) const {
-		const setting_info_t* info = m_config.info( m_config.find( setting ) );
-
-		if( !info )
-			return false;
-
-		label       = info->m_label;
-		description = info->m_description;
-
-		return true;
-	}
-
-	const char* SampleGameOptions::setting_section( const char* setting ) const {
-		const setting_info_t* info = m_config.info( m_config.find( setting ) );
-
-		return info ? settings::section_label( settings::shown_section( *info ) ) : nullptr;
-	}
-
-	bool SampleGameOptions::variable( const char* name, float& value ) const {
-		if( m_menu_sounds.value( name, value ) )
-			return true;
-
-		const auto found = m_variables.find( name );
-
-		if( found == m_variables.end( ) )
-			return false;
-
-		value = found->second;
-
-		return true;
-	}
-
-	// "<cvar> <value>" changes the cvar; bind and unbind change the binds.
-	bool SampleGameOptions::command( const char* command ) {
-		const char* space = std::strchr( command, ' ' );
-
-		if( !space )
-			return true;
-
-		// the word before the space is the command.
-		const std::string name( command, space );
-
-		if( m_menu_sounds.set( name.c_str( ), space + 1 ) )
-			return true;
-
-		// a known cvar changes, or a bind does.
-		if( m_variables.count( name ) )
-			m_variables[ name ] = std::strtof( space + 1, nullptr );
-
-		else if( name == "bind" || name == "unbind" )
-			change_bind( space, name == "bind" );
-
-		return true;
-	}
-
-	// a line's `"<key>"`, and for bind the `"<command>"` after it.
-	void SampleGameOptions::change_bind( const char* quoted, bool bind ) {
-		const char*       key_start = std::strchr( quoted, '"' ) + 1;
-		const char*       key_end   = std::strchr( key_start, '"' );
-		const std::string key( key_start, key_end );
-		std::string       bound;
-
-		if( bind ) {
-			const char* bind_start = std::strchr( key_end + 1, '"' ) + 1;
-			bound.assign( bind_start, std::strchr( bind_start, '"' ) );
-		}
-
-		m_binds[ settings::key_named( key.c_str( ) ) ] = bound;
-	}
-
-	bool SampleGameOptions::video_mode( void*, game_options::video_mode_t& mode ) {
-		mode = { 1920, 1080, game_options::display_mode_t::fullscreen };
-		return true;
-	}
-
-	const char* SampleGameOptions::binding( std::int32_t code ) const {
-		const auto found = m_binds.find( code );
-
-		return found == m_binds.end( ) ? "" : found->second.c_str( );
-	}
-
 	void SampleGameOptions::add_bind( const char* key, const char* command ) {
-		m_extra_binds[ key ] = command;
+		m_game.m_keys[ settings::key_named( key ) ] = command;
 	}
 
 	bool SampleGameOptions::start( ) {
 		// the made-up game first: the screen reads it as it installs.
 		set_sample_variables( );
 		set_sample_binds( );
+		m_game.m_video_mode   = tests::fake_video_mode_t{ 1920, 1080, false, false };
+		m_game.m_runs_at_once = true;
 
-		return install_screen( );
+		// Intensity is the client's own, there once it works on the game's picture.
+		m_client.get< GameDisplay >( ).*tests::g_adjustments.*tests::g_installed = true;
+
+		m_screen.install( );
+		return m_screen.problem( ).empty( );
+	}
+
+	void SampleGameOptions::frame( ) {
+		auto& sounds = m_client.get< settings::MenuSounds >( );
+
+		for( const std::string& line : std::exchange( m_game.m_commands, { } ) ) {
+			const std::size_t space = line.find( ' ' );
+			if( space != std::string::npos )
+				sounds.set( line.substr( 0, space ).c_str( ), line.c_str( ) + space + 1 );
+		}
 	}
 
 	// a runner's setup, from the game's defaults with a few changes.
 	void SampleGameOptions::set_sample_variables( ) {
 		// clang-format off
-		m_variables = {
-		    { "mat_monitorgamma", 2.2f },  { "fps_max", 300.0f },        { "mat_vsync", 0.0f },
-		    { "mat_antialias", 4.0f },     { "mat_forceaniso", 8.0f },   { "gpu_level", 3.0f },
-		    { "cpu_level", 2.0f },         { "gpu_mem_level", 2.0f },    { "mat_motion_blur_enabled", 0.0f },
-		    { "cl_fov", 90.0f },           { "cl_viewmodelfov", 50.0f }, { "volume", 0.35f },
-		    { "snd_musicvolume", 0.0f },   { "voice_scale", 1.0f },      { "snd_mute_losefocus", 1.0f },
-		    { "sensitivity", 0.42f },      { "m_pitch", 0.022f },        { "m_rawinput", 1.0f },
-		    { "mat_viewportscale", 1.0f }, { "p2sr_intensity", 1.0f },
+		m_game.m_variables = {
+		    { "mat_monitorgamma", "2.2" }, { "fps_max", "300" },        { "mat_vsync", "0" },
+		    { "mat_antialias", "4" },      { "mat_forceaniso", "8" },   { "gpu_level", "3" },
+		    { "cpu_level", "2" },          { "gpu_mem_level", "2" },    { "mat_motion_blur_enabled", "0" },
+		    { "cl_fov", "90" },            { "cl_viewmodelfov", "50" }, { "volume", "0.35" },
+		    { "snd_musicvolume", "0" },    { "voice_scale", "1" },      { "snd_mute_losefocus", "1" },
+		    { "sensitivity", "0.42" },     { "m_pitch", "0.022" },      { "m_rawinput", "1" },
+		    { "mat_viewportscale", "1" },
 		};
 		// clang-format on
 	}
@@ -156,28 +100,8 @@ namespace p2sr::sandbox {
 		    { "v", "noclip" },
 		};
 
-		// the sample's own first.
+		// one that was added already stays.
 		for( const auto& bind : binds )
-			m_binds[ settings::key_named( bind[ 0 ] ) ] = bind[ 1 ];
-
-		// then the ones added on top.
-		for( const auto& bind : m_extra_binds )
-			m_binds[ settings::key_named( bind.first.c_str( ) ) ] = bind.second;
-	}
-
-	// the screen reads the made-up cvars and binds.
-	bool SampleGameOptions::install_screen( ) {
-		// the screen's questions go to the members below.
-		game_options::sources_t sources{ };
-		sources.m_variable        = member_callback< &SampleGameOptions::variable >;
-		sources.m_command         = member_callback< &SampleGameOptions::command >;
-		sources.m_video_mode      = &video_mode;
-		sources.m_binding         = member_callback< &SampleGameOptions::binding >;
-		sources.m_setting_text    = member_callback< &SampleGameOptions::setting_text >;
-		sources.m_setting_section = member_callback< &SampleGameOptions::setting_section >;
-		sources.m_actions         = m_actions;
-		sources.m_context         = this;
-
-		return m_screen.install( sources, m_ui, m_settings );
+			m_game.m_keys.emplace( settings::key_named( bind[ 0 ] ), bind[ 1 ] );
 	}
 }

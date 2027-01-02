@@ -17,7 +17,7 @@
 
 // the game's own options: the values Settings lists on its pages (settings/game_rows.h) and the keys of Keys & mouse.
 // each is one of the game's cvars or binds, read when a page opens and applied with the console commands the stock
-// menu runs. UI-free, so the tests drive it with made-up sources; game_options_screen binds the keys to the UI.
+// menu runs; game_options_screen binds the keys to the UI.
 namespace p2sr::game_options {
 	// what a row is; RML picks its controls by this.
 	enum class option_kind_t : std::int32_t {
@@ -42,44 +42,6 @@ namespace p2sr::game_options {
 		std::int32_t   m_width;
 		std::int32_t   m_height;
 		display_mode_t m_display;
-	};
-
-	// where the values come from and where changes go: the engine's cvars and console, or what the
-	// tests and ui_sandbox hand in. every callback runs on the game thread.
-	struct sources_t {
-		// a console variable's value; false when the game has no such variable.
-		bool ( *m_variable )( void* context, const char* name, float& value );
-
-		// a console command line, as if typed into the console; it runs at
-		// the engine's own point in the frame, so a read right after it may
-		// still see the old value.
-		bool ( *m_command )( void* context, const char* command );
-
-		// the current video mode; false when not even the size is known.
-		bool ( *m_video_mode )( void* context, video_mode_t& mode );
-
-		// the command bound to an engine key code (null or empty for none),
-		// as the engine holds it now; binds made in the console count too.
-		const char* ( *m_binding )( void* context, std::int32_t code );
-
-		// a value a row set, once its command was sent: the client keeps the
-		// options the game forgets at its next start. null for none.
-		void ( *m_changed )( void* context, const char* variable, float value );
-
-		// a Settings row's label and description, by its setting's name, for
-		// its binds on Keys & mouse; false for an unknown setting
-		// (the row shows the name). null for none.
-		bool ( *m_setting_text )( void* context, const char* setting, const char*& label, const char*& description );
-
-		// the section a Settings row shows under ("Ghost"), for
-		// its binds in Your keys; null or empty for none.
-		const char* ( *m_setting_section )( void* context, const char* setting );
-
-		// the player's custom actions, which take keys as the page's own rows do.
-		// their "Key does..." steps show in Your keys. null for none.
-		custom_actions::CustomActions* m_actions;
-
-		void* m_context;
 	};
 
 	// the keys a key row shows one by one, each with its own remove; more
@@ -142,6 +104,7 @@ namespace p2sr::game_options {
 	void resolution_label( char* buffer, std::size_t size, std::int32_t width, std::int32_t height ) noexcept;
 
 	struct option_t;  // option_table.h
+	class GameOptionsScreen;
 
 	class GameOptionsModel final : public settings::GameRows {
 	public:
@@ -166,12 +129,8 @@ namespace p2sr::game_options {
 		// no option: not capturing, no last bind.
 		static constexpr std::size_t no_option{ ( std::numeric_limits< std::size_t >::max )( ) };
 
-		GameOptionsModel( ) = default;
-		explicit GameOptionsModel( const sources_t& sources );
-
-		// where values come from and changes go; before the first refresh( ).
-		void set_sources( const sources_t& sources ) noexcept {
-			m_sources = sources;
+		// the screen it belongs to, by which it reaches the game and the rest of the client.
+		explicit GameOptionsModel( GameOptionsScreen& screen ) noexcept : m_screen{ screen } {
 		}
 
 		// reads every value and key again and rebuilds the key rows.
@@ -208,19 +167,8 @@ namespace p2sr::game_options {
 		std::size_t current_choice( std::size_t option ) const noexcept override;
 		bool        choose( std::size_t option, std::size_t index ) override;
 
-		// the Resolution list: the display's sizes (or the fixed ones) and
-		// the current size, sorted.
-		const os::display_size_t* resolutions( ) const noexcept {
-			return m_resolutions.data( );
-		}
-
-		std::size_t resolution_count( ) const noexcept {
-			return m_resolution_count;
-		}
-
-		// an option by its variable (or a key row by its command, Setting
-		// binds' included), for the console's p2sr_options; option_count( )
-		// when there is none.
+		// an option by its variable, or a key row by its command, Setting binds' included; option_count( ) when there is
+		// none.
 		std::size_t find( const char* name ) const noexcept;
 
 		// the other way: what find( ) knows an option by; null for none.
@@ -273,10 +221,8 @@ namespace p2sr::game_options {
 		before_t before_edit( ) const;
 		void     keep_undo( const before_t& before, const char* text );
 
-		// the custom actions; null for none.
-		custom_actions::CustomActions* custom_actions( ) const noexcept {
-			return m_sources.m_actions;
-		}
+		// the player's custom actions, which take keys as the page's own rows do.
+		custom_actions::CustomActions& custom_actions( ) const noexcept;
 
 		// counts the undoable edits made, so a page sees a new one.
 		std::uint32_t undo_serial( ) const noexcept {
@@ -353,20 +299,10 @@ namespace p2sr::game_options {
 		// settings::press_value gives, as typing it.
 		bool press_value( settings::bind_kind_t kind, const settings::value_pair_t& pair, bool pressed );
 
-		std::size_t setting_bind_count( ) const noexcept {
-			return m_setting_bind_count;
-		}
-
-		// how many shown values differ from what the sources hold now (the
-		// game test's check); 0 when everything matches.
-		std::size_t mismatches( ) const;
-
-		// the keys bound to a command, as the engine names them (", "
-		// between them), for p2sr_options and the tests.
+		// the keys bound to a command, as the engine names them, with ", " between them; empty when none is.
 		std::string keys_of( const char* command ) const;
 
-		// the same keys named for people ("Mouse 4, C"), as their chips show
-		// them; empty when none is.
+		// the same keys named for people ("Mouse 4, C"), as their chips show them.
 		std::string key_labels_of( const char* command ) const;
 
 		static std::size_t option_count( ) noexcept;
@@ -445,7 +381,8 @@ namespace p2sr::game_options {
 		bool choose_next( std::size_t option, bool forward );
 		bool set_toggle( std::size_t option, float value );
 
-		// the video mode: video_options.cpp.
+		// the video mode: video_options.cpp. false when not even the size is known.
+		bool video_mode( video_mode_t& mode ) const;
 		void read_video( );
 		bool set_video_mode( std::int32_t width, std::int32_t height, display_mode_t display );
 		bool try_video_mode( const video_mode_t& mode );
@@ -518,11 +455,13 @@ namespace p2sr::game_options {
 		std::vector< other_command_t > others_of( std::size_t option ) const;
 		std::string                    label_of_command( const std::string& command ) const;
 
+		GameOptionsScreen& m_screen;
+
 		// the values as last read.
-		sources_t                          m_sources{ };
 		std::array< value_t, max_options > m_values{ };
 
-		// the video mode, the sizes Resolution lists, and the mode before the one on trial.
+		// the video mode, the sizes Resolution lists (the display's, or the fixed ones, and the current one, sorted), and
+		// the mode before the one on trial.
 		video_mode_t   m_video{ };
 		bool           m_video_known{ };
 		display_mode_t m_display{ display_mode_t::unknown };  // picked here when the engine can't say

@@ -20,26 +20,7 @@ namespace p2sr::game_options {
 
 	// -- adding the rows --
 
-	// nothing is sent to the game before its first frame.
 	void CvarRows::install( ) {
-		cvar_sources_t sources{ };
-		sources.m_context = &client( );
-		sources.m_read    = member_callback< &Client::variable_value >;
-		sources.m_command = member_callback< &Client::run_command >;
-
-		if( !install( config( ), sources ) )
-			fail( "slow walk and fullbright: the config refused a row's setting" );
-
-		listen< &CvarRows::on_level_start >( );
-	}
-
-	void CvarRows::first_frame( ) {
-		set_ready( );
-	}
-
-	bool CvarRows::install( Config& config, const cvar_sources_t& sources ) {
-		remove( );
-
 		// Slow walk and its speed, under Movement on Keys & mouse.
 		setting_info_t walk{ };
 		walk.m_name        = slow_walk_setting;
@@ -48,7 +29,7 @@ namespace p2sr::game_options {
 		walk.m_label       = "Slow walk";
 		walk.m_description = "Walks at Slow walk speed while its key is held.";
 		walk.m_type        = setting_type_t::toggle;
-		m_slow_walk        = find_or_add( config, walk );
+		m_slow_walk        = find_or_add( config( ), walk );
 
 		setting_info_t speed{ };
 		speed.m_name        = slow_speed_setting;
@@ -59,7 +40,7 @@ namespace p2sr::game_options {
 		speed.m_type        = setting_type_t::integer;
 		speed.m_default     = slow_walk_default;
 		speed.m_maximum     = walk_speed;  // slow walk can only go slower
-		m_slow_speed        = find_or_add( config, speed );
+		m_slow_speed        = find_or_add( config( ), speed );
 
 		// Fullbright and its brightness, under Quality on Video.
 		setting_info_t light{ };
@@ -69,7 +50,7 @@ namespace p2sr::game_options {
 		light.m_label       = "Fullbright";
 		light.m_description = "Lights dark rooms a little. Allowed in runs.";
 		light.m_type        = setting_type_t::toggle;
-		m_fullbright        = find_or_add( config, light );
+		m_fullbright        = find_or_add( config( ), light );
 
 		setting_info_t brightness{ };
 		brightness.m_name        = brightness_setting;
@@ -80,37 +61,36 @@ namespace p2sr::game_options {
 		brightness.m_type        = setting_type_t::decimal;
 		brightness.m_default     = fullbright_default;
 		brightness.m_maximum     = 1.0;
-		m_brightness             = find_or_add( config, brightness );
+		m_brightness             = find_or_add( config( ), brightness );
 
 		// all four, or none acts.
 		const bool walks  = m_slow_walk != invalid_setting && m_slow_speed != invalid_setting;
 		const bool lights = m_fullbright != invalid_setting && m_brightness != invalid_setting;
-		m_config          = &config;
-		m_sources         = sources;
-		m_installed       = walks && lights && config.add_listener( member_callback< &CvarRows::on_change >, this );
-		if( !m_installed )
-			return false;
+		m_installed       = walks && lights && config( ).add_listener( member_callback< &CvarRows::on_change >, this );
+		listen< &CvarRows::on_level_start >( );
+
+		if( !m_installed ) {
+			fail( "slow walk and fullbright: the config refused a row's setting" );
+			return;
+		}
 
 		// Slow walk was a switch before it became a held key: one left on would walk slowly for good with
 		// no row to turn it off.
-		if( config.saved( m_slow_walk ) != 0.0 )
-			config.set_toggle( m_slow_walk, false );
-
-		return true;
+		if( config( ).saved( m_slow_walk ) != 0.0 )
+			config( ).set_toggle( m_slow_walk, false );
 	}
 
 	void CvarRows::remove( ) noexcept {
-		if( m_installed && m_config )
-			m_config->remove_listener( member_callback< &CvarRows::on_change >, this );
+		if( m_installed )
+			config( ).remove_listener( member_callback< &CvarRows::on_change >, this );
 
 		m_installed = false;
 		m_ready     = false;
-		m_config    = nullptr;
 	}
 
 	// -- when the rows act --
 
-	void CvarRows::set_ready( ) {
+	void CvarRows::first_frame( ) {
 		m_ready = true;
 		refresh( true );
 	}
@@ -152,13 +132,13 @@ namespace p2sr::game_options {
 	// -- the game's cvars --
 
 	void CvarRows::refresh( bool again ) {
-		if( !m_ready || !m_config )
+		if( !m_ready )
 			return;
 
-		const int  speed = m_config->integer( m_slow_speed );
-		const bool walk  = m_config->toggle( m_slow_walk ) && static_cast< float >( speed ) < walk_speed;
+		const int  speed = config( ).integer( m_slow_speed );
+		const bool walk  = config( ).toggle( m_slow_walk ) && static_cast< float >( speed ) < walk_speed;
 		update( m_walk, walk, static_cast< float >( speed ), again );
-		update( m_light, m_config->toggle( m_fullbright ), m_config->decimal( m_brightness ), again );
+		update( m_light, config( ).toggle( m_fullbright ), config( ).decimal( m_brightness ), again );
 
 		const float funnel = m_funnel_now == funnel_t::kept_on ? 1.0f : 0.0f;
 		update( m_funnel, m_funnel_now != funnel_t::untouched, funnel, again );
@@ -190,7 +170,8 @@ namespace p2sr::game_options {
 		for( std::size_t index = 0; index < group.m_count; ++index ) {
 			const char* cvar  = group.m_cvars[ index ];
 			float&      saved = group.m_saved[ index ];
-			if( !m_sources.m_read || !m_sources.m_read( m_sources.m_context, cvar, saved ) )
+
+			if( !client( ).variable_value( cvar, saved ) )
 				saved = group.m_stock;
 		}
 	}
@@ -199,7 +180,8 @@ namespace p2sr::game_options {
 		char       line[ 96 ];
 		const int  written = std::snprintf( line, sizeof( line ), "%s %g", cvar, value );
 		const bool whole   = written > 0 && static_cast< std::size_t >( written ) < sizeof( line );
-		if( whole && m_sources.m_command )
-			m_sources.m_command( m_sources.m_context, line );
+
+		if( whole )
+			client( ).run_command( line );
 	}
 }

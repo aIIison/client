@@ -1,11 +1,9 @@
 #pragma once
 
-#include "bridge/command_watch.h"
 #include "component.h"
 #include "config.h"
 #include "key_remaps.h"
 #include "place_keys.h"
-#include "settings/held_values.h"
 #include "settings/row_places.h"
 #include "settings/settings_keys.h"
 
@@ -15,8 +13,8 @@
 #include <vector>
 
 // the player's own actions, made on Settings (Keys & mouse): steps that set rows, hold one game action or
-// remap keys, run by a bound key. every step goes in through its row's own way (targets_t), so ranges and Run mode
-// apply as by hand. only a key press runs one. portable; game thread only.
+// remap keys, run by a bound key. every step goes in as its row's own control does, so ranges and Run mode apply as by
+// hand. only a key press runs one. game thread only.
 namespace p2sr::custom_actions {
 	// how an action's key acts. a toggle with a +duck step is a crouch toggle.
 	enum class mode_t : std::int32_t {
@@ -129,49 +127,10 @@ namespace p2sr::custom_actions {
 	// for one that was ready before.
 	inline constexpr const char* not_ready_text{ "can't run here any more" };
 
-	// where a step's row goes: the same calls its own controls make.
-	struct targets_t {
-		void* m_context;
-
-		// the row's value now, as write takes it back; false for a row
-		// that isn't there.
-		bool ( *m_read )( void* context, const step_t& step, std::string& value );
-
-		// sets the row as the player would; false when it refused (a locked
-		// or practice_only row in Run mode, a value it can't take).
-		bool ( *m_write )( void* context, const step_t& step, const char* value );
-
-		// what write just set, as the game or the setting has it.
-		bool ( *m_sent )( void* context, const step_t& step, std::string& text );
-
-		// keeps the player's own values while a toggle or a hold is on. null: they don't come back.
-		settings::HeldValues* m_held;
-
-		// a game action's press ("+duck") or release ("-duck"); a key
-		// remap's "+jump 112" and "-jump 112" too.
-		bool ( *m_command )( void* context, const char* command );
-
-		// whether key_event wants the keys: while a remap is on or an
-		// action has a key of its own. null: nothing to tell.
-		void ( *m_filter )( void* context, bool active );
-
-		// where the player is, for the action's place. null: anywhere.
-		const settings::here_t& ( *m_here )( void* context );
-
-		// whether the game takes keys now, not a menu or a demo. null: it does.
-		bool ( *m_playing )( void* context );
-
-		// told of each run and each end. null: nobody listens.
-		void ( *m_ran )( void* context, const run_t& run );
-
-		// told of each action that could run from now on, or not any more. null: nobody listens.
-		void ( *m_ready )( void* context, const ready_action_t& action );
-	};
-
 	class CustomActions : public SelfAdding< CustomActions, Component > {
 	public:
-		// every action, in <user data>/custom_actions.json. a hidden text setting held them before; install
-		// moves its list to the file once.
+		// every action, in <user data>/custom_actions.json; a file from a newer client is read but never written. a hidden
+		// text setting held them before, and its list moves to the file once.
 		static constexpr const char*  file_name{ "custom_actions.json" };
 		static constexpr std::int64_t file_version{ 2 };  // 2: maps, keys and runs_too
 		static constexpr const char*  list_setting{ "custom_actions.list" };
@@ -192,16 +151,8 @@ namespace p2sr::custom_actions {
 
 		void install( ) override;
 		void first_frame( ) override;
-
-		// reads the actions from folder's file, or moves the old setting's list there; false when the
-		// config refused that setting. without a folder the list lives in memory only. a file from a newer
-		// client is read but never written.
-		bool install( Config& config, const std::string& folder = { } );
 		void remove( ) override;
-
 		void report( Report& report ) const override;
-
-		void set_targets( const targets_t& targets ) noexcept;
 
 		// a key event, by its engine code: true when the game must not see it, as a remap or an action with the key
 		// took it. what an action's own key ran is added to ran.
@@ -221,11 +172,6 @@ namespace p2sr::custom_actions {
 
 		// null for an unknown id.
 		const action_t* find( std::uint32_t id ) const noexcept;
-
-		// counts the edits, so the page and Keys & mouse see a new list.
-		std::uint32_t serial( ) const noexcept {
-			return m_serial;
-		}
 
 		// edits; each writes the file. one to a toggle or hold that is on puts its values back first. add
 		// and duplicate give the new action's id, 0 when the list is full; an empty name is refused, a long
@@ -263,28 +209,25 @@ namespace p2sr::custom_actions {
 		// game needs it to see a press and release within one frame, as the wheel's are.
 		pressed_t press( std::uint32_t id, bool pressed, std::int32_t key = sdk::KEY_NONE );
 
-		// the action whose steps, or their way back, go to the targets right now; 0 for none.
-		std::uint32_t running( ) const noexcept {
-			return m_running;
-		}
-
 		// whether an action's toggle or hold is on, or a press's game action held.
 		bool active( std::uint32_t id ) const noexcept;
 
-		// -- its steps in the client, which the imports and the held values use too (custom_actions_client.cpp) --
+		// -- its steps, which the held values use too --
 
+		// the row's value now, as write_step takes it back; false for a row that isn't there.
 		bool read_step( const step_t& step, std::string& value );
+
+		// sets the row as the player would; false when it refused (a locked or practice_only row in Run mode, a value it
+		// can't take).
 		bool write_step( const step_t& step, const char* value );
+
+		// a command as the action that runs now asks for it, for the demo that records it.
 		bool run_step_command( const char* command );
 
+		// the same for one of an action's keys: "+jump 112", "-jump 112".
+		void run_command( std::uint32_t id, const char* command );
+
 	private:
-		bool sent_text( const step_t& step, std::string& text );
-		void action_ran( const run_t& run );
-		void action_ready( const ready_action_t& action );
-
-		// what a step asks the console for comes from its action, for the demo that records it.
-		command_asker_t step_source( ) const noexcept;
-
 		// an action that is on, with what ends it.
 		struct active_t {
 			std::uint32_t m_id{ };
@@ -294,12 +237,14 @@ namespace p2sr::custom_actions {
 			std::uint32_t m_refused{ };   // a bit for each step that its row or the game refused
 		};
 
-		// looks for the actions that could run now, and tells what changed: action_runs.cpp.
+		// the list, from the file or from the setting that held it before.
+		void read( setting_id_t old_list );
+
+		// looks for the actions that could run now, and tells the demos what changed: action_runs.cpp.
 		void find_ready( );
 
-		// an action's command, and whether key_event wants the keys now.
-		void run_command( std::uint32_t id, const char* command );
-		void follow_filter( bool remapping );
+		// key_event gets the keys while a remap is on, or an action has a key of its own.
+		void follow_filter( );
 		void set_filter( bool active );
 
 		// a key of the actions' own: place_keys.cpp.
@@ -315,15 +260,14 @@ namespace p2sr::custom_actions {
 		bool      set_value( const step_t& step, std::uint32_t id, bool keep );
 		void      restore( std::uint32_t id, const trigger_t& trigger = { } );  // and forgets it
 
-		// tells the listener. refused has the refused steps' bits.
+		// tells the demos. refused has the refused steps' bits.
 		void tell( const action_t& action, pressed_t result, const trigger_t& trigger, std::uint32_t refused );
 
 		bool changed( );  // after every change: writes the file; always true
 		void write( );
 
 		std::string             m_path;  // the file; empty: in memory only
-		targets_t               m_targets{ };
-		KeyRemaps               m_remaps;
+		KeyRemaps               m_remaps{ *this };
 		std::vector< action_t > m_actions;
 		std::vector< active_t > m_active;
 
@@ -333,9 +277,7 @@ namespace p2sr::custom_actions {
 		std::vector< held_key_t > m_held_keys;
 		bool                      m_filtering{ };
 
-		std::uint32_t m_running{ };
-
-		std::uint32_t m_serial{ };
+		std::uint32_t m_running{ };    // the action whose steps, or their way back, go in right now; 0 for none
 		bool          m_read_only{ };  // the file is from a newer client or couldn't be read: never written
 		bool          m_unsaved{ };    // the last change couldn't be written
 	};

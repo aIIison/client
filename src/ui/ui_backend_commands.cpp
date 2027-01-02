@@ -54,6 +54,9 @@ namespace p2sr {
 	void UiBackend::drop_commands( ) {
 		const std::lock_guard lock{ m_command_mutex };
 		m_commands.clear( );
+
+		// a screen counts as open once it is asked for.
+		m_open_screens.store( 0, std::memory_order_relaxed );
 	}
 
 	// a model destroyed before it was ever built (no device yet, or

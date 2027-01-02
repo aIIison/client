@@ -17,13 +17,6 @@ namespace p2sr {
 }
 
 namespace p2sr::game_options {
-	// what the rows need of the game: a cvar's value and a console command.
-	struct cvar_sources_t {
-		void* m_context;
-		bool ( *m_read )( void* context, const char* name, float& value );
-		bool ( *m_command )( void* context, const char* command );
-	};
-
 	inline constexpr int   slow_walk_default{ 84 };
 	inline constexpr float fullbright_default{ 0.05f };
 
@@ -64,17 +57,13 @@ namespace p2sr::game_options {
 		CvarRows( );
 		~CvarRows( ) override;
 
+		// adds the four settings and follows their changes. nothing is sent to the game yet.
 		void install( ) override;
-		void first_frame( ) override;  // set_ready: the game has run its config
 
-		// adds the four settings and follows their changes. Nothing is sent
-		// to the game before set_ready. false when the config refused one.
-		bool install( Config& config, const cvar_sources_t& sources );
+		// the game ran its config: the rows act from now on, and set what they hold. the values the game has now are the
+		// player's own.
+		void first_frame( ) override;
 		void remove( ) noexcept override;
-
-		// the game ran its config: the rows act from now on, and set what
-		// they hold. The values the game has now are the player's own.
-		void set_ready( );
 
 		// a level started: what the rows hold is set again.
 		void on_level_start( const level_start_event_t& );
@@ -115,19 +104,16 @@ namespace p2sr::game_options {
 		void read_saved( group_t& group ) const;
 		void send( const char* cvar, float value );
 
-		Config*        m_config{ };
-		cvar_sources_t m_sources{ };
-		setting_id_t   m_slow_walk{ invalid_setting };
-		setting_id_t   m_slow_speed{ invalid_setting };
-		setting_id_t   m_fullbright{ invalid_setting };
-		setting_id_t   m_brightness{ invalid_setting };
+		setting_id_t m_slow_walk{ invalid_setting };
+		setting_id_t m_slow_speed{ invalid_setting };
+		setting_id_t m_fullbright{ invalid_setting };
+		setting_id_t m_brightness{ invalid_setting };
 
 		funnel_t m_funnel_now{ };
 		bool     m_ready{ };
 		bool     m_installed{ };
 
 		// the rows' groups.
-
 		group_t m_walk{ { "cl_forwardspeed", "cl_backspeed", "cl_sidespeed" }, 3, walk_speed, { }, 0.0f, false };
 		group_t m_light{
 		    { "mat_ambient_light_r", "mat_ambient_light_g", "mat_ambient_light_b" }, 3, 0.0f, { }, 0.0f, false };

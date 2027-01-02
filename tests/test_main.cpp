@@ -31,7 +31,8 @@ namespace p2sr::tests {
 					std::fflush( stdout );
 					passed = passed && holds;
 
-					// all tests share the UI's queue of commands: what this one left would fill it up for the others.
+					// all tests share the UI's queue of commands: what this one left would fill it up for the others,
+					// and a screen it opened would take their keys.
 					UiBackend::instance( ).drop_commands( );
 				}
 			}

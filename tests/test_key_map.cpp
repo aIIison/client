@@ -6,6 +6,7 @@
 #include "game_state.h"
 #include "key_map_test_support.h"
 #include "keyboard_layout_sdl.h"
+#include "settings/feature_settings.h"
 #include "settings/keyboard.h"
 #include "settings/settings_keys.h"
 #include "test_support.h"
@@ -38,47 +39,26 @@ namespace p2sr::tests {
 
 		// a made-up game with a runner's keys, and the custom actions with the player somewhere.
 		struct bench_t {
-			fake_game_t      m_game;
-			CustomActions    m_actions;
-			GameOptionsModel m_model;
-			settings::here_t m_here;
-			std::string      m_ran;   // "+duck;-duck;", without the keys' codes
-			std::string      m_last;  // the last command as it was sent: "-duck 16"
-			bool             m_playing{ true };
+			TestClient        m_client;
+			FakeGame&         m_game{ m_client.game( ) };
+			CustomActions&    m_actions{ m_client.get< CustomActions >( ) };
+			GameOptionsModel& m_model{ m_client.get< GameOptionsScreen >( ).model( ) };
 
 			bench_t( ) {
-				m_game.m_binds = { { key( "w" ), "+forward" },
-				                   { key( "f" ), "p2sr_snap reset" },
-				                   { key( "SPACE" ), "+jump" },
-				                   { key( "q" ), "+attack; +use" } };
+				m_game.m_runs_at_once = true;
+				m_game.m_keys         = { { key( "w" ), "+forward" },
+				                          { key( "f" ), "p2sr_snap reset" },
+				                          { key( "SPACE" ), "+jump" },
+				                          { key( "q" ), "+attack; +use" } };
 
-				custom_actions::targets_t targets{ };
-				targets.m_context = this;
-				targets.m_command = &record;
-				targets.m_here    = []( void* context ) -> const settings::here_t& {
-                    return static_cast< bench_t* >( context )->m_here;
-				};
-				targets.m_playing = []( void* context ) { return static_cast< bench_t* >( context )->m_playing; };
-				m_actions.set_targets( targets );
-
-				sources_t sources = m_game.sources( );
-				sources.m_actions = &m_actions;
-				m_model.set_sources( sources );
+				m_client.start< settings::FeatureSettings >( );
 				m_model.refresh( );
-			}
-
-			static bool record( void* context, const char* command ) {
-				bench_t& bench = *static_cast< bench_t* >( context );
-				bench.m_last   = command;
-				bench.m_ran += bench.m_last.substr( 0, bench.m_last.find( ' ' ) ) + ";";
-
-				return true;
 			}
 
 			// the player goes somewhere.
 			void go( settings::condition_t where, const char* map ) {
-				m_here.m_possible = where;
-				m_here.m_map      = map;
+				m_game.enter( map );
+				m_client.get< settings::FeatureSettings >( ).set_context( where, map );
 				m_actions.place_changed( );
 			}
 
@@ -96,18 +76,29 @@ namespace p2sr::tests {
 				return m_actions.key_event( key( name ), pressed, ran );
 			}
 
-			// what the actions ran since the last call.
+			// what the actions ran since the last call, without the keys' codes: "+duck;-duck;". an edit's binds aren't
+			// theirs.
 			bool ran( const char* expected ) {
-				const bool same = m_ran == expected;
-				if( !same )
-					std::printf( "\n  ran %s, not %s\n", m_ran.c_str( ), expected );
+				std::string words;
 
-				m_ran.clear( );
+				for( const std::string& line : m_game.m_commands ) {
+					const std::string word = line.substr( 0, line.find( ' ' ) );
+
+					if( word != "bind" && word != "unbind" )
+						words += word + ";";
+				}
+
+				m_game.m_commands.clear( );
+
+				const bool same = words == expected;
+				if( !same )
+					std::printf( "\n  ran %s, not %s\n", words.c_str( ), expected );
+
 				return same;
 			}
 
 			std::string bound( const char* name ) {
-				return m_game.m_binds[ key( name ) ];
+				return m_game.m_keys[ key( name ) ];
 			}
 		};
 
@@ -137,8 +128,8 @@ namespace p2sr::tests {
 			bench.challenge_mode( );
 			expect( bench.move( "f", true ), "taken in challenge mode" );
 			expect( bench.move( "f", false ), "its release too" );
+			expect( bench.m_game.m_commands.back( ) == "-duck " + std::to_string( key( "f" ) ), "with its key's code" );
 			expect( bench.ran( "+duck;-duck;" ), "ducked" );
-			expect( bench.m_last == "-duck " + std::to_string( key( "f" ) ), "with its key's code" );
 
 			// elsewhere the key is the game's.
 			bench.fullgame( );
@@ -147,7 +138,7 @@ namespace p2sr::tests {
 
 			// nor does it run in a menu.
 			bench.challenge_mode( );
-			bench.m_playing = false;
+			bench.m_game.m_state.m_paused = true;
 			expect( !bench.move( "f", true ), "not in a menu" );
 
 			return expect.m_passed;
@@ -292,7 +283,7 @@ namespace p2sr::tests {
 		// everything the bench holds, to compare before and after.
 		std::string everything( bench_t& bench ) {
 			std::string text;
-			for( const auto& [ code, bind ] : bench.m_game.m_binds )
+			for( const auto& [ code, bind ] : bench.m_game.m_keys )
 				text += bind.empty( ) ? "" : std::to_string( code ) + "=" + bind + "\n";
 
 			return text + custom_actions::actions_text( bench.m_actions.actions( ) );

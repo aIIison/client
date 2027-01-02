@@ -39,10 +39,10 @@ namespace p2sr::tests {
 
 		// rows of the client on two pages (one under Advanced), a mod's and one of the game's.
 		struct favourites_t {
-			Config           m_config;
-			fake_game_t      m_game;
-			GameOptionsModel m_options;
-			SettingsModel    m_model{ m_config };
+			TestClient        m_client;
+			Config&           m_config{ m_client.config( ) };
+			GameOptionsModel& m_options{ m_client.get< GameOptionsScreen >( ).model( ) };
+			SettingsModel     m_model{ m_config };
 
 			setting_id_t m_kept{ };
 			setting_id_t m_filter{ };
@@ -66,8 +66,7 @@ namespace p2sr::tests {
 				m_scale  = add_toggle( m_config, "hud_scale", "client", "HUD" );
 				m_mod    = add_toggle( m_config, "alpha_speed", "alpha", "Speed" );
 
-				m_game.m_variables[ "mat_vsync" ] = 1.0f;
-				m_options.set_sources( m_game.sources( ) );
+				m_client.game( ).m_variables[ "mat_vsync" ] = "1";
 				m_options.refresh( );
 
 				std::size_t option{ };
