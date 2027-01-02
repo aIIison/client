@@ -1,11 +1,13 @@
 #pragma once
 
-#include "events.h"
+#include "client.h"
 #include "loading/boot_screen.h"
 #include "loading/loading_screen.h"
-#include "ui.h"
+
+#include "../../tests/fake_game/fake_display.h"
 
 #include <cstdint>
+#include <initializer_list>
 #include <string>
 
 // ui_sandbox --loading, --boot and --switching: the client's loading screens. --loading's load of Laser Over Goo
@@ -14,7 +16,8 @@
 namespace p2sr::sandbox {
 	class SampleLoading {
 	public:
-		explicit SampleLoading( Ui& ui );
+		~SampleLoading( );
+		SampleLoading( )                                 = default;
 		SampleLoading( const SampleLoading& )            = delete;
 		SampleLoading& operator=( const SampleLoading& ) = delete;
 
@@ -32,23 +35,24 @@ namespace p2sr::sandbox {
 		void tick( double seconds );
 
 	private:
-		// the loading screen's sources.
-		std::string map_name( const char* level );
-		std::string map_author( const char* level );
-		bool        read_picture( const char* level, image_t& behind );
+		// puts these into the client.
+		bool install( std::initializer_list< Component* > components );
+
+		// a workshop map in a folder of its own, with its name, author and picture.
+		void add_workshop_map( const std::string& picture );
 
 		// frames in which nothing loads, until the Leave button shows.
 		void stand_still( );
 
-		Ui&                      m_ui;
-		Events                   m_events;
-		loading::LoadingScreen   m_screen;
-		loading::BootScreen      m_boot;
-		loading::SwitchingScreen m_switching;
-		const char*              m_level{ "sp_a2_laser_over_goo" };
-		std::string              m_picture;
-		std::int32_t             m_stage{ };
-		bool                     m_hung{ };
-		double                   m_last_stage{ -1.0 };  // seconds, -1 before the first tick
+		Client                    m_client;
+		tests::FakeDisplay        m_display{ m_client };
+		loading::LoadingScreen&   m_screen{ m_client.get< loading::LoadingScreen >( ) };
+		loading::BootScreen&      m_boot{ m_client.get< loading::BootScreen >( ) };
+		loading::SwitchingScreen& m_switching{ m_client.get< loading::SwitchingScreen >( ) };
+		const char*               m_level{ "sp_a2_laser_over_goo" };
+		std::string               m_folder;  // the workshop map's, gone at the end
+		std::int32_t              m_stage{ };
+		bool                      m_hung{ };
+		double                    m_last_stage{ -1.0 };  // seconds, -1 before the first tick
 	};
 }

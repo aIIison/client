@@ -3,17 +3,20 @@
 #include "bridge/command_watch.h"
 #include "bridge/coop_guest.h"
 #include "bridge/coop_logic.h"
+#include "bridge/savestate_service.h"
 #include "game_state.h"
 #include "robot.h"
 #include "tier1/convar.h"
 #include "world/map_entities.h"
 #include "world/world_view.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace p2sr {
@@ -123,12 +126,31 @@ namespace p2sr::tests {
 
 		AssetMounts* m_asset_mounts{ };  // the modpacks' VPKs, null where it has no place for them
 
+		// -- savestates --
+
+		// the savestate asked for last. one at a time: the test takes it away as it tells how that went.
+		struct savestate_request_t {
+			savestate_op_t      m_op;
+			std::size_t         m_slot;
+			savestate_done_fn_t m_done;
+			void*               m_context;
+		};
+
+		bool                                 m_has_savestates{ };
+		std::optional< savestate_request_t > m_savestate;
+
 		// -- the server and its entities --
 
 		bool                            m_server_plugins{ };  // one is loaded
 		std::optional< map_entities_t > m_map_entities;       // none: no map runs on the server
 		bool                            m_from_save{ true };  // the level goes on from a save; also when nobody knows
 		std::set< std::string >         m_classes;            // what the level has an entity of
+		player_state_t                  m_players[ 2 ]{ };    // m_known for one that is there; what moves it, moves it here
+		const void*                     m_drivers[ 2 ]{ };    // who sends its commands, null for the player's own keys
+		bool                            m_run_waits{ };       // the level's run is still to start
+
+		// the values of entities, by the entity's number and the value's name.
+		std::map< std::pair< std::int32_t, std::string >, std::int64_t > m_fields;
 
 		const char* m_level_began{ "unknown" };  // how the level that runs did
 
@@ -158,8 +180,7 @@ namespace p2sr::tests {
 		robot_t               m_robot{ };  // the one the player controls
 		coop_partner_t        m_partner{ };
 		mutable std::uint32_t m_partner_asks{ };
-
-		std::int32_t m_controlled{ };  // the split-screen player the keys are for
+		std::int32_t          m_controlled{ };  // the split-screen player the keys are for
 
 		// the portal gun in each split-screen slot, and how often it was asked for.
 		portal_gun_t m_portal_gun[ 2 ]{ };

@@ -76,7 +76,7 @@ namespace p2sr::sandbox {
 	      m_fullgame_menu( m_client, m_game ), m_practice( m_ui ), m_partner( m_ui ), m_demos( m_ui ), m_workshop( m_client, m_game ),
 	      m_game_options( m_client, m_game ), m_custom_actions( m_client, m_game_options ), m_viewsnaps( m_client, m_game ),
 	      m_sar_import( m_client, m_game ), m_triggers( m_client, m_game ), m_pause( m_client, m_game ),
-	      m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_client, m_game ), m_chat( m_ui ), m_cm_finish( m_client, m_game ),
+	      m_coop_lobby( m_ui ), m_console( m_client, m_game ), m_chat( m_ui ), m_cm_finish( m_client, m_game ),
 	      m_workshop_finish( m_client, m_game, m_workshop ) {
 		m_client.*tests::g_user_data = user_data_folder( );
 		m_client.features( )         = default_features( );

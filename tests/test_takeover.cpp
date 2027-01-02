@@ -1,7 +1,22 @@
+#include "boards/boards.h"
+#include "bridge/engine_bridge.h"
+#include "clock.h"
 #include "config.h"
 #include "events.h"
-#include "files.h"
+#include "fake_cvars.h"
+#include "fake_game/fake_display.h"
+#include "fake_game/test_client.h"
+#include "hud/hud.h"
+#include "leaderboard.h"
+#include "practice/practice_rows.h"
+#include "recorded_partner/recorded_partner.h"
+#include "report_test_support.h"
+#include "run/restart.h"
+#include "run/timer.h"
+#include "server/entities.h"
+#include "shown.h"
 #include "takeover/takeover.h"
+#include "takeover/takeover_hud.h"
 #include "test_demo_files.h"
 #include "test_support.h"
 #include "tests.h"
@@ -20,13 +35,15 @@
 // what ends it.
 namespace p2sr::tests {
 	namespace {
-		using ghost::demo_state_t;
+		using recorded_partner::RecordedPartner;
 		using takeover::Takeover;
 		using takeover::takeover_view_t;
 
 		// -- the run --
 
 		constexpr const char* chamber{ "sp_a1_intro3" };
+		constexpr const char* next_chamber{ "sp_a1_intro4" };
+		constexpr const char* coop_chamber{ "mp_coop_doors" };
 
 		// the run walks a unit a tick along x and passes the split zones of write_walk_set at 100 and 200.
 		constexpr std::int32_t run_ticks{ 300 };
@@ -49,282 +66,366 @@ namespace p2sr::tests {
 			return std::string( bytes.begin( ), bytes.end( ) );
 		}
 
+		// -- what nothing says from outside --
+
+		bool takeover::TakeoverHud::* g_line{ };
+		bool takeover::TakeoverHud::* g_covered{ };
+		std::int32_t takeover::TakeoverHud::* g_ticks{ };
+		std::int32_t takeover::TakeoverHud::* g_tries{ };
+		std::int32_t takeover::TakeoverHud::* g_best_gap{ };
+		bool timer::Timer::* g_record_only{ };
+		bool practice::Savestates::* g_in_this_game{ };
+		char ( RecordedPartner::*g_partner_map )[ max_map_name ]{ };
+		robot_t RecordedPartner::* g_partner_robot{ };
+	}
+
+	template struct private_member_t< g_line, &takeover::TakeoverHud::m_line >;
+	template struct private_member_t< g_covered, &takeover::TakeoverHud::m_covered >;
+	template struct private_member_t< g_ticks, &takeover::TakeoverHud::m_ticks >;
+	template struct private_member_t< g_tries, &takeover::TakeoverHud::m_tries >;
+	template struct private_member_t< g_best_gap, &takeover::TakeoverHud::m_best_gap >;
+	template struct private_member_t< g_record_only, &timer::Timer::m_record_only >;
+	template struct private_member_t< g_in_this_game, &practice::Savestates::m_in_this_game >;
+	template struct private_member_t< g_partner_map, &RecordedPartner::m_map >;
+	template struct private_member_t< g_partner_robot, &RecordedPartner::m_robot >;
+
+	namespace {
+		// -- the boards --
+
+		// the demos of the chamber's run, of a later one there, of the next chamber's, and of both halves of a coop run.
+		constexpr std::int64_t own_demo{ 1 };
+		constexpr std::int64_t later_demo{ 2 };
+		constexpr std::int64_t next_demo{ 3 };
+		constexpr std::int64_t blue_demo{ 4 };
+		constexpr std::int64_t orange_demo{ 5 };
+
+		// what isn't in their cache can't be had.
+		os::http_response_t no_network( void*, const os::http_request_t& ) {
+			return { };
+		}
+
 		// -- the game --
 
 		struct game_t {
-			TempFolder   m_folder{ "takeover" };
-			Events       m_events;
-			Config       m_config;
-			game_state_t m_state{ };
+			TempFolder    m_folder{ "takeover" };
+			TestClient    m_client;
+			FakeDisplay   m_display{ m_client.client( ) };
+			FakeGame&     m_game{ m_client.game( ) };
+			game_state_t& m_state{ m_game.m_state };
+			Events&       m_events{ m_client.events( ) };
+			Rush&         m_rush{ m_client.client( ).game( ).rush( ) };
+			Takeover&     m_takeover{ m_client.get< Takeover >( ) };
 
-			// what the run's demo is.
-			demo_state_t  m_demo_state{ demo_state_t::ready };
-			std::string   m_demo{ m_folder.file( "run.dem" ) };
-			std::uint32_t m_revision{ 1 };
+			// where it is played, and the player's own robot.
+			const char*  m_chamber{ chamber };
+			std::int32_t m_slot{ };
 
 			// what it can do.
-			bool         m_cheats{ true };
-			bool         m_hud{ true };
-			bool         m_can_restart{ true };
-			bool         m_savestates{ };          // it has them
-			bool         m_memory{ true };         // one fits
+			bool         m_memory{ true };         // a savestate fits
 			bool         m_loads{ true };          // and loads again
 			std::int32_t m_savestate_frames{ 4 };  // how long one takes; the game has it by the next frame
 			float        m_lead_in{ 1.0f };        // a second leaves enough of the short run to hurry through
-			std::int64_t m_life{ sdk::LIFE_ALIVE };
-			std::int64_t m_damage{ sdk::DAMAGE_YES };
+			std::int32_t m_hurried_ticks{ 2 };     // the ticks of a frame at ten times the speed
 
-			// the robots it plays, the other one's demo, and whether the level's run is still to start.
-			takeover::robots_t m_robots{ };
-			std::string        m_other_demo;
-			bool               m_waits{ };
-			bool               m_rushes{ };
+			// the variables its speed is made of.
+			sdk::ConVar m_cheats{ fake_variable( "sv_cheats", 1.0f, 0 ) };
+			sdk::ConVar m_timescale{ fake_variable( "host_timescale", 1.0f, 0 ) };
+			sdk::ConVar m_framerate{ fake_variable( "host_framerate", 0.0f, 0 ) };
 
-			std::int32_t m_hurried_ticks{ 2 };  // the ticks of a frame at ten times the speed
-
-			// what it was asked for.
-			std::vector< std::string > m_commands;
 			std::vector< std::string > m_toasts;
-			std::int32_t               m_restarts{ };
-			bool                       m_driven{ };
-			bool                       m_other_driven{ };
-			vector_t                   m_player{ };
-			vector_t                   m_other{ };
-			std::int32_t               m_run_start{ -1 };
-			vector_t                   m_view{ };
-			takeover_view_t            m_shown{ };
-			bool                       m_compares{ };  // the splits were told to compare with its run
 
-			// the savestate, and the frames until the one asked for is made or loaded.
+			// the savestate, and how many were made and loaded.
 			struct kept_t {
-				bool         m_there{ };
 				std::int32_t m_tick{ };
 				vector_t     m_player{ };
 				vector_t     m_other{ };
 				std::int64_t m_damage{ };
 			};
 			kept_t       m_kept{ };
-			std::int32_t m_wait{ };
-			bool         m_loading{ };
+			std::int32_t m_waited{ };  // the frames since the one asked for
 			std::int32_t m_made{ };
 			std::int32_t m_loaded{ };
 
-			Takeover m_takeover;
-
 			game_t( ) {
-				copy_text( m_state.m_map, chamber );
-				m_state.m_challenge_mode = true;
-				write_file( m_demo, walked_run( chamber ) );
-				write_walk_set( m_folder.path( ), chamber );
-			}
+				m_client.ui( ).tell_toasts( &take_toast, this );
 
-			static game_t& of( void* context ) {
-				return *static_cast< game_t* >( context );
-			}
+				enter( chamber );
+				allow_cheats( true );
+				m_rush.connect( { &m_timescale, &m_framerate, &m_cheats } );
 
-			// -- what the takeover asks --
-
-			// where one of the two players is.
-			vector_t& place_of( std::int32_t slot ) {
-				return slot == m_robots.m_slot ? m_player : m_other;
-			}
-
-			static bool set_source( void* context, std::int32_t slot, command_source_fn_t source, void* ) {
-				game_t& game   = of( context );
-				bool&   driven = slot == game.m_robots.m_slot ? game.m_driven : game.m_other_driven;
-				driven         = source != nullptr;
-
-				return true;
-			}
-
-			static bool teleport( void* context, std::int32_t slot, const vector_t* position, const vector_t*,
-			                      const vector_t* ) {
-				if( position )
-					of( context ).place_of( slot ) = *position;
-
-				return true;
-			}
-
-			static bool place( void* context, std::int32_t slot, const vector_t& position, const vector_t& ) {
-				of( context ).place_of( slot ) = position;
-				return true;
-			}
-
-			static bool set_view( void* context, std::int32_t, const vector_t& angles ) {
-				of( context ).m_view = angles;
-				return true;
-			}
-
-			static bool run( void* context, const char* command ) {
-				of( context ).m_commands.emplace_back( command );
-				return true;
-			}
-
-			static player_state_t player( void* context, std::int32_t slot ) {
-				player_state_t state{ };
-				state.m_position = of( context ).place_of( slot );
-				state.m_known    = true;
-
-				return state;
-			}
-
-			static demo_state_t run_demo( void* context, const char*, const takeover::robots_t&, recorded_partner::run_files_t& files ) {
-				files.m_path  = of( context ).m_demo;
-				files.m_other = of( context ).m_other_demo;
-				files.m_ticks = run_ticks;
-
-				return of( context ).m_demo_state;
-			}
-
-			static bool field( void* context, std::int32_t, const char* name, std::int64_t& value ) {
-				const bool damage = std::strcmp( name, "m_takedamage" ) == 0;
-				value             = damage ? of( context ).m_damage : of( context ).m_life;
-
-				return damage || std::strcmp( name, "m_lifeState" ) == 0;
-			}
-
-			static bool set_damage( void* context, std::int32_t, std::uint8_t damage ) {
-				of( context ).m_damage = damage;
-				return true;
-			}
-
-			static bool cheats_on( void* context ) {
-				return of( context ).m_cheats;
-			}
-
-			static bool can_cover( void* context ) {
-				return of( context ).m_hud;
-			}
-
-			static bool restart( void* context ) {
-				++of( context ).m_restarts;
-				return of( context ).m_can_restart;
-			}
-
-			bool ask_for_savestate( bool load ) {
-				if( m_wait > 0 )
-					return false;
-
-				m_wait    = m_savestate_frames;
-				m_loading = load;
-				return true;
-			}
-
-			void make_savestate( ) {
-				m_kept = { m_memory, m_state.m_tick, m_player, m_other, m_damage };
-				m_made += m_memory ? 1 : 0;
-				m_takeover.kept( m_memory, "no memory" );
-			}
-
-			void load_savestate( ) {
-				const bool worked = m_kept.m_there && m_loads;
-
-				if( worked ) {
-					m_state.m_tick = m_kept.m_tick;
-					m_player       = m_kept.m_player;
-					m_other        = m_kept.m_other;
-					m_damage       = m_kept.m_damage;
-					++m_loaded;
+				for( std::int32_t slot = 0; slot < 2; ++slot ) {
+					m_game.m_players[ slot ].m_known = true;
+					field( slot, "m_takedamage" )    = sdk::DAMAGE_YES;
 				}
 
-				m_takeover.loaded( worked, "it is gone" );
+				live( sdk::LIFE_ALIVE );
 			}
 
+			static void take_toast( void* context, const char* text ) {
+				static_cast< game_t* >( context )->m_toasts.emplace_back( text );
+			}
+
+			// its demos are in the boards' cache, and every part of the client that it needs is in.
 			bool install( ) {
-				takeover::takeover_sources_t sources{ };
-				sources.m_events = &m_events;
-				sources.m_config = &m_config;
-				sources.m_state  = &m_state;
+				m_client.set_user_data( m_folder.path( ) );
+				m_client.get< practice::Savestates >( ).*g_in_this_game = m_game.m_has_savestates;
+				m_client.get< Leaderboard >( ).set_transport( &no_network, nullptr );
 
-				sources.m_replay.m_context    = this;
-				sources.m_replay.m_set_source = &set_source;
-				sources.m_replay.m_teleport   = &teleport;
-				sources.m_replay.m_place      = &place;
-				sources.m_replay.m_set_view   = &set_view;
-				sources.m_replay.m_run        = &run;
-				sources.m_replay.m_field      = &field;
-				sources.m_replay.m_set_damage = &set_damage;
+				for( const std::int64_t demo : { own_demo, later_demo } )
+					put_demo( demo, walked_run( chamber ) );
 
-				sources.m_player          = &player;
-				sources.m_timer_ticks     = []( void* ) { return -1; };
-				sources.m_run_start_waits = []( void* context ) { return of( context ).m_waits; };
-				sources.m_set_run_start   = []( void* context, std::int32_t tick ) { of( context ).m_run_start = tick; };
-				sources.m_rush            = []( void* context, bool rushes ) { of( context ).m_rushes = rushes; };
-				sources.m_cheats_on       = &cheats_on;
-				sources.m_can_cover       = &can_cover;
+				for( const std::int64_t demo : { blue_demo, orange_demo } )
+					put_demo( demo, walked_run( coop_chamber ) );
 
-				sources.m_robots       = []( void* context ) { return of( context ).m_robots; };
-				sources.m_run_demo     = &run_demo;
-				sources.m_run_revision = []( void* context ) { return of( context ).m_revision; };
-				sources.m_user_data    = m_folder.path( );
-				sources.m_game_root    = [] { return std::string{ }; };
+				put_demo( next_demo, walked_run( next_chamber ) );
+				write_walk_set( m_folder.path( ), chamber );
+				write_walk_set( m_folder.path( ), coop_chamber );
 
-				sources.m_can_keep = []( void* context ) { return of( context ).m_savestates; };
-				sources.m_keep     = []( void* context ) { return of( context ).ask_for_savestate( false ); };
-				sources.m_load     = []( void* context ) { return of( context ).ask_for_savestate( true ); };
-				sources.m_drop     = []( void* context ) { of( context ).m_kept.m_there = false; };
-				sources.m_fade_in  = []( void* ) {};
-
-				sources.m_restart = &restart;
-				sources.m_show    = []( void* context, const takeover_view_t& view ) { of( context ).m_shown = view; };
-				sources.m_changed = []( void* context ) {
-					of( context ).m_compares = of( context ).m_takeover.started( );
-				};
-				sources.m_toast = []( void* context, const char* text ) {
-					of( context ).m_toasts.emplace_back( text );
-				};
-
-				if( !m_takeover.install( sources ) )
+				if( !m_client.start< Leaderboard, boards::Boards, timer::Timer, practice::Practice, restart::Restart,
+				                     hud::Hud, takeover::TakeoverHud, Takeover >( ) )
 					return false;
 
-				m_takeover.set_enabled( true );
+				m_client.client( ).apply_mode( run_mode_t::practice );
+				put_board( chamber, own_demo );
+				put_board( next_chamber, next_demo );
+				put_board( coop_chamber, blue_demo, orange_demo );
 
-				return m_config.set_decimal( m_config.find( takeover::lead_in_setting ), m_lead_in );
+				Config& config = m_client.config( );
+				return config.set_decimal( config.find( takeover::lead_in_setting ), m_lead_in ) && wait_for_demos( );
+			}
+
+			// -- the run --
+
+			void put_demo( std::int64_t demo, const std::string& bytes ) {
+				put_file( m_folder.file( "cache/demos/board_" ) + std::to_string( demo ) + ".dem", bytes );
+			}
+
+			// the chamber's world record has these demos: one, or blue's and orange's. 0 is none.
+			void put_board( const char* map, std::int64_t demo, std::int64_t orange = 0 ) {
+				leaderboard::board_entry_t run{ };
+				run.m_score                  = run_ticks * 100 / 60;
+				run.m_rank                   = 1;
+				run.m_runner_count           = orange ? 2 : 1;
+				run.m_roles                  = orange != 0;
+				run.m_runners[ 0 ].m_demo_id = demo;
+				run.m_runners[ 1 ].m_demo_id = orange;
+
+				m_client.get< boards::Boards >( ).set_board( map, { run }, board_status_t::ok,
+				                                             leaderboard::source_t::new_boards, unix_time( ) );
+			}
+
+			bool demo_there( robot_t robot ) {
+				char path[ max_store_path ]{ };
+
+				return m_client.get< boards::Boards >( ).partner_demo( m_chamber, timer::comparison_t::world_record, robot, path,
+				                                                       sizeof( path ), nullptr ) ==
+				       boards::run_status_t::ready;
+			}
+
+			// until the boards have the chamber's from their cache.
+			bool wait_for_demos( ) {
+				const bool coop = m_chamber == coop_chamber;
+				bool       there{ };
+
+				for( int tries = 0; tries < 2000 && !there; ++tries ) {
+					std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+					m_client.get< boards::Boards >( ).poll( );
+
+					// both are asked for, so they are read side by side.
+					const bool blue   = demo_there( coop ? robot_t::blue : robot_t::none );
+					const bool orange = !coop || demo_there( robot_t::orange );
+					there             = blue && orange;
+				}
+
+				return there;
+			}
+
+			// -- what the takeover finds --
+
+			void enter( const char* map ) {
+				m_chamber = map;
+				m_game.enter( map );
+				m_state.m_challenge_mode = true;
+			}
+
+			// without these variables the client leaves the cheats alone.
+			void allow_cheats( bool allowed ) {
+				m_game.m_variables.clear( );
+
+				if( allowed )
+					m_game.m_variables = { { "sv_cheats", "1" }, { "host_timescale", "1" } };
+			}
+
+			bool show_hud( bool shows ) {
+				return m_client.client( ).set_feature( hud::Hud::which( ), shows ? 1 : 0 );
+			}
+
+			std::int64_t& field( std::int32_t slot, const char* name ) {
+				return m_game.m_fields[ { slot + 1, name } ];
+			}
+
+			// how alive both players are.
+			void live( std::int64_t life ) {
+				field( 0, "m_lifeState" ) = life;
+				field( 1, "m_lifeState" ) = life;
+			}
+
+			std::int64_t& damage( ) {
+				return field( m_slot, "m_takedamage" );
+			}
+
+			vector_t& player( ) {
+				return m_game.m_players[ m_slot ].m_position;
+			}
+
+			vector_t& other( ) {
+				return m_game.m_players[ 1 - m_slot ].m_position;
+			}
+
+			// -- what it does --
+
+			bool driven( ) const {
+				return m_game.m_drivers[ m_slot ] != nullptr;
+			}
+
+			bool other_driven( ) const {
+				return m_game.m_drivers[ 1 - m_slot ] != nullptr;
+			}
+
+			bool rushes( ) const {
+				return m_rush.goes( rush_t::takeover );
+			}
+
+			// the splits compare with its run.
+			bool compares( ) const {
+				return m_client.get< timer::Timer >( ).*g_record_only;
+			}
+
+			std::int32_t run_start( ) {
+				return m_client.client( ).game( ).run_start( );
+			}
+
+			// how often the console ran that line.
+			std::int32_t ran( const char* command ) const {
+				const auto& lines = m_game.m_commands;
+				return static_cast< std::int32_t >( std::count( lines.begin( ), lines.end( ), command ) );
+			}
+
+			// how often it was to start the chamber again.
+			std::int32_t restarts( ) const {
+				return ran( "restart_level" ) + ran( "mp_restart_level" );
+			}
+
+			// a retry goes on from a savestate.
+			bool keeps( ) const {
+				return states_of( m_takeover )[ "takeover" ].find( "retry_kept=on" ) != std::string::npos;
+			}
+
+			takeover_view_t shown_now( ) const {
+				const auto&     hud = m_client.get< takeover::TakeoverHud >( );
+				takeover_view_t view{ };
+				view.m_line     = hud.*g_line;
+				view.m_covered  = hud.*g_covered;
+				view.m_ticks    = hud.*g_ticks;
+				view.m_tries    = hud.*g_tries;
+				view.m_best_gap = hud.*g_best_gap;
+
+				return view;
+			}
+
+			bool names( const char* point ) const {
+				return shown( "takeover", "name" ) == point;
 			}
 
 			// -- what the game does --
 
+			void make_savestate( savestate_done_t& done ) {
+				m_kept        = { m_state.m_tick, player( ), other( ), damage( ) };
+				done.m_worked = m_memory;
+				done.m_error  = m_memory ? "" : "no memory";
+				m_made += m_memory ? 1 : 0;
+			}
+
+			void load_savestate( savestate_done_t& done ) {
+				done.m_worked = keeps( ) && m_loads;
+				done.m_error  = done.m_worked ? "" : "it is gone";
+
+				if( !done.m_worked )
+					return;
+
+				m_state.m_tick = m_kept.m_tick;
+				player( )      = m_kept.m_player;
+				other( )       = m_kept.m_other;
+				damage( )      = m_kept.m_damage;
+				++m_loaded;
+			}
+
+			// a savestate runs at the start of a frame.
+			void run_savestate( ) {
+				if( !m_game.m_savestate || ++m_waited < m_savestate_frames )
+					return;
+
+				const FakeGame::savestate_request_t asked = *m_game.m_savestate;
+				m_game.m_savestate.reset( );
+				m_waited = 0;
+
+				savestate_done_t done{ };
+				done.m_op   = asked.m_op;
+				done.m_slot = asked.m_slot;
+
+				if( asked.m_op == savestate_op_t::load )
+					load_savestate( done );
+				else
+					make_savestate( done );
+
+				asked.m_done( asked.m_context, done );
+			}
+
 			// two server ticks a frame, as in single player, or as many as a hurried one takes.
 			void frame( ) {
-				// a savestate runs at the start of one.
-				if( m_wait > 0 && --m_wait == 0 ) {
-					if( m_loading )
-						load_savestate( );
-					else
-						make_savestate( );
-				}
+				run_savestate( );
 
-				m_state.m_tick += m_rushes && !m_waits ? m_hurried_ticks : 2;
+				m_state.m_tick += rushes( ) && !m_game.m_run_waits ? m_hurried_ticks : 2;
 				m_events.dispatch( frame_event_t{ 0, 2.0f / ticks_per_second, &m_state } );
 			}
 
 			void start_level( const char* map ) {
 				copy_text( m_state.m_map, map );
 				m_state.m_tick = 1000;
-				m_player       = { };
+				player( )      = { };
 				m_events.dispatch( level_start_event_t{ map, m_state.m_tick } );
 			}
 
+			void start_level( ) {
+				start_level( m_chamber );
+			}
+
+			void end_level( ) {
+				m_events.dispatch( level_end_event_t{ m_chamber, m_state.m_tick } );
+			}
+
+			void restart_level( ) {
+				end_level( );
+				start_level( );
+			}
+
+			// -- a takeover --
+
 			// the demo is read on a thread of its own: frames until the chamber is to start, or something is said.
 			bool wait_for_restart( ) {
-				const std::int32_t before = m_restarts;
+				const std::int32_t before = restarts( );
 
-				for( int tries = 0; tries < 2000 && m_restarts == before && m_toasts.empty( ); ++tries ) {
+				for( int tries = 0; tries < 2000 && restarts( ) == before && m_toasts.empty( ); ++tries ) {
 					frame( );
 					std::this_thread::sleep_for( std::chrono::milliseconds( 2 ) );
 				}
 
-				return m_restarts != before;
+				return restarts( ) != before;
 			}
 
-			void restart_level( ) {
-				m_events.dispatch( level_end_event_t{ chamber, m_state.m_tick } );
-				start_level( chamber );
-			}
-
-			// a takeover at the Exit split, played up to the handover, in a game with savestates.
+			// up to the Exit split and the handover, in a game with savestates.
 			bool take_over_with_savestates( ) {
-				m_savestates = true;
+				m_game.m_has_savestates = true;
 
 				if( !install( ) )
 					return false;
@@ -334,7 +435,7 @@ namespace p2sr::tests {
 				if( !wait_for_restart( ) || !pick( "Exit" ) )
 					return false;
 
-				start_level( chamber );
+				start_level( );
 				return play_to_handover( );
 			}
 
@@ -346,15 +447,15 @@ namespace p2sr::tests {
 				for( int frames = 0; frames < 6 && m_loaded == before; ++frames )
 					frame( );
 
-				return m_loaded == before + 1 && m_driven;
+				return m_loaded == before + 1 && driven( );
 			}
 
 			// the run plays until the player has the controls; false when they never get them.
 			bool play_to_handover( ) {
-				for( int frames = 0; frames < run_ticks && m_driven; ++frames )
+				for( int frames = 0; frames < run_ticks && driven( ); ++frames )
 					frame( );
 
-				return !m_driven && m_takeover.running( );
+				return !driven( ) && m_takeover.running( );
 			}
 
 			// the point whose name this is.
@@ -385,14 +486,10 @@ namespace p2sr::tests {
 			bool said( const char* text ) const {
 				return m_toasts.size( ) == 1 && m_toasts[ 0 ].find( text ) != std::string::npos;
 			}
-
-			bool ran( const char* command ) const {
-				return !m_commands.empty( ) && m_commands.back( ) == command;
-			}
 		};
 
 		// the player is on the run and as far along it as the split.
-		bool near( const vector_t& place, float x ) {
+		bool close_to( const vector_t& place, float x ) {
 			return std::fabs( place.m_x - x ) <= 12.0f && place.m_y == 0.0f;
 		}
 
@@ -421,45 +518,45 @@ namespace p2sr::tests {
 				return false;
 
 			// it hurries, covered.
-			game.start_level( chamber );
+			game.start_level( );
 
-			if( !game.m_driven || !game.m_shown.m_covered || game.m_shown.m_line || !game.m_rushes ||
+			if( !game.driven( ) || !game.shown_now( ).m_covered || game.shown_now( ).m_line || !game.rushes( ) ||
 			    !game.m_takeover.plays( ) )
 				return false;
 
 			// then the lead-in, at the game's own speed.
-			while( game.m_driven && game.m_shown.m_covered )
+			while( game.driven( ) && game.shown_now( ).m_covered )
 				game.frame( );
 
-			const std::int32_t left = game.m_shown.m_ticks;
+			const std::int32_t left = game.shown_now( ).m_ticks;
 
-			if( game.m_rushes || !game.m_shown.m_line || left < 60 || left > 63 ||
-			    std::strcmp( game.m_shown.m_name, "Exit" ) != 0 )
+			if( game.rushes( ) || !game.shown_now( ).m_line || left < 60 || left > 63 ||
+			    !game.names( "Exit" ) )
 				return false;
 
 			game.frame( );
 
-			if( game.m_shown.m_ticks != left - 2 )
+			if( game.shown_now( ).m_ticks != left - 2 )
 				return false;
 
 			// and the point.
-			if( !game.play_to_handover( ) || !near( game.m_player, 200.0f ) || game.m_shown.m_line )
+			if( !game.play_to_handover( ) || !close_to( game.player( ), 200.0f ) || game.shown_now( ).m_line )
 				return false;
 
-			const vector_t handed_over = game.m_player;
+			const vector_t handed_over = game.player( );
 
 			// the game moves the player from here on.
-			game.m_player = { };
+			game.player( ) = { };
 			game.frame( );
 
-			if( game.m_player.m_x != 0.0f )
+			if( game.player( ).m_x != 0.0f )
 				return false;
 
 			// once more.
 			game.m_takeover.press( );
-			game.start_level( chamber );
+			game.start_level( );
 
-			return game.m_restarts == 2 && game.play_to_handover( ) && game.m_player.m_x == handed_over.m_x;
+			return game.restarts( ) == 2 && game.play_to_handover( ) && game.player( ).m_x == handed_over.m_x;
 		}
 
 		// at 0 the run plays in view until the key; a retry comes back to that moment by itself, and so does the next
@@ -476,27 +573,27 @@ namespace p2sr::tests {
 				return false;
 
 			game.m_takeover.set_point( 0 );
-			game.start_level( chamber );
+			game.start_level( );
 
 			for( int frames = 0; frames < 90; ++frames )
 				game.frame( );
 
 			// no countdown, and nothing in a hurry.
-			if( !game.m_driven || !game.m_shown.m_line || game.m_shown.m_ticks != no_time || !game.m_commands.empty( ) )
+			if( !game.driven( ) || !game.shown_now( ).m_line || game.shown_now( ).m_ticks != no_time || game.rushes( ) )
 				return false;
 
 			game.m_takeover.press( );
 			game.frame( );
-			const vector_t taken = game.m_player;
+			const vector_t taken = game.player( );
 
-			if( game.m_driven || taken.m_x < 150.0f )
+			if( game.driven( ) || taken.m_x < 150.0f )
 				return false;
 
 			// the retry.
 			game.m_takeover.press( );
-			game.start_level( chamber );
+			game.start_level( );
 
-			if( !game.play_to_handover( ) || game.m_player.m_x != taken.m_x )
+			if( !game.play_to_handover( ) || game.player( ).m_x != taken.m_x )
 				return false;
 
 			// the timeline has it now. back at 0 nobody presses the key, and the run ends.
@@ -509,7 +606,7 @@ namespace p2sr::tests {
 			for( int frames = 0; frames < run_ticks; ++frames )
 				game.frame( );
 
-			return !game.m_takeover.running( ) && !game.m_driven && game.said( "The run is over" );
+			return !game.m_takeover.running( ) && !game.driven( ) && game.said( "The run is over" );
 		}
 
 		// a takeover starts at any tick: in the run's middle until one is picked, and never later than half a second
@@ -542,12 +639,12 @@ namespace p2sr::tests {
 
 			// at one where nothing happens.
 			takeover.set_point( 137 );
-			game.start_level( chamber );
-			const bool named  = std::strcmp( game.m_shown.m_name, "Your point" ) == 0;
-			const bool played = game.play_to_handover( ) && near( game.m_player, 137.0f );
+			game.start_level( );
+			const bool named  = game.names( "Your point" );
+			const bool played = game.play_to_handover( ) && close_to( game.player( ), 137.0f );
 
 			// another map has its own, here none at all.
-			game.m_config.set_text( game.m_config.find( takeover::point_map_setting ), "sp_a1_intro2" );
+			game.m_client.config( ).set_text( game.m_client.config( ).find( takeover::point_map_setting ), "sp_a1_intro2" );
 			const bool elsewhere = takeover.point( ) == latest / 2;
 
 			if( !middle || !kept || !last || !named || !played || !elsewhere )
@@ -570,10 +667,10 @@ namespace p2sr::tests {
 			if( !game.wait_for_restart( ) || !game.pick( "Exit" ) )
 				return false;
 
-			game.start_level( chamber );
+			game.start_level( );
 			game.frame( );
 
-			if( !game.m_driven || !game.m_shown.m_covered || !game.m_compares )
+			if( !game.driven( ) || !game.shown_now( ).m_covered || !game.compares( ) )
 				return false;
 
 			end( game );
@@ -581,19 +678,19 @@ namespace p2sr::tests {
 			if( why ? !game.said( why ) : !game.m_toasts.empty( ) )
 				return false;
 
-			return !game.m_takeover.running( ) && !game.m_driven && !game.m_shown.m_covered && !game.m_compares &&
-			       !game.m_rushes;
+			return !game.m_takeover.running( ) && !game.driven( ) && !game.shown_now( ).m_covered && !game.compares( ) &&
+			       !game.rushes( );
 		}
 
 		bool test_ends( ) {
 			return ends( []( game_t& game ) { game.m_takeover.stop( ); } ) &&
-			       ends( []( game_t& game ) { game.m_takeover.set_enabled( false ); } ) &&
-			       ends( []( game_t& game ) { game.start_level( "sp_a1_intro4" ); } );
+			       ends( []( game_t& game ) { game.m_client.client( ).apply_mode( run_mode_t::run ); } ) &&
+			       ends( []( game_t& game ) { game.start_level( next_chamber ); } );
 		}
 
 		void start_out_of_challenge_mode( game_t& game ) {
 			game.m_state.m_challenge_mode = false;
-			game.start_level( chamber );
+			game.start_level( );
 
 			for( int frames = 0; frames < 15; ++frames )
 				game.frame( );
@@ -601,11 +698,11 @@ namespace p2sr::tests {
 
 		void watch_demo( game_t& game ) {
 			game.m_state.m_demo_playback = true;
-			game.start_level( chamber );
+			game.start_level( );
 		}
 
 		void die( game_t& game ) {
-			game.m_life = sdk::LIFE_DYING;
+			game.live( sdk::LIFE_DYING );
 			game.frame( );
 		}
 
@@ -628,7 +725,7 @@ namespace p2sr::tests {
 				return false;
 
 			game.m_state.m_challenge_mode = false;
-			game.start_level( chamber );
+			game.start_level( );
 			game.frame( );
 			game.m_state.m_challenge_mode = true;
 
@@ -643,34 +740,34 @@ namespace p2sr::tests {
 			if( !game.install( ) )
 				return false;
 
-			game.m_hud = false;
+			game.show_hud( false );
 			game.m_takeover.start( );
 
 			if( !game.wait_for_restart( ) || !game.pick( "Exit" ) )
 				return false;
 
-			game.start_level( chamber );
+			game.start_level( );
 
-			if( !game.m_driven || !game.m_shown.m_line || game.m_rushes )
+			if( !game.driven( ) || !game.shown_now( ).m_line || game.rushes( ) )
 				return false;
 
-			game.m_hud    = true;
-			game.m_cheats = false;
-			game.start_level( chamber );
+			game.show_hud( true );
+			game.allow_cheats( false );
+			game.start_level( );
 
-			if( !game.m_shown.m_line || game.m_rushes )
+			if( !game.shown_now( ).m_line || game.rushes( ) )
 				return false;
 
-			game.m_cheats = true;
-			game.start_level( chamber );
+			game.allow_cheats( true );
+			game.start_level( );
 
-			if( !game.m_shown.m_covered )
+			if( !game.shown_now( ).m_covered )
 				return false;
 
-			game.m_hud = false;
+			game.show_hud( false );
 			game.frame( );
 
-			return game.m_shown.m_line && !game.m_shown.m_covered && !game.m_rushes && game.play_to_handover( );
+			return game.shown_now( ).m_line && !game.shown_now( ).m_covered && !game.rushes( ) && game.play_to_handover( );
 		}
 
 		// a chamber that can't restart ends it, and says so.
@@ -680,40 +777,40 @@ namespace p2sr::tests {
 			if( !game.install( ) )
 				return false;
 
-			game.m_can_restart = false;
+			game.m_game.m_takes_commands = false;
 			game.m_takeover.start( );
 
-			return game.wait_for_restart( ) && !game.m_takeover.running( ) && game.said( "couldn't restart" );
+			return !game.wait_for_restart( ) && !game.m_takeover.running( ) && game.said( "couldn't restart" );
 		}
 
 		// a retry goes on from the lead-in, which is kept once, covered, and lands on the same tick and place.
 		bool test_retries( ) {
 			game_t game;
 
-			if( !game.take_over_with_savestates( ) || game.m_made != 1 || !game.m_kept.m_there )
+			if( !game.take_over_with_savestates( ) || game.m_made != 1 || !game.keeps( ) )
 				return false;
 
-			const vector_t     place = game.m_player;
+			const vector_t     place = game.player( );
 			const std::int32_t tick  = game.m_state.m_tick;
 
 			for( std::int32_t tries = 1; tries <= 50; ++tries ) {
 				// the player goes somewhere else.
-				game.m_player = { };
+				game.player( ) = { };
 				game.frame( );
 
 				// nothing hurts them while the run plays.
-				if( !game.retry( ) || game.m_shown.m_covered || game.m_shown.m_tries != tries || game.m_damage != sdk::DAMAGE_NO )
+				if( !game.retry( ) || game.shown_now( ).m_covered || game.shown_now( ).m_tries != tries || game.damage( ) != sdk::DAMAGE_NO )
 					return false;
 
-				if( !game.play_to_handover( ) || game.m_state.m_tick != tick || game.m_player.m_x != place.m_x )
+				if( !game.play_to_handover( ) || game.m_state.m_tick != tick || game.player( ).m_x != place.m_x )
 					return false;
 
-				if( game.m_damage != sdk::DAMAGE_YES )
+				if( game.damage( ) != sdk::DAMAGE_YES )
 					return false;
 			}
 
 			// the chamber never loaded for one.
-			return game.m_restarts == 1 && game.m_made == 1;
+			return game.restarts( ) == 1 && game.m_made == 1;
 		}
 
 		// a retry plays the lead-in as chosen: a second of it, or none, when the controls come within two frames.
@@ -723,7 +820,7 @@ namespace p2sr::tests {
 			if( !second.take_over_with_savestates( ) || !second.retry( ) )
 				return false;
 
-			const std::int32_t shown = second.m_shown.m_ticks;
+			const std::int32_t shown = second.shown_now( ).m_ticks;
 
 			// without a lead-in the load hands over at once.
 			game_t none;
@@ -732,17 +829,17 @@ namespace p2sr::tests {
 			if( !none.take_over_with_savestates( ) || none.m_made != 1 )
 				return false;
 
-			none.m_player = { };
+			none.player( ) = { };
 			none.retry( );
 			none.frame( );
 
-			return shown > 56 && shown < 64 && none.m_loaded == 1 && !none.m_driven && near( none.m_player, 200.0f );
+			return shown > 56 && shown < 64 && none.m_loaded == 1 && !none.driven( ) && close_to( none.player( ), 200.0f );
 		}
 
 		// the savestate is made behind the cover.
 		bool test_kept_covered( ) {
 			game_t game;
-			game.m_savestates = true;
+			game.m_game.m_has_savestates = true;
 
 			if( !game.install( ) )
 				return false;
@@ -752,16 +849,16 @@ namespace p2sr::tests {
 			if( !game.wait_for_restart( ) || !game.pick( "Exit" ) )
 				return false;
 
-			game.start_level( chamber );
+			game.start_level( );
 
-			while( game.m_driven && game.m_made == 0 ) {
-				if( !game.m_shown.m_covered )
+			while( game.driven( ) && game.m_made == 0 ) {
+				if( !game.shown_now( ).m_covered )
 					return false;
 
 				game.frame( );
 			}
 
-			return game.m_shown.m_line && !game.m_rushes;
+			return game.shown_now( ).m_line && !game.rushes( );
 		}
 
 		// on a slow computer, whose hurried frame would run past the point, the player still gets the lead-in.
@@ -769,10 +866,10 @@ namespace p2sr::tests {
 			game_t game;
 			game.m_hurried_ticks = 70;
 
-			if( !game.take_over_with_savestates( ) || !near( game.m_player, 200.0f ) )
+			if( !game.take_over_with_savestates( ) || !close_to( game.player( ), 200.0f ) )
 				return false;
 
-			return game.m_made == 1 && game.retry( ) && game.m_shown.m_ticks > 60;
+			return game.m_made == 1 && game.retry( ) && game.shown_now( ).m_ticks > 60;
 		}
 
 		// another point or lead-in, the level's end and Stop each let go of it: the next one is made anew.
@@ -783,11 +880,11 @@ namespace p2sr::tests {
 				return false;
 
 			// another lead-in: the chamber loads, and that one is kept.
-			game.m_config.set_decimal( game.m_config.find( takeover::lead_in_setting ), 0.5 );
+			game.m_client.config( ).set_decimal( game.m_client.config( ).find( takeover::lead_in_setting ), 0.5 );
 			game.m_takeover.press( );
 			game.restart_level( );
 
-			if( game.m_restarts != 2 || !game.play_to_handover( ) || game.m_made != 2 || !game.retry( ) )
+			if( game.restarts( ) != 2 || !game.play_to_handover( ) || game.m_made != 2 || !game.retry( ) )
 				return false;
 
 			// another point, while the lead-in plays.
@@ -800,18 +897,18 @@ namespace p2sr::tests {
 				return false;
 
 			// the level's end, and Stop.
-			game.m_events.dispatch( level_end_event_t{ chamber, game.m_state.m_tick } );
+			game.end_level( );
 
-			if( game.m_kept.m_there )
+			if( game.keeps( ) )
 				return false;
 
-			game.start_level( chamber );
+			game.start_level( );
 
-			if( !game.play_to_handover( ) || !game.m_kept.m_there )
+			if( !game.play_to_handover( ) || !game.keeps( ) )
 				return false;
 
 			game.m_takeover.stop( );
-			return !game.m_kept.m_there && !game.m_takeover.retry( );
+			return !game.keeps( ) && !game.m_takeover.retry( );
 		}
 
 		// without memory it says so once, and a retry loads the chamber; so does one whose savestate doesn't load.
@@ -825,7 +922,7 @@ namespace p2sr::tests {
 			game.m_takeover.press( );
 			game.restart_level( );
 
-			if( game.m_restarts != 2 || !game.play_to_handover( ) || game.m_toasts.size( ) != 1 )
+			if( game.restarts( ) != 2 || !game.play_to_handover( ) || game.m_toasts.size( ) != 1 )
 				return false;
 
 			game_t broken;
@@ -840,7 +937,7 @@ namespace p2sr::tests {
 				broken.frame( );
 
 			broken.restart_level( );
-			return broken.m_restarts == 2 && broken.play_to_handover( );
+			return broken.restarts( ) == 2 && broken.play_to_handover( );
 		}
 
 		// stopped while its lead-in loads: nothing plays the player any more.
@@ -856,7 +953,7 @@ namespace p2sr::tests {
 			for( int frames = 0; frames < 6; ++frames )
 				game.frame( );
 
-			return game.m_loaded == 0 && !game.m_driven && !game.m_takeover.running( );
+			return game.m_loaded == 0 && !game.driven( ) && !game.m_takeover.running( );
 		}
 
 		// the best finish from the point, against the run's time.
@@ -876,7 +973,7 @@ namespace p2sr::tests {
 					return false;
 			}
 
-			return game.retry( ) && game.m_shown.m_tries == 4 && game.m_shown.m_best_gap == -5;
+			return game.retry( ) && game.shown_now( ).m_tries == 4 && game.shown_now( ).m_best_gap == -5;
 		}
 
 		// a run that can't be played says why, and nothing restarts.
@@ -901,61 +998,65 @@ namespace p2sr::tests {
 		bool test_problems( ) {
 			return refuses( "challenge mode chambers",
 			                []( game_t& game ) { game.m_state.m_challenge_mode = false; } ) &&
-			       refuses( "has no demo", []( game_t& game ) { game.m_demo_state = demo_state_t::no_demo; } ) &&
-			       refuses( "downloading", []( game_t& game ) { game.m_demo_state = demo_state_t::downloading; } ) &&
+			       refuses( "has no demo", []( game_t& game ) { game.put_board( chamber, 0 ); } ) &&
+			       refuses( "downloading", []( game_t& game ) { game.put_board( chamber, later_demo ); } ) &&
 			       refuses( "challenge mode chambers", []( game_t& game ) { game.m_state.m_demo_playback = true; } ) &&
 			       refuses( "is broken",
-			                []( game_t& game ) { write_file( game.m_demo, walked_run( chamber, true ) ); } ) &&
-			       refuses( "can't be read", []( game_t& game ) { write_file( game.m_demo, "not a demo" ); } ) &&
+			                []( game_t& game ) { game.put_demo( own_demo, walked_run( chamber, true ) ); } ) &&
+			       refuses( "can't be read", []( game_t& game ) { game.put_demo( own_demo, "not a demo" ); } ) &&
 			       refuses( "another map",
-			                []( game_t& game ) { write_file( game.m_demo, walked_run( "sp_a1_intro4" ) ); } );
+			                []( game_t& game ) { game.put_demo( own_demo, walked_run( next_chamber ) ); } );
 		}
 
 		// -- Solo Co-op --
 
 		// a split screen game whose player has that robot. its two demos are the same walk.
 		void play_coop( game_t& game, std::int32_t slot, bool both ) {
+			game.enter( coop_chamber );
 			game.m_state.m_splitscreen = true;
 			game.m_state.m_coop_role   = coop_role_t::host;
-			game.m_robots.m_slot       = slot;
-			game.m_robots.m_both       = both;
-			game.m_other_demo          = game.m_folder.file( "other.dem" );
-			write_file( game.m_other_demo, walked_run( chamber ) );
+			game.m_slot                = slot;
+			game.m_game.m_controlled   = slot;
+
+			if( both )
+				return;
+
+			auto& partner            = game.m_client.get< RecordedPartner >( );
+			partner.*g_partner_robot = slot == 0 ? robot_t::orange : robot_t::blue;
+			copy_text( partner.*g_partner_map, coop_chamber );
 		}
 
 		// both robots are on the run at the handover, and again after a retry; then both are the player's.
 		bool both_robots( std::int32_t slot ) {
 			game_t game;
 			play_coop( game, slot, true );
-			game.m_savestates = true;
+			game.m_game.m_has_savestates = true;
 
 			if( !game.install( ) )
 				return false;
 
 			game.m_takeover.start( );
 
-			if( !game.wait_for_restart( ) || !game.pick( "Exit" ) || game.m_run_start < 0 )
+			if( !game.wait_for_restart( ) || !game.pick( "Exit" ) || game.run_start( ) < 0 )
 				return false;
 
-			game.start_level( chamber );
+			game.start_level( );
 
-			const auto switches = std::count( game.m_commands.begin( ), game.m_commands.end( ), "p2sr_switch_robot" );
-
-			if( switches != slot || !game.m_other_driven || !game.m_takeover.in_run( ) ||
+			if( game.ran( "p2sr_switch_robot" ) != slot || !game.other_driven( ) || !game.m_takeover.in_run( ) ||
 			    game.m_takeover.own_slot( ) != slot )
 				return false;
 
-			if( !game.play_to_handover( ) || game.m_other_driven || !near( game.m_other, 200.0f ) )
+			if( !game.play_to_handover( ) || game.other_driven( ) || !close_to( game.other( ), 200.0f ) )
 				return false;
 
-			const vector_t other = game.m_other;
-			game.m_other         = { };
+			const vector_t other = game.other( );
+			game.other( )        = { };
 
-			if( game.m_takeover.in_run( ) || !game.retry( ) || !game.m_other_driven || !game.play_to_handover( ) )
+			if( game.m_takeover.in_run( ) || !game.retry( ) || !game.other_driven( ) || !game.play_to_handover( ) )
 				return false;
 
 			game.m_takeover.stop( );
-			return game.m_other.m_x == other.m_x && !game.m_other_driven && game.m_run_start == -1;
+			return game.other( ).m_x == other.m_x && !game.other_driven( ) && game.run_start( ) == -1;
 		}
 
 		// a recorded partner plays the other robot, and says itself when the run starts.
@@ -963,14 +1064,14 @@ namespace p2sr::tests {
 			game_t game;
 			play_coop( game, slot, false );
 
-			if( !game.take_over_with_savestates( ) || !near( game.m_player, 200.0f ) )
+			if( !game.take_over_with_savestates( ) || !close_to( game.player( ), 200.0f ) )
 				return false;
 
-			const bool left_alone = !game.m_other_driven && game.m_other.m_x == 0.0f && game.m_run_start < 0 &&
+			const bool left_alone = !game.other_driven( ) && game.other( ).m_x == 0.0f && game.run_start( ) < 0 &&
 			                        game.m_takeover.own_slot( ) < 0;
 
 			// it goes: the next start has another run to play.
-			game.m_robots.m_both = true;
+			( game.m_client.get< RecordedPartner >( ).*g_partner_map )[ 0 ] = '\0';
 			game.restart_level( );
 
 			return left_alone && !game.m_takeover.running( ) && game.said( "Your partner changed" );
@@ -984,7 +1085,7 @@ namespace p2sr::tests {
 		bool test_coop_wait( ) {
 			game_t game;
 			play_coop( game, 0, true );
-			game.m_savestates = true;
+			game.m_game.m_has_savestates = true;
 
 			if( !game.install( ) )
 				return false;
@@ -995,42 +1096,42 @@ namespace p2sr::tests {
 				return false;
 
 			// the players come in and go again before it.
-			game.m_waits = true;
-			game.start_level( chamber );
+			game.m_game.m_run_waits = true;
+			game.start_level( );
 			game.frame( );
-			game.m_life = sdk::LIFE_DEAD;
+			game.live( sdk::LIFE_DEAD );
 			game.frame( );
 
-			if( !game.m_shown.m_covered || !game.m_rushes )
+			if( !game.shown_now( ).m_covered || !game.rushes( ) )
 				return false;
 
 			// the run starts, and our timer with it.
-			game.m_waits = false;
+			game.m_game.m_run_waits = false;
 			game.m_events.dispatch( cm_timer_start_event_t{ game.m_state.m_tick } );
 			game.frame( );
 
 			// and are dropped in.
-			game.m_life = sdk::LIFE_ALIVE;
+			game.live( sdk::LIFE_ALIVE );
 			game.frame( );
 
-			if( !game.m_rushes || !game.play_to_handover( ) || !near( game.m_player, 200.0f ) )
+			if( !game.rushes( ) || !game.play_to_handover( ) || !close_to( game.player( ), 200.0f ) )
 				return false;
 
 			// a retry back to before the drop doesn't take them for dead either.
-			game.m_life = sdk::LIFE_DEAD;
+			game.live( sdk::LIFE_DEAD );
 
 			if( !game.retry( ) )
 				return false;
 
 			game.frame( );
-			game.m_life = sdk::LIFE_ALIVE;
+			game.live( sdk::LIFE_ALIVE );
 
 			return game.play_to_handover( );
 		}
 
 		void miss_a_half( game_t& game ) {
 			play_coop( game, 0, true );
-			game.m_demo_state = demo_state_t::no_demo;
+			game.put_board( coop_chamber, 0, orange_demo );
 		}
 
 		bool test_coop_problems( ) {
@@ -1046,18 +1147,17 @@ namespace p2sr::tests {
 			if( !game.install( ) )
 				return false;
 
-			game.m_demo_state = demo_state_t::downloading;
+			game.put_board( chamber, later_demo );
 			game.m_takeover.press( );
 
 			if( game.wait_for_restart( ) )
 				return false;
 
 			game.m_toasts.clear( );
-			game.m_demo_state = demo_state_t::ready;
-			++game.m_revision;
+			const bool there = game.wait_for_demos( );
 			game.m_takeover.press( );
 
-			return game.wait_for_restart( );
+			return there && game.wait_for_restart( );
 		}
 
 		// set up in the menu, in Run mode too: the picked chamber's points come, never another one's, and its first
@@ -1068,7 +1168,7 @@ namespace p2sr::tests {
 			if( !game.install( ) )
 				return false;
 
-			game.m_takeover.set_enabled( false );
+			game.m_client.client( ).apply_mode( run_mode_t::run );
 			game.m_state.m_map[ 0 ] = '\0';
 			game.m_takeover.look_ahead( chamber, { } );
 
@@ -1079,7 +1179,7 @@ namespace p2sr::tests {
 
 			// another chamber, and back while its demo is still being read.
 			const bool read = !game.m_takeover.run_problem( ) && !game.m_takeover.start_ahead( );
-			game.m_takeover.look_ahead( "sp_a1_intro4", { } );
+			game.m_takeover.look_ahead( next_chamber, { } );
 			const bool gone = game.m_takeover.run_problem( ) && !game.pick( "Exit" );
 			game.m_takeover.look_ahead( chamber, { } );
 
@@ -1092,26 +1192,25 @@ namespace p2sr::tests {
 			}
 
 			// set up for the map the screen shows, before it is on: the splits don't follow it yet.
-			if( game.m_compares )
+			if( game.compares( ) )
 				return false;
 
 			// Start switches to Practice, the level loads and the screen closes.
-			game.m_takeover.set_enabled( true );
+			game.m_client.client( ).apply_mode( run_mode_t::practice );
 
-			if( !game.m_takeover.start_ahead( ) || !game.m_compares )
+			if( !game.m_takeover.start_ahead( ) || !game.compares( ) )
 				return false;
 
 			game.frame( );
 			game.m_takeover.look_away( );
-			game.start_level( chamber );
+			game.start_level( );
 
-			return game.play_to_handover( ) && near( game.m_player, 200.0f ) && game.m_restarts == 0;
+			return game.play_to_handover( ) && close_to( game.player( ), 200.0f ) && game.restarts( ) == 0;
 		}
 
 		// over a paused map: another chamber's run and point leave the takeover in play as it is, until that one starts.
 		bool test_over_map( ) {
-			constexpr const char* next{ "sp_a1_intro4" };
-			game_t                game;
+			game_t game;
 
 			if( !game.install( ) )
 				return false;
@@ -1121,16 +1220,15 @@ namespace p2sr::tests {
 			if( !game.wait_for_restart( ) || !game.pick( "Exit" ) )
 				return false;
 
-			game.start_level( chamber );
+			game.start_level( );
 
 			if( !game.play_to_handover( ) )
 				return false;
 
 			// the next chamber, and a point of it.
-			write_file( game.m_demo, walked_run( next ) );
 			game.m_state.m_paused = true;
 
-			if( !game.look_ahead( next ) )
+			if( !game.look_ahead( next_chamber ) )
 				return false;
 
 			game.m_takeover.set_point( 100 );
@@ -1141,13 +1239,13 @@ namespace p2sr::tests {
 			game.m_state.m_paused = false;
 			game.restart_level( );
 
-			if( !picked || !game.play_to_handover( ) || !near( game.m_player, 200.0f ) )
+			if( !picked || !game.play_to_handover( ) || !close_to( game.player( ), 200.0f ) )
 				return false;
 
 			// the next chamber starts.
 			game.m_state.m_paused = true;
 
-			if( !game.look_ahead( next ) )
+			if( !game.look_ahead( next_chamber ) )
 				return false;
 
 			game.m_takeover.set_point( 100 );
@@ -1155,10 +1253,10 @@ namespace p2sr::tests {
 
 			game.m_takeover.look_away( );
 			game.m_state.m_paused = false;
-			game.m_events.dispatch( level_end_event_t{ chamber, game.m_state.m_tick } );
-			game.start_level( next );
+			game.end_level( );
+			game.start_level( next_chamber );
 
-			return started && game.play_to_handover( ) && near( game.m_player, 100.0f );
+			return started && game.play_to_handover( ) && close_to( game.player( ), 100.0f );
 		}
 
 		constexpr test_t tests[]{

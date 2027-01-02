@@ -12,10 +12,10 @@ namespace p2sr {
 // for the game tests.
 namespace p2sr::loading {
 	// draws and presents the UI now, if a frame is due.
-	bool present_screen( void* client );
+	bool present_screen( const Client& client );
 
 	// how many presents the UI has traced: a screen's bar steps only once its last step was presented.
-	std::uint32_t presents_seen( void* client );
+	std::uint32_t presents_seen( );
 
 	// what: the map, or "boot". these two only write while the detail lines are on or a game test runs.
 	void log_frames( const Client& client, const char* what );

@@ -1,17 +1,27 @@
 #include "loading_screen.h"
 
-#include "callback.h"
 #include "challenge_mode/cm_model.h"
+#include "client.h"
+#include "client_callbacks.h"
+#include "console.h"
+#include "display_format.h"
+#include "fullgame/fullgame.h"
+#include "game_display.h"
 #include "game_maps.h"
 #include "game_state.h"
 #include "load_hooks.h"
+#include "load_log.h"
+#include "match_lobby.h"
+#include "menus/game_menu.h"
 #include "os.h"
 #include "render/present_trace.h"
 #include "render/ui_fonts.h"
 #include "screen_input.h"
 #include "text.h"
 #include "ui_bind.h"
+#include "workshop/local_maps.h"
 #include "workshop/map_files.h"
+#include "workshop/map_picture.h"
 
 #include <cstdio>
 #include <cstring>
@@ -196,24 +206,32 @@ namespace p2sr::loading {
 		needs< LoadHooks >( );
 	}
 
-	LoadingScreen::~LoadingScreen( ) {
-		remove( );
+	void LoadingScreen::install( ) {
+		// a load tells the game its map and the stock front end what shows, without this screen too.
+		load_listener_t listener{ };
+		listener.m_started  = component_callback< &LoadingScreen::load_started >;
+		listener.m_progress = component_callback< &LoadingScreen::load_progress >;
+		listener.m_finished = component_callback< &LoadingScreen::load_finished >;
+		listener.m_context  = &client( );
+
+		if( !get< LoadHooks >( ).add_listener( listener ) ) {
+			fail( "there is no room for its load listener" );
+			return;
+		}
+
+		if( const std::string problem = get< GameDisplay >( ).ui_problem( document ); !problem.empty( ) )
+			fail( problem );
+		else if( !add_to_ui( ) )
+			fail( "the UI refused its document or data" );
 	}
 
-	bool LoadingScreen::install( const sources_t& sources ) {
-		if( !sources.m_ui || !sources.m_events )
-			return false;
-
-		remove( );
-		m_sources = sources;
-		Ui& ui    = *m_sources.m_ui;
-
-		m_model = ui.create_model( model_name );
+	bool LoadingScreen::add_to_ui( ) {
+		m_model = ui( ).create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 
 		// everything the document shows.
-		model_binder_t bind{ ui, m_model, this };
+		model_binder_t bind{ ui( ), m_model, this };
 		bind.value( "name", m_text.m_name );
 		bind.value( "where", m_text.m_where );
 		bind.value( "author", m_text.m_author );
@@ -222,24 +240,21 @@ namespace p2sr::loading {
 		bind.value( "progress", m_shown );
 		bind.value( "bar", m_bar );
 		bind.value( "can_leave", m_can_leave );
-		bind.also( m_badge.bind( ui, m_model ) );
-		bind.also( m_backdrop.bind( ui, m_model ) );
+		bind.also( m_badge.bind( ui( ), m_model ) );
+		bind.also( m_backdrop.bind( ui( ), m_model ) );
 		bind.event< &LoadingScreen::leave >( "leave" );
 		bind.event< &LoadingScreen::key >( "key" );
 
-		m_installed = bind.m_bound && ui.add_screen( screen_id, document );
-		return m_installed;
+		return bind.m_bound && ui( ).add_screen( screen_id, document );
 	}
 
 	void LoadingScreen::remove( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-
+		events( ).remove_listeners( this );
 		m_listening = false;
 
-		if( m_sources.m_ui && m_model != invalid_model ) {
-			m_sources.m_ui->close( screen_id );
-			m_sources.m_ui->destroy_model( m_model );
+		if( m_model != invalid_model ) {
+			ui( ).close( screen_id );
+			ui( ).destroy_model( m_model );
 		}
 
 		m_backdrop.clear( );
@@ -252,12 +267,10 @@ namespace p2sr::loading {
 		m_held      = false;
 		m_can_leave = false;
 		m_closing   = false;
-		m_installed = false;
-		m_sources   = { };
 	}
 
 	bool LoadingScreen::begin( const char* level, bool local_server ) {
-		if( !m_installed || !enabled( ) )
+		if( !on( ) )
 			return false;
 
 		// what this load shows. a coop guest's load has no name, but a held screen says the map already.
@@ -275,7 +288,7 @@ namespace p2sr::loading {
 	}
 
 	bool LoadingScreen::hold( const char* level, std::int32_t percent, std::int32_t next ) {
-		if( !m_installed || !enabled( ) )
+		if( !on( ) )
 			return false;
 
 		// a load that runs has the screen.
@@ -302,12 +315,12 @@ namespace p2sr::loading {
 
 	// one load chained to another keeps the screen it has.
 	bool LoadingScreen::show( ) {
-		m_sources.m_ui->dirty_all( m_model );
+		ui( ).dirty_all( m_model );
 
 		if( m_open )
 			return true;
 
-		m_open = m_sources.m_ui->open( screen_id ) || m_sources.m_ui->showing( screen_id );
+		m_open = ui( ).open( screen_id ) || ui( ).showing( screen_id );
 		if( !m_open )
 			return false;
 
@@ -323,19 +336,22 @@ namespace p2sr::loading {
 		describe_map( m_file, m_text );
 
 		// a workshop map by the name Steam gave it, with its author. both are in any alphabet.
-		const std::string name = m_sources.m_names.find( level );
+		const workshop::LocalMaps& maps = get< workshop::LocalMaps >( );
+		const std::string          name = maps.name_of( level );
 		if( !name.empty( ) ) {
 			copy_text( m_text.m_name, name );
-			copy_text( m_text.m_author, m_sources.m_names.author( level ) );
+			copy_text( m_text.m_author, maps.author_of( level ) );
 			load_fallback_fonts( missing_font_scripts( m_text.m_name ) | missing_font_scripts( m_text.m_author ) );
 		}
 
 		show_picture( level );
 
-		// no time unless a fullgame run is going.
-		m_run_time[ 0 ] = '\0';
-		if( m_sources.m_run_time && !m_sources.m_run_time( m_sources.m_context, m_run_time, sizeof( m_run_time ) ) )
-			m_run_time[ 0 ] = '\0';
+		// no time unless a fullgame run is going. under load removal it stands still until the load is over.
+		const fullgame::Timer& run = get< fullgame::Timer >( );
+		m_run_time[ 0 ]            = '\0';
+
+		if( run.state( ) == timer::timer_state_t::running )
+			display::format_time( run.ticks( ), m_run_time, sizeof( m_run_time ), run.interval_per_tick( ) );
 	}
 
 	// a chamber's picture comes with the client. a workshop map's is read from the disk and stays until another map loads,
@@ -346,13 +362,13 @@ namespace p2sr::loading {
 		if( number != m_pictured_number ) {
 			// the document lets go of the last one first.
 			m_backdrop.clear( );
-			m_sources.m_ui->dirty_all( m_model );
+			ui( ).dirty_all( m_model );
 			workshop::remove_picture( m_picture );
 			m_picture[ 0 ]    = '\0';
 			m_pictured_number = number;
 
 			image_t behind;
-			if( number != 0 && m_sources.m_picture && m_sources.m_picture( m_sources.m_context, level, behind ) )
+			if( number != 0 && get< workshop::LocalMaps >( ).picture( level, behind ) )
 				workshop::add_picture( std::move( behind ), m_picture );
 		}
 
@@ -401,9 +417,8 @@ namespace p2sr::loading {
 			return;
 
 		m_listening = true;
-		m_sources.m_events->add_listener< frame_event_t >( member_callback< &LoadingScreen::on_frame >, this );
-		m_sources.m_events->add_listener< level_start_event_t >( member_callback< &LoadingScreen::on_level_start >,
-		                                                         this );
+		events( ).add_listener< frame_event_t >( member_callback< &LoadingScreen::on_frame >, this );
+		events( ).add_listener< level_start_event_t >( member_callback< &LoadingScreen::on_level_start >, this );
 	}
 
 	// the engine calls this thousands of times a load; on any thread but the
@@ -434,11 +449,10 @@ namespace p2sr::loading {
 		m_stage = stage;
 
 		// presents are only counted when a step is due.
-		const bool counted = m_motion.due( now ) && m_sources.m_presents_seen;
-		advance( now, counted ? m_sources.m_presents_seen( m_sources.m_context ) : uncounted_presents );
+		advance( now, m_motion.due( now ) ? presents_seen( ) : uncounted_presents );
 
-		if( m_sources.m_present )
-			m_sources.m_present( m_sources.m_context );
+		// frames don't run, so the screen draws itself.
+		present_screen( client( ) );
 	}
 
 	// the bar's next step, if one is due; the UI hears of it only when it
@@ -449,22 +463,22 @@ namespace p2sr::loading {
 
 		m_motion.sample( now_us, m_stage );
 		m_bar = m_motion.value( );
-		m_sources.m_ui->dirty( m_model, "bar" );
+		ui( ).dirty( m_model, "bar" );
 
 		// the label shows whole percents.
 		const auto shown = static_cast< std::int32_t >( m_bar );
 		if( shown != m_shown ) {
 			m_shown = shown;
-			m_sources.m_ui->dirty( m_model, "progress" );
+			ui( ).dirty( m_model, "progress" );
 		}
 	}
 
 	void LoadingScreen::stop_listening( ) {
-		m_sources.m_events->remove_listeners( this );
+		events( ).remove_listeners( this );
 		m_listening = false;
 
-		if( m_sources.m_settled )
-			m_sources.m_settled( m_sources.m_context );
+		// the bar is full, and its steps are all in.
+		log_bar( client( ), load_name( ), m_motion, m_timing.m_max_update_gap_us );
 	}
 
 	void LoadingScreen::finish( ) {
@@ -486,7 +500,7 @@ namespace p2sr::loading {
 			return;
 
 		m_can_leave = offered;
-		m_sources.m_ui->dirty( m_model, "can_leave" );
+		ui( ).dirty( m_model, "can_leave" );
 	}
 
 	// the load moves on, or is over: another wait starts from nothing.
@@ -495,13 +509,17 @@ namespace p2sr::loading {
 		offer_leave( false );
 	}
 
+	// off the server, and out of the session too: the game may still be in it, and a new invite needs it gone.
 	void LoadingScreen::leave( ) {
 		if( !m_can_leave )
 			return;
 
 		end_wait( );
 		m_left = true;
-		m_sources.m_leave( m_sources.m_context );
+
+		console_detail( "[p2sr] loading: the player left a load that hangs\n" );
+		get< menu::GameMenu >( ).leave_map( );
+		get< MatchLobby >( ).leave( );
 	}
 
 	void LoadingScreen::key( std::int32_t key ) {
@@ -510,9 +528,9 @@ namespace p2sr::loading {
 	}
 
 	void LoadingScreen::set_badge( const run_mode::badge_t& badge ) {
-		if( m_badge.set( badge ) && m_installed ) {
-			m_sources.m_ui->dirty( m_model, "badge" );
-			m_sources.m_ui->dirty( m_model, "badge_level" );
+		if( m_badge.set( badge ) && works( ) ) {
+			ui( ).dirty( m_model, "badge" );
+			ui( ).dirty( m_model, "badge_level" );
 		}
 	}
 
@@ -520,18 +538,13 @@ namespace p2sr::loading {
 	void LoadingScreen::close( ) {
 		end_wait( );
 		m_motion.finish( steady_us( ) );
-		m_sources.m_ui->close( screen_id );
+		ui( ).close( screen_id );
 		m_open               = false;
 		m_closing            = true;
-		m_closing_picture    = m_sources.m_pictures ? m_sources.m_pictures( m_sources.m_context ) : 0;
+		m_closing_picture    = get< GameDisplay >( ).render( ).pictures( );
 		m_timing.m_closed_us = steady_us( ) - m_start_us;
 
-		if( m_sources.m_closed )
-			m_sources.m_closed( m_sources.m_context );
-	}
-
-	bool LoadingScreen::close_shown( ) const {
-		return !m_sources.m_shown_since || m_sources.m_shown_since( m_sources.m_context, m_closing_picture );
+		load_closed( );
 	}
 
 	// while open, closing or filling the bar; a frame presents the bar.
@@ -540,7 +553,7 @@ namespace p2sr::loading {
 
 		// closed: stop listening once the screen is gone and the bar is full.
 		if( !m_open ) {
-			if( m_closing && close_shown( ) )
+			if( m_closing && get< GameDisplay >( ).render( ).shown_since( m_closing_picture ) )
 				m_closing = false;
 
 			if( !m_closing && m_motion.full( ) )
@@ -561,7 +574,7 @@ namespace p2sr::loading {
 		}
 
 		// does it still go on?
-		if( m_coop && m_sources.m_leave )
+		if( m_coop )
 			offer_leave( load_hangs( event.m_frame_time, m_waiting_seconds ) );
 	}
 

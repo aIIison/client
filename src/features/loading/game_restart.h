@@ -16,7 +16,6 @@ namespace p2sr::game_restart {
 		GameRestart( );
 
 		void install( ) override;
-		void first_frame( ) override;
 
 		// before the client starts: this start is a restart's, which goes back there.
 		void came_from( const resume_t& resume );
@@ -24,12 +23,8 @@ namespace p2sr::game_restart {
 		// the boot step can start the game again: the real game, on an OS that has the relaunch.
 		bool can_restart( ) const;
 
-		// closes this game and starts the next, with instant savestates or without. a game test's names the script the
-		// next start runs.
+		// closes this game and starts the next, with instant savestates or without.
 		bool restart( bool instant );
-		void set_test_script( const char* script ) {
-			m_test_script = script;
-		}
 
 		// it has something to go back to, and hasn't yet.
 		bool waiting( ) const noexcept {
@@ -89,10 +84,9 @@ namespace p2sr::game_restart {
 
 		step_t        m_step{ step_t::none };
 		bool          m_instant{ };
-		std::uint32_t m_process{ };   // the boot step started again
-		float         m_seconds{ };   // in this step
-		std::string   m_picture;      // the switching screen's frame, for the cover
-		std::string   m_test_script;  // p2sr_test_restart's script for the next start (test mode)
+		std::uint32_t m_process{ };  // the boot step started again
+		float         m_seconds{ };  // in this step
+		std::string   m_picture;     // the switching screen's frame, for the cover
 
 		// the restart this start came from.
 		resume_t      m_resume;

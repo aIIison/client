@@ -26,11 +26,11 @@ namespace p2sr::loading {
 		}
 	}
 
-	bool present_screen( void* client ) {
-		return static_cast< Client* >( client )->get< GameDisplay >( ).render( ).present_ui( present_interval_us );
+	bool present_screen( const Client& client ) {
+		return client.get< GameDisplay >( ).render( ).present_ui( present_interval_us );
 	}
 
-	std::uint32_t presents_seen( void* ) {
+	std::uint32_t presents_seen( ) {
 		return UiBackend::instance( ).present_stats( ).m_presents;
 	}
 
