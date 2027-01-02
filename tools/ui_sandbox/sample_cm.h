@@ -9,18 +9,17 @@
 #include "run/timer.h"
 #include "ui.h"
 
-#include <memory>
 #include <string>
 
 // the sample chambers the chamber panel shows in --cm and --pause: a throwaway store (in a temp folder, deleted on
-// exit) filled with the mockup's chapter 1, and fake boards with the mockup's WRs and ranks. they are in a client that
-// isn't started, over a game that isn't there.
+// exit) filled with the mockup's chapter 1, and fake boards with the mockup's WRs and ranks. they are in the sandbox's
+// client, over a game that isn't there.
 namespace p2sr::sandbox {
 	struct sample_chamber_t;
 
 	class SampleChambers {
 	public:
-		explicit SampleChambers( Ui& ui );
+		SampleChambers( Client& client, tests::FakeGame& game );
 		~SampleChambers( );
 		SampleChambers( const SampleChambers& )            = delete;
 		SampleChambers& operator=( const SampleChambers& ) = delete;
@@ -46,7 +45,7 @@ namespace p2sr::sandbox {
 		}
 
 		Client& client( ) noexcept {
-			return *m_client;
+			return m_client;
 		}
 
 		// what the client knows of the game, for the sample to fill.
@@ -115,25 +114,25 @@ namespace p2sr::sandbox {
 		// conversions into the store, as the import writes them.
 		void import_times( );
 
-		Ui&                       m_ui;
-		std::unique_ptr< Client > m_client{ std::make_unique< Client >( ) };  // half a megabyte, too much for a stack
-		tests::FakeGame           m_game;
-		Config&                   m_config{ m_client->config( ) };
-		Store&                    m_store{ m_client->store( ) };
-		boards::Boards&           m_boards{ m_client->get< boards::Boards >( ) };
-		timer::Timer&             m_timer{ m_client->get< timer::Timer >( ) };  // has the setting of the panel's dropdown
-		feature_values_t          m_values{ };
-		std::string               m_folder;
-		double                    m_longer{ };  // seconds on top of every time
-		std::int32_t              m_frames_left{ };
-		bool                      m_checks{ };  // Play goes through the pre-run check
+		Client&          m_client;
+		tests::FakeGame& m_game;
+		Ui&              m_ui{ m_client.ui( ) };
+		Config&          m_config{ m_client.config( ) };
+		Store&           m_store{ m_client.store( ) };
+		boards::Boards&  m_boards{ m_client.get< boards::Boards >( ) };
+		timer::Timer&    m_timer{ m_client.get< timer::Timer >( ) };  // has the setting of the panel's dropdown
+		feature_values_t m_values{ };
+		std::string      m_folder;
+		double           m_longer{ };  // seconds on top of every time
+		std::int32_t     m_frames_left{ };
+		bool             m_checks{ };  // Play goes through the pre-run check
 	};
 
 	// ui_sandbox --cm: the challenge mode browser over the sample chambers.
 	// Play, Practice and Watch PB demo say what the game would do.
 	class SampleCm {
 	public:
-		explicit SampleCm( Ui& ui );
+		SampleCm( Client& client, tests::FakeGame& game );
 		~SampleCm( );
 		SampleCm( const SampleCm& )            = delete;
 		SampleCm& operator=( const SampleCm& ) = delete;

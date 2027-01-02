@@ -11,6 +11,8 @@
 #include "screen_input.h"
 #include "settings/open_settings.h"
 #include "settings/settings_model.h"
+#include "settings/settings_screen.h"
+#include "settings_shown.h"
 #include "test_support.h"
 #include "tests.h"
 #include "ui.h"
@@ -335,7 +337,7 @@ namespace p2sr::tests {
 			                    mod_settings_row( settings, "Show the jumps" ) &&
 			                    mod_settings_row( settings, "Reset the count" ) &&
 			                    mod_settings_row( settings, "Display" ) &&
-			                    !mod_settings_row( settings, "Show the timer" ) && settings.highlight( ) == -1;
+			                    !mod_settings_row( settings, "Show the timer" ) && settings.*g_highlighted_row == -1;
 
 			// Back returns to the list at that mod.
 			screen.back( );
@@ -393,7 +395,7 @@ namespace p2sr::tests {
 			const settings::search_result_t* match = settings.search( ).first_match( );
 			const bool                       found = match && std::strcmp( match->m_label, "Counter size" ) == 0 &&
 			                   settings.open_result( static_cast< std::size_t >( match->m_index ) ) &&
-			                   page.viewing( ) == 0 && settings.highlight( ) == static_cast< std::int32_t >( size ) &&
+			                   page.viewing( ) == 0 && settings.*g_highlighted_row == static_cast< std::int32_t >( size ) &&
 			                   ui.showing( ModsScreen::screen_id );
 
 			// the arrows go on from it.
@@ -401,13 +403,13 @@ namespace p2sr::tests {
 			const bool onward = settings.page_model( ).focused( ) == page.m_config.find( "jumps_reset" );
 
 			screen.back( );
-			const bool cleared = settings.highlight( ) == -1;
+			const bool cleared = settings.*g_highlighted_row == -1;
 			settings.show( -1 );
 			settings.set_query( "show the jumps" );
 			match                = settings.search( ).first_match( );
 			const bool from_list = match && settings.open_result( static_cast< std::size_t >( match->m_index ) ) &&
 			                       page.viewing( ) == 0 &&
-			                       settings.highlight( ) == static_cast< std::int32_t >( shown ) &&
+			                       settings.*g_highlighted_row == static_cast< std::int32_t >( shown ) &&
 			                       ui.showing( ModsScreen::screen_id ) &&
 			                       !ui.showing( settings::SettingsScreen::screen_id );
 

@@ -321,6 +321,7 @@ namespace p2sr::sandbox {
 		void add_heading_buttons( );
 		void add_row_buttons( );
 		void add_import_rows( );
+		bool install_settings( );
 		bool add_settings_pages( );
 		void install_settings_pages( );
 		void start_crosshair_preview( );
@@ -332,12 +333,9 @@ namespace p2sr::sandbox {
 		// --by-place: a few rows with values by place, and the state asked for.
 		void show_by_place( );
 
-		// the Session settings panel's callbacks.
-		bool open_trigger_editor( );
-		bool open_viewsnap_editor( );
-		bool session_run_mode( ) const;
-		void switch_session_practice( );
-		void session_place( settings::session_where_t& where ) const;
+		// --session <place>: where the panel is open.
+		void enter_session_place( );
+		void show_session_place( );
 
 		// the headings' buttons and the imports' rows.
 		void press_edit_layout( std::int32_t );
@@ -417,12 +415,10 @@ namespace p2sr::sandbox {
 
 		// --settings: the settings screen over a fake config instead of a document.
 		Config&                    m_config{ m_client.config( ) };
-		settings::FeatureSettings& m_feature_settings{ m_client.get< settings::FeatureSettings >( ) };  // over made-up states
-		settings::SessionRows      m_session_rows{ m_config };                                          // the Session settings panel's values
+		settings::FeatureSettings& m_feature_settings{ m_client.get< settings::FeatureSettings >( ) };
 		settings::SettingsScreen&  m_settings{ m_client.get< settings::OpenSettings >( ).screen( ) };
 		crosshair::Crosshair&      m_crosshair{ m_client.get< crosshair::Crosshair >( ) };  // over the sample rows
-		settings::SessionPanel     m_session;
-		bool                       m_session_switched{ };  // Switch to Practice was pressed
+		settings::SessionPanel&    m_session{ m_client.get< settings::SessionPanel >( ) };
 
 		// the menu sounds' settings: the sandbox logs each sound
 		// the UI plays instead of playing it.
@@ -468,8 +464,6 @@ namespace p2sr::sandbox {
 		// --triggers: the Triggers page in Settings, or the trigger editor over a made-up chamber.
 		SampleTriggers m_triggers;
 
-		// --settings: the About rows, as the client's.
-		settings::AboutRows         m_about;
 		update_check::dev_install_t m_offer_step{ update_check::dev_install_t::idle };
 		std::int32_t                m_imported{ };  // the chambers "Import…" is at
 

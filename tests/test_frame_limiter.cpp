@@ -9,6 +9,7 @@
 #include "precise_wait.h"
 #include "qpc.h"
 #include "settings/feature_settings.h"
+#include "settings_test_support.h"
 #include "signature_patch.h"
 #include "tests.h"
 
@@ -357,50 +358,34 @@ namespace p2sr::tests {
 			       Qpc::frequency( ) > 0 && Qpc::now( ) >= first;
 		}
 
-		// what the focus sleep row told the client.
-		struct focus_client_t {
-			int m_value{ -1 };
-		};
-
-		// keeps the focus sleep row's value.
-		void apply_focus_sleep( void* context, feature_t which, int value, bool ) {
-			if( which == NoFocusSleep::which( ) )
-				static_cast< focus_client_t* >( context )->m_value = value;
-		}
-
 		// off at first, listed under Fixes, and each switch reaches the client.
-		bool focus_sleep_switches( Config& config, settings::FeatureSettings& rows, const focus_client_t& client ) {
+		bool focus_sleep_switches( RowsClient& client ) {
+			Config& config = client.config( );
+
 			// the row as it appears.
 			const setting_id_t    setting = config.find( "feature_no_focus_sleep" );
 			const setting_info_t* info    = config.info( setting );
 			if( !( info && std::strcmp( info->m_section, "Fixes" ) == 0 &&
 			       std::strcmp( info->m_label, "Full speed in the background" ) == 0 && !config.toggle( setting ) &&
-			       client.m_value == 0 ) )
+			       client.value( NoFocusSleep::which( ) ) == 0 ) )
 				return false;
 
 			// allowed in runs: no note under the row.
 			char note[ 128 ]{ };
-			if( rows.row_state( setting, note, sizeof( note ) ) || note[ 0 ] != '\0' )
+			if( client.m_rows.row_state( setting, note, sizeof( note ) ) || note[ 0 ] != '\0' )
 				return false;
 
 			// the setting, then the client.
-			return config.set_toggle( setting, false ) && client.m_value == 0 && config.set_toggle( setting, true ) &&
-			       client.m_value == 1;
+			return config.set_toggle( setting, false ) && client.value( NoFocusSleep::which( ) ) == 0 &&
+			       config.set_toggle( setting, true ) &&
+			       client.value( NoFocusSleep::which( ) ) == 1;
 		}
 
 		// the settings row, against a client of its own.
 		bool focus_sleep_row_switches( ) {
-			focus_client_t client;
+			RowsClient client;
 
-			settings::FeatureSettings::sources_t sources = row_sources( &client, &apply_focus_sleep );
-
-			Config                    config;
-			settings::FeatureSettings rows;
-
-			const bool held = rows.install( config, sources ) && focus_sleep_switches( config, rows, client );
-
-			rows.remove( );
-			return held;
+			return client.start_rows( ) && focus_sleep_switches( client );
 		}
 
 		// CInputSystem::SleepUntilInput (docs/re/fixes.md), the wait it passes on, and the row "Full speed in

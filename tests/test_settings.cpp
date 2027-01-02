@@ -276,12 +276,12 @@ namespace p2sr::tests {
 			       place_words( samples );
 		}
 
-		bool stamp_is( const fake_client_t& client, feature_t which, const char* expected ) {
+		bool stamp_is( RowsClient& client, feature_t which, const char* expected ) {
 			return text_is( client.stamp( which ).c_str( ), expected );
 		}
 
 		// an exception follows the player in and out, on a switch and on a number.
-		bool places_follow( fake_client_t& client, Config& config, FeatureSettings& rows ) {
+		bool places_follow( RowsClient& client, Config& config, FeatureSettings& rows ) {
 			const auto ghost = config.find( "feature_pb_ghost" );
 			const auto rate  = config.find( "feature_partner_view_fps" );
 
@@ -299,12 +299,13 @@ namespace p2sr::tests {
 			       !rows.row_state( ghost, note, sizeof( note ) ) && note[ 0 ] == '\0' ) )
 				return false;
 
-			const int applied = client.m_applied;
+			// the same place again changes nothing.
+			bool       same{ };
+			const auto again = [ & ]( ) {
+				same = rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" ).empty( );
+			};
 
-			if( !rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" ).empty( ) )
-				return false;
-
-			if( client.m_applied != applied )
+			if( !client.applies_nothing( again ) || !same )
 				return false;
 
 			// entering coop reports the ghost row as changed by the client itself.
@@ -368,16 +369,15 @@ namespace p2sr::tests {
 		// a row's exceptions follow where the player is, say so on the row,
 		// and the stamp records what the client runs.
 		bool test_row_places( ) {
-			fake_client_t   client;
-			Config          config;
-			FeatureSettings rows;
-			bool            passed = rows.install( config, client.sources( ) );
-			const auto      rate   = config.find( "feature_partner_view_fps" );
-			passed                 = passed && config.set_integer( rate, 500 ) && client.value( ghost::Ghost::which( ) ) == 0;
+			RowsClient       client;
+			Config&          config = client.config( );
+			FeatureSettings& rows   = client.m_rows;
+			bool             passed = client.start_rows( );
+			const auto       rate   = config.find( "feature_partner_view_fps" );
+			passed                  = passed && config.set_integer( rate, 500 ) && client.value( ghost::Ghost::which( ) ) == 0;
 
 			// follow the player, then refuse what can't be kept.
 			passed = passed && places_follow( client, config, rows ) && places_checked( config, rows );
-			rows.remove( );
 
 			return passed;
 		}
@@ -391,10 +391,10 @@ namespace p2sr::tests {
 			    "version = 2\nsettings.only_in = "
 			    "\"feature_pb_ghost=coop+orange;feature_partner_view_fps=cm;feature_hud=practice;late_row=coop\"\n"
 			    "feature_pb_ghost = 1\nfeature_partner_view_fps = 500\nfeature_hud = 0\nlate_row = 1\n" );
-			fake_client_t     client;
-			Config            config;
-			FeatureSettings   rows;
-			bool              passed = config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
+			RowsClient        client;
+			Config&           config = client.config( );
+			FeatureSettings&  rows   = client.m_rows;
+			bool              passed = config.load( folder.path( ) ) && client.start_rows( );
 			const auto        rate   = config.find( "feature_partner_view_fps" );
 			const auto        only   = config.find( FeatureSettings::conditions_setting );
 			setting_variant_t variant{ };
@@ -415,7 +415,6 @@ namespace p2sr::tests {
 			rows.set_context( in_level( true, false, true, true, false ), "mp_coop_doors" );
 			passed = passed && client.value( ghost::Ghost::which( ) ) == 1 && client.value( PartnerView::which( ) ) == 500 &&
 			         config.toggle( late );
-			rows.remove( );
 
 			return passed;
 		}
@@ -428,13 +427,13 @@ namespace p2sr::tests {
 			write_file( folder.file( "config.ini" ), "version = 2\nsettings.by_place = "
 			                                         "\"feature_pb_ghost=coop+orange:1|@mp_coop_doors:0;feature_"
 			                                         "partner_view_fps=cm:250;mod_row=coop:1\"\n" );
-			fake_client_t client;
-			bool          passed{ };
+			bool passed{ };
 			{
-				Config          config;
-				FeatureSettings rows;
-				passed           = config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
-				const auto ghost = config.find( "feature_pb_ghost" );
+				RowsClient       client;
+				Config&          config = client.config( );
+				FeatureSettings& rows   = client.m_rows;
+				passed                  = config.load( folder.path( ) ) && client.start_rows( );
+				const auto ghost        = config.find( "feature_pb_ghost" );
 
 				passed = passed && rows.places( ghost ).size( ) == 2 && rows.places( ghost )[ 1 ].m_place.m_maps.size( ) == 1 &&
 				         rows.places( config.find( "feature_partner_view_fps" ) ).size( ) == 1 &&
@@ -446,7 +445,7 @@ namespace p2sr::tests {
 				rows.rows_added( );
 				passed = passed && rows.places( config.find( "mod_row" ) ).size( ) == 1 &&
 				         text_is( config.text( config.find( FeatureSettings::places_setting ) ), "" );
-				rows.remove( );
+				client.stop( );
 				config.save( );
 			}
 
@@ -459,15 +458,15 @@ namespace p2sr::tests {
 			         written.find( "settings." ) == std::string::npos;
 
 			// a second start reads the "@" lines and changes nothing.
-			Config          config;
-			FeatureSettings rows;
-			passed = passed && config.load( folder.path( ) ) && rows.install( config, client.sources( ) ) &&
+			RowsClient       client;
+			Config&          config = client.config( );
+			FeatureSettings& rows   = client.m_rows;
+			passed                  = passed && config.load( folder.path( ) ) && client.start_rows( ) &&
 			         text_is( config.text( config.find( FeatureSettings::places_setting ) ), "" ) &&
 			         text_is( config.text( config.find( FeatureSettings::conditions_setting ) ), "" ) &&
 			         rows.places( config.find( "feature_pb_ghost" ) ).size( ) == 2 && !config.save( );
 			rows.set_context( in_level( true, false, true, true, false ), "mp_coop_race_2" );
 			passed = passed && client.value( PartnerView::which( ) ) == 250;
-			rows.remove( );
 
 			return passed;
 		}
@@ -478,72 +477,68 @@ namespace p2sr::tests {
 			TempFolder folder{ "by_place_waits_for_mod" };
 			write_file( folder.file( "config.ini" ),
 			            "version = 2\nsettings.by_place = \"feature_pb_ghost=coop:1;mod_row=coop:1\"\n" );
-			fake_client_t client;
-			bool          passed{ };
+			bool passed{ };
 			{
-				Config          config;
-				FeatureSettings rows;
-				passed = config.load( folder.path( ) ) && rows.install( config, client.sources( ) ) && config.save( );
-				rows.remove( );
+				RowsClient client;
+				Config&    config = client.config( );
+				passed            = config.load( folder.path( ) ) && client.start_rows( ) && config.save( );
 			}
 
 			{
 				// a start without the mod: the line stays.
-				Config          config;
-				FeatureSettings rows;
-				passed = passed && config.load( folder.path( ) ) && rows.install( config, client.sources( ) ) &&
+				RowsClient client;
+				Config&    config = client.config( );
+				passed            = passed && config.load( folder.path( ) ) && client.start_rows( ) &&
 				         text_is( config.text( config.find( FeatureSettings::places_setting ) ), "mod_row=coop:1" ) &&
 				         !config.save( );
-				rows.remove( );
 			}
 
 			// the mod is back: its row gets the value, and nothing is left.
-			Config          config;
-			FeatureSettings rows;
-			passed         = passed && config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
-			const auto mod = config.add( { "mod_row", "client", "Interface", "Mod row", "Added after the features.",
-			                               setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			RowsClient       client;
+			Config&          config = client.config( );
+			FeatureSettings& rows   = client.m_rows;
+			passed                  = passed && config.load( folder.path( ) ) && client.start_rows( );
+			const auto mod          = config.add( { "mod_row", "client", "Interface", "Mod row", "Added after the features.",
+			                                        setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 			rows.rows_added( );
 			passed = passed && rows.places( mod ).size( ) == 1 &&
 			         text_is( config.text( config.find( FeatureSettings::places_setting ) ), "" );
-			rows.remove( );
 
 			return passed;
 		}
 
 		// Run mode wins over a hold, and the stamp says what really ran.
 		bool test_run_mode_precedence( ) {
-			fake_client_t   client;
-			Config          config;
-			FeatureSettings rows;
-			bool            passed = rows.install( config, client.sources( ) );
-			const auto      view   = config.find( "feature_trigger_view" );
-			passed                 = passed && config.set_toggle( view, false ) && rows.hold( view, hold_t::on ) &&
+			RowsClient       client;
+			Config&          config = client.config( );
+			FeatureSettings& rows   = client.m_rows;
+			bool             passed = client.start_rows( );
+			const auto       view   = config.find( "feature_trigger_view" );
+			passed                  = passed && config.set_toggle( view, false ) && rows.hold( view, hold_t::on ) &&
 			         client.value( triggers::TriggerView::which( ) ) == 1 &&
 			         stamp_is( client, triggers::TriggerView::which( ), "1 off practice_only" );
-			client.m_mode = run_mode_t::practice;
-			passed        = passed && stamp_is( client, triggers::TriggerView::which( ), "1 active practice_only" );
+			client.play_in( run_mode_t::practice );
+			passed = passed && stamp_is( client, triggers::TriggerView::which( ), "1 active practice_only" );
 
 			// an exception doesn't turn it on in Run mode either.
-			client.m_mode = run_mode_t::run;
-			passed        = passed && rows.hold( view, hold_t::none ) && rows.set_places( view, one_place( only_in::practice, 1.0 ) );
+			client.play_in( run_mode_t::run );
+			passed = passed && rows.hold( view, hold_t::none ) && rows.set_places( view, one_place( only_in::practice, 1.0 ) );
 			rows.set_context( in_level( false, false, false, false, true ), "sp_a1_intro3" );
 			passed = passed && client.value( triggers::TriggerView::which( ) ) == 1 &&
 			         stamp_is( client, triggers::TriggerView::which( ), "1 off practice_only" );
-			rows.remove( );
 
 			return passed;
 		}
 
 		// hold on, hold off and their release; a level's end lets go of all.
 		bool test_hold_binds( ) {
-			fake_client_t   client;
-			Config          config;
-			FeatureSettings rows;
-			bool            passed = rows.install( config, client.sources( ) );
-			const auto      ghost  = config.find( "feature_pb_ghost" );
-			const auto      hud    = config.find( "feature_hud" );
-			passed                 = passed && !config.toggle( ghost ) && config.toggle( hud );
+			RowsClient       client;
+			Config&          config = client.config( );
+			FeatureSettings& rows   = client.m_rows;
+			bool             passed = client.start_rows( );
+			const auto       ghost  = config.find( "feature_pb_ghost" );
+			const auto       hud    = config.find( "feature_hud" );
+			passed                  = passed && !config.toggle( ghost ) && config.toggle( hud );
 
 			// a held bind stands over the saved value.
 			passed = passed && rows.hold( ghost, hold_t::on ) && client.value( ghost::Ghost::which( ) ) == 1 &&
@@ -563,22 +558,20 @@ namespace p2sr::tests {
 			// a number row has no hold.
 			passed = passed && !rows.hold( config.find( "feature_partner_view_fps" ), hold_t::on ) &&
 			         !rows.hold( invalid_setting, hold_t::on );
-			rows.remove( );
 
 			return passed;
 		}
 
 		// the game's crosshair steps by whole pixels, your own by halves; other number rows by their own policy.
 		bool test_row_steps( ) {
-			fake_client_t   client;
-			Config          config;
-			FeatureSettings rows;
-			bool            passed = rows.install( config, client.sources( ) );
-			SettingsModel   model( config );
-			const auto      size  = config.find( "feature_crosshair_pixels" );
-			const auto      rate  = config.find( "feature_partner_view_fps" );
-			const auto      value = [ & ]( setting_id_t setting ) { return config.saved( setting ); };
-			passed                = passed && value( size ) == 21.0 && model.step( size, 1.0 ) && value( size ) == 22.0 &&
+			RowsClient    client;
+			Config&       config = client.config( );
+			bool          passed = client.start_rows( );
+			SettingsModel model( config );
+			const auto    size  = config.find( "feature_crosshair_pixels" );
+			const auto    rate  = config.find( "feature_partner_view_fps" );
+			const auto    value = [ & ]( setting_id_t setting ) { return config.saved( setting ); };
+			passed              = passed && value( size ) == 21.0 && model.step( size, 1.0 ) && value( size ) == 22.0 &&
 			         model.step( size, -1.0 ) && model.step( size, -1.0 ) && value( size ) == 20.0;
 
 			// your own crosshair's sizes.
@@ -624,7 +617,6 @@ namespace p2sr::tests {
 			passed = passed && model.set_value( loading, "4" ) && model.step( loading, 1.0 ) && value( loading ) == 5.0 &&
 			         model.set_value( loading, "10" ) && model.step( loading, -1.0 ) && value( loading ) == 9.0 &&
 			         model.step( loading, 1.0 ) && model.step( loading, 1.0 ) && value( loading ) == 20.0;
-			rows.remove( );
 
 			return passed;
 		}
@@ -832,17 +824,14 @@ namespace p2sr::tests {
 		// the Performance and Fixes rows read for players: no engine
 		// names, whole in the row, and Unavailable said once.
 		bool test_player_descriptions( ) {
-			fake_client_t              client;
-			FeatureSettings::sources_t sources = client.sources( );
-			sources.m_available                = []( void*, feature_t which ) {
-                return which != ShadowDepthReuse::which( ) && which != ShadowDepthRate::which( );
-			};
+			RowsClient       client;
+			Config&          config = client.config( );
+			FeatureSettings& rows   = client.m_rows;
+			bool             passed = client.start_rows( );
 
 			// a reason worded for developers, for the two unavailable rows.
-			sources.m_reason = []( void*, feature_t ) { return "optional shadow-depth reuse unavailable"; };
-			Config          config;
-			FeatureSettings rows;
-			bool            passed = rows.install( config, sources );
+			for( const feature_t which : { ShadowDepthReuse::which( ), ShadowDepthRate::which( ) } )
+				client.client( ).feature_failed( which, "optional shadow-depth reuse unavailable" );
 
 			// none of which may reach the player.
 			const char* const internal[]{ "fps_max", "O(", "+remote_view", "mat_queue", "VGUI",

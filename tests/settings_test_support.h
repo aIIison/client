@@ -2,13 +2,15 @@
 
 #include "config.h"
 #include "demos/demo_stamps.h"
+#include "fake_game/test_client.h"
 #include "feature_table.h"
 #include "settings/feature_settings.h"
 #include "settings/row_conditions.h"
 #include "settings/row_places.h"
 #include "settings/settings_model.h"
 
-#include <array>
+#include <algorithm>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -28,46 +30,44 @@ namespace p2sr::tests {
 		return { exception_t{ { where, std::move( maps ) }, value } };
 	}
 
-	// the client FeatureSettings feeds: each row's value, and its state as
-	// the run stamp records it (client_engine.cpp's stamp state).
-	struct fake_client_t {
-		std::array< int, max_features > m_values{ };
-		run_mode_t                      m_mode{ run_mode_t::run };
-		int                             m_applied{ };
-		const char*                     m_locked{ "" };  // the tool row that can't be used here
+	// a client with the feature rows, where every feature can be switched.
+	class RowsClient : public TestClient {
+	public:
+		FeatureSettings& m_rows{ get< FeatureSettings >( ) };
 
-		static void apply( void* context, feature_t which, int value, bool ) {
-			auto& client                                           = *static_cast< fake_client_t* >( context );
-			client.m_values[ static_cast< std::size_t >( which ) ] = value;
-			++client.m_applied;
+		// in a full game run's map, where Run mode locks the funnel's row.
+		bool start_rows( ) {
+			game( ).enter( "sp_a1_intro3" );
+			client( ).available( ).fill( true );
+
+			return start< FeatureSettings >( );
 		}
 
-		static const char* locked( void* context, const char* setting ) {
-			const auto& client = *static_cast< fake_client_t* >( context );
-
-			return std::strcmp( setting, client.m_locked ) == 0 ? "Not here" : nullptr;
+		int value( feature_t which ) {
+			return client( ).feature( which );
 		}
 
-		// sources that record what the rows apply.
-		FeatureSettings::sources_t sources( ) {
-			FeatureSettings::sources_t sources{ };
-			sources.m_context   = this;
-			sources.m_apply     = apply;
-			sources.m_available = []( void*, feature_t ) { return true; };
-			sources.m_mode      = []( void* context ) { return static_cast< fake_client_t* >( context )->m_mode; };
-			sources.m_locked    = locked;
-
-			return sources;
+		void play_in( run_mode_t mode ) {
+			client( ).apply_mode( mode );
 		}
 
-		int value( feature_t which ) const {
-			return m_values[ static_cast< std::size_t >( which ) ];
+		// whether the client gets no row's value while step( ) runs.
+		template < typename step_t >
+		bool applies_nothing( step_t step ) {
+			feature_values_t&      values = client( ).features( );
+			const feature_values_t before = values;
+
+			values.fill( -1 );
+			step( );
+			const bool nothing = std::count( values.begin( ), values.end( ), -1 ) == std::ptrdiff_t{ max_features };
+
+			values = before;
+			return nothing;
 		}
 
 		// "<value> <active|off> <run status>", as the stamp writes the row.
-		std::string stamp( feature_t which ) const {
-			const demos::stamp_feature_t row{ value( which ), true,
-			                                  feature_active( which, value( which ), true, m_mode ) };
+		std::string stamp( feature_t which ) {
+			const demos::stamp_feature_t row{ value( which ), true, client( ).feature_active( which ) };
 			char                         text[ 64 ];
 			demos::feature_text( text, sizeof( text ), which, row );
 

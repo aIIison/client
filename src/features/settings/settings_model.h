@@ -380,9 +380,6 @@ namespace p2sr::settings {
 		void set_where( const session_where_t& where ) noexcept {
 			m_where = where;
 		}
-		const session_where_t& where( ) const noexcept {
-			return m_where;
-		}
 
 		// what a number or switch row stands at: this session's value, else the saved one.
 		double stored( setting_id_t setting ) const noexcept;

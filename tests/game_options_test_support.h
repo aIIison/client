@@ -12,6 +12,7 @@
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
 #include "settings/settings_screen.h"
+#include "settings_test_support.h"
 #include "test_support.h"
 
 #include <cstdio>
@@ -53,7 +54,7 @@ namespace p2sr::tests {
 	// a client whose game has the variables that the options show. its console runs each line at once, so a row that is read
 	// again has what was set. Settings, with its pages, is there after start_pages( ).
 	struct options_bench_t {
-		TestClient                m_client;
+		RowsClient                m_client;
 		FakeGame&                 m_game{ m_client.game( ) };
 		GameOptionsScreen&        m_screen{ m_client.get< GameOptionsScreen >( ) };
 		GameOptionsModel&         m_model{ m_screen.model( ) };
@@ -182,13 +183,5 @@ namespace p2sr::tests {
 	inline void refresh_pages( GameOptionsScreen& screen ) {
 		const char* refresh[]{ "p2sr_options", "refresh" };
 		game_options::options_answer( screen, 2, refresh );
-	}
-
-	// feature row sources that do nothing, everything available.
-	inline void apply_nothing( void*, feature_t, int, bool ) {
-	}
-
-	inline bool always_available( void*, feature_t ) {
-		return true;
 	}
 }

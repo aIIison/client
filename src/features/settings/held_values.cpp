@@ -1,6 +1,11 @@
-#include "settings/held_values.h"
+#include "held_values.h"
 
+#include "bridge/engine_bridge.h"
+#include "client.h"
+#include "custom_actions/custom_actions.h"
+#include "custom_actions/step_rows.h"
 #include "find_or_add.h"
+#include "game_options/game_options_screen.h"
 #include "text.h"
 
 #include <algorithm>
@@ -8,6 +13,10 @@
 #include <cstddef>
 
 namespace p2sr::settings {
+	using custom_actions::CustomActions;
+	using custom_actions::step_kind_t;
+	using custom_actions::step_t;
+
 	namespace {
 		// long enough for a queued command to run.
 		constexpr int most_looks{ 30 };
@@ -58,38 +67,44 @@ namespace p2sr::settings {
 	HeldValues::HeldValues( ) : SelfAdding{ "held_values", stage_t::run } {
 	}
 
-	bool HeldValues::install( Config& config, const held_sources_t& sources ) {
-		remove( );
+	void HeldValues::install( ) {
+		m_record = find_or_add( config( ),
+		                        { record_setting, "client", "State", "Held values",
+		                          "What a snap or a custom action still held, and the player's own values.",
+		                          setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 
-		m_sources = sources;
-		m_config  = &config;
-		m_record  = find_or_add( config,
-		                         { record_setting, "client", "State", "Held values",
-		                           "What a snap or a custom action still held, and the player's own values.",
-		                           setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
+		if( m_record == invalid_setting )
+			fail( "the config refused their setting" );
 
-		return m_record != invalid_setting;
+		listen< &HeldValues::on_frame >( );
+		listen< &HeldValues::on_level_start >( );
 	}
 
 	void HeldValues::remove( ) {
 		m_held.clear( );
 		m_left.clear( );
-		m_config  = nullptr;
-		m_sources = { };
+		m_record  = invalid_setting;
 		m_setting = 0;
 		m_looks   = 0;
 	}
 
 	// -- finding and reading --
 
-	// empty for one that isn't there.
+	// as the game or the setting has it, not as its row shows it. empty for one that isn't there.
 	std::string HeldValues::read( held_kind_t kind, const std::string& name ) const {
-		std::string text;
+		if( kind == held_kind_t::row ) {
+			std::string text;
 
-		if( !m_sources.m_read || !m_sources.m_read( m_sources.m_context, kind, name.c_str( ), text ) )
-			text.clear( );
+			return get< CustomActions >( ).read_step( { step_kind_t::setting, name, "" }, text ) ? text : "";
+		}
 
-		return text;
+		if( const sdk::ConVar* const variable = game( ).find_variable( name.c_str( ) ) )
+			return variable->GetString( );
+
+		// a row with a command of the client's behind it.
+		float value{ };
+
+		return client( ).variable_value( name.c_str( ), value ) ? format_decimal( value ) : "";
 	}
 
 	HeldValues::held_t* HeldValues::find( held_kind_t kind, const std::string& name ) noexcept {
@@ -159,7 +174,7 @@ namespace p2sr::settings {
 		keep_record( );
 	}
 
-	void HeldValues::frame( bool loading ) {
+	void HeldValues::on_frame( const frame_event_t& event ) {
 		if( !m_left.empty( ) )
 			put_back_left( );
 
@@ -167,7 +182,7 @@ namespace p2sr::settings {
 			return;
 
 		// a load may reset an option, which isn't the player's change.
-		if( loading ) {
+		if( event.m_state->m_loading ) {
 			for( held_t& held : m_held )
 				held.m_seen = false;
 
@@ -215,7 +230,7 @@ namespace p2sr::settings {
 	void HeldValues::end( const change_t& change, const std::string& sent ) {
 		--m_setting;
 
-		if( sent.empty( ) || change.m_before.empty( ) || !m_config )
+		if( sent.empty( ) || change.m_before.empty( ) || m_record == invalid_setting )
 			return;
 
 		m_left.erase( std::remove_if( m_left.begin( ), m_left.end( ),
@@ -250,10 +265,34 @@ namespace p2sr::settings {
 
 	bool HeldValues::write( held_kind_t kind, const std::string& name, const std::string& text, bool locks ) {
 		++m_setting;
-		const bool sent = m_sources.m_send( m_sources.m_context, kind, name.c_str( ), text.c_str( ), locks );
+		const bool sent = kind == held_kind_t::row ? write_row( name, text, locks ) : send_option( name, text );
 		--m_setting;
 
 		return sent;
+	}
+
+	bool HeldValues::write_row( const std::string& name, const std::string& text, bool locks ) {
+		const step_t step{ step_kind_t::setting, name, "" };
+
+		if( locks )
+			return get< CustomActions >( ).write_step( step, text.c_str( ) );
+
+		return custom_actions::store_row( config( ), step, text.c_str( ) );
+	}
+
+	bool HeldValues::send_option( const std::string& name, const std::string& text ) {
+		const std::string command = name + " \"" + text + "\"";
+
+		if( !get< CustomActions >( ).run_step_command( command.c_str( ) ) )
+			return false;
+
+		// the video options are in a file of their own.
+		const game_options::GameOptionsModel& options = get< game_options::GameOptionsScreen >( ).model( );
+
+		if( options.in_video_config( options.find( name.c_str( ) ) ) )
+			client( ).run_command( "mat_savechanges" );
+
+		return true;
 	}
 
 	// a refused one keeps what it has, and the record the player's own value.
@@ -318,8 +357,7 @@ namespace p2sr::settings {
 		std::for_each( m_held.begin( ), m_held.end( ), add );
 		std::for_each( m_left.begin( ), m_left.end( ), add );
 
-		if( m_config )
-			m_config->set_text( m_record, text.c_str( ) );
+		config( ).set_text( m_record, text.c_str( ) );
 	}
 
 	// false for a damaged one. an option goes to the console, so its name is one word and its value a number.
@@ -344,8 +382,8 @@ namespace p2sr::settings {
 		       parse_decimal( left.m_own, number );
 	}
 
-	void HeldValues::put_back_record( ) {
-		std::string text = m_config ? m_config->text( m_record ) : "";
+	void HeldValues::first_frame( ) {
+		std::string text = config( ).text( m_record );
 
 		while( !text.empty( ) ) {
 			left_t left;
@@ -370,7 +408,8 @@ namespace p2sr::settings {
 		}
 	}
 
-	void HeldValues::end_record( ) {
+	// the game's config has run for good.
+	void HeldValues::on_level_start( const level_start_event_t& ) {
 		if( m_left.empty( ) )
 			return;
 

@@ -28,6 +28,7 @@
 #include "report_test_support.h"
 #include "settings/feature_settings.h"
 #include "settings/settings_model.h"
+#include "settings_test_support.h"
 #include "signature_patch.h"
 #include "tests.h"
 #include "visuals/help_text.h"
@@ -148,54 +149,31 @@ namespace p2sr::tests {
 			return count == std::size( rows );
 		}
 
-		// what the stock timer's row told the client.
-		struct timer_client_t {
-			int m_value{ -1 };
-			int m_applied{ };
-		};
-
-		// keeps the stock timer row's value and counts the switches.
-		void apply_stock_timer( void* context, feature_t which, int value, bool ) {
-			if( which != StockCmTimer::which( ) )
-				return;
-
-			auto& self   = *static_cast< timer_client_t* >( context );
-			self.m_value = value;
-			++self.m_applied;
-		}
-
 		// off at first, and each switch reaches the client.
-		bool stock_timer_switches( Config& config, settings::FeatureSettings& rows, const timer_client_t& client ) {
+		bool stock_timer_switches( RowsClient& client ) {
+			Config& config = client.config( );
+
 			// the row as it appears.
 			const setting_id_t    setting = config.find( "feature_stock_cm_timer" );
 			const setting_info_t* info    = config.info( setting );
 			if( !( info && info->m_type == setting_type_t::toggle && std::strcmp( info->m_section, "HUD" ) == 0 &&
 			       std::strcmp( info->m_label, "Game's own timer" ) == 0 && !config.toggle( setting ) &&
-			       client.m_value == 0 && client.m_applied == 1 ) )
+			       client.value( StockCmTimer::which( ) ) == 0 ) )
 				return false;
 
 			// on and off again.
 			settings::SettingsModel model( config );
-			model.set_row_state( member_callback< &settings::FeatureSettings::row_state >, &rows );
+			model.set_row_state( member_callback< &settings::FeatureSettings::row_state >, &client.m_rows );
 
-			return model.toggle( setting ) && config.toggle( setting ) && client.m_value == 1 &&
-			       model.toggle( setting ) && !config.toggle( setting ) && client.m_value == 0 && client.m_applied == 3;
+			return model.toggle( setting ) && config.toggle( setting ) && client.value( StockCmTimer::which( ) ) == 1 &&
+			       model.toggle( setting ) && !config.toggle( setting ) && client.value( StockCmTimer::which( ) ) == 0;
 		}
 
 		// the settings row, against a client of its own.
 		bool stock_timer_row_switches( ) {
-			timer_client_t client;
+			RowsClient client;
 
-			settings::FeatureSettings::sources_t sources = row_sources( &client, &apply_stock_timer );
-			sources.m_mode                               = &in_a_run;
-
-			Config                    config;
-			settings::FeatureSettings rows;
-
-			const bool held = rows.install( config, sources ) && stock_timer_switches( config, rows, client );
-
-			rows.remove( );
-			return held;
+			return client.start_rows( ) && stock_timer_switches( client );
 		}
 
 		// the signature against both clients (docs/re/cm_hud.md). the row is off by default, under HUD; switching it

@@ -1,40 +1,17 @@
 #include "values_by_place.h"
 
-#include "bridge/engine_bridge.h"
 #include "challenge_mode/cm_model.h"
 #include "client.h"
 #include "cm_maps.h"
-#include "console.h"
 #include "custom_actions/custom_actions.h"
 #include "demos/demo_stamps.h"
 #include "hud/crosshair.h"
 #include "run/run_mode.h"
 
 #include <cstdio>
-#include <cstring>
 #include <string>
 
 namespace p2sr::settings {
-	namespace {
-		// p2sr_test_choice <setting> <value>.
-		void test_choice_command( const sdk::CCommand& command ) {
-			Config& config = g_client.config( );
-
-			if( !config.set_text( config.find( command.Arg( 1 ) ), command.Arg( 2 ) ) )
-				console_print( "[p2sr] test: %s takes no %s\n", command.Arg( 1 ), command.Arg( 2 ) );
-		}
-
-		// p2sr_test_crosshair_lock 0|1.
-		void test_crosshair_lock_command( const sdk::CCommand& command ) {
-			const bool locks = std::strcmp( command.Arg( 1 ), "0" ) != 0;
-
-			g_client.get< ValuesByPlace >( ).set_crosshair_lock( locks );
-
-			console_print( "[p2sr] test: the Crosshair section %s while a map is loaded\n",
-			               locks ? "locks" : "stays free" );
-		}
-	}
-
 	ValuesByPlace::ValuesByPlace( ) : SelfAdding{ "values_by_place", stage_t::start } {
 		needs< FeatureSettings >( );
 	}
@@ -51,19 +28,6 @@ namespace p2sr::settings {
 		// the end of an attempt, which held the crosshair.
 		listen< &ValuesByPlace::on_timer_reset >( );
 		listen< &ValuesByPlace::on_timer_finish >( );
-	}
-
-	void ValuesByPlace::first_frame( ) {
-		if( client( ).test_mode( ) ) {
-			game( ).add_command( "p2sr_test_crosshair_lock",
-			                     "Lock the Crosshair section while a map is loaded, or not (test mode only): "
-			                     "p2sr_test_crosshair_lock <0|1>.",
-			                     &test_crosshair_lock_command );
-			game( ).add_command( "p2sr_test_choice",
-			                     "Choose a setting's value by its id, as its list does (test mode only): "
-			                     "p2sr_test_choice <setting> <value>.",
-			                     &test_choice_command );
-		}
 	}
 
 	demos::stamp::place_t ValuesByPlace::stamp( const Config& config, const FeatureSettings& rows,
@@ -168,19 +132,11 @@ namespace p2sr::settings {
 	// -- the Crosshair section's lock --
 
 	bool ValuesByPlace::crosshair_attempt( ) const {
-		return m_crosshair_lock && client( ).mode( ) == run_mode_t::run && get< run_mode::RunMode >( ).timer_running( );
+		return client( ).mode( ) == run_mode_t::run && get< run_mode::RunMode >( ).timer_running( );
 	}
 
 	void ValuesByPlace::follow_crosshair_lock( bool in_map, bool map_change ) {
 		FeatureSettings& rows = get< FeatureSettings >( );
-
-		// a game test switched the lock off.
-		if( !m_crosshair_lock ) {
-			stamp_changes( rows.release_section_places( ), "crosshair lock off" );
-			rows.set_locked_section( nullptr, nullptr );
-
-			return;
-		}
 
 		// an attempt that ended in a map lets go at the next map change, one that ended at the menu
 		// at once: a map keeps what it loaded with.
@@ -203,13 +159,5 @@ namespace p2sr::settings {
 		const game_state_t& state = client( ).game_state( );
 
 		follow_crosshair_lock( state.m_map[ 0 ] || state.m_loading, false );
-	}
-
-	void ValuesByPlace::set_crosshair_lock( bool locks ) {
-		m_crosshair_lock = locks;
-
-		// free it now; a lock waits for the next map.
-		if( !locks )
-			follow_crosshair_lock( );
 	}
 }

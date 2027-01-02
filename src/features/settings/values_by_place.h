@@ -17,14 +17,10 @@ namespace p2sr::settings {
 		ValuesByPlace( );
 
 		void install( ) override;
-		void first_frame( ) override;
 
 		// a value by place as a demo keeps it. trigger is what made it change; place is null for the row's own value.
 		static demos::stamp::place_t stamp( const Config& config, const FeatureSettings& rows, setting_id_t setting,
 		                                    const exception_t* place, const std::string& trigger );
-
-		// p2sr_test_crosshair_lock: off, the Crosshair section stays free in maps, for the tests that change it there.
-		void set_crosshair_lock( bool locks );
 
 	private:
 		using changes_t = std::vector< FeatureSettings::place_change_t >;
@@ -46,7 +42,5 @@ namespace p2sr::settings {
 		bool crosshair_attempt( ) const;
 		void follow_crosshair_lock( bool in_map, bool map_change );
 		void follow_crosshair_lock( );
-
-		bool m_crosshair_lock{ true };  // off only for game tests
 	};
 }

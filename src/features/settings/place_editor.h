@@ -102,25 +102,6 @@ namespace p2sr::settings {
 			return m_owner;
 		}
 
-		// the lines shown: the row's exceptions, then a new place if one is
-		// being made; the picked one, -1 for none.
-		const place_line_t* lines( ) const noexcept {
-			return m_lines.data( );
-		}
-		std::size_t line_count( ) const noexcept {
-			return m_line_count;
-		}
-		std::int32_t picked( ) const noexcept {
-			return m_selected;
-		}
-
-		const place_map_t* maps( ) const noexcept {
-			return m_search.rows( );
-		}
-		std::size_t map_count( ) const noexcept {
-			return m_search.count( );
-		}
-
 	private:
 		void                       bind_events( model_binder_t& bind );
 		const setting_info_t*      info( ) const;
@@ -158,6 +139,7 @@ namespace p2sr::settings {
 		std::array< std::size_t, 3 >         m_group_sizes{ };
 		std::array< std::size_t, 3 >         m_group_shown{ };
 
+		// the lines shown: the row's exceptions, then a new place if one is being made.
 		std::array< place_line_t, max_exceptions + 1 > m_lines{ };
 		std::size_t                                    m_line_count{ };
 
@@ -166,7 +148,7 @@ namespace p2sr::settings {
 		// bound scalars.
 		bool         m_shown{ };
 		std::int32_t m_owner{ -1 };
-		std::int32_t m_selected{ -1 };
+		std::int32_t m_selected{ -1 };  // the line whose place is open; -1 for none
 		std::int32_t m_type{ };
 		bool         m_full{ };
 		bool         m_several{ };  // more than one place, so more than one may fit

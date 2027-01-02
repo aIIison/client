@@ -24,7 +24,8 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	SamplePause::SamplePause( Ui& ui ) : m_ui( ui ), m_chambers( ui ) {
+	SamplePause::SamplePause( Client& client, tests::FakeGame& game )
+	    : m_client( client ), m_state( game.m_state ), m_chambers( client, game ) {
 	}
 
 	SamplePause::~SamplePause( ) {

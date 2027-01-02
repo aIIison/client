@@ -1,11 +1,21 @@
 #include "session_panel.h"
 
 #include "callback.h"
-#include "screen_input.h"
+#include "challenge_mode/cm_model.h"
+#include "client.h"
+#include "cm_maps.h"
 #include "menus/pause_screen.h"
 #include "menus/screen_shared.h"
+#include "open_settings.h"
+#include "run/run_mode.h"
+#include "screen_input.h"
+#include "session_tools.h"
+#include "takeover/takeover.h"
 #include "text.h"
+#include "triggers/trigger_tools.h"
 #include "ui_bind.h"
+#include "viewsnaps/viewsnaps.h"
+#include "viewsnaps/viewsnaps_panel.h"
 
 #include <cstring>
 
@@ -29,25 +39,24 @@ namespace p2sr::settings {
 		needs< pause::PauseScreen >( );
 	}
 
-	SessionPanel::~SessionPanel( ) {
-		remove( );
+	void SessionPanel::install( ) {
+		// without Settings there are no rows to show, and the menu works without the panel.
+		if( !get< OpenSettings >( ).works( ) )
+			return;
+
+		// the panel, then its tools' rows.
+		if( !add_panel( ) || !add_tool_rows( client( ) ) )
+			fail( "the UI refused its document or data" );
 	}
 
-	bool SessionPanel::install( const sources_t& sources ) {
-		if( !sources.m_ui || !sources.m_settings )
-			return false;
-
-		remove( );
-
+	bool SessionPanel::add_panel( ) {
 		// the screen's own values.
-		m_sources = sources;
-		Ui& ui    = *m_sources.m_ui;
-		m_model   = ui.create_model( model_name );
+		m_model = ui( ).create_model( model_name );
 
 		if( m_model == invalid_model )
 			return false;
 
-		model_binder_t bind{ ui, m_model, this };
+		model_binder_t bind{ ui( ), m_model, this };
 		bind.event< &SessionPanel::key >( "key" );
 		bind.value( "run_locked", m_run_locked );
 		bind.value( "sentence", m_sentence );
@@ -56,43 +65,42 @@ namespace p2sr::settings {
 		bind.event< &SessionPanel::close >( "close" );
 
 		// the Editors row: an editor closes the panel and the menu, and says why when it can't open.
-		if( m_sources.m_edit_triggers && m_sources.m_edit_viewsnaps ) {
-			row_tool_t editors{ };
-			editors.m_setting     = editors_row;
-			editors.m_act         = member_callback< &SessionPanel::open_editor >;
-			editors.m_context     = this;
-			editors.m_labels[ 0 ] = "Viewsnaps";
-			editors.m_labels[ 1 ] = "Triggers";
-			bind.also( m_sources.m_settings->set_row_tool( editors ) );
-		}
+		row_tool_t editors{ };
+		editors.m_setting     = editors_row;
+		editors.m_act         = member_callback< &SessionPanel::open_editor >;
+		editors.m_context     = this;
+		editors.m_labels[ 0 ] = "Viewsnaps";
+		editors.m_labels[ 1 ] = "Triggers";
+		bind.also( get< OpenSettings >( ).screen( ).set_row_tool( editors ) );
 
-		return bind.m_bound && ui.add_screen( screen_id, document );
+		return bind.m_bound && ui( ).add_screen( screen_id, document );
 	}
 
 	void SessionPanel::open_editor( std::int32_t which ) {
-		const auto open = which == 0 ? m_sources.m_edit_viewsnaps : m_sources.m_edit_triggers;
 		close( );
-		open( m_sources.m_context );
+
+		if( which == 0 )
+			get< viewsnaps::ViewsnapsPanel >( ).open_in_level( );
+		else
+			get< triggers::TriggerTools >( ).open_in_level( );
 	}
 
 	void SessionPanel::remove( ) {
-		if( m_sources.m_ui && m_model != invalid_model ) {
-			close( );
-			m_sources.m_ui->destroy_model( m_model );
-		}
+		if( m_model == invalid_model )
+			return;
 
-		if( m_sources.m_settings && m_sources.m_edit_triggers ) {
-			row_tool_t none{ };
-			none.m_setting = editors_row;
-			m_sources.m_settings->set_row_tool( none );
-		}
+		close( );
+		ui( ).destroy_model( m_model );
+
+		// a tool without anything is a plain row.
+		row_tool_t none{ };
+		none.m_setting = editors_row;
+		get< OpenSettings >( ).screen( ).set_row_tool( none );
 
 		m_model          = invalid_model;
 		m_run_locked     = false;
 		m_where          = { };
-		m_open           = false;
 		m_sentence_shown = false;
-		m_sources        = { };
 	}
 
 	bool SessionPanel::open( ) {
@@ -103,10 +111,10 @@ namespace p2sr::settings {
 			return true;
 
 		// the panel shows for where the player is now.
-		SettingsScreen& settings = *m_sources.m_settings;
+		SettingsScreen& settings = get< OpenSettings >( ).screen( );
 		m_where                  = where_now( );
 		m_run_locked             = !m_where.m_practice;
-		m_sources.m_ui->dirty( m_model, "run_locked" );
+		ui( ).dirty( m_model, "run_locked" );
 		settings.set_session_where( m_where );
 
 		if( !settings.show_page_rows( session_page_id ) )
@@ -115,8 +123,7 @@ namespace p2sr::settings {
 		// with the focus on its first row.
 		settings.page_focus_edge( -1 );
 		describe( settings.page_model( ).focused( ) );
-		m_open  = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id,
-		                       member_callback< &SessionPanel::on_frame >, this );
+		m_open  = show_screen( ui( ), &events( ), screen_id, member_callback< &SessionPanel::on_frame >, this );
 		m_fresh = m_open;
 
 		// while it is open, the line follows the pointer too.
@@ -130,18 +137,30 @@ namespace p2sr::settings {
 		if( !m_open )
 			return;
 
-		m_sources.m_settings->close_popups( );
-		m_sources.m_settings->set_page_hover( nullptr, nullptr );
-		hide_screen( m_sources.m_ui, m_sources.m_events, screen_id, member_callback< &SessionPanel::on_frame >, this );
+		SettingsScreen& settings = get< OpenSettings >( ).screen( );
+		settings.close_popups( );
+		settings.set_page_hover( nullptr, nullptr );
+		hide_screen( &ui( ), &events( ), screen_id, member_callback< &SessionPanel::on_frame >, this );
 		m_open = false;
 	}
 
+	// which of the panel's sections apply where the player is.
 	session_where_t SessionPanel::where_now( ) const {
-		session_where_t where{ };
-		if( m_sources.m_where )
-			m_sources.m_where( m_sources.m_context, where );
+		const game_state_t& state = client( ).game_state( );
+		const cm_map_t*     map   = find_cm_map( state.m_map );
+		session_where_t     where{ };
 
-		where.m_practice = !m_sources.m_run_mode || !m_sources.m_run_mode( m_sources.m_context );
+		// the mode, coop, a chamber a recorded partner can play, an online game of the player's own, and a takeover.
+		where.m_practice     = !get< run_mode::RunMode >( ).in_run_mode( );
+		where.m_coop         = cm::coop_map( state.m_map ) || state.m_coop_role != coop_role_t::none;
+		where.m_coop_chamber = map && map->m_mode == cm_mode_t::coop;
+		where.m_hosting      = state.m_coop_role == coop_role_t::host && !state.m_splitscreen;
+		where.m_takeover     = get< takeover::Takeover >( ).running( );
+
+		// the map as its viewsnap route row names it.
+		if( state.m_map[ 0 ] )
+			copy_text( where.m_map, get< viewsnaps::Viewsnaps >( ).map( ) );
+
 		return where;
 	}
 
@@ -159,18 +178,19 @@ namespace p2sr::settings {
 			return;
 
 		// the rows wait a frame unseen, then fade in where they are now.
-		m_where      = where;
-		m_run_locked = !where.m_practice;
-		m_sources.m_ui->dirty( m_model, "run_locked" );
-		m_sources.m_settings->hold_page_rows( );
-		m_sources.m_settings->set_session_where( m_where );
-		m_sources.m_settings->show_page_rows( session_page_id );
-		describe( m_sources.m_settings->page_model( ).focused( ) );
+		SettingsScreen& settings = get< OpenSettings >( ).screen( );
+		m_where                  = where;
+		m_run_locked             = !where.m_practice;
+		ui( ).dirty( m_model, "run_locked" );
+		settings.hold_page_rows( );
+		settings.set_session_where( m_where );
+		settings.show_page_rows( session_page_id );
+		describe( settings.page_model( ).focused( ) );
 	}
 
 	// the line under the rows changes when the focus or the pointer goes to a row that does something else.
 	void SessionPanel::describe( setting_id_t row ) {
-		const char* const says = sentence_of( m_sources.m_settings->page_model( ), row );
+		const char* const says = sentence_of( get< OpenSettings >( ).screen( ).page_model( ), row );
 		if( std::strcmp( says, sentence( ) ) == 0 )
 			return;
 
@@ -179,40 +199,38 @@ namespace p2sr::settings {
 		if( m_sentence_shown )
 			copy_text( m_sentence, says );
 
-		m_sources.m_ui->dirty( m_model, "sentence" );
-		m_sources.m_ui->dirty( m_model, "sentence_shown" );
+		ui( ).dirty( m_model, "sentence" );
+		ui( ).dirty( m_model, "sentence_shown" );
 	}
 
 	void SessionPanel::switch_to_practice( ) {
-		if( !m_sources.m_practice )
-			return;
+		get< pause::PauseScreen >( ).switch_mode( run_mode_t::practice, false );
 
-		m_sources.m_practice( m_sources.m_context );
 		if( m_open )
 			refresh_where( );
 	}
 
-	void SessionPanel::settle( ) {
-		if( m_open )
-			m_sources.m_settings->settle_page_rows( );
-	}
-
 	void SessionPanel::on_frame( const frame_event_t& event ) {
-		m_fresh = false;
-		settle( );
+		SettingsScreen& settings = get< OpenSettings >( ).screen( );
+		m_fresh                  = false;
+
+		// before anything changes where: rows such a change brought, which waited unseen for a frame, fade in.
+		if( m_open )
+			settings.settle_page_rows( );
+
 		refresh_where( );
 
 		// a tool's bind ran while the panel shows: its row follows.
-		m_sources.m_settings->refresh_tools( );
+		settings.refresh_tools( );
 
 		// the menu under it going away (the game resumed, the map ended) closes it.
-		const bool active = !m_sources.m_active || m_sources.m_active( m_sources.m_context );
-		if( !map_started( event ) || !active )
+		if( !map_started( event ) || !get< pause::PauseScreen >( ).showing( ) )
 			close( );
 	}
 
 	void SessionPanel::key( std::int32_t key, bool shift ) {
-		SettingsScreen& settings = *m_sources.m_settings;
+		SettingsScreen& settings = get< OpenSettings >( ).screen( );
+
 		switch( key ) {
 		case ui_key::escape:
 			// what is open over the panel first.

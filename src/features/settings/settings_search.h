@@ -109,11 +109,6 @@ namespace p2sr::settings {
 			return m_changed;
 		}
 
-		// how many rows matched; past max_results some aren't listed.
-		std::size_t matches( ) const noexcept {
-			return m_matches;
-		}
-
 		bool truncated( ) const noexcept {
 			return m_truncated;
 		}
@@ -155,7 +150,6 @@ namespace p2sr::settings {
 
 		// what the search was, and what it found.
 		bool         m_changed{ };
-		std::size_t  m_matches{ };
 		std::int32_t m_chosen{ -1 };
 		bool         m_truncated{ };
 		bool         m_by_place{ };

@@ -2,6 +2,7 @@
 #include "client_callbacks.h"
 #include "config.h"
 #include "config_file.h"
+#include "fake_game/test_client.h"
 #include "files.h"
 #include "game_options/game_options_model.h"
 #include "game_options/held_keys.h"
@@ -915,12 +916,12 @@ namespace p2sr::tests {
 		// -- what a demo says that a key could change --
 
 		// "none", or "ready" and the binds. empty while they are what the pass before told.
-		std::string told_binds( settings::ReadyBinds& ready, Report& report ) {
+		std::string told_binds( TestClient& client, settings::ReadyBinds& ready, Report& report ) {
 			std::string told;
 
 			report.start( []( void* context, const char*, const char* text ) { *static_cast< std::string* >( context ) = text; },
 			              &told );
-			ready.report( report );
+			ready.report( client.client( ).game( ), report );
 			report.finish( );
 
 			return told;
@@ -932,40 +933,39 @@ namespace p2sr::tests {
 			FakeGame&            game = client.game( );
 			Report               report;
 			settings::ReadyBinds ready;
-			ready.set_source( engine_callback< &EngineBridge::key_binding >, &client.client( ) );
 
 			std::string& k = game.m_keys[ settings::key_named( "k" ) ];
 			std::string& l = game.m_keys[ settings::key_named( "l" ) ];
 
 			// the last one is what follows with nothing changed.
-			const bool none = told_binds( ready, report ) == "none" && told_binds( ready, report ).empty( );
+			const bool none = told_binds( client, ready, report ) == "none" && told_binds( client, ready, report ).empty( );
 
 			k                   = "+jump; p2sr_setting_switch fps_max 60 300";
-			const bool switches = told_binds( ready, report ) == "ready switch=fps_max:60:300";
+			const bool switches = told_binds( client, ready, report ) == "ready switch=fps_max:60:300";
 
 			// the key now holds, and lets go of a row on another one. a second key for the same is the same.
 			k                = "+p2sr_setting_second fps_max 60 300";
 			l                = "+p2sr_setting_second fps_max 60 300;+p2sr_setting_off feature_pb_ghost";
-			const bool holds = told_binds( ready, report ) ==
+			const bool holds = told_binds( client, ready, report ) ==
 			                   "ready hold_second=fps_max:60:300 hold_off=feature_pb_ghost";
 
 			// how slow and how bright: between what, and only as long as a key has it.
 			k                  = "+p2sr_setting_second slow_walk_speed 84 30";
 			l                  = "p2sr_setting_switch fullbright_brightness 0.05 1; p2sr_setting_switch volume 0 1";
-			const bool amounts = told_binds( ready, report ) ==
+			const bool amounts = told_binds( client, ready, report ) ==
 			                     "ready hold_second=slow_walk_speed:84:30 switch=fullbright_brightness:0.05:1";
 
 			k                  = "+jump";
-			const bool removed = told_binds( ready, report ) == "ready switch=fullbright_brightness:0.05:1";
+			const bool removed = told_binds( client, ready, report ) == "ready switch=fullbright_brightness:0.05:1";
 
 			// nothing private, no option that isn't gameplay, no other command.
 			k                = "say p2sr_toggle feature_pb_ghost";
 			l                = "p2sr_toggle my_own_words; p2sr_setting_switch volume 0 1; +p2sr_action 3";
-			const bool other = told_binds( ready, report ) == "none";
+			const bool other = told_binds( client, ready, report ) == "none";
 
 			// each new file has it, changed or not.
 			report.forget( );
-			const bool again = told_binds( ready, report ) == "none";
+			const bool again = told_binds( client, ready, report ) == "none";
 
 			return none && switches && holds && amounts && removed && other && again;
 		}

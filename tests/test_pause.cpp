@@ -1,5 +1,7 @@
+#include "client.h"
 #include "elements/page_turn.h"
 #include "events.h"
+#include "fake_game/test_client.h"
 #include "frontend_interface.h"
 #include "game_state.h"
 #include "menus/pause_screen.h"
@@ -7,7 +9,6 @@
 #include "config.h"
 #include "run/ghost.h"
 #include "settings/session_panel.h"
-#include "settings/settings_screen.h"
 #include "screen_input.h"
 #include "test_support.h"
 #include "tests.h"
@@ -163,6 +164,9 @@ namespace p2sr::tests {
 
 			// the Session settings panel beside the menu.
 			settings::SessionPanel* m_panel{ };
+
+			// whose mode the switch changes; null: it is only noted.
+			Client* m_client{ };
 		};
 
 		bool log_action( void* context, const char* name ) {
@@ -196,6 +200,9 @@ namespace p2sr::tests {
 
 		void set_mode_action( void* context, run_mode_t mode ) {
 			log_action( context, mode == run_mode_t::practice ? "practice" : "run" );
+
+			if( Client* const client = static_cast< log_t* >( context )->m_client )
+				client->apply_mode( mode );
 		}
 
 		bool paused_answer( void* context ) {
@@ -266,13 +273,24 @@ namespace p2sr::tests {
 		}
 
 		struct rig_t {
-			Ui                 m_ui;
-			Events             m_events;
-			game_state_t       m_state{ };
-			log_t              m_log{ };
-			Store              m_store;  // never opened: rows without PBs
-			pause::PauseScreen m_screen;
-			Config*            m_config{ };  // Confirm mode switches lives here when set
+			log_t               m_log{ };
+			Store               m_store;  // never opened: rows without PBs
+			TestClient          m_client;
+			Ui&                 m_ui{ m_client.ui( ) };
+			Events&             m_events{ m_client.events( ) };
+			game_state_t&       m_state{ m_client.game( ).m_state };
+			pause::PauseScreen& m_screen{ m_client.get< pause::PauseScreen >( ) };
+			Config*             m_config{ };  // Confirm mode switches lives here when set
+
+			// the Session settings panel, beside the menu that start( ) put in.
+			settings::SessionPanel& add_session_panel( ) {
+				auto& panel = m_client.get< settings::SessionPanel >( );
+
+				if( m_client.start_settings( ) )
+					panel.install( );
+
+				return panel;
+			}
 
 			bool start( ) {
 				copy_text( m_state.m_map, "sp_a1_intro2" );
@@ -374,15 +392,14 @@ namespace p2sr::tests {
 		// then the menu's body hears the click. The click that opened the panel leaves it open.
 		bool test_click_beside_session_panel( ) {
 			// the menu and the panel, both installed.
-			rig_t  rig;
-			Config config;
-			add_ghost_row( config );
-			settings::SettingsScreen settings( config, rig.m_ui );
-			settings::SessionPanel   panel;
-			rig.m_log.m_panel = &panel;
+			rig_t rig;
+			add_ghost_row( rig.m_client.config( ) );
+			if( !rig.start( ) )
+				return false;
 
-			settings::SessionPanel::sources_t sources{ &rig.m_ui, &rig.m_events, &settings, nullptr };
-			if( !rig.start( ) || !settings.install( ) || !panel.install( sources ) || !rig.m_screen.open( ) )
+			settings::SessionPanel& panel = rig.add_session_panel( );
+			rig.m_log.m_panel             = &panel;
+			if( !rig.m_screen.open( ) )
 				return false;
 
 			// the entry's click opens it; the body's hearing of that click doesn't close it.
@@ -414,38 +431,20 @@ namespace p2sr::tests {
 			return opened && stays && room && closed && resumed && whole;
 		}
 
-		// the Session settings panel's side of a switch to Practice.
-		struct panel_context_t {
-			rig_t* m_rig;
-			bool   m_practice;
-		};
-
-		bool panel_run_mode( void* data ) {
-			return !static_cast< const panel_context_t* >( data )->m_practice;
-		}
-
-		void panel_practice( void* data ) {
-			auto& own = *static_cast< panel_context_t* >( data );
-			own.m_rig->m_screen.switch_mode( run_mode_t::practice, false );
-			own.m_practice = true;
-		}
-
 		// Session settings' switch to Practice never asks, and its panel stays open.
-		bool session_panel_switches_at_once( rig_t& rig, Config& config ) {
-			pause::PauseScreen&      screen = rig.m_screen;
-			settings::SettingsScreen settings( config, rig.m_ui );
-			settings::SessionPanel   panel;
-			panel_context_t          context{ &rig, false };
-
-			settings::SessionPanel::sources_t sources{ &rig.m_ui, &rig.m_events, &settings, &context };
-			sources.m_run_mode = &panel_run_mode;
-			sources.m_practice = &panel_practice;
+		bool session_panel_switches_at_once( rig_t& rig ) {
+			pause::PauseScreen&     screen = rig.m_screen;
+			settings::SessionPanel& panel  = rig.add_session_panel( );
+			const Client&           client = rig.m_client.client( );
 
 			rig.m_log.m_log.clear( );
-			const bool opened = screen.open( ) && settings.install( ) && panel.install( sources ) && panel.open( );
+			rig.m_log.m_client = &rig.m_client.client( );
+
+			const bool opened = client.mode( ) == run_mode_t::run && screen.open( ) && panel.open( );
 			panel.switch_to_practice( );
 			const bool switched = opened && panel.showing( ) && rig.m_ui.showing( settings::SessionPanel::screen_id ) &&
-			                      !screen.confirming_switch( ) && rig.m_log.m_log == "practice;" && context.m_practice;
+			                      !screen.confirming_switch( ) && rig.m_log.m_log == "practice;" &&
+			                      client.mode( ) == run_mode_t::practice;
 
 			panel.remove( );
 			return switched;
@@ -455,8 +454,8 @@ namespace p2sr::tests {
 		// once while Restart, Exit and Quit still ask. Session settings' switch never asks, and its panel stays open.
 		bool test_confirm_setting( ) {
 			// the menu with a config.
-			rig_t  rig;
-			Config config;
+			rig_t   rig;
+			Config& config = rig.m_client.config( );
 
 			// a row for the panel to show.
 			add_ghost_row( config );
@@ -493,7 +492,7 @@ namespace p2sr::tests {
 
 			// on again: Session settings' switch never asks, and the panel stays.
 			config.set_toggle( setting, true );
-			const bool panel_switch = session_panel_switches_at_once( rig, config );
+			const bool panel_switch = session_panel_switches_at_once( rig );
 
 			screen.remove( );
 

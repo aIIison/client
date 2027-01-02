@@ -40,38 +40,6 @@ namespace p2sr::settings {
 
 	class FeatureSettings : public SelfAdding< FeatureSettings, Component > {
 	public:
-		// what the client gives: where a row's value goes, and its state.
-		struct sources_t {
-			void* m_context;
-
-			// a row's effective value, whether or not the row is available, so it takes effect once it is.
-			// chosen: the player's value changed (or was loaded), not only where it counts.
-			void ( *m_apply )( void* context, feature_t which, int value, bool chosen );
-
-			bool ( *m_available )( void* context, feature_t which );
-
-			// why a row is unavailable (its p2sr_status problem); null when nothing says.
-			const char* ( *m_reason )( void* context, feature_t which );
-
-			// what a row that works still needs, as the note under it and its own rows' (savestates in a start
-			// without Instant savestates); null or empty for nothing.
-			const char* ( *m_need )( void* context, feature_t which );
-
-			run_mode_t ( *m_mode )( void* context );
-
-			// every performance row off, or back on, at once (p2sr_performance); each row then comes back
-			// through set( ). null: no switch for all of them.
-			void ( *m_set_performance )( void* context, bool on );
-
-			// a practice_only row Run mode lets the player switch where they are (Funnel into portals in a
-			// challenge mode run); null: none.
-			bool ( *m_run_allowed )( void* context, feature_t which ){ };
-
-			// why a tool's row can't be used where the player is (Recorded partner out of challenge mode): the
-			// row is locked with this note; null: it can.
-			const char* ( *m_locked )(void* context, const char* setting){ };
-		};
-
 		// the switch for every performance row at once: on while any of them is on.
 		static constexpr const char* performance_setting = "performance_fixes";
 
@@ -82,27 +50,23 @@ namespace p2sr::settings {
 		static constexpr const char* conditions_setting = "settings.only_in";
 
 		FeatureSettings( );
-		~FeatureSettings( ) override;
 
+		// adds a setting for each row a player switches, gives the client each saved value, and follows the player's
+		// edits.
 		void install( ) override;
 
 		// what a row's binds run, p2sr_feature and p2sr_by_place.
 		void first_frame( ) override;
 
-		// add a setting per row a player switches, give the client each saved value, and follow the
-		// player's edits. false when the config refused a setting or its listener.
-		bool install( Config& config, const sources_t& sources );
 		void remove( ) override;
 
 		// the keys that could change a gameplay setting (ready_binds.h).
 		void report( Report& report ) const override;
 
 		// the Session settings panel's rows (session_rows.h): their edits are kept there and never saved,
-		// so what stands in for a row goes through here. before install( ).
-		void use_session( SessionRows* session ) noexcept;
-
-		SessionRows* session( ) const noexcept {
-			return m_session;
+		// so what stands in for a row goes through here. null before the install.
+		SessionRows* session( ) noexcept {
+			return m_session ? &*m_session : nullptr;
 		}
 
 		// a row changed elsewhere (p2sr_feature, p2sr_performance): the setting follows and is saved, and
@@ -135,10 +99,6 @@ namespace p2sr::settings {
 
 		// where the player is, as the rows see it: the bits (custom actions' conditions read them too) and
 		// the map.
-		condition_t context( ) const noexcept {
-			return m_here.m_possible;
-		}
-
 		const here_t& here( ) const noexcept {
 			return m_here;
 		}
@@ -206,7 +166,7 @@ namespace p2sr::settings {
 		// a practice_only feature's setting, in Run mode: locked.
 		bool practice_locked( setting_id_t setting ) const;
 
-		// the player is in Run mode (no mode source: Run).
+		// the player is in Run mode.
 		bool run_mode( ) const;
 
 		// whether a player gets a setting for this row: every row but the ones that switch off the client's
@@ -230,15 +190,7 @@ namespace p2sr::settings {
 		static constexpr std::size_t max_groups{ 4 };
 
 	private:
-		// what the client gives (feature_settings_client.cpp).
-		sources_t   client_sources( ) const;
-		void        apply_row( feature_t which, int value, bool chosen );
-		const char* unavailable_reason( feature_t which ) const;
-		const char* row_need( feature_t which ) const;
-		const char* row_lock( const char* setting ) const;
-		bool        run_allowed( feature_t which ) const;
-		void        set_performance( bool on );
-		void        on_frame( const frame_event_t& event );
+		void on_frame( const frame_event_t& event );
 
 		struct plain_hold_t {
 			setting_id_t m_setting;
@@ -254,11 +206,10 @@ namespace p2sr::settings {
 
 		// the features' rows and their values, by their index in the feature table.
 		feature_t feature_of( setting_id_t setting ) const noexcept;
-		bool      available( feature_t which ) const;
 		int       value( std::size_t index ) const noexcept;
 		int       effective( std::size_t index ) const noexcept;
-		void      apply( std::size_t index, bool chosen );  // the effective value to the client
-		void      reapply( std::size_t index );             // the same, only when it changed
+		void      apply( std::size_t index, bool chosen );
+		void      reapply( std::size_t index );  // the same, only when it changed
 		bool      store( std::size_t index, int value );
 		void      on_change( setting_id_t setting );
 
@@ -270,14 +221,17 @@ namespace p2sr::settings {
 		bool        follow_performance( );
 		bool        follow_groups( );
 
-		// row_state for each kind of row, and the notes they share: feature_row_state.cpp.
+		// row_state for each kind of row, what locks one, and the notes they share: feature_row_state.cpp.
 		bool performance_state( char* note, std::size_t size ) const;
 		bool group_state( std::size_t slot, char* note, std::size_t size ) const;
 		bool plain_state( setting_id_t setting, char* note, std::size_t size ) const;
 		bool feature_state( feature_t which, setting_id_t setting, char* note, std::size_t size ) const;
+		bool run_allowed( feature_t which ) const;
 		bool note_unavailable( feature_t which, char* note, std::size_t size ) const;
 		bool note_elsewhere( setting_id_t setting, char* note, std::size_t size ) const;
 		bool note_need( feature_t owner, char* note, std::size_t size ) const;
+
+		const char* row_lock( const char* setting ) const;
 
 		// the values by place, and an older file's moved into them: feature_places.cpp.
 		void read_places( setting_id_t setting );
@@ -306,10 +260,7 @@ namespace p2sr::settings {
 		void   apply_plain_rows( );
 		void   apply_session( setting_id_t setting );
 
-		Config*                      m_config{ };
-		SessionRows*                 m_session{ };
-		std::optional< SessionRows > m_session_rows;  // the client's own
-		sources_t                    m_sources{ };
+		std::optional< SessionRows > m_session;
 		mutable ReadyBinds           m_ready_binds;  // reads the keys as it is asked
 
 		// each feature's setting, hold, and what the client was given last.

@@ -74,14 +74,6 @@ namespace p2sr::settings {
 		bool open( );
 		void close( );
 
-		const ChamberBackdrop& backdrop( ) const noexcept {
-			return m_backdrop;
-		}
-
-		bool over_game( ) const noexcept {
-			return m_over_game;
-		}
-
 		// the client's version, in every page's header.
 		void set_version( const char* version );
 
@@ -140,10 +132,6 @@ namespace p2sr::settings {
 		// without the navigation.
 		std::int32_t subsection( ui_model_t model ) noexcept;
 
-		// where that page's list last scrolled; all zero for a model without
-		// the navigation.
-		page_jump_t page_jump( ui_model_t model ) noexcept;
-
 		// an added page by its id, at its top. false for none.
 		bool show_page( const char* id );
 
@@ -163,10 +151,6 @@ namespace p2sr::settings {
 		// the crosshair's preview, a run-time picture (ui_images.h) this many pixels wide, beside the rows of each page that
 		// shows one of the crosshair's or the portal indicator's. an empty source takes it away.
 		void set_preview( const char* source, std::int32_t width );
-
-		bool preview_shown( ) const noexcept {
-			return m_preview_shown;
-		}
 
 		// what the rows show changed: they are read again, at once while Settings shows, else when it next opens.
 		void show_changes( );
@@ -199,9 +183,6 @@ namespace p2sr::settings {
 		// place, narrowed by the field's text; off goes back to the search
 		// alone. Ending the search ends it too.
 		void set_by_place( bool on );
-		bool by_place( ) const noexcept {
-			return m_by_place;
-		}
 
 		// the page showing changes: a search there is over.
 		void end_search( );
@@ -259,34 +240,13 @@ namespace p2sr::settings {
 			return m_search;
 		}
 
-		// the highlighted row (a setting id), opened from the search; -1 for none. it stays until the page shows
-		// something else, a key comes, or the mouse presses another row.
-		std::int32_t highlight( ) const noexcept {
-			return m_highlight;
-		}
-
-		// the keys go on from it: the row is picked already.
+		// the keys go on from the highlighted row: it is picked already.
 		void take_highlight( );
-
-		// the picked row (a setting id): the one the keys work on, white, with what it does at the screen's side. -1
-		// for none.
-		std::int32_t picked( ) const noexcept {
-			return m_picked;
-		}
 
 		// the row the mouse pressed, until it picks another: the wheel steps its slider (ui/elements/number_slider.h).
 		// -1 for none.
 		std::int32_t taken( ) const noexcept {
 			return m_taken;
-		}
-
-		const char* about_text( ) const noexcept {
-			return m_about_text;
-		}
-
-		// what the key named beside it does on that row; "" for nothing.
-		const char* about_does( ) const noexcept {
-			return m_about_does;
 		}
 
 		// rows whose state the config doesn't hold (FeatureSettings): see
@@ -705,11 +665,16 @@ namespace p2sr::settings {
 		std::int32_t m_jump_serial{ };
 		bool         m_jump_instant{ };
 		bool         m_capturing{ };
+
+		// bound: the highlighted row (a setting id), opened from the search; -1 for none. it stays until the page shows
+		// something else, a key comes, or the mouse presses another row.
 		std::int32_t m_highlight{ -1 };
+
 		std::int32_t m_field_key{ -1 };            // the key a text field had, on its way to key( )
 		setting_id_t m_passed{ invalid_setting };  // the row the pointer picked by moving over it
 
-		// bound: the picked row and what it does, and the client's version.
+		// bound: the picked row (a setting id, -1 for none), which the keys work on, white, and what it does, at the
+		// screen's side. then the client's version.
 		std::int32_t m_picked{ -1 };
 		std::int32_t m_taken{ -1 };
 		char         m_about_label[ sizeof( row_t::m_label ) ]{ };

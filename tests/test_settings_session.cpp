@@ -1,10 +1,13 @@
+#include "callback.h"
 #include "client.h"
 #include "config.h"
 #include "feature_table.h"
 #include "loading/load_delay.h"
+#include "menus/pause_screen.h"
 #include "run/ghost.h"
 #include "screen_input.h"
 #include "settings/feature_settings.h"
+#include "settings/open_settings.h"
 #include "settings/row_conditions.h"
 #include "settings/session_panel.h"
 #include "settings/session_rows.h"
@@ -31,7 +34,7 @@ namespace p2sr::tests {
 		using namespace settings;
 
 		// the file's values are the defaults, and an edit isn't saved.
-		bool session_edits( fake_client_t& client, Config& config, SessionRows& session, SettingsModel& model ) {
+		bool session_edits( RowsClient& client, Config& config, SessionRows& session, SettingsModel& model ) {
 			const auto view      = config.find( "feature_trigger_view" );
 			const auto slot      = config.find( "bookmark_slot" );
 			const auto every     = config.find( "trigger_view_every_trigger" );
@@ -90,7 +93,7 @@ namespace p2sr::tests {
 		}
 
 		// p2sr_feature edits the same way, a kept row is saved, the load delay takes no place.
-		bool session_kept( fake_client_t& client, Config& config, SessionRows& session, FeatureSettings& rows,
+		bool session_kept( RowsClient& client, Config& config, SessionRows& session, FeatureSettings& rows,
 		                   SettingsModel& model ) {
 			const auto view      = config.find( "feature_trigger_view" );
 			const auto timescale = config.find( "practice_timescale" );
@@ -150,16 +153,13 @@ namespace p2sr::tests {
 			write_file( older.file( "settings.ini" ),
 			            "version = 3\nfeature_load_delay = 1500\nfeature_load_delay @ coop = 900\n" );
 			{
-				fake_client_t   client;
-				Config          saved;
-				SessionRows     session( saved );
-				FeatureSettings rows;
-				rows.use_session( &session );
-				passed           = saved.load( older.path( ) ) && rows.install( saved, client.sources( ) );
+				RowsClient client;
+				Config&    saved = client.config( );
+				passed           = saved.load( older.path( ) ) && client.start_rows( );
 				const auto delay = saved.find( "feature_load_delay" );
 				passed           = passed && saved.integer( delay ) == 0 && saved.variant_count( delay ) == 0 &&
-				         rows.places( delay ).empty( );
-				rows.remove( );
+				         client.m_rows.places( delay ).empty( );
+				client.stop( );
 				saved.save( );
 			}
 
@@ -176,13 +176,11 @@ namespace p2sr::tests {
 			                                         "4\ntrigger_view_every_trigger = 1\nfeature_load_delay = 1500\n" );
 			bool passed = true;
 			{
-				fake_client_t   client;
-				Config          config;
-				SessionRows     session( config );
-				FeatureSettings rows;
-				passed = config.load( folder.path( ) );
-				rows.use_session( &session );
-				passed = passed && rows.install( config, client.sources( ) );
+				RowsClient       client;
+				Config&          config = client.config( );
+				FeatureSettings& rows   = client.m_rows;
+				passed                  = config.load( folder.path( ) ) && client.start_rows( );
+				SessionRows& session    = *rows.session( );
 				config.add( { "bookmark_slot", "client", "Practice", "Bookmark slot", "", setting_type_t::integer, 1.0,
 				              1.0, 9.0, nullptr } );
 				config.add( { "trigger_view_every_trigger", "client", "Triggers", "Show every map trigger", "",
@@ -196,7 +194,7 @@ namespace p2sr::tests {
 				// this start's edits, holds and kept rows.
 				passed = passed && session_edits( client, config, session, model ) && session_holds( config, rows, model ) &&
 				         session_kept( client, config, session, rows, model );
-				rows.remove( );
+				client.stop( );
 				config.save( );
 			}
 
@@ -204,7 +202,7 @@ namespace p2sr::tests {
 		}
 
 		// a change from the chamber panel or the session panel shows in the other.
-		bool run_options_shared( fake_client_t& client, Config& config, SessionRows& session, FeatureSettings& rows,
+		bool run_options_shared( RowsClient& client, Config& config, SessionRows& session, FeatureSettings& rows,
 		                         SettingsModel& panel ) {
 			const setting_id_t compare = config.find( "timer_compare" );
 			const setting_id_t ghost   = config.find( "feature_pb_ghost" );
@@ -245,15 +243,14 @@ namespace p2sr::tests {
 		// so a change from either place is seen by the other.
 		bool test_session_run_section( ) {
 			static constexpr setting_choice_t choices[]{ { "personal_best", "PB" }, { "world_record", "WR" } };
-			fake_client_t                     client;
-			Config                            config;
-			SessionRows                       session( config );
-			FeatureSettings                   rows;
-			rows.use_session( &session );
-			bool           passed = rows.install( config, client.sources( ) );
-			setting_info_t compare_info{
-			    "timer_compare", "client", "Timer", "Race against", "", setting_type_t::choice, 0.0, 0.0, 0.0,
-			    "personal_best" };
+			RowsClient                        client;
+			Config&                           config  = client.config( );
+			FeatureSettings&                  rows    = client.m_rows;
+			bool                              passed  = client.start_rows( );
+			SessionRows&                      session = *rows.session( );
+			setting_info_t                    compare_info{
+                "timer_compare", "client", "Timer", "Race against", "", setting_type_t::choice, 0.0, 0.0, 0.0,
+                "personal_best" };
 			compare_info.m_choices      = choices;
 			compare_info.m_choice_count = std::size( choices );
 			config.add( compare_info );
@@ -263,7 +260,6 @@ namespace p2sr::tests {
 			SettingsModel panel( config, true );
 			panel.set_session( &session );
 			passed = passed && panel.show_page( session_page_id ) && run_options_shared( client, config, session, rows, panel );
-			rows.remove( );
 
 			return passed;
 		}
@@ -338,10 +334,9 @@ namespace p2sr::tests {
 
 		// the panel's sections by where the player is.
 		bool test_session_layout( ) {
-			fake_client_t   client;
-			Config          config;
-			FeatureSettings rows;
-			bool            passed = rows.install( config, client.sources( ) );
+			RowsClient client;
+			Config&    config = client.config( );
+			bool       passed = client.start_rows( );
 			config.add( { "bookmark_slot", "client", "Practice", "Bookmark slot", "", setting_type_t::integer, 1.0, 1.0,
 			              9.0, nullptr } );
 			for( const char* name : { "instant_restart_lead", "takeover_point", "takeover_lead_in" } )
@@ -359,38 +354,38 @@ namespace p2sr::tests {
 			SettingsModel panel( config, true );
 			passed = passed && panel.show_page( session_page_id ) && sections_by_context( config, panel ) &&
 			         margin_under_switch( config, panel );
-			rows.remove( );
 
 			return passed;
 		}
 
 		// the panel over Settings' own model with the features' rows, in Practice mode.
 		struct panel_rig_t {
-			fake_client_t   m_client;
-			Ui              m_ui;
-			Config          m_config;
-			SessionRows     m_session{ m_config };
-			FeatureSettings m_rows;
-			SettingsScreen  m_screen{ m_config, m_ui };
-			SessionPanel    m_panel;
+			RowsClient      m_client;
+			Ui&             m_ui{ m_client.ui( ) };
+			Config&         m_config{ m_client.config( ) };
+			SettingsScreen& m_screen{ m_client.get< OpenSettings >( ).screen( ) };
+			SessionPanel&   m_panel{ m_client.get< SessionPanel >( ) };
 
 			bool install( ) {
-				// the rows.
-				m_client.m_mode = run_mode_t::practice;
-				m_rows.use_session( &m_session );
-				m_screen.set_session( &m_session );
-				m_screen.set_row_state( member_callback< &FeatureSettings::row_state >, &m_rows );
+				m_client.play_in( run_mode_t::practice );
 
-				if( !m_rows.install( m_config, m_client.sources( ) ) )
+				// the rows, and the menu, which the button that goes to Practice mode asks.
+				pause::PauseScreen::sources_t menu{ };
+				menu.m_ui                 = &m_ui;
+				menu.m_actions.m_context  = &m_client.client( );
+				menu.m_actions.m_set_mode = member_callback< &Client::set_mode >;
+
+				if( !m_client.start_rows( ) || !m_client.get< pause::PauseScreen >( ).install( menu ) )
 					return false;
 
-				// the panel, with the button that goes to Practice mode.
-				SessionPanel::sources_t sources{ &m_ui, nullptr, &m_screen, this };
-				sources.m_edit_triggers = open_editor;
-				sources.m_run_mode      = in_run_mode;
-				sources.m_practice      = go_to_practice;
+				m_screen.set_session( m_client.m_rows.session( ) );
+				m_screen.set_row_state( member_callback< &FeatureSettings::row_state >, &m_client.m_rows );
 
-				return m_screen.install( ) && m_panel.install( sources );
+				if( !m_client.start_settings( ) )
+					return false;
+
+				m_panel.install( );
+				return m_panel.problem( ).empty( );
 			}
 
 			// the arrow keys, down to a setting's row.
@@ -400,18 +395,6 @@ namespace p2sr::tests {
 					m_panel.key( ui_key::down );
 
 				return page.focused( ) == setting;
-			}
-
-			static bool open_editor( void* ) {
-				return true;
-			}
-
-			static bool in_run_mode( void* context ) {
-				return static_cast< panel_rig_t* >( context )->m_client.m_mode == run_mode_t::run;
-			}
-
-			static void go_to_practice( void* context ) {
-				static_cast< panel_rig_t* >( context )->m_client.m_mode = run_mode_t::practice;
 			}
 		};
 
@@ -553,8 +536,8 @@ namespace p2sr::tests {
 
 			// in Run mode the first row is another one. Switch to Practice lays the rows out again, and no row has the
 			// focus then.
-			rig.m_client.m_mode = run_mode_t::run;
-			passed              = passed && rig.m_panel.open( ) && text_is( rig.m_panel.sentence( ), ghost_sentence );
+			rig.m_client.play_in( run_mode_t::run );
+			passed = passed && rig.m_panel.open( ) && text_is( rig.m_panel.sentence( ), ghost_sentence );
 			rig.m_panel.switch_to_practice( );
 
 			return passed && text_is( rig.m_panel.sentence( ), "" ) && sentence_in_the_document( );

@@ -8,6 +8,7 @@
 #include "module.h"
 #include "raw_mouse.h"
 #include "settings/feature_settings.h"
+#include "settings_test_support.h"
 #include "tests.h"
 #include "visuals/angle_decay.h"
 #include "x86.h"
@@ -420,48 +421,32 @@ namespace p2sr::tests {
 			       !mouse.divider_installed( ) && !mouse.running( ) && mouse.reads( ) == 0;
 		}
 
-		// what the raw mouse row told the client.
-		struct raw_mouse_client_t {
-			int m_value{ -1 };
-		};
-
-		// keeps the raw mouse thread row's value.
-		void apply_raw_mouse( void* context, feature_t which, int value, bool ) {
-			if( which == RawMouseThread::which( ) )
-				static_cast< raw_mouse_client_t* >( context )->m_value = value;
-		}
-
 		// on at first, listed under Input, and each switch reaches the client.
-		bool raw_mouse_switches( Config& config, settings::FeatureSettings& rows, const raw_mouse_client_t& client ) {
+		bool raw_mouse_switches( RowsClient& client ) {
+			Config& config = client.config( );
+
 			// the row as it appears.
 			const setting_id_t    setting = config.find( "feature_raw_mouse_thread" );
 			const setting_info_t* info    = config.info( setting );
 			if( !( info && std::strcmp( info->m_section, "Input" ) == 0 &&
 			       std::strcmp( info->m_label, "Mouse on its own thread" ) == 0 && config.toggle( setting ) &&
-			       client.m_value == 1 ) )
+			       client.value( RawMouseThread::which( ) ) == 1 ) )
 				return false;
 
 			// allowed in runs: no note under the row.
 			char note[ 128 ]{ };
-			rows.row_state( setting, note, sizeof( note ) );
+			client.m_rows.row_state( setting, note, sizeof( note ) );
 
-			return note[ 0 ] == '\0' && config.set_toggle( setting, false ) && client.m_value == 0 &&
-			       config.set_toggle( setting, true ) && client.m_value == 1;
+			return note[ 0 ] == '\0' &&
+			       config.set_toggle( setting, false ) && client.value( RawMouseThread::which( ) ) == 0 &&
+			       config.set_toggle( setting, true ) && client.value( RawMouseThread::which( ) ) == 1;
 		}
 
 		// the settings row, against a client of its own.
 		bool raw_mouse_row_switches( ) {
-			raw_mouse_client_t client;
+			RowsClient client;
 
-			settings::FeatureSettings::sources_t sources = row_sources( &client, &apply_raw_mouse );
-
-			Config                    config;
-			settings::FeatureSettings rows;
-
-			const bool held = rows.install( config, sources ) && raw_mouse_switches( config, rows, client );
-
-			rows.remove( );
-			return held;
+			return client.start_rows( ) && raw_mouse_switches( client );
 		}
 
 		// the row: on by default, allowed in runs, a performance row and listed under Input.

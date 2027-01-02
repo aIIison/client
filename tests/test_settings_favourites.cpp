@@ -4,6 +4,7 @@
 #include "settings/row_menu.h"
 #include "settings/settings_model.h"
 #include "settings/settings_screen.h"
+#include "settings_shown.h"
 #include "settings_test_support.h"
 #include "tests.h"
 #include "ui.h"
@@ -157,13 +158,13 @@ namespace p2sr::tests {
 			};
 			menu.set_source( source );
 
-			const bool adds = menu.open( test.m_scale ) && menu.count( ) == 1 && menu.highlighted( ) == 0 &&
-			                  std::strcmp( menu.items( )[ 0 ].m_label, "Add to favourites" ) == 0;
+			const bool adds = menu.open( test.m_scale ) && menu.*g_menu_count == 1 && menu.*g_menu_at == 0 &&
+			                  std::strcmp( ( menu.*g_menu_items )[ 0 ].m_label, "Add to favourites" ) == 0;
 			menu.pick( 0 );
 			const bool added = !menu.showing( ) && test.m_model.favourite( test.m_scale );
 
 			const bool removes = menu.open( test.m_scale ) &&
-			                     std::strcmp( menu.items( )[ 0 ].m_label, "Remove from favourites" ) == 0;
+			                     std::strcmp( ( menu.*g_menu_items )[ 0 ].m_label, "Remove from favourites" ) == 0;
 			menu.pick( 0 );
 
 			return adds && added && removes && !test.m_model.favourite( test.m_scale ) &&

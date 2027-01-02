@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../../tests/fake_game/fake_game.h"
 #include "client.h"
 #include "coop/host_swap.h"
 #include "menus/pause_screen.h"
@@ -23,7 +24,7 @@
 namespace p2sr::sandbox {
 	class SamplePause {
 	public:
-		explicit SamplePause( Ui& ui );
+		SamplePause( Client& client, tests::FakeGame& game );
 		~SamplePause( );
 		SamplePause( const SamplePause& )            = delete;
 		SamplePause& operator=( const SamplePause& ) = delete;
@@ -38,13 +39,11 @@ namespace p2sr::sandbox {
 			m_panel = &panel;
 		}
 
-		// the menu's events, which the panel listens to as well.
-		Events& events( ) noexcept {
-			return m_events;
-		}
-
 		// once per frame: a closed menu opens again after about a second.
 		void frame( );
+
+		// Run or Practice, for the menu and the client.
+		void set_mode( run_mode_t mode );
 
 		// --pause chambers [--chapter n]: Select chamber, on chapter n (the
 		// first when 0).
@@ -67,7 +66,6 @@ namespace p2sr::sandbox {
 		bool open_settings( );
 		bool exit_map( );
 		void quit( );
-		void set_mode( run_mode_t mode );
 		bool run_going( ) const;
 		bool session_settings( );
 		bool panel_showing( ) const;
@@ -78,11 +76,11 @@ namespace p2sr::sandbox {
 
 		bool open_preflight( );
 
-		Ui&                     m_ui;
-		SampleChambers          m_chambers;  // the chamber list's PBs and the panel's boards
-		Client&                 m_client{ m_chambers.client( ) };
+		Client&                 m_client;
+		Ui&                     m_ui{ m_client.ui( ) };
 		Events&                 m_events{ m_client.events( ) };
-		game_state_t&           m_state{ m_chambers.state( ) };
+		game_state_t&           m_state;
+		SampleChambers          m_chambers;  // the chamber list's PBs and the panel's boards
 		coop_lobby::InviteCard  m_invite;
 		pause::PauseScreen&     m_screen{ m_client.get< pause::PauseScreen >( ) };
 		settings::SessionPanel* m_panel{ };

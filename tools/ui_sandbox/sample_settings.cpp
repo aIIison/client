@@ -1,20 +1,30 @@
-#include "game_options/portal_funnel.h"
-#include "practice/practice_rows.h"
 #include "sample_settings.h"
 
+#include "../../tests/private_member.h"
 #include "board_submit/submit_rows.h"
 #include "board_submit/submit_rules.h"
 #include "challenge_mode/cm_finish_board.h"
+#include "components.h"
 #include "console/console.h"
 #include "demos/demos.h"
 #include "game_options/cvar_rows.h"
 #include "latency_rows.h"
+#include "practice/practice_rows.h"
 #include "recorded_partner/recorded_partner.h"
-#include "run/route_line.h"
+#include "settings/feature_settings.h"
 #include "viewsnaps/viewsnaps.h"
 #include "viewsnaps/viewsnaps_base.h"
 
 #include <iterator>
+
+namespace p2sr::tests {
+	namespace {
+		// whether the game started with instant savestates.
+		bool practice::Savestates::* g_savestates{ };
+	}
+
+	template struct private_member_t< g_savestates, &practice::Savestates::m_in_this_game >;
+}
 
 namespace p2sr::sandbox {
 	namespace {
@@ -348,18 +358,6 @@ namespace p2sr::sandbox {
 	}
 
 	namespace {
-		// the sandbox rows' mode is the Practice mode this stands for (--session practice).
-		bool sample_practice = true;
-
-		// --available: no row stands for a feature that couldn't install.
-		bool sample_all_available = false;
-
-		// a game started without instant savestates.
-		bool sample_no_savestates = false;
-
-		// the map is a challenge mode one: Run mode lets the funnel row act.
-		bool sample_challenge_mode = true;
-
 		// the tools' pretend state: noclip on, the others off; a click switches them.
 		bool sample_tools[ 3 ]{ true, false, false };
 
@@ -373,41 +371,6 @@ namespace p2sr::sandbox {
 
 		// the buttons' tools act in the game only.
 		void do_nothing( void*, std::int32_t ) {
-		}
-
-		void apply_nothing( void*, feature_t, int, bool ) {
-		}
-
-		bool feature_available( void*, feature_t which ) {
-			return sample_all_available || ( which != demos::Demos::which( ) && which != row_named( "shadow_depth_fps" ) );
-		}
-
-		const char* feature_reason( void*, feature_t which ) {
-			return which == demos::Demos::which( ) ? "the demo recorder's hook wasn't found on this build"
-			                                       : "optional shadow-depth reuse unavailable";
-		}
-
-		// as features/settings/feature_settings_client.cpp's row_need says it.
-		const char* feature_need( void*, feature_t which ) {
-			if( which == route_line::RouteLine::which( ) && !sample_challenge_mode )
-				return "The route line needs challenge mode";
-
-			return sample_no_savestates && which == practice::Savestates::which( )
-			           ? "Needs Restart with instant savestates, at the top right"
-			           : nullptr;
-		}
-
-		bool allowed_in_run( void*, feature_t which ) {
-			return which == game_options::PortalFunnel::which( ) && sample_challenge_mode;
-		}
-
-		const char* locked_reason( void*, const char* setting ) {
-			if( std::strcmp( setting, board_submit::submit_setting ) == 0 )
-				return board_submit::approval_note;
-
-			return !sample_challenge_mode && std::strcmp( setting, recorded_partner::row_setting ) == 0
-			           ? recorded_partner::needs_challenge_mode
-			           : nullptr;
 		}
 
 		// -- the boards account's row --
@@ -449,10 +412,6 @@ namespace p2sr::sandbox {
 			return sample.m_row.action( 1 ) != board_submit::link_action_t::none;
 		}
 
-		run_mode_t sample_rows_mode( void* context ) {
-			return *static_cast< const bool* >( context ) ? run_mode_t::practice : run_mode_t::run;
-		}
-
 		// slow walk and fullbright, as game_options::CvarRows adds them.
 		void add_cvar_rows( Config& config ) {
 			// the movement rows, then fullbright's.
@@ -478,10 +437,6 @@ namespace p2sr::sandbox {
 			     } )
 				config.add( row );
 		}
-	}
-
-	void set_sample_practice( bool practice ) {
-		sample_practice = practice;
 	}
 
 	void add_sample_tool_rows( settings::SettingsScreen& screen ) {
@@ -532,29 +487,17 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	void add_sample_feature_settings( Config& config, settings::FeatureSettings& rows, bool practice,
-	                                  bool all_available, bool no_savestates, bool challenge_mode ) {
-		sample_all_available  = all_available;
-		sample_no_savestates  = no_savestates;
-		sample_challenge_mode = challenge_mode;
+	void add_sample_feature_settings( Client& client, bool all_available, bool savestates ) {
+		client.available( ).fill( true );
+		client.get< practice::Savestates >( ).*tests::g_savestates = savestates;
+
+		if( !all_available ) {
+			client.feature_failed( demos::Demos::which( ), "the demo recorder's hook wasn't found on this build" );
+			client.feature_failed( row_named( "shadow_depth_fps" ), "optional shadow-depth reuse unavailable" );
+		}
 
 		// slow walk and fullbright first, then the feature rows.
-		add_cvar_rows( config );
-
-		settings::FeatureSettings::sources_t sources{ };
-		sources.m_apply       = &apply_nothing;
-		sources.m_available   = &feature_available;
-		sources.m_reason      = &feature_reason;
-		sources.m_need        = &feature_need;
-		sources.m_run_allowed = &allowed_in_run;
-		sources.m_locked      = &locked_reason;
-
-		// the rows' mode, which --session switches.
-		sample_practice   = practice;
-		sources.m_context = &sample_practice;
-		sources.m_mode    = &sample_rows_mode;
-
-		sources.m_set_performance = []( void*, bool ) {};
-		rows.install( config, sources );
+		add_cvar_rows( client.config( ) );
+		client.components( ).install( client.get< settings::FeatureSettings >( ) );
 	}
 }

@@ -33,11 +33,15 @@ namespace p2sr::tests {
 		std::string UpdateCheck::* g_version{ };
 		std::string UpdateCheck::* g_client_folder{ };
 		const package_kind_t* UpdateCheck::* g_package{ };
+
+		// the page that the About row's button opens; empty for the one with all releases.
+		char ( settings::AboutRows::*g_release_page )[ 256 ]{ };
 	}
 
 	template struct private_member_t< g_version, &UpdateCheck::m_version >;
 	template struct private_member_t< g_client_folder, &UpdateCheck::m_client_folder >;
 	template struct private_member_t< g_package, &UpdateCheck::m_package >;
+	template struct private_member_t< g_release_page, &settings::AboutRows::m_page >;
 
 	namespace {
 		using update_check::check;
@@ -368,7 +372,7 @@ namespace p2sr::tests {
 
 			const bool started = rig.start( "update_check = 0\n" ) && !rig.working( ) &&
 			                     rig.about_is( "Update check is off." ) &&
-			                     rig.m_client.get< settings::AboutRows >( ).release_page( )[ 0 ] == '\0';
+			                     ( rig.m_client.get< settings::AboutRows >( ).*g_release_page )[ 0 ] == '\0';
 
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 50 } );
 			return started && rig.m_releases.m_requests == 0;
@@ -464,7 +468,7 @@ namespace p2sr::tests {
 
 			const settings::AboutRows& about = rig.m_client.get< settings::AboutRows >( );
 			passed                           = passed && !rig.working( ) && rig.about_is( "Version 9.0.0 is out." ) &&
-			         std::strcmp( about.release_page( ), "https://github.com/aIIison/client/releases/tag/v9.0.0" ) == 0 &&
+			         std::strcmp( about.*g_release_page, "https://github.com/aIIison/client/releases/tag/v9.0.0" ) == 0 &&
 			         rig.m_releases.m_requests == 1 &&
 			         rig.m_client.toasts( ) == "Version 9.0.0 is out. Settings > General links to it.\n";
 
