@@ -271,10 +271,10 @@ Without `P2SR_SYSROOT`, `scripts/build.ps1` builds against the system's own libr
 2. Optional dry run: *Actions > Release > Run workflow*, with the version to try. It builds and
    tests on both OSes, packages both and uploads the release's files and notes as the
    `release-dry-run-<version>` workflow artifact. Nothing is published.
-3. Write the version's section in `CHANGELOG.md` (`## 0.2.0`, newest first): one short line per
-   change a player would notice since the last tag, as **New**, **Changed** and **Fixed**, from
-   `git log --oneline <last tag>..origin/main`. Merge it to `main`; the release notes have it right
-   after the install steps, and a tag without a section fails the release.
+3. Give `## Unreleased` in `CHANGELOG.md` the version (`## 0.2.0`), and compare it with
+   `git log --oneline <last tag>..origin/main`: one short line per change a player would notice, as **New**,
+   **Changed** and **Fixed**. Merge it to `main`; the release notes have it right after the install steps, and a tag
+   without a section fails the release.
 4. Tag `main` and push the tag. The tagged commit's message must not have `[skip ci]` in it, or GitHub
    doesn't start the Release workflow; merge the changelog last, without the mark:
    ```
@@ -301,8 +301,14 @@ gh workflow run publish.yml -f tag=v1.0.0 -f at=2027-01-01T00:00:00Z -f dry_run=
 It checks the draft's files at once, waits, publishes and checks that GitHub names it as the latest release. Cancel the run
 to call it off. Without `dry_run=false` it only checks and waits.
 
-To keep `main` and its README as they are until then, tag the release branch's last commit instead of `main` in step 4,
+To keep `main` and its README as they are until then, tag the release branch's commit instead of `main` in step 4,
 and merge the branch once the release is out.
+
+### What waits for a release
+
+What only belongs to a coming release, such as 1.0.0's README and its switch for submitting runs, is **one commit** on a
+branch named `release-<version>`. Everything else, the changelog's lines too, goes to `main` as always. The commit always
+stands on top of the newest `main`: rebase and amend it, and never merge `main` into the branch.
 
 A tag whose build fails makes no release: fix it on `main`, delete the tag
 (`git push origin :refs/tags/v0.2.0`, `git tag -d v0.2.0`) and tag again.
