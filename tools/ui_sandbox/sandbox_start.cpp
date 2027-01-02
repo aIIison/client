@@ -11,6 +11,7 @@
 #include "version.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <iterator>
 #include <system_error>
@@ -380,7 +381,10 @@ namespace p2sr::sandbox {
 		// --set: what the player chose; the crosshair's own settings are folded in by now.
 		for( const auto& [ name, value ] : m_options.m_set ) {
 			const setting_id_t setting = m_config.find( name.c_str( ) );
-			if( !m_config.set_text( setting, value.c_str( ) ) && !m_config.set_toggle( setting, value == "1" ) )
+			const bool         taken   = m_config.set_text( setting, value.c_str( ) ) || m_config.set_toggle( setting, value == "1" ) ||
+			                   m_config.set_integer( setting, std::atoi( value.c_str( ) ) ) ||
+			                   m_config.set_decimal( setting, static_cast< float >( std::atof( value.c_str( ) ) ) );
+			if( !taken )
 				std::printf( "--set: %s takes no %s\n", name.c_str( ), value.c_str( ) );
 		}
 
@@ -598,8 +602,8 @@ namespace p2sr::sandbox {
 		return static_cast< float >( m_options.m_height );
 	}
 
-	void Sandbox::set_crosshair_preview( const char* source ) {
-		m_settings.set_preview( crosshair::crosshair_row, source );
+	void Sandbox::set_crosshair_preview( const char* source, std::int32_t side ) {
+		m_settings.set_preview( crosshair::crosshair_row, source, side );
 	}
 
 	// -- row menus and values by place --

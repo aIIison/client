@@ -344,7 +344,7 @@ namespace p2sr::sandbox {
 
 		// the crosshair's preview: the window it is for, and where its picture goes.
 		float window_height( ) const;
-		void  set_crosshair_preview( const char* source );
+		void  set_crosshair_preview( const char* source, std::int32_t side );
 
 		// the row menus' callbacks.
 		std::uint32_t row_offers( setting_id_t row ) const;

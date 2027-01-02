@@ -72,10 +72,10 @@ namespace p2sr::crosshair {
 			for( int channel = 0; channel < 3; ++channel ) {
 				const float under = static_cast< float >( pixel[ channel ] ) * below * ( 1.0f - alpha );
 				const float value = ( colour[ channel ] * alpha + under ) / shown;
-				pixel[ channel ]  = static_cast< std::uint8_t >( std::lround( std::clamp( value, 0.0f, 255.0f ) ) );
+				pixel[ channel ]  = static_cast< std::uint8_t >( std::clamp( value, 0.0f, 255.0f ) + 0.5f );
 			}
 
-			pixel[ 3 ] = static_cast< std::uint8_t >( std::lround( shown * 255.0f ) );
+			pixel[ 3 ] = static_cast< std::uint8_t >( shown * 255.0f + 0.5f );
 		}
 	}
 
@@ -301,8 +301,9 @@ namespace p2sr::crosshair {
 		using half_picture_t = std::array< float, half_width * half_height >;
 
 		struct half_pictures_t {
-			half_picture_t m_outline;
-			half_picture_t m_filled;
+			half_picture_t           m_outline;
+			half_picture_t           m_filled;
+			std::array< float, 256 > m_menu_opacity;  // what the menu needs for the look of each opacity, 0 to 255 of 255
 		};
 
 		// the middle of the blue half's outline in them. the orange half is the same, turned by half a circle.
@@ -393,7 +394,7 @@ namespace p2sr::crosshair {
 			return inside ? depth : -depth;
 		}
 
-		// both pictures of the blue half.
+		// both pictures of the blue half, and the menu's opacities.
 		half_pictures_t draw_half_pictures( ) noexcept {
 			half_pictures_t pictures;
 
@@ -410,26 +411,43 @@ namespace p2sr::crosshair {
 				pictures.m_filled[ index ]  = std::max( line, fill );
 			}
 
+			// a large one has too many pixels to work this out for each.
+			for( std::size_t opacity = 0; opacity < pictures.m_menu_opacity.size( ); ++opacity )
+				pictures.m_menu_opacity[ opacity ] = std::pow( static_cast< float >( opacity ) / 255.0f, menu_opacity_power );
+
 			return pictures;
 		}
 
-		// how opaque a picture is at a point of it: the four pixels around the point, each by how near it is.
-		float opacity_at( const half_picture_t& picture, float x, float y ) noexcept {
+		using half_row_t = std::array< float, half_width >;
+
+		// how opaque a picture is at a height of it, a column after the other: the rows above and below it, each by how near it is.
+		half_row_t row_at( const half_picture_t& picture, float y ) noexcept {
+			half_row_t row{ };
+
 			// past the edge there is nothing.
-			if( x < 0.5f || y < 0.5f || x >= half_width - 0.5f || y >= half_height - 0.5f )
+			if( y < 0.5f || y >= half_height - 0.5f )
+				return row;
+
+			const auto         top   = static_cast< std::int32_t >( y - 0.5f );
+			const float        down  = y - 0.5f - static_cast< float >( top );
+			const float* const upper = picture.data( ) + top * half_width;
+			const float* const lower = upper + half_width;
+
+			for( std::size_t column = 0; column < row.size( ); ++column )
+				row[ column ] = upper[ column ] + ( lower[ column ] - upper[ column ] ) * down;
+
+			return row;
+		}
+
+		// and at a point of that row.
+		float opacity_at( const half_row_t& row, float x ) noexcept {
+			if( x < 0.5f || x >= half_width - 0.5f )
 				return 0.0f;
 
-			const auto  left   = static_cast< std::int32_t >( x - 0.5f );
-			const auto  top    = static_cast< std::int32_t >( y - 0.5f );
+			const auto  left   = static_cast< std::size_t >( x - 0.5f );
 			const float across = x - 0.5f - static_cast< float >( left );
-			const float down   = y - 0.5f - static_cast< float >( top );
 
-			const float* const upper = picture.data( ) + top * half_width + left;
-			const float* const lower = upper + half_width;
-			const float        above = upper[ 0 ] + ( upper[ 1 ] - upper[ 0 ] ) * across;
-			const float        below = lower[ 0 ] + ( lower[ 1 ] - lower[ 0 ] ) * across;
-
-			return above + ( below - above ) * down;
+			return row[ left ] + ( row[ left + 1 ] - row[ left ] ) * across;
 		}
 
 		// one half over the image, its pictures stretched to the scale as the game stretches its own.
@@ -449,19 +467,26 @@ namespace p2sr::crosshair {
 			const float first_row    = ( 0.5f - static_cast< float >( top ) - static_cast< float >( height ) * 0.5f ) * step_y;
 
 			for( std::int32_t y = std::max( top, 0 ); y < std::min( top + height, side ); ++y ) {
-				const float row = half_height * 0.5f + first_row + static_cast< float >( y ) * step_y;
+				const float      row     = half_height * 0.5f + first_row + static_cast< float >( y ) * step_y;
+				const half_row_t outline = row_at( pictures.m_outline, row );
+				const half_row_t filled  = row_at( pictures.m_filled, row );
 
 				for( std::int32_t x = std::max( left, 0 ); x < std::min( left + width, side ); ++x ) {
 					const float column = first_column + static_cast< float >( x ) * step_x;
 
 					// its outline, and the filled picture over it.
-					float shown = outline_opacity * opacity_at( pictures.m_outline, half.m_outline_column + column, row );
+					float shown = outline_opacity * opacity_at( outline, half.m_outline_column + column );
 
 					if( half.m_placed )
-						shown += ( 1.0f - shown ) * opacity_at( pictures.m_filled, half.m_filled_column + column, row );
+						shown += ( 1.0f - shown ) * opacity_at( filled, half.m_filled_column + column );
 
-					if( shown > 0.0f )
-						blend_colour( rgba + pixel_offset( x, y, side ), half.m_colour, std::pow( shown, menu_opacity_power ) );
+					if( shown <= 0.0f )
+						continue;
+
+					const auto  opacity = static_cast< std::size_t >( shown * 255.0f + 0.5f );
+					const float alpha   = pictures.m_menu_opacity[ opacity ];
+					if( alpha > 0.0f )
+						blend_colour( rgba + pixel_offset( x, y, side ), half.m_colour, alpha );
 				}
 			}
 		}
@@ -471,7 +496,8 @@ namespace p2sr::crosshair {
 		if( !rgba || side <= 0 || !( scale > 0.0f ) )
 			return;
 
-		const half_pictures_t pictures = draw_half_pictures( );
+		// drawn once: they are always the same.
+		static const half_pictures_t pictures = draw_half_pictures( );
 		rasterize_half( blue_half, pictures, scale, side, rgba );
 		rasterize_half( orange_half, pictures, scale, side, rgba );
 	}

@@ -122,7 +122,7 @@ namespace p2sr::tests {
 			return static_cast< crosshair_rig_t* >( context )->m_height;
 		}
 
-		static void set_preview( void* context, const char* source ) {
+		static void set_preview( void* context, const char* source, std::int32_t ) {
 			auto* rig      = static_cast< crosshair_rig_t* >( context );
 			rig->m_preview = source;
 			++rig->m_previews;

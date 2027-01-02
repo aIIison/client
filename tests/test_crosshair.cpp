@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <memory>
@@ -368,6 +369,17 @@ namespace p2sr::tests {
 					std::printf( "\n  at %d %d: opacity %d, blue %d\n", seen.m_x, seen.m_y, pixel[ 3 ], pixel[ 2 ] );
 					return false;
 				}
+			}
+
+			// none of it is further out than the preview's picture makes room for.
+			constexpr int               reach{ static_cast< int >( crosshair::stock_indicator_reach ) };
+			std::vector< std::uint8_t > fitted( reach * 2 * reach * 2 * 4, 0 );
+			crosshair::rasterize_stock_indicator( 1.0f, reach * 2, fitted.data( ) );
+
+			if( std::count( pixels.begin( ), pixels.end( ), std::uint8_t{ 0 } ) - std::count( fitted.begin( ), fitted.end( ), std::uint8_t{ 0 } ) !=
+			    static_cast< std::ptrdiff_t >( pixels.size( ) - fitted.size( ) ) ) {
+				std::printf( "\n  the indicator is cut at its reach\n" );
+				return false;
 			}
 
 			// twice as large, the filling is twice as far out.
@@ -1053,7 +1065,10 @@ namespace p2sr::tests {
 			if( !rig->install( ) || !config.set_toggle( indicator, false ) )
 				return false;
 
-			const bool stock = preview_width( *rig ) == 21;
+			// its picture is no larger than it has to be, so that a dragged slider draws little.
+			image_t    picture{ };
+			const bool stock = preview_width( *rig ) == 21 && find_ui_image( rig->m_preview.c_str( ), picture ) &&
+			                   picture.m_width == 22 && picture.m_height == 22;
 
 			config.set_integer( pixels, 42 );
 			const bool sized = preview_width( *rig ) == 41;

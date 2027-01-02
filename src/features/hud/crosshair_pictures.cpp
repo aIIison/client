@@ -119,10 +119,20 @@ namespace p2sr::crosshair {
 			const float alpha = static_cast< float >( from[ 3 ] ) / 255.0f * tint[ 3 ];
 			const float below = static_cast< float >( to[ 3 ] ) / 255.0f;
 
-			// nothing there, nor under it.
-			const float shown = alpha + below * ( 1.0f - alpha );
-			if( shown <= 0.0f )
+			// nothing there.
+			if( alpha <= 0.0f )
 				return;
+
+			// nothing under it shows.
+			if( alpha >= 1.0f || to[ 3 ] == 0 ) {
+				for( int channel = 0; channel < 3; ++channel )
+					to[ channel ] = static_cast< std::uint8_t >( static_cast< float >( from[ channel ] ) * tint[ channel ] + 0.5f );
+
+				to[ 3 ] = static_cast< std::uint8_t >( alpha * 255.0f + 0.5f );
+				return;
+			}
+
+			const float shown = alpha + below * ( 1.0f - alpha );
 
 			for( int channel = 0; channel < 3; ++channel ) {
 				const float over  = static_cast< float >( from[ channel ] ) * tint[ channel ] * alpha;
@@ -322,10 +332,10 @@ namespace p2sr::crosshair {
 		// a picture's colour at a point of it, counted in its pixels: the four around the point, each by how near it is and
 		// how opaque. past the edge the outermost ones go on.
 		void mix_pixels( const picture_pixels_t& picture, float x, float y, std::uint8_t* out ) noexcept {
-			const float left   = std::floor( x - 0.5f );
-			const float top    = std::floor( y - 0.5f );
-			const float across = x - 0.5f - left;
-			const float down   = y - 0.5f - top;
+			const auto  left   = static_cast< std::int32_t >( x + 0.5f ) - 1;
+			const auto  top    = static_cast< std::int32_t >( y + 0.5f ) - 1;
+			const float across = x - 0.5f - static_cast< float >( left );
+			const float down   = y - 0.5f - static_cast< float >( top );
 			float       sum[ 4 ]{ };
 
 			for( int corner = 0; corner < 4; ++corner ) {
@@ -333,10 +343,13 @@ namespace p2sr::crosshair {
 				const int   below = corner / 2;
 				const float near  = ( right ? across : 1.0f - across ) * ( below ? down : 1.0f - down );
 
-				const std::int32_t  column = std::clamp( static_cast< std::int32_t >( left ) + right, 0, picture.m_width - 1 );
-				const std::int32_t  row    = std::clamp( static_cast< std::int32_t >( top ) + below, 0, picture.m_height - 1 );
+				const std::int32_t  column = std::clamp( left + right, 0, picture.m_width - 1 );
+				const std::int32_t  row    = std::clamp( top + below, 0, picture.m_height - 1 );
 				const std::uint8_t* pixel  = picture.m_pixels + pixel_offset( column, row, picture.m_width );
 				const float         weight = near * static_cast< float >( pixel[ 3 ] );
+
+				if( weight <= 0.0f )
+					continue;
 
 				for( int channel = 0; channel < 3; ++channel )
 					sum[ channel ] += weight * static_cast< float >( pixel[ channel ] );

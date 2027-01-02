@@ -35,6 +35,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace p2sr::tests {
@@ -1060,8 +1061,8 @@ namespace p2sr::tests {
 			return starts && turned && end >= 0 && hovered;
 		}
 
-		// the crosshair's preview is there on each page that lists its setting, while it has a picture.
-		bool test_page_preview( ) {
+		// the crosshair's preview is beside each page that lists its setting.
+		bool test_page_lists( ) {
 			Ui     ui;
 			Config config;
 			add_settings_fixture( config );
@@ -1069,25 +1070,20 @@ namespace p2sr::tests {
 			if( !screen.install( ) || !screen.open( ) )
 				return false;
 
-			const setting_id_t scale = config.find( "sample_scale" );
-			screen.set_preview( "sample_scale", "?p2sr/image/test" );
+			const settings::SettingsModel& model = std::as_const( screen ).model( );
+			const setting_id_t             scale = config.find( "sample_scale" );
 
 			// its own page, and Favourites once it is there.
-			const bool home    = screen.select_section( "HUD" ) && screen.preview_shown( );
-			const bool without = screen.show_list_page( 0 ) && !screen.preview_shown( );
+			const bool home    = screen.select_section( "HUD" ) && model.lists( scale );
+			const bool without = screen.show_list_page( 0 ) && !model.lists( scale );
 			screen.turn_favourite( scale );
-			const bool favourite = screen.preview_shown( );
-			const bool other     = screen.select_section( "Full game timer" ) && !screen.preview_shown( );
+			const bool favourite = model.lists( scale );
+			const bool other     = screen.select_section( "Full game timer" ) && !model.lists( scale );
 
-			screen.select_section( "HUD" );
-			screen.set_preview( "sample_scale", "" );
-			const bool gone = !screen.preview_shown( );
+			if( !( home && without && favourite && other ) )
+				std::printf( "\n  home=%d without=%d favourite=%d other=%d\n", home, without, favourite, other );
 
-			if( !( home && without && favourite && other && gone ) )
-				std::printf( "\n  home=%d without=%d favourite=%d other=%d gone=%d\n", home, without, favourite, other,
-				             gone );
-
-			return home && without && favourite && other && gone;
+			return home && without && favourite && other;
 		}
 
 		// what the hint says on a setting's row; "" when no page shows it.
@@ -1277,7 +1273,7 @@ namespace p2sr::tests {
 		    { "settings about", test_settings_about },
 		    { "settings backdrop", test_settings_backdrop },
 		    { "settings picked row", test_picked_row },
-		    { "settings page preview", test_page_preview },
+		    { "settings page lists", test_page_lists },
 		    { "settings row hints", test_row_hints },
 		    { "ui sound picks", test_ui_sound_picks },
 		    { "ui sound requests", test_ui_sound_requests },

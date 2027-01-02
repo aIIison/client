@@ -2,20 +2,23 @@
 	Template for the crosshair over pictures of the game (p2sr-crosshair-preview),
 	beside the rows of each page of the Settings list that has its switch. The
 	model is the list's: preview is the crosshair as the game would draw it now
-	(features/hud/crosshair_preview.cpp), preview_shown says whether the page has
-	the switch. Inject it into the settings-page element, before the rows, so that
-	what floats over them is over this too. The document links this file and
-	crosshair_preview.rcss. Keep markup out of this comment: RmlUi finds the
-	template's head and body by searching for their tags.
+	(features/hud/crosshair_preview.cpp), preview_side its width and height in
+	pixels, preview_shown says whether the page has the switch. Inject it into
+	the settings-page element, before the rows, so that what floats over them is
+	over this too. The document links this file and crosshair_preview.rcss. Keep
+	markup out of this comment: RmlUi finds the template's head and body by
+	searching for their tags.
 -->
 <template name="p2sr-crosshair-preview">
 <head>
 </head>
 <body>
 	<div class="crosshair-preview reveal" data-class-hidden="searching || !preview_shown">
-		<div class="preview-place bright"><img data-attr-src="preview"/></div>
-		<div class="preview-place metal"><img data-attr-src="preview"/></div>
-		<div class="preview-place dark"><img data-attr-src="preview"/></div>
+		<div class="preview-scene bright"><img data-attr-src="preview" data-style-width="preview_side + 'px'"/></div>
+		<div class="small-scenes">
+			<div class="preview-scene metal"><img data-attr-src="preview" data-style-width="preview_side + 'px'"/></div>
+			<div class="preview-scene dark"><img data-attr-src="preview" data-style-width="preview_side + 'px'"/></div>
+		</div>
 	</div>
 </body>
 </template>

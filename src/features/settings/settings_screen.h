@@ -161,13 +161,9 @@ namespace p2sr::settings {
 		// show it. Each frame while a page with tool rows shows.
 		void refresh_tools( );
 
-		// the crosshair's preview, a run-time picture (ui_images.h), beside the rows of each page that lists this setting. an
-		// empty source takes it away.
-		void set_preview( const char* setting, const char* source );
-
-		bool preview_shown( ) const noexcept {
-			return m_preview_shown;
-		}
+		// the crosshair's preview, a run-time picture (ui_images.h) of side by side pixels, beside the rows of each page that
+		// lists this setting. an empty source takes it away.
+		void set_preview( const char* setting, const char* source, std::int32_t side );
 
 		// what the rows show changed: they are read again, at once while Settings shows, else when it next opens.
 		void show_changes( );
@@ -722,9 +718,10 @@ namespace p2sr::settings {
 		char         m_version[ 48 ]{ };
 
 		// bound: the preview's picture, and whether the page shown lists the setting it is for.
-		std::string m_preview_setting;
-		char        m_preview[ 64 ]{ };
-		bool        m_preview_shown{ };
+		std::string  m_preview_setting;
+		char         m_preview[ 64 ]{ };
+		std::int32_t m_preview_side{ };
+		bool         m_preview_shown{ };
 
 		// bound: the undo bar and a new video mode's trial. each flip starts its countdown over (a new animation name
 		// restarts it), once per new edit or mode (the serials).

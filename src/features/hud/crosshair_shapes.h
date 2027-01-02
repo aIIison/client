@@ -138,4 +138,7 @@ namespace p2sr::crosshair {
 	// the game's portal indicator as it looks at scale, over what the image has: its two halves around the centre, the blue
 	// one filled as if its portal were placed.
 	void rasterize_stock_indicator( float scale, std::int32_t side, std::uint8_t* rgba ) noexcept;
+
+	// how far it goes from the centre at its stock size, in pixels.
+	inline constexpr float stock_indicator_reach{ 43.0f };
 }

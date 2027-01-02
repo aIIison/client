@@ -266,10 +266,12 @@ namespace p2sr::settings {
 			m_ui.dirty_all( m_frame );
 	}
 
-	void SettingsScreen::set_preview( const char* setting, const char* source ) {
+	void SettingsScreen::set_preview( const char* setting, const char* source, std::int32_t side ) {
 		m_preview_setting = setting;
+		m_preview_side    = side;
 		copy_text( m_preview, source );
 		dirty( "preview" );
+		dirty( "preview_side" );
 		publish_preview( );
 	}
 
@@ -622,6 +624,7 @@ namespace p2sr::settings {
 		bind.value( "capturing", m_capturing );
 		bind.value( "page_settling", m_page_settling );
 		bind.value( "preview", m_preview );
+		bind.value( "preview_side", m_preview_side );
 		bind.value( "preview_shown", m_preview_shown );
 
 		bind_popups( bind );

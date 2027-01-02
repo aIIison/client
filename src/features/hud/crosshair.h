@@ -128,8 +128,8 @@ namespace p2sr::crosshair {
 		// with Scale with resolution on.
 		float ( *m_window_height )( void* context );
 
-		// the preview's source, "" for none; null: no preview.
-		void ( *m_set_preview )( void* context, const char* source );
+		// the preview's source, "" for none, and how many pixels a side it has; null: no preview.
+		void ( *m_set_preview )( void* context, const char* source, std::int32_t side );
 
 		// whether the game draws its own crosshair now: both draw only then, as the stock one would. slot: in split
 		// screen that robot's HUD's answer; otherwise the one answer. null: they draw whenever a map is shown.
@@ -360,12 +360,13 @@ namespace p2sr::crosshair {
 		void show_rows( std::size_t count );
 
 		// the preview in Settings (crosshair_preview.cpp).
-		void    build_preview( );
-		void    preview_quickhud( std::uint8_t* pixels ) const;
-		void    preview_crosshair( std::uint8_t* pixels ) const;
-		image_t preview_picture( const picture_t& picture, const picture_place_t& place ) const;
-		float   stock_scale( ) const;
-		void    remove_preview( );
+		struct preview_part_t;
+		void           build_preview( );
+		preview_part_t preview_quickhud( ) const;
+		preview_part_t preview_crosshair( ) const;
+		image_t        preview_picture( const picture_t& picture, const picture_place_t& place ) const;
+		float          stock_scale( ) const;
+		void           remove_preview( );
 
 		// the pictures folder (crosshair_folder.cpp). scan lists it again into the
 		// choices: true when a list changed.
