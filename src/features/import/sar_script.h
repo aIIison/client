@@ -95,18 +95,15 @@ namespace p2sr::sar_import {
 		std::string m_value;
 	};
 
-	// reads a file exec names, relative to the cfg folder, ".cfg" added;
-	// false when there is none.
-	using read_fn_t = bool ( * )( void* context, const std::string& name, std::string& text );
+	struct cfg_file_t;
 
-	// a game cvar's value now (sensitivity, fps_max), for svar_from_cvar
-	// and the values a toggle goes back to; false when unknown. may be null.
-	using cvar_fn_t = bool ( * )( void* context, const std::string& name, std::string& value );
-
+	// the files exec finds (sar_files.cpp): the cfg folder's, and the ones the player picked, wherever they are.
 	struct reader_t {
-		read_fn_t m_read{ };
-		cvar_fn_t m_cvar{ };
-		void*     m_context{ };
+		const std::string&               m_folder;
+		const std::vector< cfg_file_t >& m_files;
+
+		// a file by its exec name, with ".cfg"; false when there is none.
+		bool read( const std::string& name, std::string& text ) const;
 	};
 
 	// whether a file belongs to srconfigs (its srconfigs/ folder).
@@ -168,7 +165,7 @@ namespace p2sr::sar_import {
 		void skip( const std::string& what, const char* reason, const frame_t& frame );
 		bool holds( const std::string& condition, const frame_t& frame );
 
-		std::string cvar_value( const std::string& name );
+		std::string cvar_value( const std::string& name ) const;
 		std::string expand_svars( const std::string& text ) const;
 
 		script_t&                  m_script;

@@ -1,13 +1,19 @@
+#include "bridge/engine_bridge.h"
 #include "config.h"
+#include "fake_game/test_client.h"
+#include "game_display.h"
 #include "hud/share_code.h"
 #include "hud/share_panel.h"
+#include "private_member.h"
+#include "run/timer.h"
 #include "test_support.h"
 #include "tests.h"
 #include "trigger_test_support.h"
+#include "triggers/split_triggers.h"
 #include "triggers/trigger_editor.h"
 #include "triggers/trigger_tools.h"
 #include "triggers/triggers.h"
-#include "ui.h"
+#include "world/world_draw.h"
 
 #include <cstdio>
 #include <cstring>
@@ -21,62 +27,72 @@
 
 namespace p2sr::tests {
 	namespace {
-		// what the trigger tools are given in the tests.
+		// what the editor's panel shows, and what the editor keeps to itself.
+		char ( TriggerTools::*g_message )[ 256 ]{ };
+		char ( TriggerTools::*g_detail )[ 128 ]{ };  // of the selected rule, or the map trigger clicked
+		bool TriggerTools::* g_stop_prompt{ };
+		bool TriggerTools::* g_panel_left{ };
+		bool TriggerTools::* g_collapsed{ };
+		InputLog TriggerTools::* g_inputs{ };
+		std::size_t TriggerTools::* g_input_rows{ };
+		std::vector< map_pick_t > TriggerTools::* g_picks{ };
+		map_entities_t TriggerTools::* g_entities{ };
+		share::SharePanel TriggerTools::* g_share{ };
+	}
+
+	template struct private_member_t< g_message, &TriggerTools::m_message >;
+	template struct private_member_t< g_detail, &TriggerTools::m_zone_text >;
+	template struct private_member_t< g_stop_prompt, &TriggerTools::m_stop_prompt >;
+	template struct private_member_t< g_panel_left, &TriggerTools::m_panel_left >;
+	template struct private_member_t< g_collapsed, &TriggerTools::m_collapsed >;
+	template struct private_member_t< g_inputs, &TriggerTools::m_inputs >;
+	template struct private_member_t< g_input_rows, &TriggerTools::m_input_count >;
+	template struct private_member_t< g_picks, &TriggerTools::m_picks >;
+	template struct private_member_t< g_entities, &TriggerTools::m_entities >;
+	template struct private_member_t< g_share, &TriggerTools::m_share >;
+
+	namespace {
+		// the trigger tools in a client that draws, with a folder of its own. it starts in Run mode, on no map.
 		struct tools_fixture_t {
-			Config       m_config;
-			Events       m_events;
-			WorldDraw    m_draw;
-			game_state_t m_state{ };
-			run_mode_t   m_mode{ run_mode_t::run };
-			int          m_reloads{ };
-			int          m_view_requests{ };
-			std::string  m_printed;
+			TempFolder    m_root;
+			TestClient    m_client;
+			FakeGame&     m_game{ m_client.game( ) };
+			Events&       m_events{ m_client.events( ) };
+			TriggerTools& m_tools{ m_client.get< TriggerTools >( ) };
+			WorldDraw&    m_draw{ m_client.client( ).game( ).world_draw( ) };
+			std::string   m_printed;
 
-			// the map's entities the bridge would read, or why it can't.
-			map_entities_t m_entities;
-			const char*    m_entities_reason{ };
-
-			static run_mode_t read_mode( void* context ) {
-				return static_cast< tools_fixture_t* >( context )->m_mode;
+			explicit tools_fixture_t( const char* name ) : m_root{ name } {
+				m_client.set_user_data( m_root.path( ) );
 			}
 
-			static bool set_view( void* context, bool ) {
-				++static_cast< tools_fixture_t* >( context )->m_view_requests;
-
-				return true;
+			// with the splits, which read a saved set again.
+			bool start( ) {
+				return m_client.start< GameDisplay, timer::Timer, SplitTriggers, TriggerTools, TriggerView >( );
 			}
 
-			static void reload( void* context ) {
-				++static_cast< tools_fixture_t* >( context )->m_reloads;
+			// the matcher of those splits.
+			Matcher& matcher( ) const {
+				return m_client.get< SplitTriggers >( ).matcher( );
 			}
 
-			static bool read_entities( void* context, map_entities_t& entities, const char*& reason ) {
-				const auto& fixture = *static_cast< tools_fixture_t* >( context );
-				entities            = fixture.m_entities;
-				reason              = fixture.m_entities_reason;
-
-				return !reason;
+			void mode( run_mode_t mode ) {
+				m_client.client( ).apply_mode( mode );
 			}
 
-			tools_sources_t sources( const char* user_data ) {
-				tools_sources_t out{ };
-				out.m_events       = &m_events;
-				out.m_state        = &m_state;
-				out.m_user_data    = user_data;
-				out.m_draw         = &m_draw;
-				out.m_config       = &m_config;
-				out.m_mode         = read_mode;
-				out.m_set_view     = set_view;
-				out.m_reload       = reload;
-				out.m_map_entities = read_entities;
-				out.m_context      = this;
-
-				return out;
+			// the view's row.
+			bool view( bool on ) {
+				return m_client.client( ).set_feature( TriggerView::which( ), on ? 1 : 0 );
 			}
 
-			void command( TriggerTools& tools, const char* verb, const char* value = nullptr ) {
+			void load( const char* map ) {
+				m_game.enter( map );
+				m_events.dispatch( map_loaded_event_t{ map } );
+			}
+
+			void command( const char* verb, const char* value = nullptr ) {
 				const char* arguments[ 3 ]{ "p2sr_trigger", verb, value };
-				tools.command( value ? 3 : 2, arguments, &print, this );
+				m_tools.command( value ? 3 : 2, arguments, &print, this );
 			}
 
 			static void print( void* context, const char* line ) {
@@ -86,40 +102,40 @@ namespace p2sr::tests {
 
 		// run mode: the editor and the view refuse with the practice message.
 		bool refuses_in_run_mode( tools_fixture_t& fixture, TriggerTools& tools ) {
-			tools.set_enabled( false );
-			fixture.command( tools, "edit" );
-			fixture.command( tools, "view", "1" );
+			fixture.command( "edit" );
+			fixture.command( "view", "1" );
 			if( !( !tools.editor( ).editing( ) && fixture.m_printed.find( "edit refused" ) != std::string::npos &&
-			       fixture.m_printed.find( "view refused" ) != std::string::npos && fixture.m_view_requests == 0 &&
-			       !tools.drop_zone( ) && std::strstr( tools.message( ), "Practice" ) ) )
+			       fixture.m_printed.find( "view refused" ) != std::string::npos &&
+			       fixture.m_client.client( ).feature( TriggerView::which( ) ) == 0 &&
+			       !tools.drop_zone( ) && std::strstr( tools.*g_message, "Practice" ) ) )
 				return false;
 
 			return true;
 		}
 
 		// practice: a zone dropped at the player is drawn, then saved, a crouch fly split too.
-		bool drops_and_saves( tools_fixture_t& fixture, TriggerTools& tools, const std::string& folder ) {
-			fixture.m_mode = run_mode_t::practice;
-			tools.set_enabled( true );
-			fixture.m_state.m_player.m_position = { 1.0f, 2.0f, 3.0f };
+		bool drops_and_saves( tools_fixture_t& fixture, TriggerTools& tools ) {
+			const char* const folder = fixture.m_root.path( );
+			fixture.mode( run_mode_t::practice );
+			fixture.m_game.m_state.m_player.m_position = { 1.0f, 2.0f, 3.0f };
 			if( !( tools.drop_zone( ) && tools.editor( ).editing( ) && tools.editor( ).set( ).m_rules.size( ) == 1 &&
 			       fixture.m_draw.count( ) == 2 + 7 && tools.drawing( ) ) )
 				return false;
 
-			fixture.command( tools, "rename", "Ledge" );
-			fixture.command( tools, "action", "stop" );
-			fixture.command( tools, "save" );
+			fixture.command( "rename", "Ledge" );
+			fixture.command( "action", "stop" );
+			fixture.command( "save" );
 			trigger_set_t loaded;
 			std::string   error;
-			if( !( fixture.m_reloads == 1 && load_for_map( folder.c_str( ), "sp_test", loaded, error ) &&
+			if( !( fixture.matcher( ).active( ) && load_for_map( folder, "sp_test", loaded, error ) &&
 			       loaded.m_rules.size( ) == 1 && loaded.m_rules[ 0 ].m_name == "Ledge" &&
 			       loaded.m_rules[ 0 ].m_action == action_t::stop && !tools.editor( ).dirty( ) ) )
 				return false;
 
 			// a crouch fly split is saved and loaded.
-			fixture.command( tools, "crouchfly" );
-			fixture.command( tools, "save" );
-			if( !( load_for_map( folder.c_str( ), "sp_test", loaded, error ) && loaded.m_rules.size( ) == 2 &&
+			fixture.command( "crouchfly" );
+			fixture.command( "save" );
+			if( !( load_for_map( folder, "sp_test", loaded, error ) && loaded.m_rules.size( ) == 2 &&
 			       loaded.m_rules[ 1 ].m_kind == rule_kind_t::crouch_fly &&
 			       loaded.m_rules[ 1 ].m_name == "Crouch fly 1" && tools.remove_selected( ) ) )
 				return false;
@@ -131,16 +147,16 @@ namespace p2sr::tests {
 		bool picks_inputs( tools_fixture_t& fixture, TriggerTools& tools ) {
 			fixture.m_events.set_available( event_t::entity_input, true );
 			fixture.m_events.dispatch( entity_input_event_t{ "door", "prop_door", "Open", "", 5 } );
-			if( !( tools.inputs( ).count( ) == 1 && tools.pick_input( 0 ) &&
+			if( !( ( tools.*g_inputs ).count( ) == 1 && tools.pick_input( 0 ) &&
 			       tools.editor( ).set( ).m_rules.size( ) == 2 ) )
 				return false;
 
 			// a coop guest sees no inputs, and zones still work.
 			fixture.m_events.set_available( event_t::entity_input, false );
-			fixture.m_state.m_coop_role = coop_role_t::guest;
+			fixture.m_game.m_state.m_coop_role = coop_role_t::guest;
 			const char* reason{ };
 			if( !( !tools.inputs_available( reason ) && std::strstr( reason, "coop guest" ) && !tools.pick_input( 0 ) &&
-			       std::strstr( tools.message( ), "Zones still work" ) && tools.drop_zone( ) ) )
+			       std::strstr( tools.*g_message, "Zones still work" ) && tools.drop_zone( ) ) )
 				return false;
 
 			return true;
@@ -148,14 +164,14 @@ namespace p2sr::tests {
 
 		// another map ends the edit; the view draws the loaded map's set and clears when off.
 		bool follows_map( tools_fixture_t& fixture, TriggerTools& tools ) {
-			fixture.m_events.dispatch( map_loaded_event_t{ "sp_other" } );
+			fixture.load( "sp_other" );
 			if( !( !tools.editor( ).editing( ) && fixture.m_draw.count( ) == 0 && !tools.drawing( ) &&
-			       tools.inputs( ).count( ) == 0 ) )
+			       ( tools.*g_inputs ).count( ) == 0 ) )
 				return false;
 
 			// the view draws the loaded map's set (box and label) and clears when off.
-			tools.set_view_enabled( true );
-			fixture.m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			fixture.view( true );
+			fixture.load( "sp_test" );
 			if( !( tools.drawing( ) && fixture.m_draw.count( ) == 2 ) )
 				return false;
 
@@ -165,17 +181,17 @@ namespace p2sr::tests {
 			if( !( fixture.m_draw.count( ) == 0 && !tools.drawing( ) ) )
 				return false;
 
-			fixture.m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			fixture.load( "sp_test" );
 			if( !( tools.drawing( ) && fixture.m_draw.count( ) == 2 ) )
 				return false;
 
 			fixture.m_events.dispatch( level_end_event_t{ "sp_test", 200 } );
-			fixture.m_events.dispatch( map_loaded_event_t{ "sp_other" } );
+			fixture.load( "sp_other" );
 			if( !( fixture.m_draw.count( ) == 0 && !tools.drawing( ) ) )
 				return false;
 
-			fixture.m_events.dispatch( map_loaded_event_t{ "sp_test" } );
-			tools.set_view_enabled( false );
+			fixture.load( "sp_test" );
+			fixture.view( false );
 			if( !( fixture.m_draw.count( ) == 0 && !tools.drawing( ) ) )
 				return false;
 
@@ -187,27 +203,26 @@ namespace p2sr::tests {
 			if( !( tools.drop_zone( ) && tools.editor( ).editing( ) ) )
 				return false;
 
-			tools.set_enabled( false );
+			fixture.mode( run_mode_t::run );
 			if( !( !tools.editor( ).editing( ) && fixture.m_draw.count( ) == 0 &&
-			       std::strstr( tools.message( ), "unsaved trigger edits were dropped" ) ) )
+			       std::strstr( tools.*g_message, "unsaved trigger edits were dropped" ) ) )
 				return false;
 
 			// the mode switched to Run and back, twice, with both on: cleared
 			// each time, through a restart too, then the current set only.
 			for( int time = 0; time < 2; ++time ) {
-				tools.set_enabled( true );
-				tools.set_view_enabled( true );
+				fixture.mode( run_mode_t::practice );
+				fixture.view( true );
 				if( !( tools.drawing( ) && fixture.m_draw.count( ) == 2 && tools.drop_zone( ) &&
 				       fixture.m_draw.count( ) == 2 + 2 + 7 ) )
 					return false;
 
-				tools.set_enabled( false );
-				tools.set_view_enabled( false );
+				fixture.mode( run_mode_t::run );
 				if( !( !tools.editor( ).editing( ) && !tools.drawing( ) && fixture.m_draw.count( ) == 0 ) )
 					return false;
 
 				fixture.m_events.dispatch( level_end_event_t{ "sp_test", 300 } );
-				fixture.m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+				fixture.load( "sp_test" );
 				fixture.m_events.dispatch( level_start_event_t{ "sp_test", 1 } );
 				if( !( !tools.drawing( ) && fixture.m_draw.count( ) == 0 ) )
 					return false;
@@ -219,28 +234,43 @@ namespace p2sr::tests {
 		// the tools: the practice-only gate, the console, the overlay, and
 		// entity inputs on a coop guest.
 		bool test_trigger_tools( ) {
-			TempFolder        root{ "trigger_tools" };
-			const std::string folder = root.path( );
-
-			// a WorldDraw is too big for a test's stack.
-			auto         owner   = std::make_unique< tools_fixture_t >( );
-			auto&        fixture = *owner;
-			TriggerTools tools;
-			if( !( tools.install( fixture.sources( folder.c_str( ) ) ) ) )
+			tools_fixture_t fixture{ "trigger_tools" };
+			TriggerTools&   tools = fixture.m_tools;
+			if( !fixture.start( ) )
 				return false;
 
 			// nothing is drawn or edited while both are off, even with a map loaded.
-			fixture.m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			fixture.load( "sp_test" );
 			if( !( fixture.m_draw.count( ) == 0 && !tools.drawing( ) ) )
 				return false;
 
-			if( !( refuses_in_run_mode( fixture, tools ) && drops_and_saves( fixture, tools, folder ) &&
+			if( !( refuses_in_run_mode( fixture, tools ) && drops_and_saves( fixture, tools ) &&
 			       picks_inputs( fixture, tools ) && follows_map( fixture, tools ) &&
 			       clears_on_run_mode( fixture, tools ) ) )
 				return false;
 
-			tools.remove( );
-			return !tools.installed( );
+			// taken out while it edits, nothing of it stays.
+			fixture.mode( run_mode_t::practice );
+			if( !( tools.drop_zone( ) && tools.drawing( ) ) )
+				return false;
+
+			fixture.m_client.stop( );
+			return !tools.works( ) && !tools.editor( ).editing( ) && fixture.m_draw.count( ) == 0;
+		}
+
+		// without a picture to draw on the console command still edits; there is no panel and nothing is drawn.
+		bool test_trigger_tools_undrawn( ) {
+			tools_fixture_t fixture{ "trigger_tools_undrawn" };
+			TriggerTools&   tools = fixture.m_tools;
+			if( !fixture.m_client.start< TriggerTools >( ) )
+				return false;
+
+			fixture.mode( run_mode_t::practice );
+			fixture.load( "sp_test" );
+			fixture.command( "edit" );
+
+			return fixture.m_printed.find( "edit done" ) != std::string::npos && !tools.open( ) && tools.drop_zone( ) &&
+			       !tools.drawing( ) && fixture.m_draw.count( ) == 0;
 		}
 
 		// one entity of a map, with its outputs (target, input) after the others'.
@@ -379,27 +409,28 @@ namespace p2sr::tests {
 
 		// the entities are read once the level starts; every map trigger follows its setting.
 		bool reads_at_level_start( tools_fixture_t& fixture, TriggerTools& tools ) {
-			fixture.m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			fixture.load( "sp_test" );
 			if( !( fixture.m_draw.count( ) == 0 ) )
 				return false;
 
 			fixture.m_events.dispatch( level_start_event_t{ "sp_test", 1 } );
-			if( !( tools.map_picks( ).size( ) == 4 && fixture.m_draw.count( ) == 4 + 4 ) )
+			if( !( ( tools.*g_picks ).size( ) == 4 && fixture.m_draw.count( ) == 4 + 4 ) )
 				return false;
 
 			// every map trigger, from its setting.
-			const setting_id_t every = fixture.m_config.find( every_trigger_setting );
-			if( !( every != invalid_setting && fixture.m_config.set_toggle( every, true ) &&
-			       tools.map_picks( ).size( ) == 4 + 5 && fixture.m_draw.count( ) == 4 + 4 + 5 ) )
+			Config&            config = fixture.m_client.config( );
+			const setting_id_t every  = config.find( every_trigger_setting );
+			if( !( every != invalid_setting && config.set_toggle( every, true ) &&
+			       ( tools.*g_picks ).size( ) == 4 + 5 && fixture.m_draw.count( ) == 4 + 4 + 5 ) )
 				return false;
 
-			fixture.command( tools, "every", "0" );
-			if( !( !fixture.m_config.toggle( every ) && fixture.m_draw.count( ) == 4 + 4 ) )
+			fixture.command( "every", "0" );
+			if( !( !config.toggle( every ) && fixture.m_draw.count( ) == 4 + 4 ) )
 				return false;
 
 			// the level ends: the entities are forgotten.
 			fixture.m_events.dispatch( level_end_event_t{ "sp_test", 100 } );
-			if( !( fixture.m_draw.count( ) == 0 && tools.map_entities( ).m_entities.empty( ) ) )
+			if( !( fixture.m_draw.count( ) == 0 && ( tools.*g_entities ).m_entities.empty( ) ) )
 				return false;
 
 			return true;
@@ -408,28 +439,30 @@ namespace p2sr::tests {
 		// without the entities the state says why; before the server's first frame they are read
 		// once it ran.
 		bool waits_for_server( tools_fixture_t& fixture, TriggerTools& tools ) {
-			fixture.m_entities_reason = "no map runs on the server";
-			fixture.m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			fixture.m_game.m_map_entities.reset( );
+
+			const std::size_t frames = fixture.m_events.listener_count( event_t::frame );
+			fixture.load( "sp_test" );
 			fixture.m_events.dispatch( level_start_event_t{ "sp_test", 1 } );
-			fixture.command( tools, "state" );
-			if( !( tools.map_picks( ).empty( ) && fixture.m_printed.find( "not read" ) != std::string::npos &&
+			fixture.command( "state" );
+			if( !( ( tools.*g_picks ).empty( ) && fixture.m_printed.find( "not read" ) != std::string::npos &&
 			       fixture.m_printed.find( "no map runs on the server" ) != std::string::npos ) )
 				return false;
 
 			// the level started before the server's first frame: they are read
 			// once it ran, and then nothing listens to the frames any more.
-			if( !( fixture.m_events.listener_count( event_t::frame ) == 1 ) )
+			if( !( fixture.m_events.listener_count( event_t::frame ) == frames + 1 ) )
 				return false;
 
-			fixture.m_entities_reason = nullptr;
-			fixture.m_events.dispatch( frame_event_t{ 1, 0.01f, &fixture.m_state } );
-			if( !( tools.map_picks( ).empty( ) ) )
+			fixture.m_game.m_map_entities = test_map( );
+			fixture.m_client.frame( );
+			if( !( ( tools.*g_picks ).empty( ) ) )
 				return false;
 
-			fixture.m_state.m_server_visible = true;
-			fixture.m_events.dispatch( frame_event_t{ 2, 0.01f, &fixture.m_state } );
+			fixture.m_game.m_state.m_server_visible = true;
+			fixture.m_client.frame( );
 
-			if( !( tools.map_picks( ).size( ) == 4 && fixture.m_events.listener_count( event_t::frame ) == 0 ) )
+			if( !( ( tools.*g_picks ).size( ) == 4 && fixture.m_events.listener_count( event_t::frame ) == frames ) )
 				return false;
 
 			return true;
@@ -437,25 +470,24 @@ namespace p2sr::tests {
 
 		// the door removes itself: reopened, the editor still lists its rule, only the box is gone.
 		bool keeps_missing_rule( tools_fixture_t& fixture, TriggerTools& tools ) {
-			tools.set_view_enabled( false );
-			tools.set_enabled( true );
-			fixture.m_entities = { };
-			add_entity( fixture.m_entities, "trigger_once", "other", true );
-			if( !( !tools.edit( ) && tools.editor( ).editing( ) && tools.map_picks( ).empty( ) &&
+			fixture.view( false );
+			fixture.m_game.m_map_entities = map_entities_t{ };
+			add_entity( *fixture.m_game.m_map_entities, "trigger_once", "other", true );
+			if( !( tools.edit( ) && tools.editor( ).editing( ) && ( tools.*g_picks ).empty( ) &&
 			       tools.editor( ).set( ).m_rules.size( ) == 1 && fixture.m_draw.count( ) == 0 ) )
 				return false;
 
 			// the list says so.
 			fixture.m_printed.clear( );
-			fixture.command( tools, "list" );
+			fixture.command( "list" );
 			if( !( fixture.m_printed.find( "Door (entity, Split), not in this level" ) != std::string::npos ) )
 				return false;
 
 			// back in the level, removing the rule takes its box too.
-			fixture.m_entities = test_map( );
+			fixture.m_game.m_map_entities = test_map( );
 			tools.edit( );
 
-			if( !( tools.map_picks( ).size( ) == 4 && tools.remove_selected( ) && tools.map_picks( ).empty( ) &&
+			if( !( ( tools.*g_picks ).size( ) == 4 && tools.remove_selected( ) && ( tools.*g_picks ).empty( ) &&
 			       tools.editor( ).selected( ) == -1 && fixture.m_draw.count( ) == 0 ) )
 				return false;
 
@@ -478,37 +510,20 @@ namespace p2sr::tests {
 		// the ones the set is tied to; every map trigger follows its setting;
 		// without the entities only the zones are drawn and the state says why.
 		bool test_trigger_tools_map( ) {
-			TempFolder        root{ "trigger_tools_map" };
-			const std::string folder = root.path( );
-			write_door_set( user_path( folder.c_str( ), "sp_test" ), "Doors" );
+			tools_fixture_t fixture{ "trigger_tools_map" };
+			TriggerTools&   tools = fixture.m_tools;
+			write_door_set( user_path( fixture.m_root.path( ), "sp_test" ), "Doors" );
 
 			// the tools in practice, with the view on.
-			auto         owner   = std::make_unique< tools_fixture_t >( );
-			auto&        fixture = *owner;
-			TriggerTools tools;
-			if( !( tools.install( fixture.sources( folder.c_str( ) ) ) ) )
+			if( !fixture.start( ) )
 				return false;
 
-			fixture.m_mode     = run_mode_t::practice;
-			fixture.m_entities = test_map( );
-			tools.set_view_enabled( true );
+			fixture.m_game.m_map_entities = test_map( );
+			fixture.mode( run_mode_t::practice );
+			fixture.view( true );
 
-			if( !( reads_at_level_start( fixture, tools ) && waits_for_server( fixture, tools ) &&
-			       keeps_missing_rule( fixture, tools ) ) )
-				return false;
-
-			tools.set_enabled( false );
-			tools.remove( );
-
-			return !tools.installed( );
-		}
-
-		bool camera_view( void*, view_matrix_t& matrix, float& width, float& height ) {
-			matrix = camera( );
-			width  = 1000.0f;
-			height = 1000.0f;
-
-			return true;
+			return reads_at_level_start( fixture, tools ) && waits_for_server( fixture, tools ) &&
+			       keeps_missing_rule( fixture, tools );
 		}
 
 		void add_zone_rule( trigger_set_t& set, const char* name, const zone_t& zone ) {
@@ -553,8 +568,8 @@ namespace p2sr::tests {
 
 			// a map trigger without a rule selects nothing and says what it is.
 			if( !( click_at( tools, { 210.0f, -60.0f, 30.0f } ) == -1 &&
-			       std::strstr( tools.selected_detail( ), "trigger_multiple" ) &&
-			       std::strstr( tools.selected_detail( ), "song PlaySound" ) ) )
+			       std::strstr( tools.*g_detail, "trigger_multiple" ) &&
+			       std::strstr( tools.*g_detail, "song PlaySound" ) ) )
 				return false;
 
 			// a label over the boxes behind it.
@@ -587,37 +602,31 @@ namespace p2sr::tests {
 		// a click in the world selects the rule whose zone, map trigger or
 		// label is there; the selected zone's handles come first.
 		bool test_trigger_tools_click( ) {
-			TempFolder        root{ "trigger_tools_click" };
-			const std::string folder  = root.path( );
-			auto              owner   = std::make_unique< tools_fixture_t >( );
-			auto&             fixture = *owner;
-			tools_sources_t   sources = fixture.sources( folder.c_str( ) );
-			sources.m_view            = camera_view;
+			tools_fixture_t fixture{ "trigger_tools_click" };
+			TriggerTools&   tools = fixture.m_tools;
 
 			// the set, and a door and a music trigger in the level.
-			const trigger_set_t set = write_click_set( root );
+			const trigger_set_t set = write_click_set( fixture.m_root );
 
-			add_entity( fixture.m_entities, "trigger_once", "door", true );
-			add_entity( fixture.m_entities, "trigger_multiple", "music", true, { { "song", "PlaySound" } } );
-			fixture.m_entities.m_entities[ 0 ].m_center = { 210.0f, 100.0f, 30.0f };
-			fixture.m_entities.m_entities[ 1 ].m_center = { 210.0f, -60.0f, 30.0f };
+			map_entities_t entities;
+			add_entity( entities, "trigger_once", "door", true );
+			add_entity( entities, "trigger_multiple", "music", true, { { "song", "PlaySound" } } );
+			entities.m_entities[ 0 ].m_center = { 210.0f, 100.0f, 30.0f };
+			entities.m_entities[ 1 ].m_center = { 210.0f, -60.0f, 30.0f };
+
+			fixture.m_game.m_map_entities = entities;
+			fixture.m_game.m_view         = { camera( ), 1000.0f, 1000.0f };
 
 			// edit it with every trigger drawn.
-			TriggerTools tools;
-			if( !( tools.install( sources ) ) )
+			if( !fixture.start( ) )
 				return false;
 
-			fixture.m_mode = run_mode_t::practice;
-			tools.set_enabled( true );
-			fixture.m_events.dispatch( map_loaded_event_t{ "sp_test" } );
-			fixture.command( tools, "every", "1" );
+			fixture.mode( run_mode_t::practice );
+			fixture.load( "sp_test" );
+			fixture.command( "every", "1" );
 			tools.edit( );
-			if( !selects_by_click( tools, set ) )
-				return false;
 
-			tools.remove( );
-
-			return true;
+			return selects_by_click( tools, set );
 		}
 
 		// ---- sharing ------------------------------------------------------------
@@ -655,24 +664,19 @@ namespace p2sr::tests {
 			return set;
 		}
 
-		// the tools with a UI and the tests' clipboard, in Practice on sp_test.
+		// the tools with the tests' clipboard, in Practice on sp_test.
 		struct share_rig_t {
-			TempFolder                         m_root{ "trigger_share" };
-			std::unique_ptr< tools_fixture_t > m_fixture{ std::make_unique< tools_fixture_t >( ) };
-			Ui                                 m_ui;
-			TriggerTools                       m_tools;
-			share::SharePanel&                 m_panel{ m_tools.share_panel( ) };
+			tools_fixture_t    m_fixture{ "trigger_share" };
+			TriggerTools&      m_tools{ m_fixture.m_tools };
+			share::SharePanel& m_panel{ m_tools.*g_share };
 
 			bool start( ) {
-				tools_sources_t sources = m_fixture->sources( m_root.path( ) );
-				sources.m_ui            = &m_ui;
-				if( !m_tools.install( sources ) )
+				if( !m_fixture.start( ) )
 					return false;
 
 				m_panel.set_clipboard( fake_copy, fake_paste );
-				m_fixture->m_mode = run_mode_t::practice;
-				m_tools.set_enabled( true );
-				m_fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+				m_fixture.mode( run_mode_t::practice );
+				m_fixture.load( "sp_test" );
 
 				return true;
 			}
@@ -692,7 +696,7 @@ namespace p2sr::tests {
 			}
 
 			std::string saved( ) const {
-				return read_text( user_path( m_root.path( ), "sp_test" ) );
+				return read_text( user_path( m_fixture.m_root.path( ), "sp_test" ) );
 			}
 		};
 
@@ -735,11 +739,11 @@ namespace p2sr::tests {
 		bool fills_input_rows( tools_fixture_t& fixture, TriggerTools& tools ) {
 			fixture.m_events.set_available( event_t::entity_input, true );
 			fixture.m_events.dispatch( entity_input_event_t{ "door", "prop_door", "Open", "", 5 } );
-			if( !( tools.inputs( ).count( ) == 1 && tools.input_rows( ) == 0 ) )
+			if( !( ( tools.*g_inputs ).count( ) == 1 && tools.*g_input_rows == 0 ) )
 				return false;
 
 			tools.show_inputs( true );
-			if( !( tools.input_rows( ) == 1 ) )
+			if( !( tools.*g_input_rows == 1 ) )
 				return false;
 
 			return true;
@@ -829,9 +833,8 @@ namespace p2sr::tests {
 				return false;
 
 			panel.set_name( "Doors, imported" );
-			const int     reloads = fixture.m_reloads;
 			trigger_set_t loaded;
-			if( !( panel.act( "keep" ) && !panel.showing( ) && fixture.m_reloads == reloads + 1 &&
+			if( !( !fixture.matcher( ).active( ) && panel.act( "keep" ) && !panel.showing( ) && fixture.matcher( ).active( ) &&
 			       !tools.editor( ).dirty( ) && load_for_map( folder.c_str( ), "sp_test", loaded, error ) &&
 			       loaded.m_name == "Doors, imported" && loaded.m_rules.size( ) == 5 &&
 			       fs::exists( fs::u8path( user_path( folder.c_str( ), "sp_test" ) ) ) &&
@@ -859,8 +862,7 @@ namespace p2sr::tests {
 			if( !( panel.act( "paste" ) && panel.ready( ) ) )
 				return false;
 
-			fixture.m_mode = run_mode_t::run;
-			tools.set_enabled( false );
+			fixture.mode( run_mode_t::run );
 			trigger_set_t after;
 			if( !( !panel.showing( ) && !tools.editor( ).editing( ) &&
 			       load_for_map( folder.c_str( ), "sp_test", after, error ) && after.m_name == "Doors, imported" ) )
@@ -881,12 +883,12 @@ namespace p2sr::tests {
 				return false;
 
 			// a new set with one zone.
-			const std::string  folder  = rig.m_root.path( );
-			tools_fixture_t&   fixture = *rig.m_fixture;
+			const std::string  folder  = rig.m_fixture.m_root.path( );
+			tools_fixture_t&   fixture = rig.m_fixture;
 			TriggerTools&      tools   = rig.m_tools;
 			share::SharePanel& panel   = rig.m_panel;
 
-			fixture.m_state.m_player.m_position = { 1.0f, 2.0f, 3.0f };
+			fixture.m_game.m_state.m_player.m_position = { 1.0f, 2.0f, 3.0f };
 			if( !( tools.drop_zone( ) && tools.editor( ).set( ).m_rules.size( ) == 1 ) )
 				return false;
 
@@ -898,15 +900,13 @@ namespace p2sr::tests {
 				return false;
 
 			g_clipboard.clear( );
-			tools.remove( );
-
 			return true;
 		}
 
 		// one undo takes an import back, with or without an edit before it: the old set is there again, unsaved.
 		bool undoes_import( bool edited_first ) {
 			share_rig_t rig;
-			write_door_set( user_path( rig.m_root.path( ), "sp_test" ), "Mine" );
+			write_door_set( user_path( rig.m_fixture.m_root.path( ), "sp_test" ), "Mine" );
 			if( !( rig.start( ) && rig.m_tools.edit( ) && ( !edited_first || rig.m_tools.drop_zone( ) ) ) )
 				return false;
 
@@ -918,7 +918,7 @@ namespace p2sr::tests {
 				return false;
 
 			// undone: the old set is back, and the file still holds the import.
-			if( !( rig.m_tools.undo( ) && text_is( rig.m_tools.message( ), "Undone: imported Doors." ) &&
+			if( !( rig.m_tools.undo( ) && text_is( rig.m_tools.*g_message, "Undone: imported Doors." ) &&
 			       rig.edited( ) == before && rig.m_tools.editor( ).dirty( ) && rig.saved( ) == imported ) )
 				return false;
 
@@ -939,7 +939,7 @@ namespace p2sr::tests {
 			// a folder stands where the file goes: the preview stays.
 			const Editor&     editor  = rig.m_tools.editor( );
 			const std::string before  = rig.edited( );
-			const fs::path    blocked = fs::u8path( user_path( rig.m_root.path( ), "sp_test" ) );
+			const fs::path    blocked = fs::u8path( user_path( rig.m_fixture.m_root.path( ), "sp_test" ) );
 			std::error_code   error_code;
 			fs::create_directories( blocked, error_code );
 
@@ -962,7 +962,7 @@ namespace p2sr::tests {
 		// the panel says when Import replaces a set of the player's own; the community's set isn't one.
 		bool test_trigger_import_summary( ) {
 			share_rig_t rig;
-			write_door_set( base_path( rig.m_root.path( ), "sp_test" ), "Community" );
+			write_door_set( base_path( rig.m_fixture.m_root.path( ), "sp_test" ), "Community" );
 			if( !( rig.start( ) && rig.m_tools.edit( ) && rig.preview( ) &&
 			       text_is( rig.m_panel.summary( ),
 			                "5 rules for sp_test, 3 splits. Import saves it as your own set for this map." ) ) )
@@ -977,16 +977,17 @@ namespace p2sr::tests {
 		// Save and test does nothing while an import is only previewed.
 		bool test_trigger_import_preview( ) {
 			share_rig_t rig;
-			write_door_set( user_path( rig.m_root.path( ), "sp_test" ), "Mine" );
+			write_door_set( user_path( rig.m_fixture.m_root.path( ), "sp_test" ), "Mine" );
 			if( !( rig.start( ) && rig.m_tools.edit( ) && rig.preview( ) ) )
 				return false;
 
 			// neither the button nor the console command writes the file.
-			const tools_fixture_t& fixture = *rig.m_fixture;
+			const tools_fixture_t& fixture = rig.m_fixture;
 			const std::string      mine    = rig.saved( );
-			rig.m_fixture->command( rig.m_tools, "save" );
+			fixture.matcher( ).clear( );
+			rig.m_fixture.command( "save" );
 			if( !( !rig.m_tools.save( ) && fixture.m_printed.find( "save refused" ) != std::string::npos &&
-			       rig.saved( ) == mine && fixture.m_reloads == 0 && rig.m_panel.ready( ) ) )
+			       rig.saved( ) == mine && !fixture.matcher( ).active( ) && rig.m_panel.ready( ) ) )
 				return false;
 
 			// Close brings back the player's set, which is still the saved one.
@@ -996,7 +997,7 @@ namespace p2sr::tests {
 
 			// it saves again, also while the panel's export side shows.
 			rig.m_panel.act( "export" );
-			if( !( rig.m_tools.save( ) && fixture.m_reloads == 1 ) )
+			if( !( rig.m_tools.save( ) && fixture.matcher( ).active( ) ) )
 				return false;
 
 			// Stop editing drops a preview without asking: nothing of the player's own is unsaved.
@@ -1014,15 +1015,15 @@ namespace p2sr::tests {
 			const Editor&     editor = rig.m_tools.editor( );
 			const std::string before = rig.edited( );
 			if( !( rig.preview( ) && rig.m_tools.drop_zone( ) &&
-			       text_is( rig.m_tools.message( ), "Added Split 1 where you stand. Import to use it." ) &&
-			       rig.m_tools.remove_selected( ) && text_is( rig.m_tools.message( ), "Removed Split 1." ) &&
+			       text_is( rig.m_tools.*g_message, "Added Split 1 where you stand. Import to use it." ) &&
+			       rig.m_tools.remove_selected( ) && text_is( rig.m_tools.*g_message, "Removed Split 1." ) &&
 			       !rig.m_tools.undo( ) ) )
 				return false;
 
 			// Close: the edit is as it was, the selected zone and the undo steps too.
 			rig.m_panel.act( "close" );
 			if( !( rig.edited( ) == before && editor.selected( ) == 1 && editor.undo_label( ) == "Added Split 2" &&
-			       text_is( rig.m_tools.message( ), "" ) ) )
+			       text_is( rig.m_tools.*g_message, "" ) ) )
 				return false;
 
 			// Import, with a rule less.
@@ -1030,7 +1031,7 @@ namespace p2sr::tests {
 			       editor.set( ).m_rules.size( ) == 4 && rig.m_tools.undo( ) ) )
 				return false;
 
-			return text_is( rig.m_tools.message( ), "Undone: imported Doors." ) && rig.edited( ) == before &&
+			return text_is( rig.m_tools.*g_message, "Undone: imported Doors." ) && rig.edited( ) == before &&
 			       editor.undo_label( ) == "Added Split 2";
 		}
 
@@ -1038,14 +1039,14 @@ namespace p2sr::tests {
 		bool stops_and_undoes( TriggerTools& tools ) {
 			tools.edit( );
 			if( !( tools.editor( ).editing( ) && tools.request_stop( ) && !tools.editor( ).editing( ) &&
-			       !tools.stop_prompt( ) ) )
+			       !( tools.*g_stop_prompt ) ) )
 				return false;
 
 			// a removed zone comes back with undo.
 			if( !( tools.drop_zone( ) && tools.drop_zone( ) && tools.remove_selected( ) &&
-			       std::strstr( tools.message( ), "Removed Split 2" ) && tools.undo( ) &&
+			       std::strstr( tools.*g_message, "Removed Split 2" ) && tools.undo( ) &&
 			       tools.editor( ).set( ).m_rules.size( ) == 2 &&
-			       std::strstr( tools.message( ), "Undone: removed Split 2" ) ) )
+			       std::strstr( tools.*g_message, "Undone: removed Split 2" ) ) )
 				return false;
 
 			if( !( tools.undo( ) && tools.undo( ) && !tools.undo( ) && tools.editor( ).set( ).m_rules.empty( ) &&
@@ -1057,11 +1058,11 @@ namespace p2sr::tests {
 
 		// unsaved: it asks; Cancel keeps editing, Discard drops the zone, Save writes the file.
 		bool asks_before_stopping( const tools_fixture_t& fixture, TriggerTools& tools, const std::string& folder ) {
-			if( !( !tools.request_stop( ) && tools.stop_prompt( ) && tools.editor( ).editing( ) ) )
+			if( !( !tools.request_stop( ) && tools.*g_stop_prompt && tools.editor( ).editing( ) ) )
 				return false;
 
 			tools.answer_stop( stop_answer_t::cancel );
-			if( !( !tools.stop_prompt( ) && tools.editor( ).editing( ) && tools.editor( ).dirty( ) &&
+			if( !( !( tools.*g_stop_prompt ) && tools.editor( ).editing( ) && tools.editor( ).dirty( ) &&
 			       !tools.request_stop( ) ) )
 				return false;
 
@@ -1078,7 +1079,7 @@ namespace p2sr::tests {
 			tools.answer_stop( stop_answer_t::save );
 			if( !( !tools.editor( ).editing( ) &&
 			       fs::exists( fs::u8path( user_path( folder.c_str( ), "sp_test" ) ), error_code ) &&
-			       fixture.m_reloads == 1 ) )
+			       fixture.matcher( ).active( ) ) )
 				return false;
 
 			return true;
@@ -1088,12 +1089,12 @@ namespace p2sr::tests {
 		bool keeps_panel_place( TriggerTools& tools ) {
 			tools.set_panel_left( true );
 			tools.set_collapsed( true );
-			if( !( tools.panel_left( ) && tools.collapsed( ) ) )
+			if( !( tools.*g_panel_left && tools.*g_collapsed ) )
 				return false;
 
 			tools.set_panel_left( false );
 			tools.set_collapsed( false );
-			if( !( !tools.panel_left( ) && !tools.collapsed( ) ) )
+			if( !( !( tools.*g_panel_left ) && !( tools.*g_collapsed ) ) )
 				return false;
 
 			return true;
@@ -1103,30 +1104,22 @@ namespace p2sr::tests {
 		// and the world labels it dims.
 		bool test_trigger_tools_stop( ) {
 			// the tools editing a map in practice.
-			TempFolder        root{ "trigger_tools_stop" };
-			const std::string folder  = root.path( );
-			auto              owner   = std::make_unique< tools_fixture_t >( );
-			auto&             fixture = *owner;
-			fixture.m_mode            = run_mode_t::practice;
-			TriggerTools tools;
-			if( !( tools.install( fixture.sources( folder.c_str( ) ) ) ) )
+			tools_fixture_t fixture{ "trigger_tools_stop" };
+			TriggerTools&   tools = fixture.m_tools;
+			if( !fixture.start( ) )
 				return false;
 
-			tools.set_enabled( true );
-			fixture.m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			fixture.mode( run_mode_t::practice );
+			fixture.load( "sp_test" );
 
-			if( !( stops_and_undoes( tools ) && asks_before_stopping( fixture, tools, folder ) &&
-			       keeps_panel_place( tools ) ) )
-				return false;
-
-			tools.remove( );
-
-			return true;
+			return stops_and_undoes( tools ) && asks_before_stopping( fixture, tools, fixture.m_root.path( ) ) &&
+			       keeps_panel_place( tools );
 		}
 
 		constexpr test_t tests[]{
 		    { "triggers tools stop", test_trigger_tools_stop },
 		    { "triggers tools", test_trigger_tools },
+		    { "triggers tools undrawn", test_trigger_tools_undrawn },
 		    { "triggers map triggers", test_map_triggers },
 		    { "triggers tools map triggers", test_trigger_tools_map },
 		    { "triggers tools click", test_trigger_tools_click },

@@ -2,9 +2,7 @@
 
 #include "component.h"
 #include "events.h"
-#include "game_state.h"
 #include "settings/settings_screen.h"
-#include "ui.h"
 #include "ui_bind.h"
 
 #include <cstddef>
@@ -51,23 +49,6 @@ namespace p2sr::triggers {
 	// the row for one entry, whose set has this many splits.
 	void page_row( const set_entry_t& entry, std::size_t splits, const char* current_map, page_row_t& row ) noexcept;
 
-	struct page_sources_t {
-		Ui*                       m_ui;
-		Events*                   m_events;     // map loads mark the current map; may be null
-		settings::SettingsScreen* m_settings;   // the page joins its navigation; may be null
-		const char*               m_user_data;  // copied
-		const game_state_t*       m_state;      // the map loaded now; may be null
-
-		// the map loaded now got another set (its user file was made or deleted): the matcher and the overlay read it
-		// again. may be null.
-		void ( *m_reload )( void* context );
-
-		// opens the trigger editor on the map loaded now, closing Settings (TriggerTools::open_in_level); false when it
-		// was refused (it says why). null: no Edit buttons work.
-		bool ( *m_edit )( void* context );
-		void* m_context;
-	};
-
 	class TriggersPage : public SelfAdding< TriggersPage, Component > {
 	public:
 		static constexpr const char* page_id    = "triggers";
@@ -82,14 +63,9 @@ namespace p2sr::triggers {
 		static constexpr std::int32_t community_section{ 2 };
 
 		TriggersPage( );
-		~TriggersPage( ) override;
 
 		void install( ) override;
 		void remove( ) override;
-
-		// registers the screen and its model, and adds the page to Settings;
-		// false when the UI or Settings refused any of it.
-		bool install( const page_sources_t& sources );
 
 		// list the folders again and show them.
 		void refresh( );
@@ -102,11 +78,6 @@ namespace p2sr::triggers {
 
 		// Make it yours on a community row: a copy to edit, used from then on.
 		bool make_yours( std::size_t index );
-
-		// the row being confirmed, -1 for none.
-		std::int32_t confirming( ) const noexcept {
-			return m_confirm;
-		}
 
 		// Edit on a row: the editor, for the map loaded now only. false for
 		// another map's row (a toast says to load it) or when refused.
@@ -122,24 +93,14 @@ namespace p2sr::triggers {
 		// a key on the page (ui_key): Escape takes back a question first, the rest is as on Settings' list.
 		void key( std::int32_t key, bool shift, bool control );
 
-		const page_row_t* rows( ) const noexcept {
-			return m_rows.data( );
-		}
-
-		std::size_t row_count( ) const noexcept {
-			return m_count;
-		}
-
-		// how many of the rows are the player's own sets; the others are the community's.
-		std::int32_t yours_count( ) const noexcept {
-			return m_yours;
-		}
-
 	private:
 		void bind_events( model_binder_t& bind );
 
+		// Settings, which the page joins.
+		settings::SettingsScreen& settings_screen( ) const;
+
 		// the page and its rows in Settings' search (settings::search_source_t).
-		bool add_to_settings( settings::SettingsScreen& settings );
+		bool add_to_settings( );
 		void search_entries( settings::search_add_fn_t add, void* sink ) const;
 		bool show_search_entry( std::int32_t section, std::int32_t item );
 
@@ -155,19 +116,16 @@ namespace p2sr::triggers {
 		const char* current_map( ) const noexcept;
 		void        dirty( const char* name );
 
-		page_sources_t m_sources{ };
-		std::string    m_user_data;
-		ui_model_t     m_model{ invalid_model };
+		ui_model_t m_model{ invalid_model };
 
 		// max_rows rows, made at install and never resized, so the UI's
 		// pointer to them stays valid; too big for a Client on a test's stack.
 		std::vector< page_row_t > m_rows;
 		std::size_t               m_count{ };
-		std::int32_t              m_confirm{ -1 };
+		std::int32_t              m_confirm{ -1 };    // the row being confirmed, -1 for none
 		std::int32_t              m_yours{ };         // rows that are the player's own sets, listed first
 		bool                      m_can_make{ };      // a map without a set is loaded: Make a set shows
 		char                      m_loaded[ 64 ]{ };  // that map's name
 		char                      m_loaded_map[ 64 ]{ };
-		bool                      m_listening{ };
 	};
 }

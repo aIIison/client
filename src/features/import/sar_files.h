@@ -34,11 +34,8 @@ namespace p2sr::sar_import {
 	std::vector< cfg_file_t > picked_files( const std::string& cfg_folder, const std::string& path,
 	                                        const std::vector< cfg_file_t >& listed );
 
-	// runs the chosen files in order, as the game would have at its start.
-	script_t read_setup( const std::string& cfg_folder, const std::vector< cfg_file_t >& files );
-
-	// read_setup, then the plan for what it found, with a note for each
-	// file that binds imported keys again.
-	plan_t plan_setup( const std::string& cfg_folder, const std::vector< cfg_file_t >& files,
-	                   const plan_sources_t& sources );
+	// runs the chosen files in order, as the game would have at its start, then makes the plan for what they set up, with
+	// a note for each file that binds imported keys again. all_aliases as for make_plan.
+	plan_t plan_setup( const std::string& cfg_folder, const std::vector< cfg_file_t >& files, Client& client,
+	                   bool all_aliases );
 }

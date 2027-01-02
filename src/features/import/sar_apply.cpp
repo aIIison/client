@@ -1,9 +1,16 @@
 #include "sar_apply.h"
 
+#include "bridge/engine_bridge.h"
 #include "cfg_text.h"
+#include "client.h"
 #include "clock.h"
+#include "config.h"
+#include "custom_actions/custom_actions.h"
+#include "custom_actions/step_rows.h"
 #include "files.h"
+#include "game_options/game_options_screen.h"
 #include "json.h"
+#include "settings/feature_settings.h"
 #include "text.h"
 
 #include <algorithm>
@@ -12,8 +19,11 @@
 namespace p2sr::sar_import {
 	namespace {
 		namespace fs = std::filesystem;
+		using custom_actions::CustomActions;
 		using custom_actions::step_kind_t;
 		using custom_actions::step_t;
+		using game_options::GameOptionsScreen;
+		using settings::FeatureSettings;
 
 		// what the snapshot keeps.
 		struct bind_before_t {
@@ -308,7 +318,7 @@ namespace p2sr::sar_import {
 	namespace {
 		// -- what the snapshot remembers before anything changes --
 
-		void remember_row( const step_t& step, const apply_targets_t& targets, snapshot_t& snapshot ) {
+		void remember_row( const step_t& step, Client& client, snapshot_t& snapshot ) {
 			for( const setting_before_t& row : snapshot.m_settings ) {
 				if( row.m_step.m_kind == step.m_kind && row.m_step.m_row == step.m_row )
 					return;
@@ -316,19 +326,18 @@ namespace p2sr::sar_import {
 
 			// the value from before the first change stays.
 			step_t before = step;
-			if( targets.m_read && targets.m_read( targets.m_context, step, before.m_value ) )
+			if( client.get< CustomActions >( ).read_step( step, before.m_value ) )
 				snapshot.m_settings.push_back( { before } );
 		}
 
-		void remember_binds( const plan_t& plan, const apply_targets_t& targets, snapshot_t& snapshot ) {
+		void remember_binds( const plan_t& plan, const EngineBridge& game, snapshot_t& snapshot ) {
 			for( const bind_change_t& change : plan.m_binds ) {
 				bool known = false;
 
 				for( const bind_before_t& bind : snapshot.m_binds )
 					known = known || bind.m_code == change.m_code;
 
-				const char* before = targets.m_binding ? targets.m_binding( targets.m_context, change.m_code )
-				                                       : nullptr;
+				const char* before = game.key_binding( change.m_code );
 
 				if( !known )
 					snapshot.m_binds.push_back( { change.m_code, before ? before : "" } );
@@ -336,9 +345,8 @@ namespace p2sr::sar_import {
 		}
 
 		// a row's places as they were, and its value when a place turns it off elsewhere.
-		void remember_places( const plan_t& plan, const apply_targets_t& targets, snapshot_t& snapshot ) {
-			if( !targets.m_places )
-				return;
+		void remember_places( const plan_t& plan, Client& client, snapshot_t& snapshot ) {
+			const FeatureSettings& rows = client.get< FeatureSettings >( );
 
 			for( const place_change_t& change : plan.m_places ) {
 				const std::string& row   = change.m_step.m_row;
@@ -347,17 +355,17 @@ namespace p2sr::sar_import {
 				for( const places_before_t& places : snapshot.m_places )
 					known = known || places.m_setting == row;
 
-				if( !known )
-					snapshot.m_places.push_back(
-					    { row,
-					      settings::places_text( { { row, targets.m_places( targets.m_context, row.c_str( ) ) } } ) } );
+				if( !known ) {
+					const setting_id_t setting = client.config( ).find( row.c_str( ) );
+					snapshot.m_places.push_back( { row, settings::places_text( { { row, rows.places( setting ) } } ) } );
+				}
 
 				if( change.m_normal_off )
-					remember_row( change.m_step, targets, snapshot );
+					remember_row( change.m_step, client, snapshot );
 			}
 		}
 
-		void remember_triggers( const plan_t& plan, const apply_targets_t& targets, snapshot_t& snapshot ) {
+		void remember_triggers( const plan_t& plan, const std::string& user_data, snapshot_t& snapshot ) {
 			for( const triggers::trigger_set_t& set : plan.m_triggers ) {
 				for( const std::string& map : set_maps( set ) ) {
 					bool known = false;
@@ -370,8 +378,7 @@ namespace p2sr::sar_import {
 
 					// what the map's trigger file holds now.
 					trigger_before_t file{ map, false, {} };
-					file.m_existed = read_file( triggers::user_path( targets.m_user_data.c_str( ), map.c_str( ) ),
-					                            file.m_before );
+					file.m_existed = read_file( triggers::user_path( user_data.c_str( ), map.c_str( ) ), file.m_before );
 					snapshot.m_triggers.push_back( file );
 				}
 			}
@@ -380,20 +387,17 @@ namespace p2sr::sar_import {
 		// -- what Apply changes --
 
 		// the actions first: the binds name their ids. 0 for one that was refused.
-		void add_actions( const plan_t& plan, const apply_targets_t& targets, std::vector< std::uint32_t >& ids,
+		void add_actions( const plan_t& plan, CustomActions& actions, std::vector< std::uint32_t >& ids,
 		                  snapshot_t& snapshot, applied_t& result ) {
 			ids.assign( plan.m_actions.size( ), 0 );
-
-			if( !targets.m_actions )
-				return;
 
 			for( std::size_t index = 0; index < plan.m_actions.size( ); ++index ) {
 				const custom_actions::action_t& action = plan.m_actions[ index ].m_action;
 
 				// add it under a name nobody has.
-				const std::string name = targets.m_actions->free_name( action.m_name.c_str( ) );
+				const std::string name = actions.free_name( action.m_name.c_str( ) );
 
-				const std::uint32_t id = targets.m_actions->add( name.c_str( ) );
+				const std::uint32_t id = actions.add( name.c_str( ) );
 				if( !id ) {
 					result.m_failed.push_back( "Custom action " + action.m_name + ": the list is full." );
 					continue;
@@ -402,12 +406,12 @@ namespace p2sr::sar_import {
 				// then its mode, condition and steps.
 				ids[ index ] = id;
 				snapshot.m_actions.push_back( id );
-				targets.m_actions->set_mode( id, action.m_mode );
-				targets.m_actions->set_condition( id, action.m_place.m_where );
+				actions.set_mode( id, action.m_mode );
+				actions.set_condition( id, action.m_place.m_where );
 
 				for( const step_t& step : action.m_steps ) {
 					const char* why = nullptr;
-					if( !targets.m_actions->add_step( id, step, &why ) )
+					if( !actions.add_step( id, step, &why ) )
 						result.m_failed.push_back( "Custom action " + action.m_name + ": " +
 						                           ( why ? why : "a step was refused." ) );
 				}
@@ -440,16 +444,19 @@ namespace p2sr::sar_import {
 		}
 
 		// an earlier import's actions let go of a key this one binds, or both would run on it.
-		void free_key( std::int32_t code, const apply_targets_t& targets, const std::vector< std::uint32_t >& ids,
+		void free_key( std::int32_t code, CustomActions& actions, const std::vector< std::uint32_t >& ids,
 		               const snapshot_t& snapshot ) {
 			for( const std::uint32_t id : snapshot.m_actions ) {
 				if( std::find( ids.begin( ), ids.end( ), id ) == ids.end( ) )
-					targets.m_actions->remove_key( id, code );
+					actions.remove_key( id, code );
 			}
 		}
 
-		void write_binds( const plan_t& plan, const apply_targets_t& targets, const std::vector< std::uint32_t >& ids,
+		void write_binds( const plan_t& plan, Client& client, const std::vector< std::uint32_t >& ids,
 		                  const snapshot_t& snapshot, applied_t& result ) {
+			CustomActions&                  actions = client.get< CustomActions >( );
+			game_options::GameOptionsModel& keys    = client.get< GameOptionsScreen >( ).model( );
+
 			for( const bind_change_t& change : plan.m_binds ) {
 				const std::uint32_t id = action_id( change, ids );
 
@@ -459,15 +466,15 @@ namespace p2sr::sar_import {
 				}
 
 				const std::string bind = bind_text( change, id );
-				free_key( change.m_code, targets, ids, snapshot );
+				free_key( change.m_code, actions, ids, snapshot );
 
 				// SAR runs the rest of the bind there as well.
 				if( change.m_own_key ) {
-					targets.m_actions->add_key( id, change.m_code );
-					targets.m_actions->set_runs_too( id, !bind.empty( ) );
+					actions.add_key( id, change.m_code );
+					actions.set_runs_too( id, !bind.empty( ) );
 				}
 
-				if( targets.m_bind && targets.m_bind( targets.m_context, change.m_code, bind.c_str( ) ) )
+				if( keys.bind( change.m_code, bind.c_str( ) ) )
 					++result.m_binds;
 				else
 					result.m_failed.push_back( "A bind was refused: " + bind );
@@ -475,18 +482,18 @@ namespace p2sr::sar_import {
 		}
 
 		// a row that follows another is stored when it can't be set: the other may be off.
-		bool write_setting( const setting_change_t& change, const apply_targets_t& targets ) {
+		bool write_setting( const setting_change_t& change, Client& client ) {
 			const char* value = change.m_step.m_value.c_str( );
 
-			if( targets.m_write && targets.m_write( targets.m_context, change.m_step, value ) )
+			if( client.get< CustomActions >( ).write_step( change.m_step, value ) )
 				return true;
 
-			return change.m_follows && targets.m_store && targets.m_store( targets.m_context, change.m_step, value );
+			return change.m_follows && custom_actions::store_row( client.config( ), change.m_step, value );
 		}
 
-		void write_settings( const plan_t& plan, const apply_targets_t& targets, applied_t& result ) {
+		void write_settings( const plan_t& plan, Client& client, applied_t& result ) {
 			for( const setting_change_t& change : plan.m_settings ) {
-				if( write_setting( change, targets ) )
+				if( write_setting( change, client ) )
 					++result.m_settings;
 				else
 					result.m_failed.push_back( change.m_label + " refused " + change.m_after_label + "." );
@@ -506,19 +513,18 @@ namespace p2sr::sar_import {
 
 		// the sar_on_load rules for certain places, after each row's own; a
 		// switch on only there goes off elsewhere.
-		void write_places( const plan_t& plan, const apply_targets_t& targets, applied_t& result ) {
-			if( !targets.m_places || !targets.m_set_places )
-				return;
+		void write_places( const plan_t& plan, Client& client, applied_t& result ) {
+			FeatureSettings& rows = client.get< FeatureSettings >( );
 
 			for( const place_change_t& change : plan.m_places ) {
 				// the row's places now.
-				const char*                          row        = change.m_step.m_row.c_str( );
-				std::vector< settings::exception_t > exceptions = targets.m_places( targets.m_context, row );
+				const setting_id_t                   setting    = client.config( ).find( change.m_step.m_row.c_str( ) );
+				std::vector< settings::exception_t > exceptions = rows.places( setting );
 				double                               value{ };
 
 				// off everywhere else.
-				if( change.m_normal_off && targets.m_write )
-					targets.m_write( targets.m_context, { change.m_step.m_kind, change.m_step.m_row, "0" }, "0" );
+				if( change.m_normal_off )
+					client.get< CustomActions >( ).write_step( { change.m_step.m_kind, change.m_step.m_row, "0" }, "0" );
 
 				// an import again finds its own already there.
 				bool added = parse_decimal( change.m_step.m_value, value ) &&
@@ -526,7 +532,7 @@ namespace p2sr::sar_import {
 				if( !added && exceptions.size( ) < settings::max_exceptions &&
 				    parse_decimal( change.m_step.m_value, value ) ) {
 					exceptions.push_back( { change.m_place, value } );
-					added = targets.m_set_places( targets.m_context, row, exceptions );
+					added = rows.set_places( setting, exceptions );
 				}
 
 				if( added )
@@ -537,12 +543,12 @@ namespace p2sr::sar_import {
 			}
 		}
 
-		void write_triggers( const plan_t& plan, const apply_targets_t& targets, applied_t& result ) {
+		void write_triggers( const plan_t& plan, const std::string& user_data, applied_t& result ) {
 			for( const triggers::trigger_set_t& set : plan.m_triggers ) {
 				const std::string text = triggers::write_set( set );
 
 				for( const std::string& map : set_maps( set ) ) {
-					const std::string path = triggers::user_path( targets.m_user_data.c_str( ), map.c_str( ) );
+					const std::string path = triggers::user_path( user_data.c_str( ), map.c_str( ) );
 					std::error_code   folder_error;
 					fs::create_directories( fs::u8path( path ).parent_path( ), folder_error );
 
@@ -555,7 +561,10 @@ namespace p2sr::sar_import {
 		}
 	}
 
-	bool apply_plan( const plan_t& plan, const apply_targets_t& targets, applied_t& result, std::string& error ) {
+	bool apply_plan( const plan_t& plan, Client& client, applied_t& result, std::string& error ) {
+		const std::string& user_data = client.user_data( );
+		CustomActions&     actions   = client.get< CustomActions >( );
+
 		result = { };
 		error.clear( );
 
@@ -563,41 +572,41 @@ namespace p2sr::sar_import {
 		// before the first.
 		snapshot_t snapshot;
 
-		if( can_undo( targets.m_user_data ) && !read_snapshot( targets.m_user_data, snapshot, error ) )
+		if( can_undo( user_data ) && !read_snapshot( user_data, snapshot, error ) )
 			return false;
 
 		// everything Apply is about to change is noted first.
-		remember_binds( plan, targets, snapshot );
+		remember_binds( plan, client.game( ), snapshot );
 
 		for( const setting_change_t& change : plan.m_settings )
-			remember_row( change.m_step, targets, snapshot );
+			remember_row( change.m_step, client, snapshot );
 
-		remember_places( plan, targets, snapshot );
-		remember_triggers( plan, targets, snapshot );
+		remember_places( plan, client, snapshot );
+		remember_triggers( plan, user_data, snapshot );
 
 		// the actions, whose ids the binds name.
 		std::vector< std::uint32_t > ids;
-		add_actions( plan, targets, ids, snapshot, result );
+		add_actions( plan, actions, ids, snapshot, result );
 		keep_file_binds( plan, ids, snapshot );
 
 		// the notes go to disk before anything else changes.
 		snapshot.m_time = unix_time( );
 
-		if( !write_snapshot( targets.m_user_data, snapshot, error ) ) {
+		if( !write_snapshot( user_data, snapshot, error ) ) {
 			for( const std::uint32_t id : ids ) {
 				// without a snapshot nothing may stay.
 				if( id )
-					targets.m_actions->erase( id );
+					actions.erase( id );
 			}
 
 			return false;
 		}
 
 		// then the changes.
-		write_binds( plan, targets, ids, snapshot, result );
-		write_settings( plan, targets, result );
-		write_places( plan, targets, result );
-		write_triggers( plan, targets, result );
+		write_binds( plan, client, ids, snapshot, result );
+		write_settings( plan, client, result );
+		write_places( plan, client, result );
+		write_triggers( plan, user_data, result );
 
 		return true;
 	}
@@ -621,60 +630,60 @@ namespace p2sr::sar_import {
 		return state;
 	}
 
-	std::size_t keep_binds( const std::vector< kept_bind_t >& keep, const apply_targets_t& targets ) {
-		std::size_t bound = 0;
+	std::size_t keep_binds( const std::vector< kept_bind_t >& keep, Client& client ) {
+		game_options::GameOptionsModel& keys  = client.get< GameOptionsScreen >( ).model( );
+		std::size_t                     bound = 0;
 
 		for( const kept_bind_t& key : keep ) {
-			const char* now = targets.m_binding ? targets.m_binding( targets.m_context, key.m_code ) : nullptr;
+			const char* now = client.game( ).key_binding( key.m_code );
 			// did the file bind it again?
 			if( !now || plain_bind( now ) != plain_bind( key.m_file_bind ) )
 				continue;
 
-			if( targets.m_bind && targets.m_bind( targets.m_context, key.m_code, key.m_bind.c_str( ) ) )
+			if( keys.bind( key.m_code, key.m_bind.c_str( ) ) )
 				++bound;
 		}
 
 		return bound;
 	}
 
-	bool undo_import( const apply_targets_t& targets, std::string& error ) {
-		snapshot_t snapshot;
+	bool undo_import( Client& client, std::string& error ) {
+		const std::string& user_data = client.user_data( );
+		snapshot_t         snapshot;
 
-		if( !read_snapshot( targets.m_user_data, snapshot, error ) )
+		if( !read_snapshot( user_data, snapshot, error ) )
 			return false;
 
 		// binds and rows.
-		for( const bind_before_t& bind : snapshot.m_binds ) {
-			if( targets.m_bind )
-				targets.m_bind( targets.m_context, bind.m_code, bind.m_before.c_str( ) );
-		}
+		CustomActions&                  actions = client.get< CustomActions >( );
+		game_options::GameOptionsModel& keys    = client.get< GameOptionsScreen >( ).model( );
+
+		for( const bind_before_t& bind : snapshot.m_binds )
+			keys.bind( bind.m_code, bind.m_before.c_str( ) );
 
 		for( const setting_before_t& row : snapshot.m_settings ) {
 			// a row that waits for another is stored back as it was.
 			const char* value = row.m_step.m_value.c_str( );
-			if( !( targets.m_write && targets.m_write( targets.m_context, row.m_step, value ) ) && targets.m_store )
-				targets.m_store( targets.m_context, row.m_step, value );
+			if( !actions.write_step( row.m_step, value ) )
+				custom_actions::store_row( client.config( ), row.m_step, value );
 		}
 
 		// values by place.
 		for( const places_before_t& places : snapshot.m_places ) {
-			const std::vector< settings::row_places_t > rows = settings::parse_places( places.m_before.c_str( ) );
+			const std::vector< settings::row_places_t > rows    = settings::parse_places( places.m_before.c_str( ) );
+			const setting_id_t                          setting = client.config( ).find( places.m_setting.c_str( ) );
 
-			if( targets.m_set_places )
-				targets.m_set_places( targets.m_context, places.m_setting.c_str( ),
-				                      rows.empty( ) ? std::vector< settings::exception_t >{ }
-				                                    : rows.front( ).m_exceptions );
+			client.get< FeatureSettings >( ).set_places(
+			    setting, rows.empty( ) ? std::vector< settings::exception_t >{ } : rows.front( ).m_exceptions );
 		}
 
 		// the actions it added.
-		for( const std::uint32_t id : snapshot.m_actions ) {
-			if( targets.m_actions )
-				targets.m_actions->erase( id );
-		}
+		for( const std::uint32_t id : snapshot.m_actions )
+			actions.erase( id );
 
 		// trigger files back, or gone when there was none.
 		for( const trigger_before_t& file : snapshot.m_triggers ) {
-			const std::string path = triggers::user_path( targets.m_user_data.c_str( ), file.m_map.c_str( ) );
+			const std::string path = triggers::user_path( user_data.c_str( ), file.m_map.c_str( ) );
 			std::error_code   remove_error;
 
 			if( file.m_existed )
@@ -684,7 +693,7 @@ namespace p2sr::sar_import {
 		}
 
 		// and the snapshot itself.
-		const fs::path  snapshot_file = fs::u8path( undo_path( targets.m_user_data ) );
+		const fs::path  snapshot_file = fs::u8path( undo_path( user_data ) );
 		std::error_code remove_error;
 		fs::remove( snapshot_file, remove_error );
 

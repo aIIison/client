@@ -1,6 +1,8 @@
 #include "trigger_tools.h"
 
+#include "bridge/engine_bridge.h"
 #include "callback.h"
+#include "client.h"
 #include "hud/share_code.h"
 #include "display_format.h"
 #include "screen_input.h"
@@ -86,17 +88,15 @@ namespace p2sr::triggers {
 	}
 
 	bool TriggerTools::bind_panel( ) {
-		Ui& ui = *m_sources.m_ui;
-
 		// the rows stay where they are from now on: the UI keeps pointers to them.
 		m_rule_rows.assign( Matcher::max_rules, editor_rule_row_t{ } );
 		m_input_rows.assign( InputLog::capacity, editor_input_row_t{ } );
 
-		m_model = ui.create_model( model_name );
+		m_model = ui( ).create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 
-		model_binder_t bind{ ui, m_model, this };
+		model_binder_t bind{ ui( ), m_model, this };
 
 		// the set, its rules and the inputs that fired.
 		bind.list( "rules", rule_fields, m_rule_rows.data( ), m_rule_count );
@@ -130,11 +130,11 @@ namespace p2sr::triggers {
 
 		// the Share panel on it.
 		share::SharePanel::sources_t sources{ };
-		sources.m_ui        = &ui;
+		sources.m_ui        = &ui( );
 		sources.m_model     = m_model;
 		sources.m_kind      = share::kind_t::trigger_set;
 		sources.m_version   = format_version;
-		sources.m_user_data = m_sources.m_user_data;
+		sources.m_user_data = client( ).user_data( ).c_str( );
 
 		sources.m_actions.m_name    = member_callback< &TriggerTools::share_name >;
 		sources.m_actions.m_export  = member_callback< &TriggerTools::share_export >;
@@ -145,7 +145,7 @@ namespace p2sr::triggers {
 
 		bind.also( m_share.bind( sources ) );
 
-		return bind.m_bound && ui.add_screen( screen_id, document );
+		return bind.m_bound && ui( ).add_screen( screen_id, document );
 	}
 
 	void TriggerTools::bind_events( model_binder_t& bind ) {
@@ -281,8 +281,8 @@ namespace p2sr::triggers {
 		// what is the key bound to in the game?
 		const std::int32_t code    = settings::typed_key( settings::key_from_ui( key ) );
 		const char*        binding = nullptr;
-		if( m_sources.m_binding && code != sdk::KEY_NONE )
-			binding = m_sources.m_binding( m_sources.m_context, code );
+		if( code != sdk::KEY_NONE )
+			binding = game( ).key_binding( code );
 
 		if( control && key == ui_key::z )
 			undo( );
@@ -304,7 +304,7 @@ namespace p2sr::triggers {
 
 		m_collapsed = false;
 		publish( );
-		m_open = m_sources.m_ui->open( screen_id );
+		m_open = ui( ).open( screen_id );
 		update_shade( );
 
 		return m_open;
@@ -318,7 +318,7 @@ namespace p2sr::triggers {
 		update_shade( );
 
 		if( m_model != invalid_model )
-			m_sources.m_ui->close( screen_id );
+			ui( ).close( screen_id );
 	}
 
 	void TriggerTools::set_panel_left( bool left ) {
@@ -334,23 +334,20 @@ namespace p2sr::triggers {
 	}
 
 	void TriggerTools::update_shade( ) {
-		if( !m_sources.m_draw )
-			return;
-
 		const bool   shown = m_open && !m_collapsed && m_editor.editing( );
 		shade_side_t side  = m_panel_left ? shade_side_t::left : shade_side_t::right;
 
 		if( !shown )
 			side = shade_side_t::none;
 
-		m_sources.m_draw->set_label_shade( side, panel_cover );
+		game( ).world_draw( ).set_label_shade( side, panel_cover );
 	}
 
 	// -- what it shows --
 
 	void TriggerTools::dirty( const char* name ) {
 		if( m_model != invalid_model )
-			m_sources.m_ui->dirty( m_model, name );
+			ui( ).dirty( m_model, name );
 	}
 
 	void TriggerTools::quiet( ) {
@@ -367,11 +364,11 @@ namespace p2sr::triggers {
 		if( m_model == invalid_model )
 			return;
 
-		m_sources.m_ui->dirty( m_model, "message" );
+		ui( ).dirty( m_model, "message" );
 
 		// from a key or the console the panel may be closed: a toast says it then.
-		if( !m_sources.m_ui->showing( screen_id ) )
-			m_sources.m_ui->toast( text, toast_t::info );
+		if( !ui( ).showing( screen_id ) )
+			ui( ).toast( text, toast_t::info );
 	}
 
 	void TriggerTools::publish_selection( ) {
@@ -491,7 +488,7 @@ namespace p2sr::triggers {
 		publish_selection( );
 
 		if( m_model != invalid_model )
-			m_sources.m_ui->dirty_all( m_model );
+			ui( ).dirty_all( m_model );
 	}
 
 	void TriggerTools::publish_inputs( ) {
@@ -526,7 +523,7 @@ namespace p2sr::triggers {
 		publish_inputs( );
 
 		if( m_model != invalid_model )
-			m_sources.m_ui->dirty_all( m_model );
+			ui( ).dirty_all( m_model );
 	}
 
 	// -- the Share panel --

@@ -1,7 +1,5 @@
 #pragma once
 
-#include "config.h"
-#include "custom_actions/custom_actions.h"
 #include "sar_plan.h"
 
 #include <cstdint>
@@ -9,40 +7,14 @@
 #include <string>
 #include <vector>
 
+namespace p2sr {
+	class Client;
+}
+
 // applying a SAR setup import and taking it back. before Apply changes anything it keeps what each bind, row,
 // value by place and trigger file was in <user data>/sar_import/undo.json; a second import keeps the oldest
 // values, so one Undo goes back to before the first. runs on a button, never per frame.
 namespace p2sr::sar_import {
-	// where Apply goes: the calls the Keys & mouse page, the rows' controls and
-	// their place editor make. A test gives fakes.
-	struct apply_targets_t {
-		void* m_context{ };
-
-		// the game's bind of a key now; null or "" for none.
-		const char* ( *m_binding )(void* context, std::int32_t code){ };
-
-		// binds a key; an empty command unbinds it. false when refused.
-		bool ( *m_bind )( void* context, std::int32_t code, const char* command ){ };
-
-		// a row's value now and setting it (custom_actions::read_step, write_step).
-		bool ( *m_read )( void* context, const custom_actions::step_t& step, std::string& value ){ };
-		bool ( *m_write )( void* context, const custom_actions::step_t& step, const char* value ){ };
-
-		// stores a Settings row's value as it is, for a row whose control
-		// waits for another (Fullbright's brightness while Fullbright is
-		// off); null: such a row keeps its value.
-		bool ( *m_store )( void* context, const custom_actions::step_t& step, const char* value ){ };
-
-		// a Settings row's values by place (FeatureSettings::places,
-		// set_places); null: the places are left out.
-		std::vector< settings::exception_t > ( *m_places )( void* context, const char* setting ){ };
-		bool ( *m_set_places )( void* context, const char* setting,
-		                        const std::vector< settings::exception_t >& exceptions ){ };
-
-		custom_actions::CustomActions* m_actions{ };
-		std::string                    m_user_data;
-	};
-
 	// what Apply did.
 	struct applied_t {
 		std::size_t                m_binds{ };
@@ -75,7 +47,7 @@ namespace p2sr::sar_import {
 	// binds each kept key back to the import's bind while it holds its file's; the number bound. A key the player has
 	// since bound to something else is left alone. After the game ran its start configs, and at each map load for
 	// files run by hand.
-	std::size_t keep_binds( const std::vector< kept_bind_t >& keep, const apply_targets_t& targets );
+	std::size_t keep_binds( const std::vector< kept_bind_t >& keep, Client& client );
 
 	// the lines of a plan the player can leave out in the review, each named so the choice holds when the plan is made
 	// again for other files: a key by its code, an action and a trigger set by their names, a setting and a value by
@@ -97,11 +69,11 @@ namespace p2sr::sar_import {
 	bool can_undo( const std::string& user_data );
 
 	// false with why when the snapshot couldn't be written; then nothing
-	// changed. Parts a target refuses are listed in m_failed and the rest
+	// changed. Parts the client refuses are listed in m_failed and the rest
 	// still goes in.
-	bool apply_plan( const plan_t& plan, const apply_targets_t& targets, applied_t& result, std::string& error );
+	bool apply_plan( const plan_t& plan, Client& client, applied_t& result, std::string& error );
 
 	// puts back everything the snapshot holds, then removes it; false with
 	// why when there is none or it can't be read.
-	bool undo_import( const apply_targets_t& targets, std::string& error );
+	bool undo_import( Client& client, std::string& error );
 }

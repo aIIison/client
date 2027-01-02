@@ -1,6 +1,7 @@
 #include "triggers.h"
 
 #include "blake3.h"
+#include "bridge/engine_bridge.h"
 #include "callback.h"
 #include "files.h"
 #include "text.h"
@@ -23,11 +24,11 @@ namespace p2sr::triggers {
 		remove( );
 	}
 
-	bool Matcher::install( Events& events, const listener_t& listener, const robot_source_t& robot ) {
+	bool Matcher::install( Events& events, const listener_t& listener, const EngineBridge* game ) {
 		remove( );
 		m_events   = &events;
 		m_listener = listener;
-		m_robot    = robot;
+		m_game     = game;
 
 		// everything a rule can watch; entity inputs only while a rule wants them.
 		const bool added =
@@ -441,7 +442,6 @@ namespace p2sr::triggers {
 	}
 
 	void Matcher::on_frame_event( const frame_event_t& event ) {
-		const robot_t robot = m_robot.m_robot ? m_robot.m_robot( m_robot.m_context ) : robot_t::none;
-		on_state( *event.m_state, robot );
+		on_state( *event.m_state, m_game ? m_game->robot( ) : robot_t::none );
 	}
 }

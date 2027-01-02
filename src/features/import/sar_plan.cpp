@@ -1,6 +1,9 @@
 #include "sar_planner.h"
 
+#include "bridge/engine_bridge.h"
 #include "cfg_text.h"
+#include "client.h"
+#include "game_options/game_options_screen.h"
 #include "game_options/old_keys.h"
 #include "settings/settings_keys.h"
 #include "text.h"
@@ -46,16 +49,17 @@ namespace p2sr::sar_import {
 		return out;
 	}
 
-	plan_t make_plan( const script_t& script, const reader_t& reader, const plan_sources_t& sources ) {
-		Planner planner{ script, reader, sources };
-		return planner.make( );
+	plan_t make_plan( const script_t& script, const reader_t& reader, Client& client, bool all_aliases ) {
+		Planner planner{ script, reader, client };
+		return planner.make( all_aliases );
 	}
 
-	Planner::Planner( const script_t& script, const reader_t& reader, const plan_sources_t& sources )
-	    : m_script( script ), m_reader( reader ), m_sources( sources ) {
+	Planner::Planner( const script_t& script, const reader_t& reader, Client& client )
+	    : m_script( script ), m_reader( reader ), m_client( client ),
+	      m_rows( custom_actions::step_rows( client.config( ), client.get< game_options::GameOptionsScreen >( ).model( ) ) ) {
 	}
 
-	plan_t Planner::make( ) {
+	plan_t Planner::make( bool all_aliases ) {
 		m_plan.m_files     = m_script.m_files;
 		m_plan.m_srconfigs = m_script.m_srconfigs;
 
@@ -63,7 +67,7 @@ namespace p2sr::sar_import {
 		read_binds( );
 		plan_binds( );
 
-		if( m_sources.m_all_aliases )
+		if( all_aliases )
 			plan_unbound( );
 
 		plan_cvars( );
@@ -110,7 +114,7 @@ namespace p2sr::sar_import {
 	}
 
 	const step_row_t* Planner::row( step_kind_t kind, const std::string& name ) const {
-		return m_sources.m_rows ? custom_actions::find_row( *m_sources.m_rows, kind, name ) : nullptr;
+		return custom_actions::find_row( m_rows, kind, name );
 	}
 
 	// a Settings row or else a game option by that name.
@@ -133,11 +137,6 @@ namespace p2sr::sar_import {
 		const auto found = m_script.m_cvars.find( name );
 		if( found != m_script.m_cvars.end( ) )
 			return found->second;
-
-		std::string value;
-
-		if( m_reader.m_cvar && m_reader.m_cvar( m_reader.m_context, name, value ) )
-			return value;
 
 		const step_row_t* option = row( step_kind_t::option, name );
 		return option ? option->m_value : std::string{ };
@@ -229,8 +228,8 @@ namespace p2sr::sar_import {
 				file = made->second.m_origin.m_file;
 				line = made->second.m_origin.m_line;
 			}
-			else if( !m_script.m_unbind_all && m_sources.m_binding ) {
-				const char* game = m_sources.m_binding( m_sources.m_context, code );
+			else if( !m_script.m_unbind_all ) {
+				const char* game = m_client.game( ).key_binding( code );
 				bind             = game ? game : "";
 			}
 

@@ -2,6 +2,7 @@
 
 #include "display_format.h"
 #include "files.h"
+#include "sar_import.h"
 #include "settings/row_conditions.h"
 #include "settings/settings_keys.h"
 #include "text.h"
@@ -108,7 +109,7 @@ namespace p2sr::sar_import {
 		for( std::vector< entry_t >& entries : m_entries )
 			entries.clear( );
 
-		SourceLines lines{ m_files, m_sources.m_folder ? m_sources.m_folder( m_sources.m_context ) : std::string{} };
+		SourceLines lines{ m_files, get< SarImport >( ).cfg_folder( ) };
 		list_files( );
 		list_binds( lines );
 		list_settings( lines );

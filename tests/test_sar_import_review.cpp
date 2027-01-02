@@ -1,10 +1,11 @@
-#include "events.h"
-#include "import/sar_import_screen.h"
+#include "elements/row_window.h"
+#include "private_member.h"
 #include "sar_import_test_support.h"
 #include "screen_input.h"
 #include "tests.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -14,103 +15,119 @@
 // the SAR import's review: its search, folds and choices, and what it says when nothing would change.
 namespace p2sr::tests {
 	namespace {
-		using sar_import::import_sources_t;
 		using sar_import::review_line_t;
-		using sar_import::SarImportScreen;
+		using sar_import::review_section_t;
 		using sar_import::section_count;
 		using sar_import::section_t;
 
+		// where the import looks, and what the review shows.
+		std::string SarImport::* g_cfg_folder{ };
+		plan_t SarImportScreen::*                                 g_plan{ };
+		std::array< std::vector< review_line_t >, section_count > SarImportScreen::* g_lists{ };
+		std::array< review_section_t, section_count > SarImportScreen::* g_sections{ };
+		std::vector< review_line_t > SarImportScreen::* g_rows{ };
+		std::int32_t SarImportScreen::* g_row_total{ };
+		std::int32_t SarImportScreen::* g_first{ };
+		char ( SarImportScreen::*g_summary )[ 200 ]{ };
+	}
+
+	template struct private_member_t< g_cfg_folder, &SarImport::m_cfg_folder >;
+	template struct private_member_t< g_plan, &SarImportScreen::m_plan >;
+	template struct private_member_t< g_lists, &SarImportScreen::m_lists >;
+	template struct private_member_t< g_sections, &SarImportScreen::m_sections >;
+	template struct private_member_t< g_rows, &SarImportScreen::m_rows >;
+	template struct private_member_t< g_row_total, &SarImportScreen::m_row_total >;
+	template struct private_member_t< g_first, &SarImportScreen::m_first >;
+	template struct private_member_t< g_summary, &SarImportScreen::m_summary >;
+
+	namespace {
 		// ---- the review ------------------------------------------
 
-		// the review over a fixture folder, planned and applied through a
-		// bench (none: nothing to plan). There is no window here; the screen
-		// plans and binds its lines all the same.
+		// the review over a cfg folder, planned and applied in a bench. There is no window here; the screen plans and
+		// binds its lines all the same.
 		struct review_t {
-			bench_t*        m_bench{ };
-			std::string     m_folder;
-			Ui              m_ui;
-			Events          m_events;
-			SarImportScreen m_screen;
+			bench_t&         m_bench;
+			SarImportScreen& m_screen{ m_bench.m_client.get< SarImportScreen >( ) };
 
-			bool start( bench_t* with, const char* fixture ) {
-				return start_in( with, fixture_path( ( std::string{ "fixtures/sar_import/" } + fixture ).c_str( ) ) );
+			explicit review_t( bench_t& bench ) : m_bench{ bench } {
+			}
+
+			bool start( const char* fixture ) {
+				return start_in( fixture_path( ( std::string{ "fixtures/sar_import/" } + fixture ).c_str( ) ) );
 			}
 
 			// over a cfg folder the test made.
-			bool start( bench_t* with, const TempFolder& cfg ) {
-				return start_in( with, cfg.path( ) );
+			bool start( const TempFolder& cfg ) {
+				return start_in( cfg.path( ) );
 			}
 
-			bool start_in( bench_t* with, const std::string& cfg ) {
-				m_bench  = with;
-				m_folder = cfg;
-				import_sources_t sources;
-				sources.m_context  = this;
-				sources.m_can_pick = false;
-				sources.m_folder   = &folder_of;
-				sources.m_find     = &find_files;
-				sources.m_plan     = &plan_of;
-				sources.m_apply    = &apply_of;
+			bool start_in( const std::string& cfg ) {
+				m_screen.close( );
+				m_bench.m_client.get< SarImport >( ).*g_cfg_folder = cfg;
 
-				m_screen.use( { &m_events, nullptr, nullptr, &m_ui } );
-
-				if( !m_screen.install( sources ) )
-					return false;
-
-				m_screen.open( );
-				return true;
+				return m_screen.open( );
 			}
 
-			static std::string folder_of( void* context ) {
-				return static_cast< review_t* >( context )->m_folder;
+			bool apply( ) {
+				return m_bench.sent( m_screen.apply( ) );
 			}
 
-			static std::vector< cfg_file_t > find_files( void* context ) {
-				return find_cfg_files( static_cast< review_t* >( context )->m_folder );
+			// -- what it shows --
+
+			const plan_t& plan( ) const {
+				return m_screen.*g_plan;
 			}
 
-			static plan_t plan_of( void* context, const std::vector< cfg_file_t >& files, bool all_aliases ) {
-				auto& self = *static_cast< review_t* >( context );
-				return self.m_bench ? self.m_bench->plan( self.m_folder, files, all_aliases ) : plan_t{ };
+			const review_section_t& section( section_t section ) const {
+				return ( m_screen.*g_sections )[ static_cast< std::size_t >( section ) ];
 			}
 
-			static bool apply_of( void* context, const plan_t& plan, applied_t& result, std::string& error ) {
-				auto& self = *static_cast< review_t* >( context );
-				return self.m_bench && apply_plan( plan, self.m_bench->targets( ), result, error );
+			const std::vector< review_line_t >& lines( section_t section ) const {
+				return ( m_screen.*g_lists )[ static_cast< std::size_t >( section ) ];
+			}
+
+			// null past their count.
+			const review_line_t* line( section_t section, std::size_t index ) const {
+				return index < lines( section ).size( ) ? &lines( section )[ index ] : nullptr;
+			}
+
+			// the list's row, one in view or near it.
+			const review_line_t& row( std::int32_t index ) const {
+				return ( m_screen.*g_rows )[ row_window_slot( index, SarImportScreen::row_capacity ) ];
+			}
+
+			const char* summary( ) const {
+				return m_screen.*g_summary;
 			}
 
 			// the lines of a section that show, and whether each has a mark.
 			std::size_t shown( section_t section, bool* marked = nullptr ) const {
 				std::size_t count = 0;
 
-				for( std::size_t index = 0; index < m_screen.total( section ); ++index ) {
-					const review_line_t* line = m_screen.line( section, index );
-					if( !line || !line->m_shown )
+				for( const review_line_t& line : lines( section ) ) {
+					if( !line.m_shown )
 						continue;
 
 					++count;
 
 					if( marked )
-						*marked = *marked && ( std::strstr( line->m_title, "class=\"hit\"" ) ||
-						                       std::strstr( line->m_main, "class=\"hit\"" ) ||
-						                       std::strstr( line->m_sub, "class=\"hit\"" ) ||
-						                       std::strstr( line->m_where, "class=\"hit\"" ) );
+						*marked = *marked && ( std::strstr( line.m_title, "class=\"hit\"" ) ||
+						                       std::strstr( line.m_main, "class=\"hit\"" ) ||
+						                       std::strstr( line.m_sub, "class=\"hit\"" ) ||
+						                       std::strstr( line.m_where, "class=\"hit\"" ) );
 				}
 
 				return count;
 			}
 
 			std::string count( section_t section ) const {
-				return m_screen.section( section ).m_count;
+				return this->section( section ).m_count;
 			}
 		};
 
 		// a cfg folder of its own with these lines in autoexec.cfg.
-		bool review_lines( review_t& review, bench_t& bench, const TempFolder& folder, const char* lines ) {
-			if( !write_file( folder.file( "autoexec.cfg" ), lines ) )
-				return false;
-
-			return review.start( &bench, folder );
+		bool review_lines( review_t& review, const TempFolder& folder, const char* lines ) {
+			return write_file( folder.file( "autoexec.cfg" ), lines ) && review.start( folder );
 		}
 
 		// the change is V's.
@@ -129,8 +146,8 @@ namespace p2sr::tests {
 			const bool fov = review.m_screen.matches( section_t::binds ) == 1 &&
 			                 review.shown( section_t::binds, &marked ) == 1 && marked &&
 			                 review.count( section_t::binds ) == "1 / " + std::to_string( binds ) &&
-			                 review.m_screen.section( section_t::binds ).m_matched &&
-			                 std::strstr( review.m_screen.line( section_t::binds, v )->m_sub,
+			                 review.section( section_t::binds ).m_matched &&
+			                 std::strstr( review.line( section_t::binds, v )->m_sub,
 			                              "Was: <span class=\"hit\">fov</span>_flip" );
 
 			return fov;
@@ -147,19 +164,19 @@ namespace p2sr::tests {
 			                     review.shown( section_t::binds, &marked ) == from_binds && marked &&
 			                     review.m_screen.matches( section_t::files ) == 1 &&
 			                     review.shown( section_t::files ) == 2 &&
-			                     review.m_screen.line( section_t::files, 0 )->m_open;
+			                     review.line( section_t::files, 0 )->m_open;
 
 			return by_file;
 		}
 
 		// the values by place read as the row's tag does.
 		bool places_read( review_t& review ) {
-			const review_line_t* cap  = review.m_screen.line( section_t::places, 0 );
-			const review_line_t* maps = review.m_screen.line( section_t::places, 1 );
-			const review_line_t* cm   = review.m_screen.line( section_t::places, 2 );
-			const review_line_t* amc  = review.m_screen.line( section_t::places, 3 );
+			const review_line_t* cap  = review.line( section_t::places, 0 );
+			const review_line_t* maps = review.line( section_t::places, 1 );
+			const review_line_t* cm   = review.line( section_t::places, 2 );
+			const review_line_t* amc  = review.line( section_t::places, 3 );
 
-			const bool places = review.m_screen.total( section_t::places ) == 4 && cap && maps && cm && amc &&
+			const bool places = review.lines( section_t::places ).size( ) == 4 && cap && maps && cm && amc &&
 			                    std::strstr( cap->m_main, ": 60" ) && std::strstr( maps->m_main, "2 maps: Off" ) &&
 			                    std::strstr( maps->m_sub, "sp_a2_bts6" ) && std::strstr( cm->m_main, "CM: On" ) &&
 			                    std::strstr( cm->m_main, "Off elsewhere" ) && cm->m_switch &&
@@ -176,13 +193,14 @@ namespace p2sr::tests {
 		// an empty one shows everything again.
 		bool test_review_search( ) {
 			// the review of the hand-made plan.
-			auto     bench = make_bench( );
-			review_t review;
+			auto bench = make_bench( );
 			if( !bench )
 				return false;
 
-			bool              passed = review.start( bench.get( ), "handmade" );
-			const plan_t      plan   = review.m_screen.plan( );
+			review_t review{ *bench };
+
+			bool              passed = review.start( "handmade" );
+			const plan_t      plan   = review.plan( );
 			const std::size_t binds  = plan.m_binds.size( );
 			const bool        all    = passed && binds > 2 && review.shown( section_t::binds ) == binds &&
 			                 review.count( section_t::binds ) == std::to_string( binds );
@@ -197,13 +215,13 @@ namespace p2sr::tests {
 			for( std::size_t section = 0; section < section_count; ++section ) {
 				const section_t at = static_cast< section_t >( section );
 				none               = none && review.m_screen.matches( at ) == 0 && review.shown( at ) == 0 &&
-				       review.count( at ) == "0 / " + std::to_string( review.m_screen.total( at ) );
+				       review.count( at ) == "0 / " + std::to_string( review.lines( at ).size( ) );
 			}
 
 			review.m_screen.search( "" );
 			const bool back = review.shown( section_t::binds ) == binds &&
 			                  review.count( section_t::binds ) == std::to_string( binds ) &&
-			                  !review.m_screen.section( section_t::binds ).m_matched;
+			                  !review.section( section_t::binds ).m_matched;
 
 			const bool places = places_read( review );
 
@@ -236,15 +254,17 @@ namespace p2sr::tests {
 		}
 
 		// the keyboard: the first key shows where it is, then moves, switches and unfolds.
-		bool keyboard_moves_and_unfolds( SarImportScreen& screen, const review_line_t& top, const review_line_t& a,
+		bool keyboard_moves_and_unfolds( review_t& review, const review_line_t& top, const review_line_t& a,
 		                                 const review_line_t& b ) {
+			SarImportScreen& screen = review.m_screen;
+
 			// the keyboard: the first key shows where it is (Files' heading),
 			// Down moves to autoexec.cfg, Space switches it, Right opens a.cfg.
 			screen.key( ui_key::down );
-			const bool head = screen.section( section_t::files ).m_focused;
+			const bool head = review.section( section_t::files ).m_focused;
 			screen.key( ui_key::down );
 			screen.key( ui_key::space );
-			const bool keyed = !top.m_on && top.m_focused && !screen.section( section_t::files ).m_focused;
+			const bool keyed = !top.m_on && top.m_focused && !review.section( section_t::files ).m_focused;
 			screen.key( ui_key::space );
 			screen.key( ui_key::down );
 			screen.key( ui_key::right );
@@ -260,25 +280,27 @@ namespace p2sr::tests {
 		// files sit under the file that runs them, folded past the first
 		// level, and a search opens the ones that hold a match.
 		bool test_review_folds( ) {
-			// a review with no bench.
-			review_t review;
+			auto bench = make_bench( );
+			if( !bench )
+				return false;
 
-			if( !review.start( nullptr, "cycle" ) )
+			review_t review{ *bench };
+			if( !review.start( "cycle" ) )
 				return false;
 
 			// autoexec.cfg runs a.cfg, which runs b.cfg; practice.cfg is run by hand.
 			SarImportScreen&     screen = review.m_screen;
-			const review_line_t* top    = screen.line( section_t::files, 0 );
-			const review_line_t* a      = screen.line( section_t::files, 1 );
-			const review_line_t* b      = screen.line( section_t::files, 2 );
+			const review_line_t* top    = review.line( section_t::files, 0 );
+			const review_line_t* a      = review.line( section_t::files, 1 );
+			const review_line_t* b      = review.line( section_t::files, 2 );
 
-			const review_line_t* hand = screen.line( section_t::files, 3 );
+			const review_line_t* hand = review.line( section_t::files, 3 );
 			if( !top || !a || !b || !hand )
 				return false;
 
-			const bool sections = screen.section( section_t::files ).m_open &&
-			                      screen.section( section_t::binds ).m_open &&
-			                      !screen.section( section_t::skipped ).m_open;
+			const bool sections = review.section( section_t::files ).m_open &&
+			                      review.section( section_t::binds ).m_open &&
+			                      !review.section( section_t::skipped ).m_open;
 			const bool tree = top->m_branch && top->m_open && top->m_depth == 0 && top->m_switch && a->m_depth == 1 &&
 			                  a->m_branch && !a->m_open && a->m_shown && std::string{ a->m_count } == "1 file" &&
 			                  b->m_depth == 2 && !b->m_shown && hand->m_depth == 0 && hand->m_shown && hand->m_switch;
@@ -291,17 +313,17 @@ namespace p2sr::tests {
 			screen.fold_section( section_t::skipped );
 			screen.close( );
 			screen.open( );
-			const bool kept = !screen.section( section_t::binds ).m_open &&
-			                  screen.section( section_t::skipped ).m_open && !a->m_open;
+			const bool kept = !review.section( section_t::binds ).m_open &&
+			                  review.section( section_t::skipped ).m_open && !a->m_open;
 			screen.search( "b.cfg" );
 			const bool searched = a->m_open && b->m_shown && top->m_shown && !hand->m_shown &&
 			                      review.count( section_t::files ) == "1 / 4";
 
 			// Escape empties the search first.
 			screen.key( ui_key::escape );
-			const bool after = !a->m_open && !b->m_shown && hand->m_shown && !screen.section( section_t::binds ).m_open;
+			const bool after = !a->m_open && !b->m_shown && hand->m_shown && !review.section( section_t::binds ).m_open;
 
-			const bool keys = keyboard_moves_and_unfolds( screen, *top, *a, *b );
+			const bool keys = keyboard_moves_and_unfolds( review, *top, *a, *b );
 
 			if( !( sections && tree && kept && searched && after ) )
 				std::printf( "\n  sections %d tree %d kept %d searched %d after %d\n", sections, tree, kept, searched,
@@ -341,7 +363,7 @@ namespace p2sr::tests {
 			                 chosen.m_settings.size( ) == plan.m_settings.size( ) - 1 &&
 			                 !setting_of( chosen, "feature_prevent_ehm" ) &&
 			                 chosen.m_actions.size( ) == plan.m_actions.size( ) &&
-			                 !review.m_screen.line( section_t::binds, static_cast< std::size_t >( f ) )->m_on;
+			                 !review.line( section_t::binds, static_cast< std::size_t >( f ) )->m_on;
 
 			// the custom action out: the key that starts it follows, and its
 			// own switch can't put it back alone.
@@ -349,7 +371,7 @@ namespace p2sr::tests {
 			review.m_screen.toggle_line( section_t::actions, action );
 			review.m_screen.toggle_line( section_t::binds, started );
 			chosen                       = review.m_screen.chosen( );
-			const review_line_t* by      = review.m_screen.line( section_t::binds, static_cast< std::size_t >( started ) );
+			const review_line_t* by      = review.line( section_t::binds, static_cast< std::size_t >( started ) );
 			const bool           follows = chosen.m_actions.size( ) == plan.m_actions.size( ) - 1 &&
 			                     chosen.m_binds.size( ) == plan.m_binds.size( ) - 2 && by->m_follows && !by->m_on;
 			review.m_screen.toggle_line( section_t::actions, action );
@@ -374,17 +396,17 @@ namespace p2sr::tests {
 			if( !bench )
 				return false;
 
-			bench->m_game.m_binds[ settings::key_named( "F" ) ]       = "impulse 101";
-			bench->m_game.m_binds[ settings::key_named( "E" ) ]       = "+use";
-			const std::map< std::int32_t, std::string > binds_before  = bench->m_game.m_binds;
-			const std::map< std::string, float >        vars_before   = bench->m_game.m_variables;
+			bench->m_game.m_keys[ settings::key_named( "F" ) ]        = "impulse 101";
+			bench->m_game.m_keys[ settings::key_named( "E" ) ]        = "+use";
+			const std::map< std::int32_t, std::string > binds_before  = bench->m_game.m_keys;
+			const std::map< std::string, std::string >  vars_before   = bench->m_game.m_variables;
 			const std::string                           config_before = settings_text( *bench );
 
 			const double ehm_before = bench->m_config.saved( bench->m_config.find( "feature_prevent_ehm" ) );
-			review_t     review;
-			bool         passed = review.start( bench.get( ), "handmade" );
+			review_t     review{ *bench };
+			bool         passed = review.start( "handmade" );
 
-			const plan_t plan = review.m_screen.plan( );
+			const plan_t plan = review.plan( );
 			// the lines to leave out: F's bind, a setting and the key that starts the action.
 			const std::int32_t f       = index_where( plan.m_binds, &binds_f );
 			const std::int32_t ehm     = index_where( plan.m_settings, &sets_prevent_ehm );
@@ -401,13 +423,13 @@ namespace p2sr::tests {
 
 			// applied without them; Undo puts everything back.
 			std::string error;
-			const bool  applied = review.m_screen.apply( ) &&
-			                     bench->m_game.m_binds[ settings::key_named( "F" ) ] == "impulse 101" &&
-			                     bench->m_game.m_binds[ sdk::MOUSE_WHEEL_UP ] == "+jump" &&
+			const bool  applied = review.apply( ) &&
+			                     bench->m_game.m_keys[ settings::key_named( "F" ) ] == "impulse 101" &&
+			                     bench->m_game.m_keys[ sdk::MOUSE_WHEEL_UP ] == "+jump" &&
 			                     bench->m_config.saved( bench->m_config.find( "feature_prevent_ehm" ) ) == ehm_before &&
 			                     can_undo( bench->m_user_data );
 
-			const bool undone = undo_import( bench->targets( ), error ) && bench->m_game.m_binds == binds_before &&
+			const bool undone = bench->undo( error ) && bench->m_game.m_keys == binds_before &&
 			                    bench->m_game.m_variables == vars_before && settings_text( *bench ) == config_before;
 			if( !( applied && undone ) ) {
 				std::printf( "\n  applied %d undone %d: %s\n", applied, undone, error.c_str( ) );
@@ -444,17 +466,20 @@ namespace p2sr::tests {
 		// only the aliases a key runs, or the others too: each a custom action without a key, once, with what it runs
 		// inside it. Undo takes them away again.
 		bool test_review_aliases( ) {
-			auto             bench = make_bench( );
-			const TempFolder folder{ "sar_aliases" };
-			review_t         review;
-			if( !bench || !review_lines( review, *bench, folder, alias_lines ) )
+			auto bench = make_bench( );
+			if( !bench )
 				return false;
 
-			const plan_t bound = review.m_screen.plan( );
+			const TempFolder folder{ "sar_aliases" };
+			review_t         review{ *bench };
+			if( !review_lines( review, folder, alias_lines ) )
+				return false;
+
+			const plan_t bound = review.plan( );
 			const bool   few   = bind_of( bound, "F" ) && bound.m_binds.size( ) == 1;
 
 			review.m_screen.key( ui_key::a );
-			const plan_t all  = review.m_screen.plan( );
+			const plan_t all  = review.plan( );
 			const bool   more = all.m_binds.size( ) == 1 && all.m_actions.size( ) == bound.m_actions.size( ) + 3 &&
 			                  sets_fov( all, "fov_flip", custom_actions::mode_t::toggle, "120" ) &&
 			                  sets_fov( all, "zoom", custom_actions::mode_t::hold, "45" ) &&
@@ -466,12 +491,12 @@ namespace p2sr::tests {
 			review.m_screen.key( ui_key::a );
 			review.m_screen.close( );
 			review.m_screen.open( );
-			const bool stays = review.m_screen.plan( ).m_actions.size( ) == all.m_actions.size( );
+			const bool stays = review.plan( ).m_actions.size( ) == all.m_actions.size( );
 
 			std::string error;
-			const bool  applied = review.m_screen.apply( ) &&
+			const bool  applied = review.apply( ) &&
 			                     bench->m_actions.actions( ).size( ) == all.m_actions.size( ) &&
-			                     undo_import( bench->targets( ), error ) && bench->m_actions.actions( ).empty( );
+			                     bench->undo( error ) && bench->m_actions.actions( ).empty( );
 
 			if( !( few && more && stays && applied ) ) {
 				std::printf( "\n  few %d more %d stays %d applied %d %s\n", few, more, stays, applied, error.c_str( ) );
@@ -485,43 +510,48 @@ namespace p2sr::tests {
 
 		// a long setup: only the rows round the view are bound, and the cursor takes them along.
 		bool test_review_rows( ) {
-			auto             bench = make_bench( );
+			auto bench = make_bench( );
+			if( !bench )
+				return false;
+
 			const TempFolder folder{ "sar_rows" };
 			std::string      lines;
 
 			for( std::size_t index = 0; index < 300; ++index )
 				lines += "sar_on_flags" + std::to_string( index ) + " 1\n";
 
-			review_t review;
-			if( !bench || !review_lines( review, *bench, folder, lines.c_str( ) ) )
+			review_t review{ *bench };
+			if( !review_lines( review, folder, lines.c_str( ) ) )
 				return false;
 
 			// Files, its file, Skipped: folded until Show skipped opens it.
-			SarImportScreen& screen = review.m_screen;
-			const bool       folded = screen.rows( ) == 3 && screen.first_row( ) == 0 && screen.row( 0 ).m_heading &&
-			                    screen.row( 2 ).m_heading && std::string{ screen.row( 2 ).m_count } == "300";
+			SarImportScreen&    screen    = review.m_screen;
+			const std::int32_t& rows      = screen.*g_row_total;
+			const std::int32_t& first_row = screen.*g_first;
+			const bool          folded    = rows == 3 && first_row == 0 && review.row( 0 ).m_heading &&
+			                    review.row( 2 ).m_heading && std::string{ review.row( 2 ).m_count } == "300";
 			screen.show_skipped( );
-			const bool opened = screen.rows( ) == 303 && screen.row( 3 ).m_row == 3 && screen.row( 3 ).m_focused;
+			const bool opened = rows == 303 && review.row( 3 ).m_row == 3 && review.row( 3 ).m_focused;
 
 			// the last row, then back up; a scroll binds what comes into view.
 			screen.key( ui_key::end );
-			const bool last = screen.row( 302 ).m_row == 302 && screen.row( 302 ).m_focused &&
-			                  screen.first_row( ) == 303 - SarImportScreen::row_capacity;
+			const bool last = review.row( 302 ).m_row == 302 && review.row( 302 ).m_focused &&
+			                  first_row == 303 - SarImportScreen::row_capacity;
 			screen.scroll( 100 );
-			const bool scrolled = screen.first_row( ) == 100 && screen.row( 110 ).m_row == 110 && !screen.row( 110 ).m_focused;
+			const bool scrolled = first_row == 100 && review.row( 110 ).m_row == 110 && !review.row( 110 ).m_focused;
 			screen.key( ui_key::home );
-			const bool first = screen.first_row( ) == 0 && screen.row( 0 ).m_focused;
+			const bool first = first_row == 0 && review.row( 0 ).m_focused;
 
 			// a row that shows another line turns, one that scrolled doesn't.
-			const std::int32_t turn = screen.row( 1 ).m_turn;
+			const std::int32_t turn = review.row( 1 ).m_turn;
 			screen.key( ui_key::down );
-			const bool still = screen.row( 1 ).m_turn == turn;
+			const bool still = review.row( 1 ).m_turn == turn;
 			screen.fold_section( section_t::files );
-			const bool turned = screen.row( 1 ).m_turn == turn + 1 && screen.row( 1 ).m_heading;
+			const bool turned = review.row( 1 ).m_turn == turn + 1 && review.row( 1 ).m_heading;
 
 			if( !( folded && opened && last && scrolled && first && still && turned ) )
 				std::printf( "\n  folded %d opened %d last %d scrolled %d first %d still %d turned %d (%d rows, first %d)\n",
-				             folded, opened, last, scrolled, first, still, turned, screen.rows( ), screen.first_row( ) );
+				             folded, opened, last, scrolled, first, still, turned, rows, first_row );
 
 			return folded && opened && last && scrolled && first && still && turned;
 		}
@@ -530,22 +560,21 @@ namespace p2sr::tests {
 
 		// the review's footer, and a file's line under its name.
 		bool footer_is( const review_t& review, const char* text ) {
-			const bool same = std::strcmp( review.m_screen.summary( ), text ) == 0;
+			const bool same = std::strcmp( review.summary( ), text ) == 0;
 			if( !same )
-				std::printf( "\n  footer: %s", review.m_screen.summary( ) );
+				std::printf( "\n  footer: %s", review.summary( ) );
 
 			return same;
 		}
 
 		bool file_says( const review_t& review, const char* name, const char* text ) {
-			for( std::size_t index = 0; index < review.m_screen.total( section_t::files ); ++index ) {
-				const review_line_t* line = review.m_screen.line( section_t::files, index );
-				if( !line || std::strcmp( line->m_title, name ) != 0 )
+			for( const review_line_t& line : review.lines( section_t::files ) ) {
+				if( std::strcmp( line.m_title, name ) != 0 )
 					continue;
 
-				const bool said = std::strstr( line->m_main, text ) != nullptr;
+				const bool said = std::strstr( line.m_main, text ) != nullptr;
 				if( !said )
-					std::printf( "\n  %s: %s", name, line->m_main );
+					std::printf( "\n  %s: %s", name, line.m_main );
 
 				return said;
 			}
@@ -561,37 +590,37 @@ namespace p2sr::tests {
 
 			// taken over once, it is all there.
 			const TempFolder once{ "sar_once" };
-			review_t         twice;
-			const bool       first = review_lines( twice, *bench, once, "sar_prevent_ehm 1\n" ) &&
+			review_t         twice{ *bench };
+			const bool       first = review_lines( twice, once, "sar_prevent_ehm 1\n" ) &&
 			                   footer_is( twice, "0 key binds \xC2\xB7 1 setting \xC2\xB7 0 custom actions \xC2\xB7 0 trigger sets" ) &&
-			                   file_says( twice, "autoexec.cfg", "Runs at every start" ) && twice.m_screen.apply( );
-			const bool again = twice.m_screen.open( ) && twice.m_screen.plan( ).empty( ) &&
+			                   file_says( twice, "autoexec.cfg", "Runs at every start" ) && twice.apply( );
+			const bool again = twice.m_screen.open( ) && twice.plan( ).empty( ) &&
 			                   footer_is( twice, "Nothing to change: the client has all of it already" ) &&
 			                   file_says( twice, "autoexec.cfg", "the client has all of it already" );
 
 			// nothing like it in the client: it is one click away, a search or not.
 			const TempFolder lost{ "sar_lost" };
-			review_t         none;
-			const bool       refused = review_lines( none, *bench, lost, "sar_on_flags \"say gg\"\n" ) &&
+			review_t         none{ *bench };
+			const bool       refused = review_lines( none, lost, "sar_on_flags \"say gg\"\n" ) &&
 			                     footer_is( none, "Nothing to change: none of it can come over" ) &&
 			                     file_says( none, "autoexec.cfg", "none of it can come over" ) &&
-			                     !none.m_screen.section( section_t::skipped ).m_open;
+			                     !none.section( section_t::skipped ).m_open;
 
 			none.m_screen.search( "nowhere" );
 			none.m_screen.show_skipped( );
-			const review_line_t* skipped = none.m_screen.line( section_t::skipped, 0 );
-			const bool           shown   = none.m_screen.section( section_t::skipped ).m_open && skipped &&
+			const review_line_t* skipped = none.line( section_t::skipped, 0 );
+			const bool           shown   = none.section( section_t::skipped ).m_open && skipped &&
 			                   skipped->m_shown && skipped->m_focused;
 
 			// both, and a file with nothing for the client.
 			const TempFolder mixed{ "sar_mixed" };
-			review_t         both;
-			const bool       counted = review_lines( both, *bench, mixed, "sar_prevent_ehm 1\nsar_on_flags \"say gg\"\n" ) &&
+			review_t         both{ *bench };
+			const bool       counted = review_lines( both, mixed, "sar_prevent_ehm 1\nsar_on_flags \"say gg\"\n" ) &&
 			                     footer_is( both, "Nothing to change: 1 already the same, 1 can't come over" );
 
 			const TempFolder plain{ "sar_plain" };
-			review_t         other;
-			const bool       nothing = review_lines( other, *bench, plain, "cl_fov 90\n" ) &&
+			review_t         other{ *bench };
+			const bool       nothing = review_lines( other, plain, "cl_fov 90\n" ) &&
 			                     footer_is( other, "Nothing to change: nothing in it for the client" );
 
 			other.m_screen.toggle_file( 0 );
@@ -625,24 +654,24 @@ namespace p2sr::tests {
 			if( !bench )
 				return false;
 
-			bench->m_game.m_binds[ sdk::MOUSE_WHEEL_UP ]        = "+scrollup";
-			bench->m_game.m_binds[ settings::key_named( "F" ) ] = "fullbright_toggle";
-			bench->m_game.m_binds[ settings::key_named( "G" ) ] = "useswap_toggle";
-			bench->m_game.m_binds[ settings::key_named( "V" ) ] = "viewsnap_next";
-			const plan_t alone                                  = bench->plan( "srconfigs" );
+			bench->m_game.m_keys[ sdk::MOUSE_WHEEL_UP ]        = "+scrollup";
+			bench->m_game.m_keys[ settings::key_named( "F" ) ] = "fullbright_toggle";
+			bench->m_game.m_keys[ settings::key_named( "G" ) ] = "useswap_toggle";
+			bench->m_game.m_keys[ settings::key_named( "V" ) ] = "viewsnap_next";
+			const plan_t alone                                 = bench->plan( "srconfigs" );
 
 			// every file on.
-			review_t review;
-			if( !review.start( bench.get( ), folder ) )
+			review_t review{ *bench };
+			if( !review.start( folder ) )
 				return false;
 
-			for( std::size_t index = 0; index < review.m_screen.total( section_t::files ); ++index ) {
-				const review_line_t* line = review.m_screen.line( section_t::files, index );
+			for( std::size_t index = 0; index < review.lines( section_t::files ).size( ); ++index ) {
+				const review_line_t* line = review.line( section_t::files, index );
 				if( line->m_switch && !line->m_on )
 					review.m_screen.toggle_file( static_cast< std::int32_t >( index ) );
 			}
 
-			const plan_t& plan = review.m_screen.plan( );
+			const plan_t& plan = review.plan( );
 			const bool    same = plan.m_binds.size( ) == alone.m_binds.size( ) && bound( plan, "MWHEELUP", "+jump" ) &&
 			                  bound( plan, "F", "p2sr_toggle fullbright" ) && bound( plan, "V", "p2sr_snap next" ) &&
 			                  action_of( plan, "Use-swap" ) && plan.m_settings.size( ) == alone.m_settings.size( ) &&
@@ -657,12 +686,12 @@ namespace p2sr::tests {
 			const bool  told = file_says( review, "aliases.cfg", own ) && file_says( review, "mkcats.cfg", own );
 
 			// taken over, only srconfigs' own part is left.
-			const bool done = review.m_screen.apply( ) && review.m_screen.open( ) && review.m_screen.plan( ).empty( ) &&
-			                  std::strstr( review.m_screen.summary( ), "Nothing to change: " ) &&
-			                  std::strstr( review.m_screen.summary( ), "already the same" ) &&
-			                  std::strstr( review.m_screen.summary( ), "the rest is srconfigs' own setup" );
+			const bool done = review.apply( ) && review.m_screen.open( ) && review.plan( ).empty( ) &&
+			                  std::strstr( review.summary( ), "Nothing to change: " ) &&
+			                  std::strstr( review.summary( ), "already the same" ) &&
+			                  std::strstr( review.summary( ), "the rest is srconfigs' own setup" );
 			if( !done )
-				std::printf( "\n  footer: %s", review.m_screen.summary( ) );
+				std::printf( "\n  footer: %s", review.summary( ) );
 
 			return same && told && done;
 		}

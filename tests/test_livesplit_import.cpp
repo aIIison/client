@@ -3,11 +3,13 @@
 #include "config.h"
 #include "display_format.h"
 #include "events.h"
+#include "fake_game/test_client.h"
 #include "fullgame/fullgame.h"
 #include "fullgame/fullgame_screen.h"
 #include "import/livesplit_file.h"
 #include "import/livesplit_import.h"
 #include "import/livesplit_match.h"
+#include "private_member.h"
 #include "screen_input.h"
 #include "settings/settings_layout.h"
 #include "store.h"
@@ -46,6 +48,7 @@ namespace p2sr::tests {
 		using livesplit_import::match_segments;
 		using livesplit_import::name_matches;
 		using livesplit_import::offset_differs;
+		using livesplit_import::page_t;
 		using livesplit_import::parse_date;
 		using livesplit_import::parse_lss;
 		using livesplit_import::parse_recent_splits;
@@ -61,6 +64,23 @@ namespace p2sr::tests {
 		using livesplit_import::store_source;
 		using livesplit_import::summarize_history;
 
+		// the review's files and which is shown, what it says of that one, and the file dialog.
+		std::vector< std::shared_ptr< page_t > > LivesplitImport::* g_pages{ };
+		std::size_t LivesplitImport::* g_page{ };
+		char ( LivesplitImport::*g_warning )[ 256 ]{ };
+		char ( LivesplitImport::*g_history )[ 192 ]{ };
+		bool LivesplitImport::*    g_applying{ };
+		LivesplitImport::pick_fn_t LivesplitImport::* g_pick_files{ };
+	}
+
+	template struct private_member_t< g_pages, &LivesplitImport::m_pages >;
+	template struct private_member_t< g_page, &LivesplitImport::m_page >;
+	template struct private_member_t< g_warning, &LivesplitImport::m_warning >;
+	template struct private_member_t< g_history, &LivesplitImport::m_history >;
+	template struct private_member_t< g_applying, &LivesplitImport::m_applying_shown >;
+	template struct private_member_t< g_pick_files, &LivesplitImport::m_pick_files >;
+
+	namespace {
 		// reads a LiveSplit file of the test fixtures.
 		bool read_fixture( const char* name, lss_run_t& run ) {
 			std::string problem;
@@ -522,6 +542,11 @@ namespace p2sr::tests {
 			return screen && timed;
 		}
 
+		// the review's shown file.
+		const page_t& shown_page( const LivesplitImport& import ) {
+			return *( import.*g_pages )[ import.*g_page ];
+		}
+
 		// the pick the file dialog hands back, and how often it opened.
 		std::shared_ptr< os::file_pick_t > g_cancelled_pick;
 		int                                g_picks{ };
@@ -533,19 +558,19 @@ namespace p2sr::tests {
 		}
 
 		// a pick that comes back cancelled reads nothing. Enter picks too while there is no file.
-		bool cancelled_pick_reads_nothing( Events& events, Store& store, Config& config ) {
+		bool cancelled_pick_reads_nothing( ) {
 			g_cancelled_pick = std::make_shared< os::file_pick_t >( );
 			g_cancelled_pick->m_status.store( os::pick_status_t::cancelled );
-			Ui              ui;
-			LivesplitImport picking;
-			picking.use( { &events, &config, &store, &ui } );
+			TestClient       client;
+			LivesplitImport& picking = client.get< LivesplitImport >( );
+			picking.*g_pick_files    = &pick_cancelled;
 
-			const bool installed = picking.install( &pick_cancelled );
+			const bool installed = client.start< fullgame::Timer, LivesplitImport >( );
 			const bool picked    = installed && picking.choose_file( ) && !picking.showing( ) && picking.choose_file( );
 
 			g_picks = 0;
 			picking.key( ui_key::enter );
-			const bool entered = g_picks == 1 && picking.page_count( ) == 0;
+			const bool entered = g_picks == 1 && ( picking.*g_pages ).empty( );
 
 			return picked && entered;
 		}
@@ -564,16 +589,16 @@ namespace p2sr::tests {
 		bool reviews_and_applies( LivesplitImport& import, Config& config, const lss_run_t& chapter ) {
 			// review the file, fix a segment, switch to chapters and back, import.
 			const bool reviewed = import.review( chapter, "chapter1_maps.lss" ) &&
-			                      import.category( ) == fullgame::find_category( "sp_ch1", false ) &&
-			                      import.warning( )[ 0 ] == '\0';
-			const bool fixed = import.set_split( 0, 1 ) && import.match( )[ 0 ] == 1 &&
-			                   import.match( )[ 1 ] == skipped && !import.set_split( 0, 99 );
+			                      shown_page( import ).m_category == fullgame::find_category( "sp_ch1", false ) &&
+			                      ( import.*g_warning )[ 0 ] == '\0';
+			const bool fixed = import.set_split( 0, 1 ) && shown_page( import ).m_match[ 0 ] == 1 &&
+			                   shown_page( import ).m_match[ 1 ] == skipped && !import.set_split( 0, 99 );
 			import.set_chapters( true );
-			const bool chapter_route = import.route( ).m_count == 1 && import.chapters( );
+			const bool chapter_route = shown_page( import ).m_route.m_count == 1 && shown_page( import ).m_chapters;
 			import.set_chapters( false );
-			const bool started = import.apply( ) && import.applying( );
+			const bool started = import.apply( ) && import.*g_applying;
 			import.finish_apply( );
-			const bool applied = started && !import.applying( ) && import.imported( ) &&
+			const bool applied = started && !( import.*g_applying ) && import.imported( ) &&
 			                     std::strncmp( import.imported_note( ), "Imported 20", 11 ) == 0 &&
 			                     config.text( config.find( imported_setting ) )[ 0 ] != '\0';
 
@@ -598,15 +623,13 @@ namespace p2sr::tests {
 			if( !read_fixture( "chapter1_maps.lss", chapter ) )
 				return false;
 
-			TempFolder      folder{ "livesplit_import_review" };
-			Events          events;
-			Store           store;
-			Config          config;
-			Ui              ui;
-			LivesplitImport import;
-			import.use( { &events, &config, &store, &ui } );
+			TempFolder       folder{ "livesplit_import_review" };
+			TestClient       client;
+			Store&           store  = client.store( );
+			Config&          config = client.config( );
+			LivesplitImport& import = client.get< LivesplitImport >( );
 
-			if( !store.open( folder.path( ) ) || !import.install( nullptr ) ||
+			if( !store.open( folder.path( ) ) || !client.start< fullgame::Timer, LivesplitImport >( ) ||
 			    config.find( row_setting ) == invalid_setting )
 				return false;
 
@@ -627,13 +650,13 @@ namespace p2sr::tests {
 			if( !read_fixture( "single_player_chapters_real_time.lss", real ) || !import.review( real, "real.lss" ) )
 				return false;
 
-			const bool warned = text_is( import.warning( ), "LiveSplit starts this run 5:16.33 in; the client starts "
-			                                                "it at 0.00 (New game). Times are imported unchanged." );
+			const bool warned = text_is( ( import.*g_warning ), "LiveSplit starts this run 5:16.33 in; the client starts "
+			                                                    "it at 0.00 (New game). Times are imported unchanged." );
 			import.close( );
 
 			const bool undone = undo_forgets_date( import, config );
 
-			const bool picked = cancelled_pick_reads_nothing( events, store, config );
+			const bool picked = cancelled_pick_reads_nothing( );
 
 			return applied && stats.m_pb_ticks == 9000 && stats.m_attempts == 7 && warned && undone && picked;
 		}
@@ -997,30 +1020,27 @@ namespace p2sr::tests {
 			if( !read_two_files( chapter_route, course_route, chapter, course ) )
 				return false;
 
-			TempFolder      folder{ "livesplit_import_files" };
-			Events          events;
-			Store           store;
-			Config          config;
-			Ui              ui;
-			LivesplitImport import;
-			import.use( { &events, &config, &store, &ui } );
+			TempFolder       folder{ "livesplit_import_files" };
+			TestClient       client;
+			Store&           store  = client.store( );
+			LivesplitImport& import = client.get< LivesplitImport >( );
 
-			if( !store.open( folder.path( ) ) || !import.install( nullptr ) )
+			if( !store.open( folder.path( ) ) || !client.start< fullgame::Timer, LivesplitImport >( ) )
 				return false;
 
 			// a page per file, in one review.
 			const bool paged =
 			    import.review( chapter, "Chapter 3.lss", "a/Chapter 3.lss" ) &&
-			    import.review( course, "Course 4.lss", "a/Course 4.lss" ) && import.page_count( ) == 2 &&
-			    import.page( ) == 1 && import.category( ) == &course4 && import.set_page( 0 ) &&
-			    import.category( ) == &chapter3 &&
-			    std::strcmp( import.plan( ).m_import.m_category, "fullgame:sp_ch3_bets" ) == 0 &&
-			    text_is( import.history_text( ),
+			    import.review( course, "Course 4.lss", "a/Course 4.lss" ) && ( import.*g_pages ).size( ) == 2 &&
+			    import.*g_page == 1 && shown_page( import ).m_category == &course4 && import.set_page( 0 ) &&
+			    shown_page( import ).m_category == &chapter3 &&
+			    std::strcmp( shown_page( import ).m_plan.m_import.m_category, "fullgame:sp_ch3_bets" ) == 0 &&
+			    text_is( import.*g_history,
 			             "6 attempts: 5 resets and 1 finished run in 1 session, 2025-12-31 to 2025-12-31" ) == true;
 
 			// the same file again takes its own page's place.
 			const bool replaced = import.review( chapter, "Chapter 3.lss", "a/Chapter 3.lss" ) &&
-			                      import.page_count( ) == 2 && import.page( ) == 0;
+			                      ( import.*g_pages ).size( ) == 2 && import.*g_page == 0;
 
 			if( !import.apply( ) )
 				return false;
@@ -1069,27 +1089,23 @@ namespace p2sr::tests {
 			    !write_file( splits, read_text( fixture_path( "fixtures/livesplit/chapter1_history.lss" ) ) ) )
 				return false;
 
-			Events          events;
-			Store           store;
-			Config          config;
-			Ui              ui;
-			LivesplitImport import;
-			import.use( { &events, &config, &store, &ui } );
+			TestClient       client;
+			Store&           store  = client.store( );
+			LivesplitImport& import = client.get< LivesplitImport >( );
 
-			if( !store.open( folder.path( ) ) || !import.install( nullptr ) ||
+			if( !store.open( folder.path( ) ) || !client.start< fullgame::Timer, LivesplitImport >( ) ||
 			    !import.read_recent( folder.path( ) ) )
 				return false;
 
-			const auto   deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 10 };
-			game_state_t state{ };
-			while( import.page_count( ) == 0 && std::chrono::steady_clock::now( ) < deadline ) {
-				events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			const auto deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 10 };
+			while( ( import.*g_pages ).size( ) == 0 && std::chrono::steady_clock::now( ) < deadline ) {
+				client.frame( );
 				std::this_thread::sleep_for( std::chrono::milliseconds{ 5 } );
 			}
 
-			const bool found = import.page_count( ) == 1 &&
-			                   import.category( ) == fullgame::find_category( "sp_ch1", false ) &&
-			                   std::strcmp( config.text( config.find( folder_setting ) ), folder.path( ) ) == 0;
+			const bool found = ( import.*g_pages ).size( ) == 1 &&
+			                   shown_page( import ).m_category == fullgame::find_category( "sp_ch1", false ) &&
+			                   std::strcmp( client.config( ).text( client.config( ).find( folder_setting ) ), folder.path( ) ) == 0;
 
 			return parsed && refused && found;
 		}
@@ -1115,17 +1131,14 @@ namespace p2sr::tests {
 
 			const std::string text = make_lss( "Single Player", nullptr, route, made, 2000 );
 
-			TempFolder      folder{ "livesplit_import_big" };
-			Events          events;
-			Store           store;
-			Config          config;
-			Ui              ui;
-			LivesplitImport import;
-			import.use( { &events, &config, &store, &ui } );
+			TempFolder       folder{ "livesplit_import_big" };
+			TestClient       client;
+			Store&           store  = client.store( );
+			LivesplitImport& import = client.get< LivesplitImport >( );
 
 			const std::string file = folder.file( "big.lss" );
 			if( !write_file( file, text ) || !store.open( folder.path( ) ) ||
-			    !import.install( nullptr ) )
+			    !client.start< fullgame::Timer, LivesplitImport >( ) )
 				return false;
 
 			const auto  start = std::chrono::steady_clock::now( );

@@ -1,6 +1,7 @@
 #include "triggers_page.h"
 
 #include "callback.h"
+#include "client.h"
 #include "cm_maps.h"
 #include "display_format.h"
 #include "files.h"
@@ -8,8 +9,11 @@
 #include "game_maps.h"
 #include "screen_input.h"
 #include "settings/open_settings.h"
+#include "split_triggers.h"
 #include "text.h"
+#include "trigger_tools.h"
 #include "triggers.h"
+#include "ui.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -155,42 +159,19 @@ namespace p2sr::triggers {
 		needs< settings::OpenSettings >( );
 	}
 
-	TriggersPage::~TriggersPage( ) {
-		remove( );
-	}
-
-	void TriggersPage::on_map_loaded( const map_loaded_event_t& ) {
-		if( m_model != invalid_model && m_sources.m_ui->showing( screen_id ) )
-			refresh( );
-	}
-
-	void TriggersPage::dirty( const char* name ) {
-		if( m_model != invalid_model )
-			m_sources.m_ui->dirty( m_model, name );
-	}
-
-	bool TriggersPage::install( const page_sources_t& sources ) {
-		if( m_model != invalid_model )
-			return true;
-
-		if( !sources.m_ui || !sources.m_user_data )
-			return false;
-
-		// the user data folder is copied: the caller's text may go.
-		m_sources             = sources;
-		m_user_data           = sources.m_user_data;
-		m_sources.m_user_data = m_user_data.c_str( );
-
+	void TriggersPage::install( ) {
 		// max_rows rows from the start: the UI keeps a pointer to them.
 		m_rows.assign( max_rows, page_row_t{ } );
 
 		// its screen and values.
-		Ui& ui  = *sources.m_ui;
-		m_model = ui.create_model( model_name );
-		if( m_model == invalid_model )
-			return false;
+		m_model = ui( ).create_model( model_name );
 
-		model_binder_t bind{ ui, m_model, this };
+		if( m_model == invalid_model ) {
+			fail( "the UI refused its document or data" );
+			return;
+		}
+
+		model_binder_t bind{ ui( ), m_model, this };
 		bind.list( "sets", row_fields, m_rows.data( ), m_count );
 		bind.value( "confirm", m_confirm );
 		bind.value( "can_make", m_can_make );
@@ -199,18 +180,25 @@ namespace p2sr::triggers {
 		bind.value( "yours", m_yours );
 
 		bind_events( bind );
+		bind.also( add_to_settings( ) );
 
-		if( sources.m_settings )
-			bind.also( add_to_settings( *sources.m_settings ) );
+		// a map load marks the current map.
+		listen< &TriggersPage::on_map_loaded >( );
 
-		if( sources.m_events )
-			m_listening = sources.m_events->add_listener< map_loaded_event_t >(
-			    member_callback< &TriggersPage::on_map_loaded >, this );
+		if( !bind.m_bound || !ui( ).add_screen( screen_id, document ) )
+			fail( "the UI refused its document or data" );
 
-		const bool installed = bind.m_bound && ui.add_screen( screen_id, document );
 		refresh( );
+	}
 
-		return installed;
+	void TriggersPage::on_map_loaded( const map_loaded_event_t& ) {
+		if( ui( ).showing( screen_id ) )
+			refresh( );
+	}
+
+	void TriggersPage::dirty( const char* name ) {
+		if( m_model != invalid_model )
+			ui( ).dirty( m_model, name );
 	}
 
 	void TriggersPage::bind_events( model_binder_t& bind ) {
@@ -226,18 +214,22 @@ namespace p2sr::triggers {
 
 	// -- in Settings' navigation and search --
 
-	bool TriggersPage::add_to_settings( settings::SettingsScreen& settings ) {
+	settings::SettingsScreen& TriggersPage::settings_screen( ) const {
+		return get< settings::OpenSettings >( ).screen( );
+	}
+
+	bool TriggersPage::add_to_settings( ) {
 		settings::search_source_t search{ };
 		search.m_entries = member_callback< &TriggersPage::search_entries >;
 		search.m_show    = member_callback< &TriggersPage::show_search_entry >;
 		search.m_context = this;
 
-		return settings.add_own_page( m_model, page_id, "Split triggers", screen_id, section_count, search );
+		return settings_screen( ).add_own_page( m_model, page_id, "Split triggers", screen_id, section_count, search );
 	}
 
 	// its settings, then each map with a set.
 	void TriggersPage::search_entries( settings::search_add_fn_t add, void* sink ) const {
-		m_sources.m_settings->page_entries( page_id, 0, add, sink );
+		settings_screen( ).page_entries( page_id, 0, add, sink );
 
 		for( std::size_t index = 0; index < m_count; ++index ) {
 			const bool               yours = m_rows[ index ].m_user;
@@ -253,29 +245,22 @@ namespace p2sr::triggers {
 	}
 
 	bool TriggersPage::show_search_entry( std::int32_t section, std::int32_t item ) {
-		return m_sources.m_settings->show_page_entry( m_model, page_id, section, item );
+		return settings_screen( ).show_page_entry( m_model, page_id, section, item );
 	}
 
 	void TriggersPage::remove( ) {
-		if( m_listening )
-			m_sources.m_events->remove_listener< map_loaded_event_t >( member_callback< &TriggersPage::on_map_loaded >,
-			                                                           this );
-
 		if( m_model != invalid_model ) {
-			if( m_sources.m_settings )
-				m_sources.m_settings->unbind_navigation( m_model );
-
-			m_sources.m_ui->close( screen_id );
-			m_sources.m_ui->destroy_model( m_model );
+			settings_screen( ).unbind_navigation( m_model );
+			ui( ).close( screen_id );
+			ui( ).destroy_model( m_model );
 		}
 
-		m_listening = false;
-		m_model     = invalid_model;
-		m_count     = 0;
+		m_model = invalid_model;
+		m_count = 0;
 	}
 
 	const char* TriggersPage::current_map( ) const noexcept {
-		return m_sources.m_state ? m_sources.m_state->m_map : "";
+		return client( ).game_state( ).m_map;
 	}
 
 	void TriggersPage::refresh( ) {
@@ -283,8 +268,9 @@ namespace p2sr::triggers {
 			return;
 
 		// what is on disk, the map loaded now first.
-		std::vector< set_entry_t > entries = list_sets( m_user_data.c_str( ) );
-		const char*                loaded  = current_map( );
+		const char* const          user_data = client( ).user_data( ).c_str( );
+		std::vector< set_entry_t > entries   = list_sets( user_data );
+		const char*                loaded    = current_map( );
 		std::stable_partition( entries.begin( ), entries.end( ),
 		                       [ loaded ]( const set_entry_t& entry ) { return entry.m_map == loaded; } );
 
@@ -300,7 +286,7 @@ namespace p2sr::triggers {
 					continue;
 
 				page_row_t& row = m_rows[ m_count ];
-				page_row( entry, count_splits( m_user_data.c_str( ), entry.m_map.c_str( ) ), loaded, row );
+				page_row( entry, count_splits( user_data, entry.m_map.c_str( ) ), loaded, row );
 				row.m_index = static_cast< std::int32_t >( m_count );
 
 				m_yours += user ? 1 : 0;
@@ -312,7 +298,7 @@ namespace p2sr::triggers {
 		copy_text( m_loaded, title_of( loaded ) );
 		copy_text( m_loaded_map, loaded );
 
-		m_sources.m_ui->dirty_all( m_model );
+		ui( ).dirty_all( m_model );
 	}
 
 	// -- a row's buttons --
@@ -347,7 +333,7 @@ namespace p2sr::triggers {
 			char text[ 160 ];
 			std::snprintf( text, sizeof( text ), "The trigger editor works in the map you are in: load %s first.",
 			               m_rows[ index ].m_title );
-			m_sources.m_ui->toast( text );
+			ui( ).toast( text );
 
 			return false;
 		}
@@ -356,7 +342,7 @@ namespace p2sr::triggers {
 	}
 
 	bool TriggersPage::edit_loaded( ) {
-		return m_sources.m_edit && m_sources.m_edit( m_sources.m_context );
+		return get< TriggerTools >( ).open_in_level( );
 	}
 
 	bool TriggersPage::revert( std::size_t index ) {
@@ -365,8 +351,8 @@ namespace p2sr::triggers {
 
 		// back to the community's set, or to none.
 		std::string error;
-		if( !revert_to_base( m_user_data.c_str( ), m_rows[ index ].m_map, error ) ) {
-			m_sources.m_ui->toast( error.c_str( ), toast_t::error );
+		if( !revert_to_base( client( ).user_data( ).c_str( ), m_rows[ index ].m_map, error ) ) {
+			ui( ).toast( error.c_str( ), toast_t::error );
 			return false;
 		}
 
@@ -379,8 +365,8 @@ namespace p2sr::triggers {
 			return false;
 
 		std::string error;
-		if( !triggers::make_yours( m_user_data.c_str( ), m_rows[ index ].m_map, error ) ) {
-			m_sources.m_ui->toast( error.c_str( ), toast_t::error );
+		if( !triggers::make_yours( client( ).user_data( ).c_str( ), m_rows[ index ].m_map, error ) ) {
+			ui( ).toast( error.c_str( ), toast_t::error );
 			return false;
 		}
 
@@ -389,8 +375,8 @@ namespace p2sr::triggers {
 	}
 
 	void TriggersPage::set_changed( std::size_t index ) {
-		if( m_rows[ index ].m_current && m_sources.m_reload )
-			m_sources.m_reload( m_sources.m_context );
+		if( m_rows[ index ].m_current )
+			get< SplitTriggers >( ).reload( );
 
 		refresh( );
 	}
@@ -403,24 +389,21 @@ namespace p2sr::triggers {
 			return;
 		}
 
-		settings::SettingsScreen* settings = m_sources.m_settings;
-		if( !settings || !settings->own_page_key( m_model, page_id, key, shift, control ) )
+		if( !settings_screen( ).own_page_key( m_model, page_id, key, shift, control ) )
 			close( );
 	}
 
 	void TriggersPage::opened( ) {
 		refresh( );
-
-		if( m_sources.m_settings )
-			m_sources.m_settings->show_page_rows( page_id );
+		settings_screen( ).show_page_rows( page_id );
 	}
 
 	bool TriggersPage::open( ) {
-		return m_model != invalid_model && m_sources.m_ui->open( screen_id );
+		return m_model != invalid_model && ui( ).open( screen_id );
 	}
 
 	void TriggersPage::close( ) {
 		if( m_model != invalid_model )
-			m_sources.m_ui->close( screen_id );
+			ui( ).close( screen_id );
 	}
 }

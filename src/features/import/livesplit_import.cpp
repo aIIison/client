@@ -4,8 +4,11 @@
 #include "display_format.h"
 #include "files.h"
 #include "find_or_add.h"
+#include "fullgame/fullgame.h"
 #include "sar_import_screen.h"
 #include "screen_input.h"
+#include "settings/open_settings.h"
+#include "settings/settings_model.h"
 #include "text.h"
 
 #include <algorithm>
@@ -62,9 +65,10 @@ namespace p2sr::livesplit_import {
 		remove( );
 	}
 
-	bool LivesplitImport::install( pick_fn_t pick ) {
-		remove( );
-		m_picker = pick;
+	void LivesplitImport::install( ) {
+		// what it brings are full game runs, which show nowhere without their timer.
+		if( !get< fullgame::Timer >( ).works( ) )
+			return;
 
 		// the Settings row and its remembered values.
 		add_settings( );
@@ -72,7 +76,21 @@ namespace p2sr::livesplit_import {
 		Screen::install( );
 		publish_all( );
 
-		return installed( );
+		if( installed( ) )
+			add_row_buttons( );
+	}
+
+	void LivesplitImport::add_row_buttons( ) {
+		settings::row_tool_t tool{ };
+		tool.m_setting      = row_setting;
+		tool.m_context      = this;
+		tool.m_labels[ 0 ]  = "Import…";
+		tool.m_labels[ 1 ]  = "Undo";
+		tool.m_act          = member_callback< &LivesplitImport::row_action >;
+		tool.m_second_shown = member_callback< &LivesplitImport::imported >;
+		tool.m_note         = member_callback< &LivesplitImport::imported_note >;
+
+		get< settings::OpenSettings >( ).screen( ).set_row_tool( tool );
 	}
 
 	void LivesplitImport::add_settings( ) {
@@ -141,7 +159,7 @@ namespace p2sr::livesplit_import {
 	}
 
 	void LivesplitImport::toggle_chapters( ) {
-		set_chapters( !chapters( ) );
+		set_chapters( !m_chapters_shown );
 	}
 
 	// the category's dropdown lists every category; a segment's, Skip and the route.

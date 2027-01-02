@@ -1,6 +1,8 @@
 #include "fake_game.h"
 
 #include "bridge/engine_bridge.h"
+#include "cfg_text.h"
+#include "settings/settings_keys.h"
 #include "text.h"
 
 #include <algorithm>
@@ -13,6 +15,18 @@
 namespace p2sr::tests {
 	namespace {
 		std::vector< FakeGame* > games;
+
+		// bind "F" "+jump", or unbind "F".
+		void run_bind( std::map< std::int32_t, std::string >& keys, const std::string& line ) {
+			for( const cfg_command_t& command : split_cfg( line ) ) {
+				const std::vector< std::string >& words = command.m_words;
+
+				if( words.size( ) == 3 && words[ 0 ] == "bind" )
+					keys[ settings::key_named( words[ 1 ].c_str( ) ) ] = words[ 2 ];
+				else if( words.size( ) == 2 && words[ 0 ] == "unbind" )
+					keys.erase( settings::key_named( words[ 1 ].c_str( ) ) );
+			}
+		}
 	}
 
 	FakeGame::~FakeGame( ) {
@@ -41,6 +55,23 @@ namespace p2sr::tests {
 		m_state = { };
 	}
 
+	void FakeGame::run_commands( ) {
+		for( const std::string& line : m_commands ) {
+			run_bind( m_keys, line );
+
+			const std::size_t space    = line.find( ' ' );
+			const auto        variable = m_variables.find( line.substr( 0, space ) );
+			if( space == std::string::npos || variable == m_variables.end( ) )
+				continue;
+
+			std::string& text = variable->second;
+			text              = line.substr( space + 1 );
+			text.erase( std::remove( text.begin( ), text.end( ), '"' ), text.end( ) );
+		}
+
+		m_commands.clear( );
+	}
+
 	const sdk::ConVar* FakeGame::variable( const char* name ) {
 		const auto found = m_variables.find( name );
 		if( found == m_variables.end( ) )
@@ -65,20 +96,6 @@ namespace p2sr::tests {
 
 		if( m_variable_listener )
 			m_variable_listener( m_variable_context, found );
-	}
-
-	void FakeGame::run_commands( ) {
-		// what hears of a variable may send new lines: they wait for the next time.
-		for( const std::string& line : std::exchange( m_commands, { } ) ) {
-			const std::size_t space = line.find( ' ' );
-			const std::string name  = line.substr( 0, space );
-			if( space == std::string::npos || m_variables.count( name ) == 0 )
-				continue;
-
-			std::string value = line.substr( space + 1 );
-			value.erase( std::remove( value.begin( ), value.end( ), '"' ), value.end( ) );
-			set_variable( name.c_str( ), value.c_str( ) );
-		}
 	}
 }
 
@@ -500,9 +517,18 @@ namespace p2sr {
 		return false;
 	}
 
-	bool EngineBridge::map_entities( map_entities_t&, const char*& reason ) const {
-		reason = "no map runs on the server";
-		return false;
+	bool EngineBridge::map_entities( map_entities_t& entities, const char*& reason ) const {
+		const FakeGame* const game = FakeGame::of( *this );
+		reason                     = "no map runs on the server";
+		entities                   = { };
+
+		if( !game || !game->m_map_entities )
+			return false;
+
+		reason   = "";
+		entities = *game->m_map_entities;
+
+		return true;
 	}
 
 	bool EngineBridge::floor_button( std::int32_t, floor_button_t& ) {
@@ -529,8 +555,16 @@ namespace p2sr {
 
 	// -- each player's view: bridge_views.cpp --
 
-	bool EngineBridge::view( view_matrix_t&, float&, float& ) const noexcept {
-		return false;
+	bool EngineBridge::view( view_matrix_t& matrix, float& width, float& height ) const noexcept {
+		const FakeGame* const game = FakeGame::of( *this );
+		if( !game || !game->m_view )
+			return false;
+
+		matrix = game->m_view->m_matrix;
+		width  = game->m_view->m_width;
+		height = game->m_view->m_height;
+
+		return true;
 	}
 
 	bool EngineBridge::set_view_angles( std::int32_t, const vector_t& ) noexcept {

@@ -2,6 +2,7 @@
 
 #include "cfg_text.h"
 #include "console/console.h"
+#include "custom_actions/step_rows.h"
 #include "game_options/cvar_rows.h"
 #include "game_options/remembered_cvar.h"
 #include "practice/practice.h"
@@ -78,9 +79,9 @@ namespace p2sr::sar_import {
 
 	class Planner {
 	public:
-		Planner( const script_t& script, const reader_t& reader, const plan_sources_t& sources );
+		Planner( const script_t& script, const reader_t& reader, Client& client );
 
-		plan_t make( );
+		plan_t make( bool all_aliases );
 
 	private:
 		struct branch_t {
@@ -297,7 +298,8 @@ namespace p2sr::sar_import {
 
 		const script_t&            m_script;
 		reader_t                   m_reader;
-		const plan_sources_t&      m_sources;
+		Client&                    m_client;
+		std::vector< step_row_t >  m_rows;  // every row a step can set, with its value now
 		plan_t                     m_plan;
 		std::vector< bound_key_t > m_keys;
 		std::size_t                m_srconfigs_skipped{ };

@@ -1,14 +1,10 @@
 #pragma once
 
-#include "config.h"
-#include "events.h"
-#include "game_state.h"
+#include "../../tests/fake_game/fake_game.h"
+#include "client.h"
 #include "screen_lines.h"
-#include "settings/settings_screen.h"
 #include "triggers/trigger_tools.h"
 #include "triggers/triggers_page.h"
-#include "ui.h"
-#include "world/world_draw.h"
 
 #include <cstdint>
 #include <memory>
@@ -19,7 +15,7 @@
 namespace p2sr::sandbox {
 	class SampleTriggers {
 	public:
-		SampleTriggers( Ui& ui, settings::SettingsScreen& settings );
+		SampleTriggers( Client& client, tests::FakeGame& game );
 		~SampleTriggers( );
 		SampleTriggers( const SampleTriggers& )            = delete;
 		SampleTriggers& operator=( const SampleTriggers& ) = delete;
@@ -50,19 +46,12 @@ namespace p2sr::sandbox {
 		void show_editor_state( const std::string& screen );
 		void show_share_panel( const std::string& screen );
 
-		// the editor's camera.
-		bool view( view_matrix_t& matrix, float& width, float& height ) const;
-
-		Ui&                            m_ui;
-		settings::SettingsScreen&      m_settings;
-		Events                         m_events;
-		game_state_t                   m_state{ };
+		Client&                        m_client;
+		tests::FakeGame&               m_game;
+		triggers::TriggersPage&        m_page;
+		triggers::TriggerTools&        m_tools;
+		WorldDraw&                     m_draw;
 		std::string                    m_folder;
-		std::unique_ptr< WorldDraw >   m_draw;
 		std::unique_ptr< ScreenLines > m_lines;
-		float                          m_width{ 1600.0f };
-		float                          m_height{ 900.0f };
-		triggers::TriggersPage         m_page;
-		triggers::TriggerTools         m_tools;
 	};
 }

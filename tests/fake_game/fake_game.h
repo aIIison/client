@@ -4,9 +4,12 @@
 #include "game_state.h"
 #include "robot.h"
 #include "tier1/convar.h"
+#include "world/map_entities.h"
+#include "world/world_view.h"
 
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -21,6 +24,13 @@ namespace p2sr {
 // the game, for programs without one: fake_game.cpp has every function of EngineBridge that talks to it, in place of the
 // real ones.
 namespace p2sr::tests {
+	// where the game's camera is, and how big its picture.
+	struct fake_view_t {
+		view_matrix_t m_matrix;
+		float         m_width;
+		float         m_height;
+	};
+
 	// the game as a test wants it: set what it answers, and read what it was asked. a bridge that has none says that no
 	// game is there. one field for each answer, added when a test needs it, in the block of its area.
 	class FakeGame {
@@ -40,7 +50,7 @@ namespace p2sr::tests {
 		// the console sets it, and the client hears of it as from the engine.
 		void set_variable( const char* name, const char* value );
 
-		// the console runs the lines it took: one with a variable's name and a value sets it.
+		// the console runs the lines it took: one with a variable's name and a value sets it, bind and unbind change a key.
 		void run_commands( );
 
 		// the variable in the engine's own form; null for none of that name.
@@ -71,12 +81,15 @@ namespace p2sr::tests {
 		// -- the server and its entities --
 
 		bool m_server_plugins{ };  // one is loaded
+		std::optional< map_entities_t > m_map_entities;  // none: no map runs on the server
 
 		// -- views --
 
+		std::optional< fake_view_t > m_view;
+
 		// -- coop --
 
-		robot_t               m_robot{ };
+		robot_t               m_robot{ };  // the one the player controls
 		coop_partner_t        m_partner{ };
 		mutable std::uint32_t m_partner_asks{ };
 

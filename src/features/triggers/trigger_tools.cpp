@@ -3,7 +3,6 @@
 #include "bridge/engine_bridge.h"
 #include "callback.h"
 #include "client.h"
-#include "client_callbacks.h"
 #include "find_or_add.h"
 #include "game_display.h"
 #include "menus/game_menu.h"
@@ -31,11 +30,6 @@ namespace p2sr::triggers {
 		constexpr float letter_width{ 7.0f };
 		constexpr float pill_top{ 32.0f };
 		constexpr float pill_bottom{ 6.0f };
-
-		// p2sr_trigger view switches the row.
-		bool switch_view( void* client, bool on ) {
-			return static_cast< Client* >( client )->set_feature( TriggerView::which( ), on ? 1 : 0 );
-		}
 
 		// whether a label standing on point covers the screen point x, y. depth is the point's.
 		bool label_covers( const vector_t& point, const char* text, const game_view_t& view, float x, float y,
@@ -102,69 +96,25 @@ namespace p2sr::triggers {
 		goes_in( stage_t::menus );
 	}
 
-	TriggerTools::~TriggerTools( ) {
-		remove( );
-	}
-
 	void TriggerTools::install( ) {
-		GameDisplay& display = get< GameDisplay >( );
-
-		tools_sources_t sources{ };
-		sources.m_context = &client( );
-
-		// what they follow and where the sets are.
-		sources.m_events    = &events( );
-		sources.m_config    = &config( );
-		sources.m_state     = &client( ).game_state( );
-		sources.m_user_data = client( ).user_data( ).c_str( );
-
-		// the panel, and the zones in the world. null: without it.
-		sources.m_ui   = display.render( ).installed( ) ? &ui( ) : nullptr;
-		sources.m_draw = display.draws_world( ) ? &game( ).world_draw( ) : nullptr;
-
-		// the player's keys, view and map.
-		sources.m_binding      = engine_callback< &EngineBridge::key_binding >;
-		sources.m_view         = engine_callback< &EngineBridge::view >;
-		sources.m_map_entities = engine_callback< &EngineBridge::map_entities >;
-
-		// the mode, the view's row, and a saved set.
-		sources.m_mode     = member_callback< &Client::mode >;
-		sources.m_set_view = &switch_view;
-		sources.m_reload   = component_callback< &SplitTriggers::reload >;
-
-		if( !install( sources ) )
-			fail( "its keys, listener or panel were refused" );
-	}
-
-	bool TriggerTools::install( const tools_sources_t& sources ) {
-		remove( );
-
-		if( !sources.m_events || !sources.m_state || !sources.m_user_data )
-			return false;
-
-		m_sources   = sources;
-		m_installed = true;
-
-		// follow the maps and their levels.
-		Events& events = *sources.m_events;
+		// follow the maps and their levels, switched off too.
+		Events& events = this->events( );
 		bool    ready =
 		    events.add_listener< map_loaded_event_t >( member_callback< &TriggerTools::on_map_loaded >, this ) &&
 		    events.add_listener< level_start_event_t >( member_callback< &TriggerTools::on_level_start >, this ) &&
 		    events.add_listener< level_end_event_t >( member_callback< &TriggerTools::on_level_end >, this );
 
-		if( sources.m_config )
-			ready = add_every_setting( *sources.m_config ) && ready;
+		ready = add_every_setting( ) && ready;
 
-		if( sources.m_ui )
+		// without a picture to draw on there is no panel, only the console command.
+		if( get< GameDisplay >( ).render( ).installed( ) )
 			ready = ready && bind_panel( );
 
 		if( !ready )
-			remove( );
-
-		return ready;
+			fail( "its keys, listener or panel were refused" );
 	}
 
-	bool TriggerTools::add_every_setting( Config& config ) {
+	bool TriggerTools::add_every_setting( ) {
 		setting_info_t info{ };
 		info.m_name        = every_trigger_setting;
 		info.m_owner       = "client";
@@ -173,36 +123,33 @@ namespace p2sr::triggers {
 		info.m_description = "Also draws the triggers your splits don't use, in grey.";
 		info.m_type        = setting_type_t::toggle;
 
+		Config& config  = this->config( );
 		m_every_setting = find_or_add( config, info );
 		m_every         = m_every_setting != invalid_setting && config.toggle( m_every_setting );
-		m_listening     = config.add_listener( member_callback< &TriggerTools::on_setting >, this );
 
-		return m_every_setting != invalid_setting && m_listening;
+		return config.add_listener( member_callback< &TriggerTools::on_setting >, this ) &&
+		       m_every_setting != invalid_setting;
 	}
 
 	void TriggerTools::remove( ) {
-		if( !m_installed )
-			return;
-
 		// hear nothing any more.
-		m_sources.m_events->remove_listeners( this );
-
-		if( m_listening && m_sources.m_config )
-			m_sources.m_config->remove_listener( member_callback< &TriggerTools::on_setting >, this );
+		events( ).remove_listeners( this );
+		config( ).remove_listener( member_callback< &TriggerTools::on_setting >, this );
 
 		// draw nothing.
-		if( m_drawn && m_sources.m_draw )
-			m_sources.m_draw->clear( draw_layer_t::triggers );
+		WorldDraw& draw = game( ).world_draw( );
 
-		if( m_sources.m_draw )
-			m_sources.m_draw->set_label_shade( shade_side_t::none, 0.0f );
+		if( m_drawn )
+			draw.clear( draw_layer_t::triggers );
+
+		draw.set_label_shade( shade_side_t::none, 0.0f );
 
 		// the panel goes.
 		m_share.unbind( );
 
 		if( m_model != invalid_model ) {
-			m_sources.m_ui->close( screen_id );
-			m_sources.m_ui->destroy_model( m_model );
+			ui( ).close( screen_id );
+			ui( ).destroy_model( m_model );
 		}
 
 		// forget the edit and the map.
@@ -210,7 +157,6 @@ namespace p2sr::triggers {
 		m_inputs.clear( );
 		forget_entities( );
 		m_every_setting = invalid_setting;
-		m_listening     = false;
 		m_level_running = false;
 		m_view_set      = { };
 		m_view_loaded   = false;
@@ -219,7 +165,6 @@ namespace p2sr::triggers {
 		m_open          = false;
 		m_stop_prompt   = false;
 		m_model         = invalid_model;
-		m_installed     = false;
 	}
 
 	void TriggerTools::set_enabled( bool enabled ) {
@@ -279,15 +224,14 @@ namespace p2sr::triggers {
 	}
 
 	bool TriggerTools::allowed( ) {
-		if( !m_installed )
+		if( !works( ) )
 			return false;
 
 		if( m_editor_enabled.load( std::memory_order_relaxed ) )
 			return true;
 
 		// off in run mode, or switched off by hand?
-		const run_mode_t mode = m_sources.m_mode ? m_sources.m_mode( m_sources.m_context ) : run_mode_t::practice;
-		if( !run_mode::require_practice( mode, editor_tool ) )
+		if( !run_mode::require_practice( client( ).mode( ), editor_tool ) )
 			say( "The trigger editor is a practice tool: switch to Practice mode to use it." );
 		else
 			say( "The trigger editor is switched off." );
@@ -308,9 +252,10 @@ namespace p2sr::triggers {
 		}
 
 		// the set the matcher would use: the user's file, else the base set.
-		trigger_set_t set;
-		std::string   error;
-		const bool    found = load_for_map( m_sources.m_user_data, m_map, set, error );
+		const char* const user_data = client( ).user_data( ).c_str( );
+		trigger_set_t     set;
+		std::string       error;
+		const bool        found = load_for_map( user_data, m_map, set, error );
 
 		// a broken file is shown rather than replaced by an empty set.
 		if( !found && !error.empty( ) ) {
@@ -323,7 +268,7 @@ namespace p2sr::triggers {
 
 		if( found ) {
 			std::error_code exists_error;
-			const auto      path = std::filesystem::u8path( user_path( m_sources.m_user_data, m_map ) );
+			const auto      path = std::filesystem::u8path( user_path( user_data, m_map ) );
 			const bool      user = std::filesystem::is_regular_file( path, exists_error );
 			m_editor.begin( m_map, &set, user ? set_origin_t::user : set_origin_t::base );
 		}
@@ -336,7 +281,7 @@ namespace p2sr::triggers {
 
 		// the inputs that fire from now on can become splits.
 		if( !m_logging )
-			m_logging = m_sources.m_events->add_listener< entity_input_event_t >(
+			m_logging = events( ).add_listener< entity_input_event_t >(
 			    member_callback< &TriggerTools::on_entity_input >, this );
 
 		m_message[ 0 ] = '\0';
@@ -394,8 +339,8 @@ namespace p2sr::triggers {
 		m_share.close( );
 
 		if( m_logging )
-			m_sources.m_events->remove_listener< entity_input_event_t >(
-			    member_callback< &TriggerTools::on_entity_input >, this );
+			events( ).remove_listener< entity_input_event_t >( member_callback< &TriggerTools::on_entity_input >,
+			                                                   this );
 
 		m_logging = false;
 		m_drag    = handle_t::count;
@@ -434,7 +379,7 @@ namespace p2sr::triggers {
 			stop( );
 
 			if( m_model != invalid_model )
-				m_sources.m_ui->toast( "Trigger set saved; the next attempt uses it.", toast_t::info );
+				ui( ).toast( "Trigger set saved; the next attempt uses it.", toast_t::info );
 		}
 		else if( answer == stop_answer_t::discard )
 			stop( );
@@ -463,7 +408,7 @@ namespace p2sr::triggers {
 		if( !begin( ) )
 			return false;
 
-		if( !m_editor.add_zone( m_sources.m_state->m_player.m_position ) ) {
+		if( !m_editor.add_zone( client( ).game_state( ).m_player.m_position ) ) {
 			say( "The set is full; remove a rule first." );
 			return false;
 		}
@@ -564,11 +509,11 @@ namespace p2sr::triggers {
 	bool TriggerTools::inputs_available( const char*& reason ) const noexcept {
 		reason = "";
 
-		if( m_sources.m_events && m_sources.m_events->available( event_t::entity_input ) )
+		if( events( ).available( event_t::entity_input ) )
 			return true;
 
 		// docs/re/coop.md: entity inputs run only in the host's server.dll.
-		if( m_sources.m_state && m_sources.m_state->m_coop_role == coop_role_t::guest )
+		if( client( ).game_state( ).m_coop_role == coop_role_t::guest )
 			reason = "As a coop guest, entity inputs run only on the host's server, so they can't be picked here. "
 			         "Zones still work.";
 		else
@@ -601,15 +546,13 @@ namespace p2sr::triggers {
 	bool TriggerTools::save_set( ) {
 		std::string error;
 
-		if( !m_editor.editing( ) || !m_editor.save( m_sources.m_user_data, error ) ) {
+		if( !m_editor.editing( ) || !m_editor.save( client( ).user_data( ).c_str( ), error ) ) {
 			say( error.empty( ) ? "Nothing is being edited." : ( "Not saved: " + error ).c_str( ) );
 			return false;
 		}
 
 		// test at once: the matcher and the view read the saved file again.
-		if( m_sources.m_reload )
-			m_sources.m_reload( m_sources.m_context );
-
+		get< SplitTriggers >( ).reload( );
 		load_view( );
 		say( "Saved to your own set; the next attempt uses it." );
 		publish( );
@@ -620,7 +563,7 @@ namespace p2sr::triggers {
 	// -- the mouse in the world --
 
 	bool TriggerTools::game_view( game_view_t& view ) const {
-		return m_sources.m_view && m_sources.m_view( m_sources.m_context, view.m_matrix, view.m_width, view.m_height );
+		return game( ).view( view.m_matrix, view.m_width, view.m_height );
 	}
 
 	void TriggerTools::press( float x, float y ) {
@@ -715,26 +658,6 @@ namespace p2sr::triggers {
 		m_editor.seal( );
 	}
 
-	bool TriggerTools::handle_on_screen( const char* name, float& x, float& y ) const {
-		constexpr const char* names[]{ "right", "left", "front", "back", "top", "bottom", "centre" };
-		static_assert( sizeof( names ) / sizeof( names[ 0 ] ) == static_cast< std::size_t >( handle_t::count ) );
-
-		const zone_t* zone = m_editor.selected_zone( );
-		game_view_t   view{ };
-		if( !zone || !name || !game_view( view ) )
-			return false;
-
-		for( std::size_t index = 0; index < static_cast< std::size_t >( handle_t::count ); ++index ) {
-			if( std::strcmp( name, names[ index ] ) != 0 )
-				continue;
-
-			const vector_t point = handle_point( *zone, static_cast< handle_t >( index ) );
-			return world_to_screen( view.m_matrix, point, view.m_width, view.m_height, x, y );
-		}
-
-		return false;
-	}
-
 	// -- the overlay --
 
 	void TriggerTools::refresh_view( ) {
@@ -750,29 +673,28 @@ namespace p2sr::triggers {
 			return;
 
 		std::string error;
-		m_view_loaded = load_for_map( m_sources.m_user_data, m_map, m_view_set, error );
+		m_view_loaded = load_for_map( client( ).user_data( ).c_str( ), m_map, m_view_set, error );
 	}
 
 	void TriggerTools::load_entities( ) {
-		if( !m_sources.m_map_entities || ( !view_on( ) && !m_editor.editing( ) ) )
+		if( !view_on( ) && !m_editor.editing( ) )
 			return;
 
 		const char* reason{ "" };
 		m_clicked         = -1;
-		m_entities_read   = m_sources.m_map_entities( m_sources.m_context, m_entities, reason );
+		m_entities_read   = game( ).map_entities( m_entities, reason );
 		m_entities_reason = reason ? reason : "";
 
 		// the level can start before the server ran its first frame: read
 		// again once it has. until then a frame listener checks one flag.
-		const bool too_early = m_level_running && !m_sources.m_state->m_server_visible;
+		const bool too_early = m_level_running && !client( ).game_state( ).m_server_visible;
 		if( !m_entities_read && too_early && !m_waiting )
-			m_waiting = m_sources.m_events->add_listener< frame_event_t >( member_callback< &TriggerTools::on_frame >,
-			                                                               this );
+			m_waiting = events( ).add_listener< frame_event_t >( member_callback< &TriggerTools::on_frame >, this );
 	}
 
 	void TriggerTools::stop_waiting( ) {
 		if( m_waiting )
-			m_sources.m_events->remove_listener< frame_event_t >( member_callback< &TriggerTools::on_frame >, this );
+			events( ).remove_listener< frame_event_t >( member_callback< &TriggerTools::on_frame >, this );
 
 		m_waiting = false;
 	}
@@ -788,9 +710,10 @@ namespace p2sr::triggers {
 	}
 
 	void TriggerTools::redraw( ) {
-		WorldDraw* draw = m_sources.m_draw;
-		if( !draw )
+		if( !get< GameDisplay >( ).draws_world( ) )
 			return;
+
+		WorldDraw& draw = game( ).world_draw( );
 
 		// every map trigger shows on a map without a set too.
 		const bool editing = m_editor.editing( );
@@ -799,7 +722,7 @@ namespace p2sr::triggers {
 		// off: the overlay is cleared once and then left alone.
 		if( !editing && !viewing ) {
 			if( m_drawn )
-				draw->clear( draw_layer_t::triggers );
+				draw.clear( draw_layer_t::triggers );
 
 			m_drawn = false;
 			return;
@@ -807,16 +730,16 @@ namespace p2sr::triggers {
 
 		// the zones first, then the map triggers the rules are tied to, then
 		// the rest: a full overlay leaves out the least useful.
-		draw->clear( draw_layer_t::triggers );
+		draw.clear( draw_layer_t::triggers );
 
 		const trigger_set_t& set      = editing ? m_editor.set( ) : m_view_set;
 		const std::int32_t   selected = editing ? m_editor.selected( ) : -1;
-		draw_set( *draw, set, selected, editing );
+		draw_set( draw, set, selected, editing );
 		m_picks.clear( );
 
 		if( m_entities_read ) {
 			pick_map_triggers( set, m_entities, m_every, m_picks );
-			draw_map_triggers( *draw, set, m_entities, m_picks, selected );
+			draw_map_triggers( draw, set, m_entities, m_picks, selected );
 		}
 
 		m_drawn = true;
@@ -876,7 +799,7 @@ namespace p2sr::triggers {
 		if( setting != m_every_setting )
 			return;
 
-		m_every = m_sources.m_config->toggle( setting );
+		m_every = config( ).toggle( setting );
 
 		if( !m_entities_read )
 			load_entities( );
@@ -887,8 +810,8 @@ namespace p2sr::triggers {
 	// the overlay's shapes would stay over the menu, the loading screen and the
 	// next map until its load: the next map_loaded draws again.
 	void TriggerTools::on_level_end( const level_end_event_t& ) {
-		if( m_drawn && m_sources.m_draw )
-			m_sources.m_draw->clear( draw_layer_t::triggers );
+		if( m_drawn )
+			game( ).world_draw( ).clear( draw_layer_t::triggers );
 
 		m_drawn         = false;
 		m_level_running = false;
@@ -899,7 +822,7 @@ namespace p2sr::triggers {
 		m_inputs.add( event );
 
 		// the panel follows only while it shows, and the rows with theirs.
-		if( m_model == invalid_model || !m_sources.m_ui->showing( screen_id ) )
+		if( m_model == invalid_model || !ui( ).showing( screen_id ) )
 			return;
 
 		publish_inputs( );

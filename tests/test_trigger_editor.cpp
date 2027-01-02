@@ -1,12 +1,15 @@
+#include "fake_game/test_client.h"
+#include "game_display.h"
 #include "hud/share_code.h"
+#include "private_member.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
 #include "trigger_test_support.h"
 #include "triggers/trigger_editor.h"
+#include "triggers/trigger_tools.h"
 #include "triggers/triggers.h"
 #include "triggers/triggers_page.h"
-#include "ui.h"
 
 #include <cstdio>
 #include <cstring>
@@ -16,6 +19,19 @@
 #include <vector>
 
 namespace p2sr::tests {
+	namespace {
+		// what the page in Settings shows.
+		std::vector< page_row_t > TriggersPage::* g_rows{ };
+		std::size_t TriggersPage::* g_row_count{ };
+		std::int32_t TriggersPage::* g_yours{ };
+		std::int32_t TriggersPage::* g_confirming{ };
+	}
+
+	template struct private_member_t< g_rows, &TriggersPage::m_rows >;
+	template struct private_member_t< g_row_count, &TriggersPage::m_count >;
+	template struct private_member_t< g_yours, &TriggersPage::m_yours >;
+	template struct private_member_t< g_confirming, &TriggersPage::m_confirm >;
+
 	namespace {
 		// ---- the editor (3.13) ------------------------------------------------------
 
@@ -476,12 +492,6 @@ namespace p2sr::tests {
 			       undoes_past_save( editor, folder ) && keeps_depth( editor );
 		}
 
-		bool count_edit( void* context ) {
-			++*static_cast< int* >( context );
-
-			return true;
-		}
-
 		// every set of both folders, and what its row says.
 		bool lists_sets( const TempFolder& root ) {
 			const std::string folder = root.path( );
@@ -541,65 +551,64 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the page lists the same, with a UI that has no backend.
+		// the page in Settings lists the same.
 		bool page_works( const std::string& folder ) {
 			std::error_code error_code;
+			TestClient      client;
+			client.set_user_data( folder.c_str( ) );
+			client.client( ).apply_mode( run_mode_t::practice );
+			client.game( ).enter( "sp_mine" );
 
-			Ui             ui;
-			game_state_t   state{ };
-			TriggersPage   page;
-			page_sources_t sources{ };
-			int            edits{ };
-			copy_text( state.m_map, "sp_mine" );
-			sources.m_ui        = &ui;
-			sources.m_user_data = folder.c_str( );
-			sources.m_state     = &state;
-			sources.m_edit      = count_edit;
+			TriggersPage&                    page       = client.get< TriggersPage >( );
+			const std::vector< page_row_t >& rows       = page.*g_rows;
+			const std::size_t&               row_count  = page.*g_row_count;
+			const std::int32_t&              yours      = page.*g_yours;
+			const std::int32_t&              confirming = page.*g_confirming;
 
-			sources.m_context = &edits;
-			if( !( page.install( sources ) && page.row_count( ) == 3 && page.rows( )[ 0 ].m_current &&
-			       page.rows( )[ 0 ].m_user && !page.revert( 1 ) ) )
+			if( !( client.start_settings( ) && client.start< GameDisplay, TriggerTools, TriggersPage >( ) && row_count == 3 &&
+			       rows[ 0 ].m_current && rows[ 0 ].m_user && !page.revert( 1 ) ) )
 				return false;
 
 			// the player's own sets come first, then the community's.
-			if( !( page.yours_count( ) == 1 && !page.rows( )[ 1 ].m_user &&
-			       std::strcmp( page.rows( )[ 1 ].m_map, "mp_coop_doors" ) == 0 && !page.rows( )[ 2 ].m_user ) )
+			if( !( yours == 1 && !rows[ 1 ].m_user && std::strcmp( rows[ 1 ].m_map, "mp_coop_doors" ) == 0 &&
+			       !rows[ 2 ].m_user ) )
 				return false;
 
 			// revert asks first; cancel takes the question back, a base set's row never asks.
-			if( !( page.confirming( ) == -1 && !page.ask_revert( 1 ) && page.ask_revert( 0 ) &&
-			       page.confirming( ) == 0 &&
+			if( !( confirming == -1 && !page.ask_revert( 1 ) && page.ask_revert( 0 ) && confirming == 0 &&
 			       fs::exists( fs::u8path( user_path( folder.c_str( ), "sp_mine" ) ), error_code ) ) )
 				return false;
 
 			page.cancel_revert( );
-			if( !( page.confirming( ) == -1 && page.ask_revert( 0 ) && page.revert( 0 ) && page.row_count( ) == 2 &&
-			       page.confirming( ) == -1 && !page.rows( )[ 0 ].m_user ) )
+			if( !( confirming == -1 && page.ask_revert( 0 ) && page.revert( 0 ) && row_count == 2 && confirming == -1 &&
+			       !rows[ 0 ].m_user ) )
 				return false;
 
 			// a community set made the player's own moves up to theirs.
-			if( !( page.make_yours( 1 ) && page.row_count( ) == 2 && page.rows( )[ 0 ].m_user &&
-			       std::strcmp( page.rows( )[ 0 ].m_map, "sp_a1_intro1" ) == 0 && !page.make_yours( 0 ) &&
+			if( !( page.make_yours( 1 ) && row_count == 2 && rows[ 0 ].m_user &&
+			       std::strcmp( rows[ 0 ].m_map, "sp_a1_intro1" ) == 0 && !page.make_yours( 0 ) &&
 			       page.revert( 0 ) ) )
 				return false;
 
 			// Edit works on the loaded map's row only; another row says to load it.
-			copy_text( state.m_map, "mp_coop_doors" );
+			TriggerTools& tools  = client.get< TriggerTools >( );
+			const Editor& editor = tools.editor( );
+			client.game( ).enter( "mp_coop_doors" );
+			client.events( ).dispatch( map_loaded_event_t{ "mp_coop_doors" } );
 			page.refresh( );
-			if( !( page.edit( 0 ) && edits == 1 && !page.edit( 1 ) && edits == 1 && page.edit_loaded( ) &&
-			       edits == 2 ) )
+			if( !( page.edit( 0 ) && editor.editing( ) && editor.map( ) == "mp_coop_doors" ) )
+				return false;
+
+			tools.stop( );
+			if( !( !page.edit( 1 ) && !editor.editing( ) && page.edit_loaded( ) && editor.editing( ) ) )
 				return false;
 
 			// the loaded map comes first in its list.
-			copy_text( state.m_map, "sp_a1_intro1" );
+			client.game( ).enter( "sp_a1_intro1" );
 			page.refresh( );
-			if( !( page.yours_count( ) == 0 && page.rows( )[ 0 ].m_current && !page.rows( )[ 1 ].m_current &&
-			       std::strcmp( page.rows( )[ 0 ].m_map, "sp_a1_intro1" ) == 0 ) )
-				return false;
 
-			page.remove( );
-
-			return true;
+			return yours == 0 && rows[ 0 ].m_current && !rows[ 1 ].m_current &&
+			       std::strcmp( rows[ 0 ].m_map, "sp_a1_intro1" ) == 0;
 		}
 
 		// the Split triggers page's work: listing, Make it yours and revert.

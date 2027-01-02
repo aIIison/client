@@ -17,6 +17,7 @@
 // start, split and stop calls. Loading a set may allocate; matching an event never does.
 namespace p2sr {
 	class Config;
+	class EngineBridge;
 }
 
 namespace p2sr::triggers {
@@ -295,13 +296,6 @@ namespace p2sr::triggers {
 	// final time).
 	bool replayable_rule( const trigger_set_t& set, const rule_t& rule ) noexcept;
 
-	// which robot the player controls now, as rules name a robot and the game's state names the player and the partner.
-	// none counts as blue.
-	struct robot_source_t {
-		robot_t ( *m_robot )( void* context ){ };
-		void* m_context{ };
-	};
-
 	class Matcher {
 	public:
 		// generous: the biggest community set has about 20 rules.
@@ -312,8 +306,10 @@ namespace p2sr::triggers {
 		Matcher( const Matcher& )            = delete;
 		Matcher& operator=( const Matcher& ) = delete;
 
-		// listens to the engine's events; false when any listener couldn't be added.
-		bool install( Events& events, const listener_t& listener, const robot_source_t& robot = { } );
+		// listens to the engine's events; false when any listener couldn't be added. game says which robot the player
+		// controls now, as rules name a robot and the game's state names the player and the partner. without one it is
+		// blue.
+		bool install( Events& events, const listener_t& listener, const EngineBridge* game = nullptr );
 		void remove( );
 
 		// the set to match from now on (copied); false when it has more than
@@ -424,10 +420,10 @@ namespace p2sr::triggers {
 		// many a tick.
 		void listen_inputs( );
 
-		Events*        m_events{ };
-		listener_t     m_listener{ };
-		robot_source_t m_robot{ };
-		bool           m_listening_inputs{ };
+		Events*             m_events{ };
+		listener_t          m_listener{ };
+		const EngineBridge* m_game{ };
+		bool                m_listening_inputs{ };
 
 		// the set to match.
 		trigger_set_t               m_set;

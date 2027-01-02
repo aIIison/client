@@ -1,19 +1,11 @@
 #include "sar_import.h"
 
-#include "bridge/engine_bridge.h"
 #include "client.h"
-#include "client_callbacks.h"
-#include "config.h"
 #include "console.h"
-#include "custom_actions/custom_actions.h"
-#include "custom_actions/step_rows.h"
 #include "display_format.h"
-#include "game_options/game_options_screen.h"
-#include "settings/feature_settings.h"
 #include "ui.h"
 
 #include <cstddef>
-#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -97,24 +89,27 @@ namespace p2sr::sar_import {
 		if( m_import.m_keep.empty( ) )
 			return;
 
-		const std::size_t bound = keep_binds( m_import.m_keep, import_targets( ) );
+		const std::size_t bound = keep_binds( m_import.m_keep, client( ) );
 
 		if( bound > 0 )
 			console_detail( "[p2sr] sar import: kept %zu imported binds over the cfg's\n", bound );
 	}
 
-	// the game's cfg folder; "" before the engine is loaded.
-	std::string SarImport::cfg_folder( ) {
+	// it never moves, so it is looked up once.
+	const std::string& SarImport::cfg_folder( ) {
+		if( !m_cfg_folder.empty( ) )
+			return m_cfg_folder;
+
 		const std::string root = Client::game_root( );
 
-		if( root.empty( ) )
-			return { };
+		if( !root.empty( ) )
+			m_cfg_folder = ( std::filesystem::u8path( root ) / "portal2" / "cfg" ).u8string( );
 
-		return ( std::filesystem::u8path( root ) / "portal2" / "cfg" ).u8string( );
+		return m_cfg_folder;
 	}
 
-	std::vector< cfg_file_t > SarImport::cfg_files( ) const {
-		const std::string folder = cfg_folder( );
+	std::vector< cfg_file_t > SarImport::cfg_files( ) {
+		const std::string& folder = cfg_folder( );
 
 		if( folder.empty( ) )
 			return { };
@@ -123,31 +118,11 @@ namespace p2sr::sar_import {
 	}
 
 	plan_t SarImport::cfg_plan( const std::vector< cfg_file_t >& files, bool all_aliases ) {
-		return import_plan( cfg_folder( ), files, all_aliases );
-	}
-
-	// what importing the files would change; changes nothing.
-	plan_t SarImport::import_plan( const std::string& folder, const std::vector< cfg_file_t >& files,
-	                               bool all_aliases ) {
-		// every row there is, with its value now.
-		const std::vector< custom_actions::step_row_t > rows =
-		    custom_actions::step_rows( config( ), get< game_options::GameOptionsScreen >( ).model( ) );
-
-		// what the plan compares the files with.
-		plan_sources_t sources{ };
-
-		sources.m_rows      = &rows;
-		sources.m_context   = &client( );
-		sources.m_binding   = engine_callback< &EngineBridge::key_binding >;
-		sources.m_placeable = component_callback< &SarImport::placeable >;
-
-		sources.m_all_aliases = all_aliases;
-
-		return plan_setup( folder, files, sources );
+		return plan_setup( cfg_folder( ), files, client( ), all_aliases );
 	}
 
 	bool SarImport::apply_import( const plan_t& plan, applied_t& result, std::string& error ) {
-		const bool applied = apply_plan( plan, import_targets( ), result, error );
+		const bool applied = apply_plan( plan, client( ), result, error );
 
 		refresh_import( );
 		return applied;
@@ -156,7 +131,7 @@ namespace p2sr::sar_import {
 	bool SarImport::undo_import( ) {
 		std::string error;
 
-		if( !sar_import::undo_import( import_targets( ), error ) ) {
+		if( !sar_import::undo_import( client( ), error ) ) {
 			ui( ).toast( error.c_str( ), toast_t::warning );
 			return false;
 		}
@@ -169,57 +144,5 @@ namespace p2sr::sar_import {
 		    toast_t::success );
 
 		return true;
-	}
-
-	// -- what the import reads and writes --
-
-	apply_targets_t SarImport::import_targets( ) {
-		apply_targets_t targets{ };
-		targets.m_context = &client( );
-
-		// the game's binds.
-		targets.m_binding = engine_callback< &EngineBridge::key_binding >;
-		targets.m_bind    = component_callback< &SarImport::bind_key >;
-
-		// the settings rows.
-		targets.m_read  = component_callback< &custom_actions::CustomActions::read_step >;
-		targets.m_write = component_callback< &custom_actions::CustomActions::write_step >;
-		targets.m_store = component_callback< &SarImport::store_step >;
-
-		// their values by place.
-		targets.m_places     = component_callback< &SarImport::places >;
-		targets.m_set_places = component_callback< &SarImport::set_places >;
-
-		// the custom actions, and the folder the triggers and the snapshot for Undo go to.
-		targets.m_actions   = &get< custom_actions::CustomActions >( );
-		targets.m_user_data = client( ).user_data( );
-
-		return targets;
-	}
-
-	bool SarImport::bind_key( std::int32_t code, const char* command ) {
-		return get< game_options::GameOptionsScreen >( ).model( ).bind( code, command );
-	}
-
-	bool SarImport::store_step( const custom_actions::step_t& step, const char* value ) {
-		return custom_actions::store_row( config( ), step, value );
-	}
-
-	bool SarImport::placeable( const char* setting ) const {
-		const setting_id_t id = config( ).find( setting );
-
-		return get< settings::FeatureSettings >( ).placeable( id );
-	}
-
-	std::vector< settings::exception_t > SarImport::places( const char* setting ) const {
-		const setting_id_t id = config( ).find( setting );
-
-		return get< settings::FeatureSettings >( ).places( id );
-	}
-
-	bool SarImport::set_places( const char* setting, const std::vector< settings::exception_t >& exceptions ) {
-		const setting_id_t id = config( ).find( setting );
-
-		return get< settings::FeatureSettings >( ).set_places( id, exceptions );
 	}
 }
