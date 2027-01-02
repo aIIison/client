@@ -1,16 +1,21 @@
 #include "fullgame_screen.h"
 
+#include "boards/playback.h"
+#include "bridge/engine_bridge.h"
+#include "client.h"
 #include "clock.h"
+#include "config.h"
+#include "demos/engine_demo_player.h"
 #include "display_format.h"
-#include "elements/row_window.h"
+#include "partner_screen/partner_screen.h"
 #include "text.h"
+#include "version.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 
-// the Board tab: speedrun.com's runs, and watching or practising one, its
-// demos downloaded first.
+// the Board tab: speedrun.com's runs, and watching one, its demos downloaded first.
 namespace p2sr::fullgame {
 	namespace {
 		// the row's runners and time, which name a watched run on the
@@ -76,7 +81,7 @@ namespace p2sr::fullgame {
 			if( m_board_transport )
 				m_speedrun.set_transport( m_board_transport, m_board_transport_context );
 
-			m_speedrun.install( m_user_data.c_str( ) );
+			m_speedrun.install( client( ).user_data( ).c_str( ) );
 		}
 
 		// a new board: no slot holds a run.
@@ -160,8 +165,7 @@ namespace p2sr::fullgame {
 	// -- scrolling --
 
 	void FullgameScreen::fill_rows( ) {
-		const setting_id_t name   = setting( speedrun::name_setting );
-		const char*        player = name != invalid_setting ? m_sources.m_config->text( name ) : "";
+		const char* player = config( ).text( config( ).find( speedrun::name_setting ) );
 
 		m_board.m_count = fill_board_window( m_runs, m_window.m_first, player, m_board.m_rows.data( ),
 		                                     m_board.m_rows.size( ) );
@@ -177,16 +181,6 @@ namespace p2sr::fullgame {
 		fill_rows( );
 
 		publish_rows( );
-	}
-
-	void FullgameScreen::jump_board( std::int32_t row ) {
-		const auto total = static_cast< std::int32_t >( m_runs.size( ) );
-		if( row < 0 || row >= total )
-			return;
-
-		m_window.m_jump = row;
-		++m_window.m_serial;
-		scroll_board( row_window_around( total, m_window.m_capacity, row ) );
 	}
 
 	// a scroll changes the rows and the window only: the rest of the screen's model isn't read again.
@@ -207,28 +201,13 @@ namespace p2sr::fullgame {
 		return &m_runs[ static_cast< std::size_t >( row ) ];
 	}
 
-	bool FullgameScreen::watch_run( std::int32_t row ) {
-		if( !m_sources.m_actions.m_play_demo ) {
-			notice( "Demos can't play here" );
-			return false;
-		}
-
-		return start_fetch( row, after_fetch_t::watch );
-	}
-
-	bool FullgameScreen::practise_run( std::int32_t row ) {
-		return m_board.m_can_practise_run && start_fetch( row, after_fetch_t::practise );
-	}
-
 	bool FullgameScreen::practise_partner( ) {
-		const fullgame_actions_t& actions = m_sources.m_actions;
-
-		return m_board.m_can_practise_partner && actions.m_practise_partner( actions.m_context );
+		return m_board.m_can_practise_partner && get< partner_screen::PartnerScreen >( ).open( );
 	}
 
 	// -- a run's demos --
 
-	bool FullgameScreen::start_fetch( std::int32_t row, after_fetch_t after ) {
+	bool FullgameScreen::watch_run( std::int32_t row ) {
 		const speedrun::run_t* run = row_run( row );
 		if( !run )
 			return false;
@@ -246,9 +225,8 @@ namespace p2sr::fullgame {
 		}
 
 		// what the thread is asked: it reads nothing the game thread changes.
-		m_after          = after;
 		m_fetch_run      = *run;
-		m_fetch_root     = m_sources.m_game_root ? m_sources.m_game_root( ) : std::string{ };
+		m_fetch_root     = Client::game_root( );
 		m_fetch_category = &current( );
 		m_fetch_result   = { };
 		m_fetch_done.store( false );
@@ -273,8 +251,8 @@ namespace p2sr::fullgame {
 	void FullgameScreen::run_fetch( ) {
 		// the run's links; the demos go to run_demos/<run id> in the user data folder.
 		run_demos::options_t options{ };
-		options.m_user_data         = m_user_data.c_str( );
-		options.m_user_agent        = m_user_agent.c_str( );
+		options.m_user_data         = client( ).user_data( ).c_str( );
+		options.m_user_agent        = user_agent( );
 		options.m_transport         = m_demo_transport;
 		options.m_transport_context = m_demo_transport_context;
 		options.m_cancel            = &m_fetch_cancel;
@@ -283,7 +261,7 @@ namespace p2sr::fullgame {
 		run_demos::fetch( m_fetch_run, options, m_fetch_result );
 
 		// what Watch plays, and where the run starts and ends in it.
-		if( m_after == after_fetch_t::watch && !m_fetch_cancel.load( std::memory_order_relaxed ) ) {
+		if( !m_fetch_cancel.load( std::memory_order_relaxed ) ) {
 			// the board's time, in ticks, ends the run where the board does.
 			std::int32_t board_ticks = no_time;
 			if( m_fetch_run.m_time_ms > 0 ) {
@@ -366,23 +344,7 @@ namespace p2sr::fullgame {
 			               "%u demos; some of the run's links couldn't be fetched",
 			               static_cast< unsigned >( result.m_demos.size( ) ) );
 
-		// what the player asked for.
-		if( m_after == after_fetch_t::practise )
-			practise_fetched( );
-		else
-			watch_fetched( );
-	}
-
-	void FullgameScreen::practise_fetched( ) {
-		// the partner set takes every demo: both robots where the run has them.
-		std::vector< std::string > paths;
-
-		for( const run_demos::demo_t& demo : m_fetch_result.m_demos )
-			paths.push_back( demo.m_path );
-
-		const fullgame_actions_t& actions = m_sources.m_actions;
-		if( !actions.m_practise_run || !actions.m_practise_run( actions.m_context, m_fetch_run.m_id.c_str( ), paths ) )
-			notice( "The recorded partner couldn't start with this run" );
+		watch_fetched( );
 	}
 
 	void FullgameScreen::watch_fetched( ) {
@@ -424,29 +386,22 @@ namespace p2sr::fullgame {
 		if( !m_watch.play_list( paths, title ) )
 			return false;
 
-		if( m_sources.m_timer )
-			m_sources.m_timer->watch( member_callback< &FullgameScreen::watched_run >, this, bounds );
+		get< Timer >( ).watch( member_callback< &FullgameScreen::watched_run >, this, bounds );
 
 		return true;
 	}
 
 	bool FullgameScreen::play_watched( const char* path, const char* title ) {
-		const fullgame_actions_t& actions = m_sources.m_actions;
-
-		return actions.m_play_demo && actions.m_play_demo( actions.m_context, path, title );
+		return get< boards::PlaybackControls >( ).play( path, title );
 	}
 
 	std::uint32_t FullgameScreen::watch_ends( ) {
-		const fullgame_actions_t& actions = m_sources.m_actions;
-
-		return actions.m_demo_ends ? actions.m_demo_ends( actions.m_context ) : 0;
+		return game( ).demo_ends( );
 	}
 
 	bool FullgameScreen::watched_run( watched_t& run ) {
-		const fullgame_actions_t& actions = m_sources.m_actions;
-
 		run.m_demo = m_watch.list_index( );
-		run.m_tick = actions.m_demo_tick ? actions.m_demo_tick( actions.m_context ) : 0;
+		run.m_tick = get< demos::EngineStartFix >( ).playback_tick( );
 
 		return m_watch.waiting( ) && m_watch.list_size( ) > 0;
 	}

@@ -14,8 +14,8 @@ namespace p2sr::fullgame {
 		option( hud::on( "gold_flash", "Gold highlight" ), m_gold_flash );
 
 		value( "category", m_category );
-		value( "time", m_time_parts.m_whole );
-		value( "time_fraction", m_time_parts.m_fraction );
+		value( "time", m_time.m_whole );
+		value( "time_fraction", m_time.m_fraction );
 		value( "pb", m_pb );
 		value( "split", m_split );
 		value( "split_time", m_split_time );
@@ -59,8 +59,10 @@ namespace p2sr::fullgame {
 
 		if( fresh( ) || timer( ).ticks( ) != m_shown_ticks ) {
 			m_shown_ticks = timer( ).ticks( );
-			display::format_time( m_shown_ticks, m_time, sizeof( m_time ), timer( ).interval_per_tick( ) );
-			display::split_time( m_time, m_time_parts );
+
+			char time[ 16 ];
+			display::format_time( m_shown_ticks, time, sizeof( time ), timer( ).interval_per_tick( ) );
+			display::split_time( time, m_time );
 		}
 
 		if( fresh( ) || timer( ).split_count( ) != m_shown_splits )

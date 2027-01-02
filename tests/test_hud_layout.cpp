@@ -375,10 +375,8 @@ namespace p2sr::tests {
 			game_state_t&    state = world.m_state;
 			fullgame::Timer& timer = world.m_client.get< fullgame::Timer >( );
 
-			fullgame::fullgame_sources_t run{ &world.m_events, nullptr, nullptr, nullptr };
-			run.m_state = &state;
-
-			if( !timer.install( run ) || !timer.set_category( "coop_amc", false ) || !world.start( ) )
+			if( !world.m_test_client.start< fullgame::Timer >( ) || !timer.set_category( "coop_amc", false ) ||
+			    !world.start( ) )
 				return false;
 
 			const coop_mode_t modes[]{
@@ -406,9 +404,6 @@ namespace p2sr::tests {
 					}
 				}
 			}
-
-			world.stop( );
-			timer.remove( );
 
 			return passed;
 		}

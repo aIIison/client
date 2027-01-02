@@ -1,5 +1,6 @@
 #include "fullgame.h"
 
+#include "bridge/engine_bridge.h"
 #include "console.h"
 #include "find_or_add.h"
 
@@ -52,14 +53,14 @@ namespace p2sr::fullgame {
 		}
 	}
 
-	void Timer::add_settings( Config& config ) {
-		add_category_settings( config );
-		add_chapter_settings( config );
+	void Timer::add_settings( ) {
+		add_category_settings( );
+		add_chapter_settings( );
 
-		m_listening = config.add_listener( member_callback< &Timer::on_setting >, this );
+		m_listening = config( ).add_listener( member_callback< &Timer::on_setting >, this );
 	}
 
-	void Timer::add_category_settings( Config& config ) {
+	void Timer::add_category_settings( ) {
 		offer_categories( false );
 
 		// what is run.
@@ -68,18 +69,18 @@ namespace p2sr::fullgame {
 		category.m_default_text = default_category;
 		category.m_choices      = category_choices.data( );
 		category.m_choice_count = category_choices.size( );
-		m_category_setting      = find_or_add( config, category );
+		m_category_setting      = find_or_add( config( ), category );
 
 		// how it is split.
 		const setting_info_t chapter_splits = setting_row( chapter_splits_setting, "Split per chapter",
 		                                                   "One split per chapter, not per map. Deltas need a PB split the same way." );
-		m_chapters_setting                  = find_or_add( config, chapter_splits );
+		m_chapters_setting                  = find_or_add( config( ), chapter_splits );
 
 		// what else is offered.
 		const setting_info_t experimental =
 		    setting_row( experimental_setting, "Experimental categories",
 		                 "Adds Single Player SLA. The client's menus change its times." );
-		m_experimental_setting = find_or_add( config, experimental );
+		m_experimental_setting = find_or_add( config( ), experimental );
 
 		// where it starts.
 		setting_info_t start = setting_row( start_setting, "Single player", "How a full run and chapter 1 begin." );
@@ -87,21 +88,21 @@ namespace p2sr::fullgame {
 		start.m_default_text = default_start;
 		start.m_choices      = start_choice_items.data( );
 		start.m_choice_count = start_choice_items.size( );
-		m_start_setting      = find_or_add( config, start );
+		m_start_setting      = find_or_add( config( ), start );
 	}
 
-	void Timer::add_chapter_settings( Config& config ) {
+	void Timer::add_chapter_settings( ) {
 		// both are on by default, as srconfigs has them.
 		setting_info_t betsrighter = setting_row( betsrighter_setting, "Chapters start with betsrighter",
 		                                          "No damage in chapters 2 to 9, as in the middle of a full run. Off has its own PBs." );
 		betsrighter.m_default      = 1.0;
-		m_betsrighter_setting      = find_or_add( config, betsrighter );
+		m_betsrighter_setting      = find_or_add( config( ), betsrighter );
 
 		// only chapter 9 has this one.
 		setting_info_t fly = setting_row( fly_setting, "Chapter 9 starts with CFG",
 		                                  "The crouch fly glitch, as a full run carries it over. Off has its own PBs." );
 		fly.m_default      = 1.0;
-		m_fly_setting      = find_or_add( config, fly );
+		m_fly_setting      = find_or_add( config( ), fly );
 	}
 
 	void Timer::on_setting( setting_id_t setting ) {
@@ -113,17 +114,15 @@ namespace p2sr::fullgame {
 	}
 
 	void Timer::read_settings( ) {
-		const Config* config = m_sources.m_config;
-		if( !config )
-			return;
+		const Config& config = this->config( );
 
 		// the choices first: the category reads as the default while it isn't offered.
-		const bool experimental = config->toggle( m_experimental_setting );
+		const bool experimental = config.toggle( m_experimental_setting );
 		offer_categories( experimental );
 
-		m_chapter_splits = config->toggle( m_chapters_setting );
-		set_start_choice( config->text( m_start_setting ) );
-		set_category( config->text( m_category_setting ), experimental );
+		m_chapter_splits = config.toggle( m_chapters_setting );
+		set_start_choice( config.text( m_start_setting ) );
+		set_category( config.text( m_category_setting ), experimental );
 	}
 
 	bool Timer::set_start_choice( const char* id ) {
@@ -169,25 +168,19 @@ namespace p2sr::fullgame {
 	}
 
 	chapter_setup_t Timer::setup( ) const noexcept {
-		const Config* config = m_sources.m_config;
+		// one that there was no room for is on.
+		const auto chosen = [ this ]( setting_id_t setting ) {
+			return setting == invalid_setting || config( ).toggle( setting );
+		};
 
-		// without the settings both are on.
-		bool betsrighter = true;
-		if( config && m_betsrighter_setting != invalid_setting )
-			betsrighter = config->toggle( m_betsrighter_setting );
-
-		bool fly = true;
-		if( config && m_fly_setting != invalid_setting )
-			fly = config->toggle( m_fly_setting );
-
-		return chapter_setup( *m_category, betsrighter, fly );
+		return chapter_setup( *m_category, chosen( m_betsrighter_setting ), chosen( m_fly_setting ) );
 	}
 
 	void Timer::give_setup( ) {
-		const char* why = "the client can't change the player on this build";
+		const char* why = "";
 
 		m_given        = setup( );
-		m_setup_failed = !m_sources.m_give_setup || !m_sources.m_give_setup( m_sources.m_give_context, m_given, why );
+		m_setup_failed = !game( ).give_chapter_setup( m_given.m_betsrighter, m_given.m_fly, why );
 
 		if( m_setup_failed )
 			console_print( "[p2sr] fullgame: the chapter's setups couldn't be given: %s\n", why );

@@ -74,50 +74,16 @@ namespace p2sr::fullgame {
 
 	// -- the timer --
 
-	struct fullgame_sources_t {
-		Events* m_events;
-		Store*  m_store;   // may be null: nothing is recorded or compared
-		Config* m_config;  // may be null: the default category and start, split per map
-
-		// wall clock for the attempt's start timestamp only, never for times; null uses the system clock.
-		std::int64_t ( *m_unix_time )( );
-
-		// the game as a map loads. null: no map is an attempt at a chamber or a demo.
-		const game_state_t* m_state{ };
-
-		// gives the local player the chapter's setups on the server; null gives nothing. false, with why,
-		// when it couldn't.
-		bool ( *m_give_setup )( void* context, const chapter_setup_t& setup, const char*& why ){ };
-		void* m_give_context{ };
-
-		// run mode's reasons a run doesn't count (RunMode::fullgame_not_legal), read every frame a map is played, so a
-		// setting changed for a moment still marks the run. null: every run counts.
-		std::uint32_t ( *m_not_legal )( void* context ){ };
-		void* m_not_legal_context{ };
-
-		// how the level that runs began (EngineBridge::level_began). null: nobody knows.
-		const char* ( *m_level_began )(void* context){ };
-		void* m_level_context{ };
-	};
-
 	// the autosplitter row.
 	class Timer : public Feature< Timer > {
 	public:
 		Timer( );
-		~Timer( ) override;
 
 		void        install( ) override;
 		void        remove( ) override;
 		void        first_frame( ) override;  // the run saves stay out of the game's folder
 		std::string status( ) const override;
 		void        report( Report& report ) const override;
-
-		// listens to the events and adds the settings; false when a listener couldn't be added.
-		bool install( const fullgame_sources_t& sources );
-
-		bool installed( ) const noexcept {
-			return m_sources.m_events != nullptr;
-		}
 
 		// off, no new run starts; one already running still ends.
 		void set_enabled( bool enabled ) noexcept override {
@@ -132,11 +98,6 @@ namespace p2sr::fullgame {
 		// a wall clock.
 		void set_load_removal( bool removal ) noexcept {
 			m_load_removal = removal;
-		}
-
-		// splits once per chapter instead of on every map change.
-		void set_chapter_splits( bool chapters ) noexcept {
-			m_chapter_splits = chapters;
 		}
 
 		// -- what the player chose --
@@ -159,11 +120,6 @@ namespace p2sr::fullgame {
 
 		// the setups the chosen category starts with, from the settings.
 		chapter_setup_t setup( ) const noexcept;
-
-		// the setups the run going started with, whatever the settings say now.
-		const chapter_setup_t& run_setup( ) const noexcept {
-			return m_run_setup;
-		}
 
 		// the Restart key's: a run going ends as a reset. false when none was, or it follows a coop host,
 		// whose reset it is.
@@ -219,7 +175,7 @@ namespace p2sr::fullgame {
 			return m_practice;
 		}
 
-		// every reason (m_not_legal's bits) the setup had at any point of the running (or last) run.
+		// every reason (run_mode::reason_bit) the setup had at any point of the running (or last) run.
 		std::uint32_t not_legal( ) const noexcept {
 			return m_not_legal;
 		}
@@ -278,7 +234,7 @@ namespace p2sr::fullgame {
 		// (features/coop). until the run ends, the guest's own map changes, rules and loads don't count.
 
 		// starts a run in the host's category with the category's start time at the host's start tick, ending
-		// any run going as a reset. false for an unknown category and while the timer is off or not installed.
+		// any run going as a reset. false for an unknown category and while the timer is off or doesn't work.
 		// id is the host's run id; zeros from a host that sends none, and the run gets one of its own.
 		bool follow_start( const char* category, std::int32_t tick, const run_id_t& id = { } );
 
@@ -332,7 +288,7 @@ namespace p2sr::fullgame {
 
 		// until poll says the demos stopped, the time and splits are the watched run's, as the HUD shows a live run's,
 		// against the category's PB and golds. nothing of it is stored or sent as a timer event, and no live run
-		// starts meanwhile; one still going ends as a reset. false while the timer is off or not installed.
+		// starts meanwhile; one still going ends as a reset. false while the timer is off or doesn't work.
 		bool watch( watched_poll_fn_t poll, void* context, const watch_bounds_t& bounds );
 		void stop_watching( );
 
@@ -350,23 +306,14 @@ namespace p2sr::fullgame {
 			return demo < m_watch_splits.size( ) ? m_watch_splits[ demo ] : no_time;
 		}
 
-		// -- what the matchers and the events call, for tests and tools too --
+		// -- what its rules and the recorder tell it --
 
+		// the start rule fired, or the end rule at index.
 		void start( std::int32_t tick );
 		void end_rule( std::size_t index, std::int32_t tick );
 
-		void on_map_loaded( const char* map );
-		void on_level_start( std::int32_t tick );
-		void on_player_spawn( std::int32_t player );
-		void on_level_end( std::int32_t tick );
+		// a recording of this name was requested with the level, which counts from its first tick.
 		void expect_level_demo( const char* name );
-		void on_coop_resume( std::int32_t tick );
-		void on_coop_transition( std::int32_t tick );
-		void on_frame( const game_state_t& state, float frame_time );
-		void on_mode( run_mode_t mode );
-
-		// the chapter's setups for the run starting on its first map.
-		void give_setup( );
 
 		// do the run's coop levels count from their resume (the load fade is over) to their transition (the
 		// end video starts), as the rules time them? false for a single player category, in challenge mode, on
@@ -386,6 +333,7 @@ namespace p2sr::fullgame {
 			bool              m_start{ };  // the start rule; else the end rule m_end
 			std::size_t       m_end{ };
 
+			bool listen( Timer& timer, bool start );
 			void on_rule( std::int32_t tick );
 		};
 
@@ -393,24 +341,21 @@ namespace p2sr::fullgame {
 
 		bool listen( );
 
-		void map_loaded_event( const map_loaded_event_t& event );
-		void level_start_event( const level_start_event_t& event );
-		void player_spawn_event( const player_spawn_event_t& event );
-		void level_end_event( const level_end_event_t& event );
-		void demo_start_event( const demo_start_event_t& event );
-		void check_setup( const game_state_t& state );
-		bool missing_chambers( ) const noexcept;
-		void note_reconnect( ) noexcept;
-		void coop_resume_event( const coop_level_resume_event_t& event );
-		void coop_transition_event( const coop_level_transition_event_t& event );
-		void mode_changed_event( const mode_changed_event_t& event );
-		void frame_event( const frame_event_t& event );
+		void on_map_loaded( const map_loaded_event_t& event );
+		void on_level_start( const level_start_event_t& event );
+		void on_level_end( const level_end_event_t& event );
+		void on_coop_resume( const coop_level_resume_event_t& event );
+		void on_coop_transition( const coop_level_transition_event_t& event );
+		void on_player_spawn( const player_spawn_event_t& event );
+		void on_demo_start( const demo_start_event_t& event );
+		void on_mode_changed( const mode_changed_event_t& event );
+		void on_frame( const frame_event_t& event );
 
 		// -- the settings --
 
-		void add_settings( Config& config );
-		void add_category_settings( Config& config );
-		void add_chapter_settings( Config& config );
+		void add_settings( );
+		void add_category_settings( );
+		void add_chapter_settings( );
 		void on_setting( setting_id_t setting );
 		void read_settings( );
 
@@ -446,6 +391,13 @@ namespace p2sr::fullgame {
 		void end( attempt_result_t result, std::int32_t ticks, const char* why );
 		void store_run( attempt_result_t result, std::int32_t ticks );
 
+		// what the run has right now that keeps it from counting.
+		void check_setup( const game_state_t& state );
+		bool missing_chambers( ) const noexcept;
+
+		// gives the player the chapter's setups, for the run that starts on its first map.
+		void give_setup( );
+
 		// the category's PB, its splits and the golds, with these setups.
 		void load_comparison( const chapter_setup_t& setup );
 
@@ -461,6 +413,7 @@ namespace p2sr::fullgame {
 
 		// nothing counts against a new run, and it was nowhere yet.
 		void forget_marks( );
+		void note_reconnect( ) noexcept;
 
 		// the run is on the map that loaded: does that leave one out?
 		void reach_map( bool allow_skip );
@@ -542,8 +495,7 @@ namespace p2sr::fullgame {
 		// the splits up to demo's start, from the demos' maps, as they split when played in order.
 		void replay_watch( std::size_t demo );
 
-		std::atomic_bool   m_enabled{ true };
-		fullgame_sources_t m_sources{ };
+		std::atomic_bool m_enabled{ true };
 
 		// what the player chose.
 		const category_t*     m_category{ &categories[ 0 ] };

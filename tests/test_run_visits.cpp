@@ -217,7 +217,7 @@ namespace p2sr::tests {
 			if( !run.install( "sp" ) )
 				return false;
 
-			run.m_game.m_timer.set_chapter_splits( chapters );
+			run.m_game.split_by_chapter( chapters );
 			play_long( run, count );
 
 			const stamp::report_t&   last   = run.m_demos.m_reports.back( );
@@ -683,11 +683,11 @@ namespace p2sr::tests {
 			}
 
 			// the host's run starts while the guest is on its first map.
-			bool install( const char* category, Config* config = nullptr ) {
+			bool install( const char* category ) {
 				m_category                 = category;
 				m_game.m_state.m_coop_role = coop_role_t::guest;
 
-				if( !m_game.install( m_folder.path( ), config ) )
+				if( !m_game.install( m_folder.path( ) ) )
 					return false;
 
 				m_game.load( any_category( category )->m_first_map, 0 );
@@ -743,10 +743,10 @@ namespace p2sr::tests {
 		// a guest whose own category is another one sees its finish until the next map or the menu.
 		bool test_finish_stays( ) {
 			for( const bool menu : { false, true } ) {
-				Config      config;
 				guest_run_t guest;
+				Config&     config = guest.m_game.m_config;
 
-				if( !guest.install( "coop_any", &config ) )
+				if( !guest.install( "coop_any" ) )
 					return false;
 
 				fullgame::Timer& timer = guest.m_timer;
@@ -784,10 +784,9 @@ namespace p2sr::tests {
 
 		// the host's next run has its own category, and its reset gives the guest's back at once.
 		bool test_finish_then_run( ) {
-			Config      config;
 			guest_run_t guest;
 
-			if( !guest.install( "coop_any", &config ) )
+			if( !guest.install( "coop_any" ) )
 				return false;
 
 			guest.m_timer.follow_stop( 500, true, "the coop host's finish" );
@@ -866,11 +865,11 @@ namespace p2sr::tests {
 					return false;
 
 				// a setting that isn't legal and practice mode, each for a moment. then a map is left out.
-				guest.m_game.m_not_legal = 4;
+				guest.m_game.set_cheats( true );
 				guest.m_game.frame( 10 );
-				guest.m_game.m_not_legal = 0;
-				guest.m_timer.on_mode( run_mode_t::practice );
-				guest.m_timer.on_mode( run_mode_t::run );
+				guest.m_game.set_cheats( false );
+				guest.m_game.m_client.apply_mode( run_mode_t::practice );
+				guest.m_game.m_client.apply_mode( run_mode_t::run );
 				guest.play( 0, 1 );
 				guest.play( 2, 3 );
 				guest.lose_host( );
@@ -880,7 +879,9 @@ namespace p2sr::tests {
 
 				const fullgame::Timer& timer = guest.m_timer;
 
-				if( ( timer.not_legal( ) == 4 ) != same || timer.practice( ) != same || timer.skipped_map( ) != same )
+				const bool cheats = ( timer.not_legal( ) & cheats_bit ) != 0;
+
+				if( cheats != same || timer.practice( ) != same || timer.skipped_map( ) != same )
 					return false;
 			}
 

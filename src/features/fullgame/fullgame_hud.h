@@ -17,42 +17,6 @@ namespace p2sr::fullgame {
 		// it goes with the full game timer.
 		void install( ) override;
 
-		// -- as last shown, for the tests --
-
-		const char* time_text( ) const noexcept {
-			return m_time;
-		}
-
-		const char* split_text( ) const noexcept {
-			return m_split;
-		}
-
-		const char* split_time_text( ) const noexcept {
-			return m_split_time;
-		}
-
-		const char* delta_text( ) const noexcept {
-			return m_delta;
-		}
-
-		// empty while the category has none.
-		const char* pb_text( ) const noexcept {
-			return m_pb;
-		}
-
-		const char* sum_of_best_text( ) const noexcept {
-			return m_sum_of_best;
-		}
-
-		// the last split set a gold, and its row is lit up right now.
-		bool gold( ) const noexcept {
-			return m_gold;
-		}
-
-		bool flash( ) const noexcept {
-			return m_flash;
-		}
-
 	private:
 		const Timer& timer( ) const noexcept;
 
@@ -75,8 +39,7 @@ namespace p2sr::fullgame {
 
 		// what the document reads.
 		char                  m_category[ 64 ]{ };
-		char                  m_time[ 16 ]{ "0.00" };
-		display::time_parts_t m_time_parts{ };  // m_time as the document shows it
+		display::time_parts_t m_time{ };
 		char                  m_pb[ 16 ]{ };
 		char                  m_split[ 64 ]{ };
 		char                  m_split_time[ 16 ]{ };

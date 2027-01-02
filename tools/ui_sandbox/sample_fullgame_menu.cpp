@@ -2,11 +2,14 @@
 
 #include "../../tests/private_member.h"
 #include "callback.h"
+#include "components.h"
 #include "display_format.h"
 #include "files.h"
+#include "menus/menu_screen.h"
+#include "recorded_partner/recorded_partner.h"
+#include "run/timer.h"
 #include "sandbox_common.h"
 #include "text.h"
-#include "run/timer.h"
 
 #include <chrono>
 #include <cstdio>
@@ -21,15 +24,33 @@
 
 namespace p2sr::tests {
 	namespace {
+		using fullgame::FullgameScreen;
 		using livesplit_import::LivesplitImport;
+		using recorded_partner::RecordedPartner;
 
-		// whether a part of the client works, and the system's file dialogs.
-		bool Component::*          g_works{ };
+		// whether a part of the client works, and the player's folder.
+		bool Component::* g_works{ };
+		bool RecordedPartner::* g_partner_installed{ };
+		std::string Client::* g_user_data{ };
+
+		// where the screen looks for saves, and its board.
+		std::string FullgameScreen::* g_saves{ };
+		std::string FullgameScreen::* g_run_saves{ };
+		fullgame::board_view_t FullgameScreen::* g_board{ };
+		fullgame::board_window_t FullgameScreen::* g_board_window{ };
+
+		// the system's file dialogs.
 		LivesplitImport::pick_fn_t LivesplitImport::* g_pick_files{ };
 		LivesplitImport::pick_fn_t LivesplitImport::* g_pick_file{ };
 	}
 
 	template struct private_member_t< g_works, &Component::m_works >;
+	template struct private_member_t< g_partner_installed, &RecordedPartner::m_installed >;
+	template struct private_member_t< g_user_data, &Client::m_user_data >;
+	template struct private_member_t< g_saves, &FullgameScreen::m_saves >;
+	template struct private_member_t< g_run_saves, &FullgameScreen::m_run_saves >;
+	template struct private_member_t< g_board, &FullgameScreen::m_board >;
+	template struct private_member_t< g_board_window, &FullgameScreen::m_window >;
 	template struct private_member_t< g_pick_files, &LivesplitImport::m_pick_files >;
 	template struct private_member_t< g_pick_file, &LivesplitImport::m_pick_file >;
 }
@@ -264,11 +285,6 @@ namespace p2sr::sandbox {
 			split.m_ticks = ticks( seconds );
 		}
 
-		bool play_demo( void*, const char* path, const char* title ) {
-			std::printf( "[ui_sandbox] would play %s (%s)\n", path, title );
-			return true;
-		}
-
 		std::shared_ptr< const os::file_pick_t > pick_file( const char* title, const char*, const char* ) {
 			std::printf( "[ui_sandbox] would ask for a file: %s\n", title );
 
@@ -304,12 +320,11 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	SampleFullgameMenu::SampleFullgameMenu( Client& client ) : m_client( client ), m_ui( client.ui( ) ) {
+	SampleFullgameMenu::SampleFullgameMenu( Client& client, tests::FakeGame& game ) : m_client( client ), m_game( game ) {
 	}
 
 	SampleFullgameMenu::~SampleFullgameMenu( ) {
-		m_import.remove( );
-		m_screen.remove( );
+		m_client.components( ).remove( stage_t::start, stage_t::display );
 		m_store.close( );
 
 		if( !m_folder.empty( ) ) {
@@ -329,10 +344,12 @@ namespace p2sr::sandbox {
 		if( !add_runs( stats ) )
 			return false;
 
-		// the settings the screen reads, on the category that was asked for.
-		add_settings( );
-		if( fullgame::find_category( stats.c_str( ), true ) )
-			m_config.set_text( m_config.find( fullgame::category_setting ), stats.c_str( ) );
+		// the timer has the settings the screen reads.
+		m_client.components( ).install( m_timer );
+		if( !m_timer.works( ) )
+			return false;
+
+		choose_settings( stats );
 
 		// the made-up downloads, then open at the state asked for.
 		m_stage = stats;
@@ -366,55 +383,42 @@ namespace p2sr::sandbox {
 		                  ( "p2sr_ui_sandbox_fullgame_menu_" + std::to_string( stamp ) );
 		std::filesystem::create_directories( path / "save" / "12345", error );
 		std::filesystem::create_directories( path / "saves", error );
-		m_folder    = path.u8string( );
-		m_saves     = ( path / "save" ).u8string( );
-		m_run_saves = ( path / "saves" ).u8string( );
-		write_file( m_saves + "/12345/quick.sav", "sample" );
-		write_file( m_run_saves + "/p2sr_containerride.sav", "sample" );
+		m_folder = path.u8string( );
+		write_file( m_folder + "/save/12345/quick.sav", "sample" );
+		write_file( m_folder + "/saves/p2sr_containerride.sav", "sample" );
 	}
 
-	// the fullgame timer's settings, as the client has them.
-	void SampleFullgameMenu::add_settings( ) {
-		m_config.add( { fullgame::category_setting, "client", "Fullgame", "Category", "", setting_type_t::text, 0.0,
-		                0.0, 0.0, fullgame::default_category } );
-		m_config.add( { fullgame::experimental_setting, "client", "Fullgame", "Experimental categories", "",
-		                setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
-		m_config.add( { fullgame::start_setting, "client", "Fullgame", "Single player start", "", setting_type_t::text,
-		                0.0, 0.0, 0.0, "container_ride" } );
-		m_config.add( { fullgame::betsrighter_setting, "client", "Fullgame", "Chapters start with betsrighter", "",
-		                setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-		m_config.add( { fullgame::fly_setting, "client", "Fullgame", "Chapter 9 starts with CFG", "",
-		                setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-		m_config.add( { speedrun::name_setting, "client", "Leaderboards", "Your speedrun.com name", "",
-		                setting_type_t::text, 0.0, 0.0, 0.0, "interloper" } );
+	// the category that was asked for, from the save there is.
+	void SampleFullgameMenu::choose_settings( const std::string& stage ) {
+		m_config.set_text( m_config.find( fullgame::start_setting ), "container_ride" );
+
+		if( fullgame::find_category( stage.c_str( ), true ) )
+			m_config.set_text( m_config.find( fullgame::category_setting ), stage.c_str( ) );
 	}
 
-	// the screen over that store. no coop lobby here: a coop category's Play says it isn't available.
+	// the screen over that store, with the recorded partner. no coop lobby here: a coop category's Play says it isn't
+	// available.
 	bool SampleFullgameMenu::install_screen( ) {
-		fullgame::FullgameScreen::sources_t sources{ };
-		sources.m_store              = &m_store;
-		sources.m_config             = &m_config;
-		sources.m_saves              = m_saves.c_str( );
-		sources.m_run_saves          = m_run_saves.c_str( );
-		sources.m_actions.m_start    = member_callback< &SampleFullgameMenu::start_map >;
-		sources.m_actions.m_load     = member_callback< &SampleFullgameMenu::load >;
-		sources.m_actions.m_continue = member_callback< &SampleFullgameMenu::resume >;
-		sources.m_actions.m_context  = this;
+		m_client.*tests::g_user_data = m_folder;
 
-		// the Board tab: its cache in the throwaway folder; Watch says what
-		// the game would play.
-		sources.m_user_data           = m_folder.c_str( );
-		sources.m_user_agent          = "P2SR-Client/ui_sandbox";
-		sources.m_actions.m_play_demo = &play_demo;
+		m_client.get< menu::MenuScreen >( ).*tests::g_works                              = true;
+		m_client.get< recorded_partner::RecordedPartner >( ).*tests::g_partner_installed = true;
+		m_client.components( ).install( m_screen );
 
-		sources.m_actions.m_practise_partner = member_callback< &SampleFullgameMenu::practise_partner >;
-		m_screen.use( { &m_events, &m_config, &m_store, &m_ui } );
-		return m_screen.install( sources );
+		m_screen.*tests::g_saves     = m_folder + "/save";
+		m_screen.*tests::g_run_saves = m_folder + "/saves";
+
+		return m_screen.installed( );
 	}
 
 	void SampleFullgameMenu::frame( ) {
 		// at the menu.
-		m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
+		m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_client.game_state( ) } );
+
+		for( const std::string& command : m_game.m_commands )
+			say( m_ui, "The game would be told: %s", command.c_str( ) );
+
+		m_game.m_commands.clear( );
 	}
 
 	bool SampleFullgameMenu::add_runs( const std::string& stats ) {
@@ -563,22 +567,28 @@ namespace p2sr::sandbox {
 		m_screen.show_board( true );
 		const auto deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 10 };
 
-		for( std::uint64_t frame = 1; m_screen.board( ).m_loading && std::chrono::steady_clock::now( ) < deadline;
-		     ++frame )
-			board_frame( frame );
+		const fullgame::board_view_t& board = m_screen.*tests::g_board;
 
-		if( m_screen.board( ).m_loading || m_screen.board( ).m_count == 0 )
+		while( board.m_loading && std::chrono::steady_clock::now( ) < deadline )
+			board_frame( );
+
+		if( board.m_loading || board.m_count == 0 )
 			return false;
 
-		if( long_board )
-			m_screen.jump_board( static_cast< std::int32_t >( m_screen.board_runs( ) ) - 1 );
+		// the list scrolls to its end.
+		if( long_board ) {
+			fullgame::board_window_t& window = m_screen.*tests::g_board_window;
+			window.m_jump                    = window.m_total - 1;
+			++window.m_serial;
+			m_screen.scroll_board( window.m_jump );
+		}
 
 		return stage != "board-download" || start_download( );
 	}
 
 	// one frame of the screen, with a little time for its downloads.
-	void SampleFullgameMenu::board_frame( std::uint64_t frame ) {
-		m_events.dispatch( frame_event_t{ frame, 1.0f / 60.0f, &m_state } );
+	void SampleFullgameMenu::board_frame( ) {
+		frame( );
 		std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 	}
 
@@ -587,24 +597,17 @@ namespace p2sr::sandbox {
 		if( !m_screen.watch_run( 0 ) )
 			return false;
 
-		for( std::uint64_t frame = 1000; frame < 1100 && m_screen.board( ).m_download_percent == 0; ++frame )
-			board_frame( frame );
+		for( int frames = 0; frames < 100 && ( m_screen.*tests::g_board ).m_download_percent == 0; ++frames )
+			board_frame( );
 
 		return true;
 	}
 
 	bool SampleFullgameMenu::start_import( const std::string& stage ) {
-		// the import's review over the same store. it goes in only beside a full game timer that works.
-		services_t services = services_of( m_client );
-		services.m_events   = &m_events;
-		services.m_config   = &m_config;
-		services.m_store    = &m_store;
-		m_import.use( services );
-
-		m_client.get< fullgame::Timer >( ).*tests::g_works = true;
-		m_import.*tests::g_pick_files                      = &pick_file;
-		m_import.*tests::g_pick_file                       = &pick_file;
-		m_import.install( );
+		// the import's review over the same store.
+		m_import.*tests::g_pick_files = &pick_file;
+		m_import.*tests::g_pick_file  = &pick_file;
+		m_client.components( ).install( m_import );
 
 		if( !m_import.installed( ) )
 			return false;
@@ -654,23 +657,5 @@ namespace p2sr::sandbox {
 		m_screen.close( );
 
 		return m_screen.open( );
-	}
-
-	bool SampleFullgameMenu::start_map( const char* map, bool practice ) {
-		return say( m_ui, practice ? "The game would switch to practice and start %s now" : "The game would start a run at %s now",
-		            map );
-	}
-
-	bool SampleFullgameMenu::load( const char* save, bool practice ) {
-		return say( m_ui, practice ? "The game would switch to practice and load %s now" : "The game would load %s now",
-		            save );
-	}
-
-	bool SampleFullgameMenu::practise_partner( ) {
-		return say( m_ui, "The client would open %s now", "Practise with a recorded partner" );
-	}
-
-	bool SampleFullgameMenu::resume( const char* save ) {
-		return load( save, false );
 	}
 }

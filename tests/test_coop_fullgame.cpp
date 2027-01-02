@@ -142,6 +142,23 @@ namespace p2sr::tests {
 			return formatted && round_trip && strict;
 		}
 
+		// a run is played out of challenge mode.
+		bool install_run( player_t& player, coop_role_t role ) {
+			const bool installed            = player.install( role );
+			player.m_state.m_challenge_mode = false;
+
+			return installed;
+		}
+
+		bool install_run( pair_t& pair ) {
+			const bool installed = pair.install( );
+
+			for( player_t* player : { &pair.m_host, &pair.m_guest } )
+				player->m_state.m_challenge_mode = false;
+
+			return installed;
+		}
+
 		bool fullgame_run_follows( pair_t& pair ) {
 			player_t& host  = pair.m_host;
 			player_t& guest = pair.m_guest;
@@ -221,7 +238,7 @@ namespace p2sr::tests {
 			pair_t pair;
 
 			// a new pair.
-			if( !pair.install( ) )
+			if( !install_run( pair ) )
 				return false;
 
 			return fullgame_run_follows( pair ) && fullgame_run_finishes( pair );
@@ -243,7 +260,7 @@ namespace p2sr::tests {
 		// jumping from the hub to the outro leaves no saved result for either player.
 		bool test_coop_incomplete_run( ) {
 			pair_t pair;
-			if( !pair.install( ) || !pair.m_host.m_fullgame.set_category( "coop_amc", false ) )
+			if( !install_run( pair ) || !pair.m_host.m_fullgame.set_category( "coop_amc", false ) )
 				return false;
 
 			pair.m_host.load( "mp_coop_start" );
@@ -275,7 +292,7 @@ namespace p2sr::tests {
 			player_t& guest  = pair.m_guest;
 			guest.m_protocol = protocol;
 
-			if( !pair.install( ) || !host.m_fullgame.set_category( "coop_amc", false ) )
+			if( !install_run( pair ) || !host.m_fullgame.set_category( "coop_amc", false ) )
 				return false;
 
 			host.load( "mp_coop_start" );
@@ -334,7 +351,7 @@ namespace p2sr::tests {
 			player_t& host  = pair.m_host;
 			player_t& guest = pair.m_guest;
 
-			if( !pair.install( ) || !host.m_fullgame.set_category( "coop_amc", false ) )
+			if( !install_run( pair ) || !host.m_fullgame.set_category( "coop_amc", false ) )
 				return false;
 
 			// one map into a run.
@@ -470,7 +487,7 @@ namespace p2sr::tests {
 			pair_t pair;
 
 			// a new pair.
-			if( !pair.install( ) )
+			if( !install_run( pair ) )
 				return false;
 
 			player_t& host  = pair.m_host;
@@ -588,29 +605,16 @@ namespace p2sr::tests {
 			pair_t pair;
 
 			// a new pair.
-			if( !pair.install( ) )
+			if( !install_run( pair ) )
 				return false;
 
-			player_t& host                 = pair.m_host;
-			player_t& guest                = pair.m_guest;
-			host.m_state.m_challenge_mode  = false;
-			guest.m_state.m_challenge_mode = false;
 			time_by_resume( pair );
 
 			// the host's category.
-			if( !host.m_fullgame.set_category( "coop_amc", false ) )
+			if( !pair.m_host.m_fullgame.set_category( "coop_amc", false ) )
 				return false;
 
 			return fullgame_resume_starts( pair ) && fullgame_resume_line( pair ) && fullgame_resume_own( pair );
-		}
-
-		// the fullgame timer sees the game's state too, as it does in the client.
-		bool follow_state( player_t& player ) {
-			fullgame::fullgame_sources_t sources{ &player.m_events, &player.m_store, nullptr, &fixed_clock };
-			sources.m_state                 = &player.m_state;
-			player.m_state.m_challenge_mode = false;
-
-			return player.m_fullgame.install( sources );
 		}
 
 		// both go on to the map, a chamber's attempt or the run's.
@@ -630,8 +634,7 @@ namespace p2sr::tests {
 			player_t& host  = pair.m_host;
 			player_t& guest = pair.m_guest;
 
-			if( !pair.install( ) || !follow_state( host ) || !follow_state( guest ) ||
-			    !host.m_fullgame.set_category( "coop_amc", false ) )
+			if( !install_run( pair ) || !host.m_fullgame.set_category( "coop_amc", false ) )
 				return false;
 
 			// a run, 300 ticks in.
@@ -672,8 +675,7 @@ namespace p2sr::tests {
 			player_t& host  = pair.m_host;
 			player_t& guest = pair.m_guest;
 
-			if( !pair.install( ) || !follow_state( host ) || !follow_state( guest ) ||
-			    !host.m_fullgame.set_category( "coop_amc", false ) )
+			if( !install_run( pair ) || !host.m_fullgame.set_category( "coop_amc", false ) )
 				return false;
 
 			time_by_resume( pair );
@@ -719,8 +721,7 @@ namespace p2sr::tests {
 			player_t& host  = pair.m_host;
 			player_t& guest = pair.m_guest;
 
-			if( !pair.install( ) || !follow_state( host ) || !follow_state( guest ) ||
-			    !host.m_fullgame.set_category( "coop_amc", false ) )
+			if( !install_run( pair ) || !host.m_fullgame.set_category( "coop_amc", false ) )
 				return false;
 
 			both_load( pair, "mp_coop_start", false );
@@ -744,8 +745,7 @@ namespace p2sr::tests {
 			player_t& host  = pair.m_host;
 			player_t& guest = pair.m_guest;
 
-			if( !pair.install( ) || !follow_state( host ) || !follow_state( guest ) ||
-			    !host.m_fullgame.set_category( "coop_amc", false ) )
+			if( !install_run( pair ) || !host.m_fullgame.set_category( "coop_amc", false ) )
 				return false;
 
 			time_by_resume( pair );
@@ -801,7 +801,7 @@ namespace p2sr::tests {
 			pair_t pair;
 
 			// a new pair.
-			if( !pair.install( ) )
+			if( !install_run( pair ) )
 				return false;
 
 			player_t& host  = pair.m_host;
@@ -834,7 +834,7 @@ namespace p2sr::tests {
 		// the connection is lost, both go on from the menu: the run has its mark on either side.
 		bool test_coop_fullgame_reconnect( ) {
 			pair_t pair;
-			if( !pair.install( ) )
+			if( !install_run( pair ) )
 				return false;
 
 			player_t& host  = pair.m_host;
@@ -888,7 +888,7 @@ namespace p2sr::tests {
 			pair_t    pair;
 			player_t  again;
 			player_t& host = pair.m_host;
-			if( !pair.install( ) || !host.m_fullgame.set_category( "coop_any", false ) )
+			if( !install_run( pair ) || !host.m_fullgame.set_category( "coop_any", false ) )
 				return false;
 
 			// a run that got to its second map.
@@ -910,7 +910,7 @@ namespace p2sr::tests {
 			host.m_other  = &again;
 			host.m_role   = coop_role_t::host;
 			host.m_sent.clear( );
-			if( !again.install( coop_role_t::guest ) )
+			if( !install_run( again, coop_role_t::guest ) )
 				return false;
 
 			host.load( "mp_coop_doors" );
@@ -947,7 +947,7 @@ namespace p2sr::tests {
 			pair_t pair;
 
 			// a new pair.
-			if( !pair.install( ) )
+			if( !install_run( pair ) )
 				return false;
 
 			player_t& host  = pair.m_host;
@@ -992,7 +992,7 @@ namespace p2sr::tests {
 
 		// a coop run by the rules, which the guest follows on its first map.
 		bool follow_by_the_rules( pair_t& pair ) {
-			if( !pair.install( ) )
+			if( !install_run( pair ) )
 				return false;
 
 			time_by_resume( pair );
@@ -1121,7 +1121,7 @@ namespace p2sr::tests {
 			pair_t pair;
 
 			// a new pair.
-			if( !pair.install( ) )
+			if( !install_run( pair ) )
 				return false;
 
 			player_t& host  = pair.m_host;

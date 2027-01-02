@@ -468,7 +468,7 @@ namespace p2sr::tests {
 			Store&                     m_store{ m_client.store( ) };
 			Config&                    m_config{ m_client.config( ) };
 			timer::Timer&              m_timer{ m_client.get< timer::Timer >( ) };
-			fullgame::Timer            m_fullgame;
+			fullgame::Timer&           m_fullgame{ m_client.get< fullgame::Timer >( ) };
 			Restart                    m_restart;
 			game_state_t&              m_state{ m_client.game( ).m_state };
 			std::vector< std::string > m_commands;
@@ -578,7 +578,7 @@ namespace p2sr::tests {
 				sources.m_toast_context      = this;
 
 				return m_store.open( folder ) && m_config.load( folder ) && start_timer( m_client ) &&
-				       m_fullgame.install( { &m_events, &m_store, &m_config, nullptr } ) && m_restart.install( sources ) &&
+				       m_client.start< fullgame::Timer >( ) && m_restart.install( sources ) &&
 				       m_events.add_listener< timer_reset_event_t >( count_reset, this );
 			}
 		};

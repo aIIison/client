@@ -491,8 +491,8 @@ namespace p2sr::tests {
 				return false;
 
 			TempFolder folder{ "livesplit_import_fullgame" };
-			Events     events;
-			Store      store;
+			TestClient client;
+			Store&     store = client.store( );
 
 			if( !store.open( folder.path( ) ) )
 				return false;
@@ -517,23 +517,20 @@ namespace p2sr::tests {
 			                    !view.m_has_sum_of_best;
 
 			// a run compares its first split with the imported PB split and gold.
-			game_state_t                 state{ };
-			fullgame::Timer              timer;
-			fullgame::fullgame_sources_t sources{ &events, &store, nullptr, nullptr };
-			state.m_interval_per_tick = default_interval_per_tick;
+			auto& timer = client.get< fullgame::Timer >( );
 
-			if( !timer.install( sources ) || !timer.set_category( "sp_ch1", false ) )
+			if( !client.start< fullgame::Timer >( ) || !timer.set_category( "sp_ch1", false ) )
 				return false;
 
-			timer.on_map_loaded( "sp_a1_intro1" );
-			timer.on_level_start( 100 );
+			Events& events = client.events( );
+			events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
+			events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
 			timer.start( 200 );
-			timer.on_level_end( 300 );
-			timer.on_map_loaded( "sp_a1_intro2" );
+			events.dispatch( level_end_event_t{ "sp_a1_intro1", 300 } );
+			events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
 			const bool timed = timer.pb_ticks( ) == 9000 && timer.split_count( ) == 1 &&
 			                   timer.splits( )[ 0 ].m_pb_delta == timer::delta( 100, 1000 ) &&
 			                   timer.splits( )[ 0 ].m_gold == 900 && timer.splits( )[ 0 ].m_new_gold;
-			timer.remove( );
 
 			if( !timed )
 				std::printf( "    pb %d, splits %u\n", static_cast< int >( timer.pb_ticks( ) ),

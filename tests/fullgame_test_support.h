@@ -2,13 +2,15 @@
 
 // a fullgame run in a game made here.
 
-#include "config.h"
 #include "events.h"
+#include "fake_game/test_client.h"
 #include "fullgame/fullgame.h"
 #include "game_maps.h"
 #include "hud_test_support.h"
+#include "run/run_mode.h"
 #include "store.h"
 #include "test_support.h"
+#include "timer_test_support.h"
 
 #include <cstdio>
 #include <cstring>
@@ -19,29 +21,39 @@ namespace p2sr::tests {
 		return fullgame::find_category( id, true );
 	}
 
+	// the full game timer beside the chambers' one, in a game where a run counts.
+	inline bool start_fullgame_timer( TestClient& client ) {
+		return start_timer( client ) && client.start< fullgame::Timer >( );
+	}
+
+	inline constexpr std::uint32_t cheats_bit = run_mode::reason_bit( run_mode::reason_t::cheats );
+
 	// drives a fullgame Timer with the event sequences the engine bridge
 	// fires in a run: loads, level starts and ends, entity inputs, frames.
 	struct fullgame_rig_t : hud_world_t {
+		FakeGame&        m_game{ m_test_client.game( ) };
 		Store&           m_store{ m_client.store( ) };
 		fullgame::Timer& m_timer{ m_client.get< fullgame::Timer >( ) };
-		std::uint32_t    m_not_legal{ };  // run mode's reasons right now
 
 		~fullgame_rig_t( ) {
 			stop( );
-			m_timer.remove( );
 			m_store.close( );
 		}
 
-		bool install( const char* folder, Config* config = nullptr ) {
+		// without a folder its store stays closed.
+		bool install( const char* folder = nullptr ) {
 			m_state.m_interval_per_tick = default_interval_per_tick;
-			fullgame::fullgame_sources_t sources{ &m_events, folder ? &m_store : nullptr, config, &fixed_clock };
-			sources.m_state     = &m_state;
-			sources.m_not_legal = []( void* context ) {
-				return static_cast< fullgame_rig_t* >( context )->m_not_legal;
-			};
-			sources.m_not_legal_context = this;
 
-			return ( !folder || m_store.open( folder ) ) && m_timer.install( sources );
+			return ( !folder || m_store.open( folder ) ) && start_fullgame_timer( m_test_client );
+		}
+
+		void split_by_chapter( bool chapters ) {
+			m_config.set_toggle( m_config.find( fullgame::chapter_splits_setting ), chapters );
+		}
+
+		// Run mode sees it in the next frame, and the timer in the one after it.
+		void set_cheats( bool on ) {
+			m_game.set_variable( "sv_cheats", on ? "1" : "0" );
 		}
 
 		// a frame at this tick; frame time only counts between levels.

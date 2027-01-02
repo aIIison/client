@@ -390,8 +390,9 @@ namespace p2sr::sandbox {
 		services_t services = services_of( m_client );
 		services.m_ui       = &m_ui;
 
-		if( !m_fullgame.install( { &m_events, &m_store, &m_client.config( ), nullptr } ) ||
-		    !m_hud.install( services, nullptr ) )
+		m_client.components( ).install( m_fullgame );
+
+		if( !m_fullgame.works( ) || !m_hud.install( services, nullptr ) )
 			return false;
 
 		bool joined = true;

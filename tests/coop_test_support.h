@@ -49,19 +49,19 @@ namespace p2sr::tests {
 	// link, and its end of a fake channel. the host's lines queue in
 	// m_sent until the test delivers them, in any order it likes.
 	struct player_t {
-		TempFolder      m_folder{ "coop" };
-		TestClient      m_client;
-		Events&         m_events{ m_client.events( ) };
-		Store&          m_store{ m_client.store( ) };
-		timer::Timer&   m_timer{ m_client.get< timer::Timer >( ) };
-		coop::Link      m_link;
-		fullgame::Timer m_fullgame;  // installed after the link, as in the client
-		game_state_t&   m_state{ m_client.game( ).m_state };
-		std::uint64_t   m_frame{ };
-		coop_role_t     m_role{ coop_role_t::none };
-		coop_partner_t  m_partner{ coop_partner_t::p2sr };
-		player_t*       m_other{ };
-		std::uint64_t   m_partner_id{ 7 };
+		TempFolder       m_folder{ "coop" };
+		TestClient       m_client;
+		Events&          m_events{ m_client.events( ) };
+		Store&           m_store{ m_client.store( ) };
+		timer::Timer&    m_timer{ m_client.get< timer::Timer >( ) };
+		coop::Link       m_link;
+		fullgame::Timer& m_fullgame{ m_client.get< fullgame::Timer >( ) };  // installed after the link, as in the client
+		game_state_t&    m_state{ m_client.game( ).m_state };
+		std::uint64_t    m_frame{ };
+		coop_role_t      m_role{ coop_role_t::none };
+		coop_partner_t   m_partner{ coop_partner_t::p2sr };
+		player_t*        m_other{ };
+		std::uint64_t    m_partner_id{ 7 };
 
 		// what the link sends and hears.
 		std::vector< std::string > m_sent;                       // lines the host's link sent
@@ -196,8 +196,8 @@ namespace p2sr::tests {
 			m_link.set_reset_listener( take_reset, this );
 			m_link.switch_to( true );
 
-			return m_store.open( m_folder.path( ) ) && start_timer( m_client ) &&
-			       m_link.install( sources ) && m_fullgame.install( { &m_events, &m_store, nullptr, &fixed_clock } );
+			return m_store.open( m_folder.path( ) ) && start_timer( m_client ) && m_link.install( sources ) &&
+			       m_client.start< fullgame::Timer >( );
 		}
 
 		// what the game would report.

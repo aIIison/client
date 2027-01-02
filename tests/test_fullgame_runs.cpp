@@ -1,12 +1,9 @@
-#include "config.h"
-#include "events.h"
-#include "fullgame/fullgame_screen.h"
+#include "fullgame_screen_test_support.h"
 #include "screen_input.h"
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
-#include "ui.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -19,40 +16,13 @@ namespace p2sr::tests {
 		// 2026-10-18 20:07 UTC.
 		constexpr std::int64_t first_start{ 1792354020 };
 
-		// the screen over a store of its own, on Single Player.
-		struct runs_screen_t {
-			TempFolder               m_folder{ "fullgame_runs" };
-			TempFolder               m_user_data{ "fullgame_runs_data" };
-			Store                    m_store;
-			Ui                       m_ui;
-			Config                   m_config;
-			Events                   m_events;
-			int                      m_started{ };  // Play's
-			fullgame::FullgameScreen m_screen;
-
-			~runs_screen_t( ) {
-				m_screen.remove( );
-				m_store.close( );
-			}
-
-			static bool start( void* context, const char*, bool ) {
-				++static_cast< runs_screen_t* >( context )->m_started;
-				return true;
-			}
-
+		// the screen on Single Player, with no runs yet. nobody answers for its boards.
+		struct runs_screen_t : fullgame_screen_t {
 			bool install( ) {
+				m_client.set_user_data( m_folder.path( ) );
 				m_screen.set_board_transport( &offline_fetch, nullptr );
-				m_config.add( { fullgame::category_setting, "client", "Fullgame", "Category", "", setting_type_t::text, 0.0,
-				                0.0, 0.0, fullgame::default_category } );
 
-				fullgame::FullgameScreen::sources_t sources{ };
-				sources.m_store             = &m_store;
-				sources.m_config            = &m_config;
-				sources.m_user_data         = m_user_data.path( );
-				sources.m_actions.m_start   = &start;
-				sources.m_actions.m_context = this;
-				m_screen.use( { &m_events, &m_config, &m_store, &m_ui } );
-				return m_store.open( m_folder.path( ) ) && m_screen.install( sources );
+				return m_store.open( m_folder.path( ) ) && start( );
 			}
 
 			// a finished run of a category, that many hours after the first.
@@ -71,23 +41,21 @@ namespace p2sr::tests {
 
 			// the queued writes land, and the screen has a frame.
 			void frame( ) {
-				const game_state_t state{ };
 				flush( m_store );
-				m_events.dispatch( frame_event_t{ 1, 0.01f, &state } );
+				m_client.frame( );
 			}
 
 			// "59:01.60 PB, 1:02:00.00": the rows that are there, the selected one in brackets.
 			std::string list( ) const {
-				const fullgame::run_rows_t& rows = m_screen.runs( );
-				std::string                 text;
+				std::string text;
 
-				for( std::size_t index = 0; index < rows.m_count; ++index ) {
-					const fullgame::run_row_t& row = rows.m_rows[ index ];
+				for( std::size_t index = 0; index < m_runs.m_count; ++index ) {
+					const fullgame::run_row_t& row = m_runs.m_rows[ index ];
 					if( row.m_gone )
 						continue;
 
 					text += text.empty( ) ? "" : ", ";
-					const bool selected = row.m_index == m_screen.selected_run( );
+					const bool selected = row.m_index == selected_run( );
 					text += selected ? "[" + std::string{ row.m_time } + "]" : std::string{ row.m_time };
 					text += row.m_pb ? " PB" : "";
 				}
@@ -119,7 +87,7 @@ namespace p2sr::tests {
 			if( !open_with_runs( fixture ) )
 				return false;
 
-			const fullgame::run_rows_t& rows  = fixture.m_screen.runs( );
+			const fullgame::run_rows_t& rows  = fixture.m_runs;
 			const bool                  dated = text_is( rows.m_rows[ 0 ].m_date, "2026-10-19 01:07" ) &&
 			                   text_is( rows.m_rows[ 2 ].m_date, "2026-10-18 20:07" );
 			const bool listed = rows.m_left == 3 && fixture.shows( "10:00.00 PB, 20:00.00, 30:00.00" );
@@ -143,22 +111,22 @@ namespace p2sr::tests {
 			// nothing is selected at first, so Delete has nothing to ask about.
 			fullgame::FullgameScreen& screen = fixture.m_screen;
 			screen.key( ui_key::del );
-			const bool quiet = !screen.asks_delete( );
+			const bool quiet = !fixture.asks_delete( );
 
 			screen.key( ui_key::page_down );
 			screen.key( ui_key::del );
-			const bool asked = screen.asks_delete( ) && fixture.shows( "[10:00.00] PB, 20:00.00, 30:00.00" );
+			const bool asked = fixture.asks_delete( ) && fixture.shows( "[10:00.00] PB, 20:00.00, 30:00.00" );
 			fixture.frame( );
-			const bool waits = screen.asks_delete( ) && screen.runs( ).m_left == 3;
+			const bool waits = fixture.asks_delete( ) && fixture.m_runs.m_left == 3;
 
 			screen.key( ui_key::del );
-			const bool closed = !screen.asks_delete( );
+			const bool closed = !fixture.asks_delete( );
 			fixture.frame( );
 
 			// the row stays as a folded one, so the others keep their elements.
-			const fullgame::menu_view_t& view = screen.view( );
-			const bool                   gone = fixture.shows( "[20:00.00] PB, 30:00.00" ) && screen.runs( ).m_count == 3 &&
-			                  screen.runs( ).m_rows[ 0 ].m_gone && screen.runs( ).m_left == 2;
+			const fullgame::menu_view_t& view = fixture.m_card;
+			const bool                   gone = fixture.shows( "[20:00.00] PB, 30:00.00" ) && fixture.m_runs.m_count == 3 &&
+			                  fixture.m_runs.m_rows[ 0 ].m_gone && fixture.m_runs.m_left == 2;
 
 			return quiet && asked && waits && closed && gone && text_is( view.m_pb, "20:00.00" ) &&
 			       text_is( view.m_sum_of_best, "20:00.00" );
@@ -172,9 +140,9 @@ namespace p2sr::tests {
 
 			fullgame::FullgameScreen& screen = fixture.m_screen;
 			screen.ask_delete( 1 );
-			const bool asked = screen.asks_delete( );
+			const bool asked = fixture.asks_delete( );
 			screen.keep_asked( );
-			const bool cancelled = !screen.asks_delete( );
+			const bool cancelled = !fixture.asks_delete( );
 
 			// an answer without a question does nothing.
 			screen.delete_asked( );
@@ -183,19 +151,19 @@ namespace p2sr::tests {
 			screen.ask_delete( 1 );
 			screen.key( ui_key::escape );
 			fixture.frame( );
-			const bool escaped = !screen.asks_delete( ) && screen.showing( ) &&
+			const bool escaped = !fixture.asks_delete( ) && screen.showing( ) &&
 			                     fixture.shows( "10:00.00 PB, [20:00.00], 30:00.00" );
 
 			// Enter doesn't start a run over the open question.
 			screen.ask_delete( 1 );
 			screen.key( ui_key::enter );
-			const bool held = fixture.m_started == 0 && screen.asks_delete( );
+			const bool held = fixture.m_game.m_commands.empty( ) && fixture.asks_delete( );
 			screen.key( ui_key::escape );
 			screen.key( ui_key::enter );
-			const bool plays = fixture.m_started == 1;
+			const bool plays = fixture.m_game.m_commands.size( ) == 1;
 			screen.key( ui_key::escape );
 
-			return asked && cancelled && escaped && held && plays && !screen.showing( ) && screen.runs( ).m_left == 3;
+			return asked && cancelled && escaped && held && plays && !screen.showing( ) && fixture.m_runs.m_left == 3;
 		}
 
 		// the list changes under the question: it goes on with its own run, or closes.
@@ -210,40 +178,40 @@ namespace p2sr::tests {
 			fixture.record( "sp", 5 * 3600, 20 );
 			fixture.frame( );
 
-			const bool asks_still = screen.asks_delete( );
+			const bool asks_still = fixture.asks_delete( );
 			screen.delete_asked( );
 			fixture.frame( );
-			const bool right_run = screen.runs( ).m_left == 3 && fixture.list( ).find( "20:00.00" ) == std::string::npos;
+			const bool right_run = fixture.m_runs.m_left == 3 && fixture.list( ).find( "20:00.00" ) == std::string::npos;
 
 			// deleted from elsewhere.
-			const std::int32_t row = screen.selected_run( );
+			const std::int32_t row = fixture.selected_run( );
 			screen.ask_delete( row );
-			fixture.m_store.forget_run( screen.runs( ).m_rows[ static_cast< std::size_t >( row ) ].m_id );
+			fixture.m_store.forget_run( fixture.m_runs.m_rows[ static_cast< std::size_t >( row ) ].m_id );
 			fixture.frame( );
-			const bool closed = !screen.asks_delete( );
+			const bool closed = !fixture.asks_delete( );
 			screen.delete_asked( );
 			fixture.frame( );
-			const bool none_more = screen.runs( ).m_left == 2;
+			const bool none_more = fixture.m_runs.m_left == 2;
 
 			// another category, the board and closing the screen close it.
 			screen.key( ui_key::page_down );
 			screen.key( ui_key::del );
-			const bool asks_again = screen.asks_delete( );
+			const bool asks_again = fixture.asks_delete( );
 			screen.key( ui_key::down );
-			const bool category = !screen.asks_delete( ) && screen.selected_run( ) == -1;
+			const bool category = !fixture.asks_delete( ) && fixture.selected_run( ) == -1;
 			screen.key( ui_key::up );
 			screen.key( ui_key::page_down );
 			screen.key( ui_key::del );
 			screen.close( );
 			screen.open( );
-			const bool reopened = !screen.asks_delete( );
+			const bool reopened = !fixture.asks_delete( );
 			screen.key( ui_key::del );
 			screen.show_board( true );
-			const bool board = screen.board_shown( ) && !screen.asks_delete( );
+			const bool board = screen.*g_board_shown && !fixture.asks_delete( );
 			screen.key( ui_key::del );
 
 			return asks_still && right_run && closed && none_more && asks_again && category && reopened && board &&
-			       !screen.asks_delete( );
+			       !fixture.asks_delete( );
 		}
 
 		// Page Up and Page Down stop at the ends and step over a deleted run; the last one's deletion empties the list.
@@ -255,14 +223,14 @@ namespace p2sr::tests {
 			fullgame::FullgameScreen& screen = fixture.m_screen;
 			screen.key( ui_key::page_up );
 			screen.key( ui_key::page_up );
-			const bool first = screen.selected_run( ) == 0;
+			const bool first = fixture.selected_run( ) == 0;
 
 			screen.key( ui_key::page_down );
 			screen.key( ui_key::del );
 			screen.key( ui_key::del );
 			fixture.frame( );
 			screen.key( ui_key::page_up );
-			const bool over = screen.selected_run( ) == 0;
+			const bool over = fixture.selected_run( ) == 0;
 			screen.key( ui_key::page_down );
 			screen.key( ui_key::page_down );
 			const bool last = fixture.shows( "10:00.00 PB, [30:00.00]" );
@@ -274,8 +242,8 @@ namespace p2sr::tests {
 				fixture.frame( );
 			}
 
-			const fullgame::menu_view_t& view = screen.view( );
-			return first && over && last && screen.runs( ).m_left == 0 && screen.selected_run( ) == -1 && !view.m_has_pb &&
+			const fullgame::menu_view_t& view = fixture.m_card;
+			return first && over && last && fixture.m_runs.m_left == 0 && fixture.selected_run( ) == -1 && !view.m_has_pb &&
 			       !view.m_has_sum_of_best;
 		}
 
@@ -293,7 +261,7 @@ namespace p2sr::tests {
 			fixture.m_store.import_splits( import, { }, { }, { } );
 			fixture.frame( );
 
-			return text_is( fixture.m_screen.view( ).m_pb, "9:00.00" ) && fixture.shows( "10:00.00, 20:00.00, 30:00.00" );
+			return text_is( fixture.m_card.m_pb, "9:00.00" ) && fixture.shows( "10:00.00, 20:00.00, 30:00.00" );
 		}
 
 		// more runs than the list holds, deleted one after another.
@@ -309,18 +277,18 @@ namespace p2sr::tests {
 			fullgame::FullgameScreen& screen = fixture.m_screen;
 			screen.open( );
 			screen.key( ui_key::page_down );
-			const bool full = screen.runs( ).m_left == 64;
+			const bool full = fixture.m_runs.m_left == 64;
 
 			// the fastest goes each time, and the PB is the next.
 			bool right = true;
 			for( std::int32_t run = 0; run < 100 && right; ++run ) {
-				if( screen.selected_run( ) < 0 )
+				if( fixture.selected_run( ) < 0 )
 					screen.key( ui_key::page_down );
 
 				screen.key( ui_key::del );
 				screen.key( ui_key::del );
 				fixture.frame( );
-				right = screen.runs( ).m_left == ( run < 86 ? 64 : 149 - run );
+				right = fixture.m_runs.m_left == ( run < 86 ? 64 : 149 - run );
 			}
 
 			return full && right;
