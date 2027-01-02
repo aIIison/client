@@ -150,8 +150,11 @@ namespace p2sr::tests {
 			return splits && pace && idle;
 		}
 
-		// a run to Button, on a HUD that shows its three splits and nothing of a partner.
-		bool runs_without_partner( partner_rig_t& rig, bool with_link ) {
+		// a run to Button, on a HUD that shows its three splits and nothing of a partner. says how many values it pushed.
+		bool runs_without_partner( coop_partner_t partner, bool with_link, std::uint64_t& pushes ) {
+			partner_rig_t rig;
+			rig.m_partner = partner;
+
 			if( !rig.start( with_link ) )
 				return false;
 
@@ -163,6 +166,8 @@ namespace p2sr::tests {
 			for( std::size_t index = 0; index < rows.count( ); ++index )
 				none = none && !rows[ index ].m_partner;
 
+			pushes = rig.pushes( );
+
 			return none;
 		}
 
@@ -170,12 +175,12 @@ namespace p2sr::tests {
 		// row shows one, and the HUD does exactly the work it does without
 		// the coop link.
 		bool test_partner_delta_hidden( ) {
-			partner_rig_t stock;
-			stock.m_partner = coop_partner_t::stock;
-			partner_rig_t alone;
+			// one after the other, as both would draw on the same screen.
+			std::uint64_t stock{ };
+			std::uint64_t alone{ };
 
-			return runs_without_partner( stock, true ) && runs_without_partner( alone, false ) &&
-			       stock.pushes( ) == alone.pushes( );
+			return runs_without_partner( coop_partner_t::stock, true, stock ) &&
+			       runs_without_partner( coop_partner_t::p2sr, false, alone ) && stock == alone;
 		}
 
 		// a challenge mode demo shows that HUD although playback doesn't report the mode: time, splits
