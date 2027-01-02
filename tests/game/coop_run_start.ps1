@@ -51,8 +51,21 @@ function Get-WaySteps([bool]$IsHost) {
 function Get-RestartSteps([string]$Who, [bool]$IsHost) {
     Get-WaySteps $IsHost
     'p2sr_expect_state match_session 0'
-    "echo [start] restart by the $Who"
+    "echo [start] restart by $Who"
     if (($Who -eq 'host') -eq $IsHost) { 'p2sr_restart' }
+    $startSteps
+    'p2sr_status'
+}
+
+# the host restarts the run as soon as its own game has loaded the third level, with the guest still on its way there.
+function Get-EarlyRestartSteps([bool]$IsHost) {
+    'p2sr_test_lobby finish'
+    if ($IsHost) { 'p2sr_wait_seconds 3'; "changelevel $thirdMap" }
+    'p2sr_wait_event map_loaded 120'
+    "p2sr_expect_state map $thirdMap"
+    'echo [start] restart while the guest loads'
+    if ($IsHost) { 'p2sr_restart' }
+    'p2sr_wait_event map_loaded 120'
     $startSteps
     'p2sr_status'
 }
@@ -109,6 +122,7 @@ function Get-Script([bool]$IsHost) {
     'p2sr_status'
     Get-RestartSteps 'host' $IsHost
     Get-RestartSteps 'guest' $IsHost
+    Get-EarlyRestartSteps $IsHost
 
     'p2sr_expect_state match_session 0'
     'echo [start] saved after'
@@ -188,16 +202,20 @@ function Get-ResetSeconds([string]$Mark, [int]$Waited) {
     return [math]::Round($ticks / $ticksPerSecond - $Waited, 1)
 }
 
-function Test-Start([string]$Mark, [int]$Waited) {
-    $seconds = Get-ResetSeconds $Mark $Waited
-    Test-Reading "$Mark`: the reset takes at most $resetSeconds seconds" ($seconds -ge 0 -and $seconds -le $resetSeconds) "$seconds seconds"
+# how often the run's first level starts behind the mark. -1 waited: the reset waits for the guest's load too, which takes
+# as long as it takes.
+function Test-Start([string]$Mark, [int]$Waited, [int]$Loads = 1) {
+    if ($Waited -ge 0) {
+        $seconds = Get-ResetSeconds $Mark $Waited
+        Test-Reading "$Mark`: the reset takes at most $resetSeconds seconds" ($seconds -ge 0 -and $seconds -le $resetSeconds) "$seconds seconds"
+    }
 
     Test-Check "$Mark`: the guest is told" ((Get-Part 'guest' $Mark) -match '\[p2sr\] message: Reset by the host') 'no message'
 
     foreach ($side in 'host', 'guest') {
         $part = Get-Part $side $Mark
-        $starts = [regex]::Matches($part, "event coop_level_resume map=$firstMap").Count
-        Test-Check "$Mark`: the $side stays in the session" ($starts -ge 1 -and $part -notmatch $leftServer) "$starts starts, or it left the server"
+        $starts = [regex]::Matches($part, "event level_start map=$firstMap").Count
+        Test-Check "$Mark`: the $side stays in the session" ($starts -eq $Loads -and $part -notmatch $leftServer) "$starts starts, or it left the server"
     }
 }
 
@@ -209,9 +227,11 @@ Test-Check 'alone: the host''s own progress is reset' ($alone -match 'message: Y
 Test-Check 'alone: the host is at the menu again' ($alone -match $leftServer) 'the server still ran'
 Test-Check 'together: the reset is asked for again' ((Get-Part 'host' 'together') -match "message: Not everyone's progress is reset yet") 'no question'
 
-Test-Start 'together' 0
-Test-Start 'restart by the host' $waitSeconds
-Test-Start 'restart by the guest' $waitSeconds
+# the players meet in the run's first level, which is where the reset runs.
+Test-Start 'together' 0 2
+Test-Start 'restart by host' $waitSeconds
+Test-Start 'restart by guest' $waitSeconds
+Test-Start 'restart while the guest loads' -1
 
 # what each start's demo says of the reset before it. over a bad connection a reset takes long enough for a demo of its own.
 $validator = Join-Path $(if ($Build) { $Build } else { Get-BuildFolder }) "demo_validator$(if ($env:OS -eq 'Windows_NT') { '.exe' })"
@@ -220,7 +240,7 @@ $resets = @(
         ForEach-Object { (Get-DemoReport $validator $_.FullName) -match 'state coop_run_reset = off own=reset' }
 )
 $unanswered = @($resets -notmatch 'partner=answered')
-Test-Check 'the demo of each of the three starts says that both players'' progress was reset' ($resets.Count -ge 3 -and -not $unanswered) "$($unanswered.Count) of $($resets.Count) without the partner's"
+Test-Check 'the demo of each of the four starts says that both players'' progress was reset' ($resets.Count -ge 4 -and -not $unanswered) "$($unanswered.Count) of $($resets.Count) without the partner's"
 
 # the account's own.
 foreach ($side in 'host', 'guest') {

@@ -989,6 +989,9 @@ namespace p2sr::tests {
 			rig.m_partner_id        = atlas;
 			rig.m_progress          = coop_lobby::coop_progress_t::cleared;
 
+			// the server has their player.
+			rig.m_state.m_partner.m_known = true;
+
 			return true;
 		}
 
@@ -1017,6 +1020,42 @@ namespace p2sr::tests {
 			const bool runs = rig.m_fullgame.state( ) == timer::timer_state_t::running && rig.m_started.empty( );
 
 			return waits && confirmed && runs && progress_at_load( rig ) == "off own=none partner=none";
+		}
+
+		// the partner is still on the way into the level: the server would reset only the host, so it waits for them.
+		bool test_reset_waits_for_partner( ) {
+			const TempFolder folder{ "restart_partner_loads" };
+			reset_rig_t      rig;
+			if( !load_first_map( rig, folder.path( ), "coop_amc", "mp_coop_race_2" ) )
+				return false;
+
+			rig.m_answers                 = true;
+			rig.m_state.m_partner.m_known = false;
+			if( !rig.m_restart.request( ) )
+				return false;
+
+			// however long they load.
+			rig.frames( 3000 );
+			const bool waits = rig.m_commands.empty( ) && rig.m_started.empty( ) && rig.m_restart.resetting( ) &&
+			                   rig.m_toasts.size( ) == 1;
+
+			rig.m_state.m_partner.m_known = true;
+			rig.frames( 20 );
+			const bool started = rig.m_commands == expected_reset_commands( ) && !rig.m_restart.resetting( ) &&
+			                     rig.m_started == std::vector< std::string >{ "mp_coop_start" } && rig.m_toasts.size( ) == 1;
+
+			// a level that ends meanwhile takes the restart with it, and nobody in the session is nobody to wait for.
+			rig.m_state.m_partner.m_known = false;
+			rig.m_restart.request( );
+			rig.m_events.dispatch( level_end_event_t{ "mp_coop_race_2", 10 } );
+			const bool ended = !rig.m_restart.resetting( );
+
+			rig.m_commands.clear( );
+			rig.m_partner_id = no_partner;
+			rig.frames( 90 );
+			rig.m_restart.request( );
+
+			return waits && started && ended && rig.m_commands == expected_reset_commands( );
 		}
 
 		// the run began before the partner's answer, or the answer never comes: the map loads again.
@@ -1131,6 +1170,7 @@ namespace p2sr::tests {
 			rig.m_partner_id = id;
 			rig.m_answers    = answers;
 
+			rig.m_state.m_partner.m_known = partner != coop_partner_t::splitscreen;
 			rig.m_restart.request( );
 			rig.frames( 800 );
 		}
@@ -1446,6 +1486,7 @@ namespace p2sr::tests {
 		    { "restart progress reset in demos", test_progress_after_restart },
 		    { "restart progress timeout", test_restart_progress_timeout },
 		    { "restart before the run began", test_reset_before_start },
+		    { "restart while the partner loads", test_reset_waits_for_partner },
 		    { "restart Solo Co-op run", test_solo_reset },
 		    { "restart level as an online host", test_online_host_restart },
 		    { "restart Reload level", test_reload_level },
