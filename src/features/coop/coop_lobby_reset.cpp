@@ -145,7 +145,12 @@ namespace p2sr::coop_lobby {
 		// the host is the partner it was reset with.
 		copy_text( m_reset_partner, partner_name( state( ) ) );
 		m_reset.reset_by_host( progress, partner_id( state( ) ) );
-		notice( reset_status_text( false, m_reset.you( ), m_reset.partner( ), true ) );
+
+		if( m_reset.you( ) == reset_mark_t::reset )
+			notice( reset_notice( m_reset.partner( ), true ) );
+		else
+			notice( reset_status_text( false, m_reset.you( ), m_reset.partner( ), true ) );
+
 		refresh( );
 
 		return progress == coop_progress_t::cleared;

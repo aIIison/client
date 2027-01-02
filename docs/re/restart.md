@@ -99,9 +99,9 @@ The question: does the stock game let orange (the online guest) restart a coop c
   P2SR guest as it takes it from its stock pause menu.
 - **Used by:** `restart::plan_level` gives a guest in a chamber (in practice any map, and with
   Reload level any coop level, a full game run's too) `reset_kind_t::host_level` with
-  `mp_restart_level`, run through `EngineBridge::run_command` like the host's. The guest then
-  waits about a second for the level to end (`restart::host_answer_seconds`) and shows a toast
-  if it doesn't. In challenge mode the host's client sees the same restart its own key makes
+  `mp_restart_level`, run through `EngineBridge::run_command` like the host's. The guest waits for
+  nothing: the server never refuses the command, and the guest's own level ends only once the host's
+  server has loaded, 2 to 6 seconds later. In challenge mode the host's client sees the same restart its own key makes
   (`cm_timer_stop`, `restart`, the next start), so its attempt ends as a reset, and the guest's
   follows the host's over the coop link.
 - **What the server can't do:** reset a coop fullgame run. That is the host's client's work
@@ -110,7 +110,10 @@ The question: does the stock game let orange (the online guest) restart a coop c
   userinfo setting `p2sr_coop_restart` = `<session>.<request>`, which the host reads every few
   frames ([coop.md, userinfo](coop.md#userinfo-settings-what-a-server-does-with-a-key-it-doesnt-know))
   and answers with the sync line `restart <session>.<request> done|busy|refused`. A host in a
-  menu or loading answers `busy`. Each request costs the guest one of the 1000 userinfo pairs
+  menu or loading answers `busy`. A host that is between two levels hears nothing, so the guest's
+  client asks again in the next level, unless the host's run is over by then: both pressed Restart.
+  A player who goes to another level from a menu meanwhile wants that one, and their Restart is over.
+  Each request costs the guest one of the 1000 userinfo pairs
   a connection takes, which is why chambers use the server's command instead: a guest may
   restart a chamber hundreds of times in one session. With a stock host a run can't be reset
   by the guest: it is told "Only the host can restart this run", and `p2sr_status` says so on
@@ -139,4 +142,4 @@ The question: does the stock game let orange (the online guest) restart a coop c
   the handler is `0x9a2200`, and its `mp_restart_level` branch (`0x9a2f0e`) flushes the statistics
   of a match session and calls `ChangeLevel` with the current map, with no player test (IDA).
 - **Risks:** a game update that made the command host-only would make a guest's chamber
-  restart do nothing; the guest then gets the "didn't restart" toast, nothing breaks.
+  restart do nothing, without a word; nothing breaks.

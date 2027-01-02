@@ -414,7 +414,7 @@ namespace p2sr::tests {
 			                            "Not reset since the last run: online runs start from reset progress" ) &&
 			                   text_is( coop_lobby::reset_status_text( false, coop_lobby::reset_mark_t::reset,
 			                                                           coop_lobby::reset_mark_t::reset, true ),
-			                            "Reset by the host, for both of you" );
+			                            "Reset for both of you" );
 
 			return guest && cleared && kept && words;
 		}
@@ -748,7 +748,7 @@ namespace p2sr::tests {
 			const bool guest = screen.showing( ) && !screen.can_reset( ) && !screen.reset_progress( ) &&
 			                   !screen.confirming( ) && log.m_log.empty( );
 			const bool cleared = screen.reset_by_host( true );
-			const bool by_host = cleared && text_is( screen.reset_status( ), "Reset by the host, for both of you" );
+			const bool by_host = cleared && text_is( screen.reset_status( ), "Reset for both of you" );
 
 			screen.remove( );
 			return guest && by_host;

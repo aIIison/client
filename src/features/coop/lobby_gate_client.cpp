@@ -11,6 +11,8 @@
 #include "test_session.h"
 #include "ui.h"
 
+#include <cstdlib>
+
 // what the gate asks of the client, and its command for the tests.
 namespace p2sr::coop_lobby {
 	namespace {
@@ -22,7 +24,10 @@ namespace p2sr::coop_lobby {
 			LobbyGate& gate    = g_client.get< LobbyGate >( );
 
 			if( argument_is( command, 1, "pair" ) ) {
-				const bool paired = command.ArgC( ) > 2 && g_client.get< TestSession >( ).pair( command.Arg( 2 ) );
+				// scripts/coop_test.ps1 starts the host's server there, unless it was told another port.
+				const int  port   = command.ArgC( ) > 3 ? std::atoi( command.Arg( 3 ) ) : 27215;
+				const bool paired = command.ArgC( ) > 2 &&
+				                    g_client.get< TestSession >( ).pair( command.Arg( 2 ), port );
 				console_print( paired ? "[p2sr] test session: on\n" : "[p2sr] test session: it needs a folder\n" );
 				return;
 			}
@@ -111,6 +116,6 @@ namespace p2sr::coop_lobby {
 		if( client( ).test_mode( ) )
 			game( ).add_word_command( "p2sr_test_lobby",
 			                          "Ask for a coop lobby that never opens, or fake a match session (test mode only)",
-			                          "host|invite|session|pair <folder>|join|finish|off", &test_lobby_command );
+			                          "host|invite|session|pair <folder> [port]|join|finish|off", &test_lobby_command );
 	}
 }

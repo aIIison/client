@@ -27,6 +27,8 @@
 // restarting the chamber or the fullgame run, by key or once the attempt is too far behind.
 namespace p2sr::restart {
 	namespace {
+		constexpr const char* restart_waits{ "The run restarts once your partner has loaded" };
+
 		// -- what it asks of the client, which is their context --
 
 		// a run save is in the client folder's saves/.
@@ -289,8 +291,7 @@ namespace p2sr::restart {
 		m_sources.m_events->remove_listeners( this );
 		m_installed = false;
 		m_armed     = false;
-		m_waiting   = false;
-		m_reset_map = nullptr;
+		drop( );
 	}
 
 	void Restart::report( Report& report ) const {
@@ -381,30 +382,42 @@ namespace p2sr::restart {
 
 	// -- a coop guest's restart --
 
-	// a guest's restart is the host's: a level through the host's
-	// server, a run through the host's client. either shows within about a
-	// second, or the guest is told.
+	// a guest's restart is the host's: a level through the host's server, which takes the command from either player, a run
+	// through the host's client.
 	bool Restart::ask_host( const reset_plan_t& plan ) {
 		m_said = nullptr;
 
-		if( plan.m_kind == reset_kind_t::host_level ) {
-			if( !m_sources.m_run( m_sources.m_run_context, plan.m_target ) )
-				return false;
-		}
-		else if( !m_sources.m_ask_host || !m_sources.m_ask_host( m_sources.m_ask_context ) ) {
-			// a stock host has no way to hear it (docs/re/restart.md).
-			say_once( "[p2sr] restart: only the host can reset a coop run here: their game doesn't run P2SR Client" );
-			tell( "Only the host can restart this run: their game doesn't run P2SR Client" );
+		if( plan.m_kind == reset_kind_t::host_level )
+			return m_sources.m_run( m_sources.m_run_context, plan.m_target );
 
+		m_asking = true;
+		m_asked  = false;
+
+		return ask_for_run( );
+	}
+
+	// false when the host has no client to ask. while the level loads, or the host's client hasn't said hello in it yet,
+	// it is asked later.
+	bool Restart::ask_for_run( ) {
+		// nobody is left to ask.
+		if( at_menu( *m_sources.m_state ) ) {
+			m_asking = false;
 			return false;
 		}
 
-		// now it has to show.
-		m_waiting   = true;
-		m_wait_kind = plan.m_kind;
-		m_waited    = 0.0f;
+		if( m_sources.m_state->m_loading )
+			return true;
 
-		return true;
+		m_asked = m_sources.m_ask_host && m_sources.m_ask_host( m_sources.m_ask_context );
+		if( m_asked || partner( ) == coop_partner_t::unknown )
+			return true;
+
+		// a stock host has no way to hear it (docs/re/restart.md).
+		m_asking = false;
+		say_once( "[p2sr] restart: only the host can reset a coop run here: their game doesn't run P2SR Client" );
+		tell( "Only the host can restart this run: their game doesn't run P2SR Client" );
+
+		return false;
 	}
 
 	void Restart::tell( const char* text ) {
@@ -413,10 +426,10 @@ namespace p2sr::restart {
 	}
 
 	void Restart::host_answered( coop::restart_answer_t answer ) {
-		if( !m_waiting || m_wait_kind != reset_kind_t::host_run )
+		if( !m_asking )
 			return;
 
-		m_waiting = false;
+		m_asking = false;
 
 		if( answer == coop::restart_answer_t::busy )
 			tell( "The host is in a menu or loading, so the run didn't restart" );
@@ -424,28 +437,28 @@ namespace p2sr::restart {
 			tell( "The host's game can't restart the run here" );
 	}
 
-	void Restart::wait( float frame_time ) {
-		if( std::isfinite( frame_time ) && frame_time > 0.0f )
-			m_waited += frame_time;
-
-		if( m_waited < host_answer_seconds )
-			return;
-
-		// long enough: it didn't.
-		m_waiting = false;
-		tell( m_wait_kind == reset_kind_t::host_run ? "The host didn't answer, so the run didn't restart"
-		                                            : "The host's game didn't restart the level" );
-	}
-
-	// the level ends: a guest's restart showed, and a coop reset's course
-	// no longer starts from this level.
 	void Restart::on_level_end( const level_end_event_t& ) {
-		m_waiting   = false;
-		m_reset_map = nullptr;
+		// the host was loading and never read it.
+		m_asked = false;
+
+		// a coop run's reset didn't reach both players in time: they get it in the next level.
+		if( m_reset_map ) {
+			m_start_here    = false;
+			m_partner_loads = true;
+		}
 	}
 
 	void Restart::on_map_loaded( const map_loaded_event_t& ) {
 		m_last_reset.level_loaded( partner_now( ) );
+
+		// a Restart from the level before.
+		if( m_reset_map && partner_loads( ) )
+			tell( restart_waits );
+
+		// both pressed Restart when the host's run is over by now: the new one isn't restarted again.
+		const fullgame::Timer* run     = m_sources.m_fullgame;
+		const bool             goes_on = run && run->following( ) && run->state( ) == timer::timer_state_t::running;
+		m_asking                       = m_asking && goes_on;
 	}
 
 	// -- the chamber and the run --
@@ -490,6 +503,11 @@ namespace p2sr::restart {
 		return plan.m_kind == reset_kind_t::coop_map ? reset_coop( plan.m_target ) : start_run( plan.m_target );
 	}
 
+	void Restart::drop( ) noexcept {
+		m_asking    = false;
+		m_reset_map = nullptr;
+	}
+
 	bool Restart::start_run( const char* map ) {
 		const reset_actions_t& actions = m_sources.m_reset;
 		if( actions.m_start && actions.m_start( actions.m_context, map ) )
@@ -503,14 +521,13 @@ namespace p2sr::restart {
 	// once that arrived, as the level change would drop it. no new session: its copy of the calibration
 	// progress only picks the map of a menu start, and this start names its own (docs/re/coop.md).
 	bool Restart::reset_coop( const char* map ) {
-		m_last_reset.begin( partner_now( ) );
 		m_reset_map     = map;
 		m_start_here    = false;
 		m_partner_loads = partner_loads( );
 
 		// the server resets only who is in the level.
 		if( m_partner_loads ) {
-			tell( "The run restarts once your partner has loaded" );
+			tell( restart_waits );
 			return true;
 		}
 
@@ -524,6 +541,8 @@ namespace p2sr::restart {
 	}
 
 	bool Restart::send_reset( ) {
+		m_last_reset.begin( partner_now( ) );
+
 		const coop_lobby::reset_result_t result = coop_lobby::reset_progress( m_sources.m_reset.m_coop, m_last_reset );
 		if( result == coop_lobby::reset_result_t::refused ) {
 			say_once( "[p2sr] restart: the game refused the progress reset" );
@@ -559,6 +578,17 @@ namespace p2sr::restart {
 	}
 
 	void Restart::wait_for_reset( float frame_time ) {
+		const game_state_t& state = *m_sources.m_state;
+
+		// the host left the session, and the run with it.
+		if( at_menu( state ) ) {
+			m_reset_map = nullptr;
+			return;
+		}
+
+		if( state.m_loading )
+			return;
+
 		// one who leaves meanwhile isn't waited for.
 		if( m_partner_loads ) {
 			m_partner_loads = partner_loads( );
@@ -566,11 +596,8 @@ namespace p2sr::restart {
 				return;
 		}
 
-		const reset_actions_t& actions = m_sources.m_reset;
-
-		const coop_partner_t partner = actions.m_partner ? actions.m_partner( actions.m_context )
-		                                                 : coop_partner_t::none;
-		if( !m_reset_wait.frame( actions.m_coop_wait, partner, frame_time ) )
+		const coop_partner_t partner = this->partner( );
+		if( !m_reset_wait.frame( m_sources.m_reset.m_coop_wait, partner, frame_time ) )
 			return;
 
 		m_last_reset.waited( m_reset_wait, partner );
@@ -598,6 +625,11 @@ namespace p2sr::restart {
 			tell( "Couldn't confirm your partner's reset. Ask them to check their progress" );
 
 		start_run( map );
+	}
+
+	coop_partner_t Restart::partner( ) const {
+		const reset_actions_t& actions = m_sources.m_reset;
+		return actions.m_partner ? actions.m_partner( actions.m_context ) : coop_partner_t::none;
 	}
 
 	std::uint64_t Restart::partner_now( ) const {
@@ -632,8 +664,8 @@ namespace p2sr::restart {
 	// off and not waiting for anything: three branches. on: one comparison a
 	// frame, plus the new split when one came.
 	void Restart::on_frame( const frame_event_t& event ) {
-		if( m_waiting )
-			wait( event.m_frame_time );
+		if( m_asking && !m_asked )
+			ask_for_run( );
 
 		if( m_reset_map )
 			wait_for_reset( event.m_frame_time );

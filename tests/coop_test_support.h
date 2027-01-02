@@ -69,7 +69,7 @@ namespace p2sr::tests {
 		std::string                m_setting;                    // its p2sr_coop_pb
 		std::string                m_reset;                      // its p2sr_coop_reset
 		std::string                m_spawn;                      // its p2sr_coop_spawn
-		std::string                m_restart;                    // its p2sr_coop_restart
+		std::string                m_restart{ "0" };             // its p2sr_coop_restart, set before it connects
 		std::vector< std::string > m_asks;                       // request lines the guest's link sent its host
 		std::int32_t               m_protocol{ coop_protocol };  // what this side tells its partner
 		std::size_t                m_resets{ };                  // the resets this player was told of
@@ -129,9 +129,8 @@ namespace p2sr::tests {
 			if( std::strcmp( name, coop::spawn_setting ) == 0 )
 				return player.m_other->m_spawn.c_str( );
 
-			// as the engine: only a name the host has itself is read.
 			if( std::strcmp( name, coop::restart_setting ) == 0 )
-				return player.m_restart.empty( ) ? "" : player.m_other->m_restart.c_str( );
+				return player.m_other->m_restart.c_str( );
 
 			return std::strcmp( name, coop::reset_setting ) == 0 ? player.m_other->m_reset.c_str( )
 			                                                     : player.m_other->m_setting.c_str( );

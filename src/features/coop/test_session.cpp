@@ -21,9 +21,6 @@ namespace p2sr::coop_lobby {
 		// how often the other copy's file is looked at, in seconds.
 		constexpr float look_seconds{ 0.25f };
 
-		// where scripts/coop_test.ps1 starts the host's server.
-		constexpr const char* join_host{ "connect 127.0.0.1:27215" };
-
 		constexpr const char  progress_prefix[]{ "MP.complete." };
 		constexpr std::size_t prefix_length{ sizeof( progress_prefix ) - 1 };
 
@@ -64,7 +61,7 @@ namespace p2sr::coop_lobby {
 
 	// -- on and off --
 
-	bool TestSession::pair( const char* folder ) {
+	bool TestSession::pair( const char* folder, int port ) {
 		if( !client( ).test_mode( ) || !folder || !folder[ 0 ] )
 			return false;
 
@@ -72,6 +69,7 @@ namespace p2sr::coop_lobby {
 			listen< &TestSession::on_frame >( );
 
 		m_folder = folder;
+		m_port   = port;
 		m_state  = { };
 
 		// an earlier try's guest isn't this one.
@@ -213,7 +211,7 @@ namespace p2sr::coop_lobby {
 
 		m_stage = now;
 		if( now == host_stage_t::runs )
-			client( ).run_command( join_host );
+			client( ).run_command( ( "connect 127.0.0.1:" + std::to_string( m_port ) ).c_str( ) );
 	}
 
 	// -- the progress --

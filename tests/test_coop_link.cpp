@@ -191,7 +191,7 @@ namespace p2sr::tests {
 
 			// so nothing is sent or set.
 			stock.m_guest.m_partner = coop_partner_t::stock;
-			const bool silent       = !stock.m_guest.m_link.request_restart( ) && stock.m_guest.m_restart.empty( );
+			const bool silent       = !stock.m_guest.m_link.request_restart( ) && stock.m_guest.m_restart == "0";
 
 			return silent;
 		}
@@ -200,13 +200,12 @@ namespace p2sr::tests {
 			player_t& host  = pair.m_host;
 			player_t& guest = pair.m_guest;
 
-			// a request left from an older connection: noted, never acted on.
+			// a request left from an older connection: noted in the frame that finds the guest, never acted on.
 			guest.m_restart = "3.9";
-			poll_restart( host );
-			poll_restart( host );
-			const bool stale = host.m_restart == "0" && heard.m_runs == 0 && host.m_sent.empty( );
+			host.frame( host.m_state.m_tick + 1 );
+			const bool stale = heard.m_runs == 0 && host.m_sent.empty( );
 
-			// a request: the host acts on it once and answers.
+			// a request, as early as a guest can send one: the host acts on it once and answers.
 			const bool asked = guest.m_link.request_restart( ) && guest.m_restart == "7.1";
 			poll_restart( host );
 			poll_restart( host );

@@ -10,6 +10,7 @@ param(
     # a bad connection: how many milliseconds later a packet comes, each way, and how many percent never do.
     [int]$Lag = 0,
     [double]$Loss = 0,
+    [int]$Port = 27215,
     [string]$Build = '',
     [string]$Game = '',
     [switch]$KeepData
@@ -82,7 +83,7 @@ function Get-Script([bool]$IsHost) {
     'p2sr_expect_state saved_maps 0'
     'echo [start] saved before'
     'p2sr_coop_lobby saved'
-    "p2sr_test_lobby pair `"$($session.Replace('\', '/'))`""
+    "p2sr_test_lobby pair `"$($session.Replace('\', '/'))`" $Port"
 
     if ($IsHost) {
         # from its first server on: the game crashes when the next one runs in another network mode.
@@ -152,6 +153,7 @@ $arguments = @{
     KeepData       = $true
     Lag            = $Lag
     Loss           = $Loss
+    Port           = $Port
 }
 if ($Build) { $arguments.Build = $Build }
 if ($Game) { $arguments.Game = $Game }
@@ -213,10 +215,15 @@ function Test-Start([string]$Mark, [int]$Waited, [int]$Loads = 1) {
         Test-Reading "$Mark`: the reset takes at most $resetSeconds seconds" ($seconds -ge 0 -and $seconds -le $resetSeconds) "$seconds seconds"
     }
 
-    Test-Check "$Mark`: the guest is told" ((Get-Part 'guest' $Mark) -match '\[p2sr\] message: Reset by the host') 'no message'
+    Test-Check "$Mark`: the guest is told" ((Get-Part 'guest' $Mark) -match '\[p2sr\] message: Coop progress reset for both of you') 'no message'
 
     foreach ($side in 'host', 'guest') {
         $part = Get-Part $side $Mark
+
+        # every one of these restarts works, so nobody is told otherwise.
+        $wrong = @([regex]::Matches($part, "message: (.*(didn't|Couldn't).*)") | ForEach-Object { $_.Groups[1].Value.Trim() })
+        Test-Check "$Mark`: the $side isn't told that it failed" (-not $wrong.Count) ($wrong -join '; ')
+
         $starts = [regex]::Matches($part, "event level_start map=$firstMap").Count
         Test-Check "$Mark`: the $side stays in the session" ($starts -eq $Loads -and $part -notmatch $leftServer) "$starts starts, or it left the server"
     }
