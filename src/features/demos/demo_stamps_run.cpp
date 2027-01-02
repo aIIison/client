@@ -1,5 +1,8 @@
 #include "demo_stamps.h"
 
+#include "bridge/engine_bridge.h"
+#include "client.h"
+#include "coop/coop_link.h"
 #include "fullgame/fullgame.h"
 #include "text.h"
 
@@ -21,26 +24,20 @@ namespace p2sr::demos {
 		}
 	}
 
-	stamp_run_t stamp_of( const fullgame::Timer& timer, const game_state_t& game, bool sent ) {
+	stamp_run_t DemoStamps::run_now( ) const {
+		const fullgame::Timer& timer = get< fullgame::Timer >( );
+		const game_state_t&    game  = client( ).game_state( );
+		const bool             sent  = get< coop::Link >( ).sent_run( timer.run_id( ) );
+
 		stamp_run_t run{ };
-		run.m_id      = timer.run_id( );
-		run.m_waits   = timer.waiting( );
-		run.m_ticks   = timer.ticks( );
-		run.m_history = &timer.history( );
-		run.m_rules   = timer.rules( );
-		run.m_side    = { game.m_coop_role, pairing_of( timer, game, sent ), timer.earlier_id( ) };
+		run.m_id    = timer.run_id( );
+		run.m_waits = timer.waiting( );
+		run.m_ticks = timer.ticks( );
+		run.m_rules = timer.rules( );
+		run.m_side  = { game.m_coop_role, pairing_of( timer, game, sent ), timer.earlier_id( ) };
 
 		// a chamber in challenge mode needs no run.
 		run.m_unknown = game.m_coop_role == coop_role_t::guest && !game.m_challenge_mode;
-
-		return run;
-	}
-
-	stamp_run_t DemoStamps::run_now( ) const {
-		stamp_run_t run{ };
-
-		if( m_sources.m_run )
-			m_sources.m_run( m_sources.m_context, run );
 
 		return run;
 	}
@@ -54,16 +51,10 @@ namespace p2sr::demos {
 
 	// which run it is, what it is timed by, whose recording this is and every visit so far.
 	void DemoStamps::write_run( const stamp_run_t& run ) {
-		if( !m_sources.m_run )
-			return;
-
 		m_run_told       = run;
 		m_visits_written = 0;
 		m_run_id         = stamp::run_id( run.m_id, m_run_category );
 		m_id_written     = write( m_run_id, stream_t::run );
-
-		if( !run.m_history )
-			return;
 
 		write( stamp::run_rules( run.m_id, fullgame::rules_text( run.m_rules ) ), stream_t::run );
 		write( stamp::run_side( run.m_id, run.m_side ), stream_t::run );
@@ -72,27 +63,24 @@ namespace p2sr::demos {
 
 	// the visits this file doesn't have yet.
 	void DemoStamps::write_visits( const stamp_run_t& run ) {
-		if( !run.m_history )
-			return;
+		const fullgame::run_history_t& history = get< fullgame::Timer >( ).history( );
 
-		for( const stamp::MessageWriter& message : stamp::run_visits( run.m_id, *run.m_history, m_visits_written ) )
+		for( const stamp::MessageWriter& message : stamp::run_visits( run.m_id, history, m_visits_written ) )
 			write( message, stream_t::run );
 
-		m_visits_written = run.m_history->m_visits.size( );
+		m_visits_written = history.m_visits.size( );
 	}
 
 	void DemoStamps::write_run_state( const stamp_run_t& run, stamp::run_state_t state, std::int32_t ticks ) {
-		if( !run.m_history )
-			return;
-
-		const std::vector< fullgame::visit_t >& visits = run.m_history->m_visits;
+		const fullgame::run_history_t&          history = get< fullgame::Timer >( ).history( );
+		const std::vector< fullgame::visit_t >& visits  = history.m_visits;
 
 		stamp::run_place_t place{ };
 		place.m_state  = state;
 		place.m_visits = static_cast< std::uint32_t >( visits.size( ) );
 		place.m_ticks  = ticks;
 		place.m_map    = m_map;
-		place.m_why    = run.m_history->m_over;
+		place.m_why    = history.m_over;
 
 		// a map's end finishes a run only once the next one loads.
 		if( state == stamp::run_state_t::finished && !visits.empty( ) )
@@ -110,13 +98,17 @@ namespace p2sr::demos {
 
 	// a save start: which, its ticks and the save's hash, here and in every later file of the run.
 	void DemoStamps::run_save_start( ) {
-		stamp_run_save_t save{ };
-		m_has_run_save = m_sources.m_run_save && m_sources.m_run_save( m_sources.m_context, save );
+		const fullgame::Timer&          timer  = get< fullgame::Timer >( );
+		const fullgame::start_choice_t& choice = timer.start_choice( );
+		m_has_run_save                         = timer.category( ).m_start_choice && choice.m_save;
 
 		if( !m_has_run_save )
 			return;
 
-		m_run_save = stamp::run_save( save.m_start, save.m_ticks, save.m_file.c_str( ), save.m_hash );
+		const std::string     file = std::string{ choice.m_save } + ".sav";
+		const blake3_digest_t hash = SaveRedirect::loaded_save( ).hash_of( Client::run_saves_folder( ) + "/" + file );
+
+		m_run_save = stamp::run_save( choice.m_id, fullgame::start_ticks( timer.category( ), choice ), file.c_str( ), hash );
 		write( m_run_save, stream_t::run );
 	}
 
@@ -161,9 +153,6 @@ namespace p2sr::demos {
 			write_run( run );
 			return;
 		}
-
-		if( !run.m_history )
-			return;
 
 		if( !( run.m_rules == m_run_told.m_rules ) )
 			write( stamp::run_rules( run.m_id, fullgame::rules_text( run.m_rules ) ), stream_t::run );

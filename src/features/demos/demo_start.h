@@ -120,43 +120,11 @@ namespace p2sr::demos {
 
 	// -- the feature --
 
-	// what the engine bridge provides (engine_demo_player.h).
-	class StartFixEngine {
-	public:
-		virtual ~StartFixEngine( ) = default;
-
-		// the demo player is there to drive.
-		virtual bool         ready( )                    = 0;
-		virtual std::int32_t playback_tick( )            = 0;
-		virtual bool         skipping( )                 = 0;
-		virtual void         block_commands( bool held ) = 0;
-
-		// sv_alternateticks as text; "" when it can't be read.
-		virtual std::string alternate_ticks( )              = 0;
-		virtual bool        run( const char* command_line ) = 0;
-	};
-
-	struct demo_start_sources_t {
-		Events*         m_events;
-		StartFixEngine* m_engine;  // null: every demo starts as it is
-
-		// the demo counts as started: tick is its playback tick on this frame (0 for a demo that wasn't aligned: it
-		// counts from its first frame). called from play( ) for those, else from a frame listener that runs before
-		// the timer's, so the timer bases on the same frame.
-		void ( *m_started )( void* context, const char* path, std::int32_t tick );
-		void* m_context;
-	};
-
 	class DemoStart : public SelfAdding< DemoStart, Component > {
 	public:
 		DemoStart( );
-		~DemoStart( ) override;
 
 		void install( ) override;
-
-		// false without events or room for the frame listener. install it before the timer, so started( ) reaches
-		// the timer on the frame the fix ends.
-		bool install( const demo_start_sources_t& sources );
 
 		// a fix running ends: sv_alternateticks back, the demo's commands free.
 		void remove( ) override;
@@ -168,6 +136,9 @@ namespace p2sr::demos {
 		// a jump of the playback controls to tick is about to run: held to one tick a frame until it runs on an
 		// aligned tick (begin_jump).
 		void jump( std::int32_t tick );
+
+		// the playing demo's tick; 0 without the engine's demo player.
+		std::int32_t playback_tick( ) const;
 
 		// the parity the playing demo's jumps land on (aligned_parity); -1 for a demo that doesn't play its ticks in
 		// pairs, or none.
@@ -188,12 +159,13 @@ namespace p2sr::demos {
 		void block( bool held );
 
 		void act( start_action_t action, std::int32_t tick );
+
+		// the demo counts as started: the run it holds is watched from its playback tick on this frame (0 for a demo that
+		// wasn't aligned: it counts from its first frame).
 		void started( std::int32_t tick );
 
 		void on_frame( const frame_event_t& event );
 		void on_shutdown( const client_shutdown_event_t& event );
-
-		demo_start_sources_t m_sources{ };
 
 		// the demo being aligned; while none is, the frame listener is one branch.
 		start_fix_t m_fix{ };

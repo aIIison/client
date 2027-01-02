@@ -16,9 +16,12 @@
 #include "demos/demo_timing.h"
 #include "demos/demo_values.h"
 #include "demos/demos.h"
+#include "demos/engine_demo_recorder.h"
 #include "demos/stamp_summary.h"
 #include "demos/watched_run.h"
-#include "events.h"
+#include "fake_game/fake_demo_player.h"
+#include "fake_game/test_client.h"
+#include "private_member.h"
 #include "run/rules.h"
 #include "settings/settings_model.h"
 #include "store.h"
@@ -30,6 +33,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -514,58 +518,21 @@ namespace p2sr::tests {
 			return parity && any && even && odd && start && end;
 		}
 
-		// the engine side of the fix, as the tests drive it.
-		class FakeStartEngine final : public demos::StartFixEngine {
-		public:
-			bool ready( ) override {
-				return true;
-			}
-
-			std::int32_t playback_tick( ) override {
-				return m_tick;
-			}
-
-			bool skipping( ) override {
-				return m_skipping;
-			}
-
-			void block_commands( bool held ) override {
-				m_blocked = held;
-			}
-
-			std::string alternate_ticks( ) override {
-				return m_alternate;
-			}
-
-			bool run( const char* command_line ) override {
-				m_commands.emplace_back( command_line );
-
-				if( std::strncmp( command_line, "sv_alternateticks ", 18 ) == 0 )
-					m_alternate = command_line + 18;
-
-				return true;
-			}
-
-			std::int32_t               m_tick{ };
-			bool                       m_skipping{ };
-			bool                       m_blocked{ };
-			std::string                m_alternate{ "1" };
-			std::vector< std::string > m_commands;
-		};
+		// the demo that counts as started, and its tick on that frame: the watched run has both.
+		std::string demos::WatchedRun::* g_started_path{ };
+		std::int32_t demos::WatchedRun::* g_started_tick{ };
 
 		struct started_demo_t {
-			std::string  m_path;
-			std::int32_t m_tick{ -1 };
+			std::string&  m_path;
+			std::int32_t& m_tick;
+
+			void forget( ) {
+				m_path.clear( );
+				m_tick = -1;
+			}
 		};
 
-		// what the fix calls once a demo has started.
-		void note_started( void* context, const char* path, std::int32_t tick ) {
-			auto* into   = static_cast< started_demo_t* >( context );
-			into->m_path = path;
-			into->m_tick = tick;
-		}
-
-		// a 30 tick demo of the map in the folder; its path, empty when it can't be written.
+		// a 30 tick demo of the map, one of the player's own; its path, empty when it can't be written.
 		std::string write_started_demo( const TempFolder& folder, const char* map ) {
 			std::vector< std::uint8_t > bytes = demo_bytes( map, 30 );
 			add_frame( bytes, sdk::dem_synctick, 0 );
@@ -573,34 +540,40 @@ namespace p2sr::tests {
 			for( std::int32_t tick = 2; tick < 30; ++tick )
 				add_packet( bytes, sdk::dem_packet, tick, { }, 0 );
 
-			const std::string path = std::string( folder.path( ) ) + "/" + map + ".dem";
+			const std::string demos = ( std::filesystem::u8path( folder.path( ) ) / "demos" ).u8string( );
+			const std::string path  = demos + "/" + map + ".dem";
 
-			return write_file( path, std::string( bytes.begin( ), bytes.end( ) ) ) ? path : std::string( );
+			return put_file( path, std::string( bytes.begin( ), bytes.end( ) ) ) ? path : std::string( );
 		}
 
-		// the start fix installed over a fake engine, and the demos it plays.
+		// the start fix in a game that runs its ticks in pairs, and the player's own demos it plays.
 		struct demo_start_rig_t {
-			TempFolder       m_folder{ "demo_start" };
-			std::string      m_single{ write_started_demo( m_folder, "sp_a1_intro3" ) };
-			std::string      m_coop{ write_started_demo( m_folder, "mp_coop_doors" ) };
-			started_demo_t   m_started;
-			Events           m_events;
-			FakeStartEngine  m_engine;
-			demos::DemoStart m_start;
-			game_state_t     m_state{ };
-			std::uint64_t    m_frame{ };
+			TempFolder        m_folder{ "demo_start" };
+			std::string       m_single{ write_started_demo( m_folder, "sp_a1_intro3" ) };
+			std::string       m_coop{ write_started_demo( m_folder, "mp_coop_doors" ) };
+			TestClient        m_client;
+			FakeGame&         m_game{ m_client.game( ) };
+			FakeDemoPlayer    m_player{ m_game };
+			demos::DemoStart& m_start{ m_client.get< demos::DemoStart >( ) };
+			started_demo_t    m_started{ m_client.get< demos::WatchedRun >( ).*g_started_path,
+                                      m_client.get< demos::WatchedRun >( ).*g_started_tick };
 
 			bool install( ) {
+				m_client.set_user_data( m_folder.path( ) );
+				set_alternate( "1" );
+				m_started.forget( );
+
 				return !m_single.empty( ) && !m_coop.empty( ) &&
-				       m_start.install( { &m_events, &m_engine, &note_started, &m_started } );
+				       m_client.start< demos::EngineDemoRecorder, demos::Demos, demos::DemoStart, timer::Timer,
+				                       demos::WatchedRun >( );
 			}
 
 			// one frame: the demo playing at tick, not playing, or loading.
 			void play( bool playing, std::int32_t tick, bool loading = false ) {
-				m_state.m_demo_playback = playing;
-				m_state.m_loading       = loading;
-				m_engine.m_tick         = tick;
-				m_events.dispatch( frame_event_t{ ++m_frame, 0.016f, &m_state } );
+				m_game.m_state.m_demo_playback = playing;
+				m_game.m_state.m_loading       = loading;
+				m_player.m_tick                = tick;
+				m_client.frame( );
 			}
 
 			// plays the single player demo until the fix holds its tick at 2.
@@ -610,12 +583,23 @@ namespace p2sr::tests {
 				play( false, 0, true );
 				play( true, 2 );
 			}
+
+			// sv_alternateticks, once the console ran the lines it got.
+			const std::string& alternate( ) {
+				m_game.run_commands( );
+				return m_game.m_variables[ "sv_alternateticks" ];
+			}
+
+			void set_alternate( const char* value ) {
+				alternate( );
+				m_game.m_variables[ "sv_alternateticks" ] = value;
+			}
 		};
 
 		// a demo's start: commands held, the skip back, one tick without pairs, then started.
 		bool start_aligns( demo_start_rig_t& rig ) {
 			demos::DemoStart&  start   = rig.m_start;
-			FakeStartEngine&   engine  = rig.m_engine;
+			FakeDemoPlayer&    player  = rig.m_player;
 			started_demo_t&    started = rig.m_started;
 			const std::string& single  = rig.m_single;
 			const auto         play    = [ & ]( bool playing, std::int32_t tick, bool loading = false ) {
@@ -624,25 +608,25 @@ namespace p2sr::tests {
 
 			// play: held until the demo runs, then the skip back.
 			start.play( single.c_str( ) );
-			bool aligned = start.starting( ) && engine.m_blocked && engine.m_commands.empty( ) && started.m_tick == -1;
+			bool aligned = start.starting( ) && player.blocked( ) && rig.m_game.m_commands.empty( ) && started.m_tick == -1;
 			play( false, 0, true );
 			play( true, 3 );
 			play( true, 5 );
-			aligned = aligned && engine.m_commands.size( ) == 1 &&
-			          engine.m_commands[ 0 ] == "demo_resume; demo_gototick 1";
+			aligned = aligned && rig.m_game.m_commands.size( ) == 1 &&
+			          rig.m_game.m_commands[ 0 ] == "demo_resume; demo_gototick 1";
 
 			// after the reload, sv_alternateticks 0 until the next tick.
 			play( true, 7 );
 			play( false, 0, true );
-			engine.m_skipping = true;
+			player.m_skipping = true;
 			play( true, 0 );
-			engine.m_skipping = false;
+			player.m_skipping = false;
 			play( true, 2 );
-			aligned = aligned && engine.m_commands.size( ) == 2 && engine.m_commands[ 1 ] == "sv_alternateticks 0" &&
-			          engine.m_blocked && start.starting( );
+			aligned = aligned && rig.m_game.m_commands.size( ) == 2 && rig.m_game.m_commands[ 1 ] == "sv_alternateticks 0" &&
+			          player.blocked( ) && start.starting( );
 			play( true, 3 );
-			aligned = aligned && engine.m_commands.size( ) == 3 && engine.m_commands[ 2 ] == "sv_alternateticks 1" &&
-			          !engine.m_blocked && !start.starting( ) && started.m_path == single && started.m_tick == 3;
+			aligned = aligned && rig.m_game.m_commands.size( ) == 3 && rig.m_game.m_commands[ 2 ] == "sv_alternateticks 1" &&
+			          !player.blocked( ) && !start.starting( ) && started.m_path == single && started.m_tick == 3;
 
 			// its jumps aim at the first packet tick's parity (2: even).
 			aligned = aligned && start.seek_parity( ) == 0;
@@ -657,7 +641,7 @@ namespace p2sr::tests {
 		// runs on from its target onto an aligned tick, a tick a frame.
 		bool jumps_hold( demo_start_rig_t& rig ) {
 			demos::DemoStart&     start   = rig.m_start;
-			FakeStartEngine&      engine  = rig.m_engine;
+			FakeDemoPlayer&       player  = rig.m_player;
 			const started_demo_t& started = rig.m_started;
 			const auto            play    = [ & ]( bool playing, std::int32_t tick, bool loading = false ) {
                 rig.play( playing, tick, loading );
@@ -665,23 +649,23 @@ namespace p2sr::tests {
 
 			// a jump the engine reaches.
 			start.jump( 300 );
-			bool jumped = engine.m_alternate == "0" && engine.m_blocked && !start.starting( );
+			bool jumped = rig.alternate( ) == "0" && player.blocked( ) && !start.starting( );
 			play( true, 5 );    // the command acts a frame late
 			play( true, 300 );  // there, by the skip
 			play( true, 301 );  // one tick on: aligned, still held
-			jumped = jumped && engine.m_alternate == "0";
+			jumped = jumped && rig.alternate( ) == "0";
 			play( true, 302 );  // one more onto the wrong tick: the next is aligned
-			jumped = jumped && engine.m_alternate == "1" && !engine.m_blocked && started.m_tick == 3;
+			jumped = jumped && rig.alternate( ) == "1" && !player.blocked( ) && started.m_tick == 3;
 
 			// landed on the wrong parity, then paused: held until it runs on.
 			start.jump( 400 );
 			play( true, 400 );
 			play( true, 400 );
 			play( true, 400 );
-			jumped = jumped && engine.m_alternate == "0";
+			jumped = jumped && rig.alternate( ) == "0";
 			play( true, 401 );
 			play( true, 402 );
-			jumped = jumped && engine.m_alternate == "1" && !engine.m_blocked;
+			jumped = jumped && rig.alternate( ) == "1" && !player.blocked( );
 
 			// a jump that never gets there lets go after start_hold_frames.
 			start.jump( 900 );
@@ -689,7 +673,7 @@ namespace p2sr::tests {
 			for( std::uint32_t index = 0; index <= demos::start_hold_frames; ++index )
 				play( true, 405 + static_cast< std::int32_t >( index ) * 2 );
 
-			jumped = jumped && engine.m_alternate == "1" && !engine.m_blocked && started.m_tick == 3;
+			jumped = jumped && rig.alternate( ) == "1" && !player.blocked( ) && started.m_tick == 3;
 			play( false, 0, true );
 
 			if( !jumped )
@@ -701,7 +685,7 @@ namespace p2sr::tests {
 		// seeks hold the same way, and a stop while held puts the value back.
 		bool seeks_and_stops( demo_start_rig_t& rig ) {
 			demos::DemoStart&  start   = rig.m_start;
-			FakeStartEngine&   engine  = rig.m_engine;
+			FakeDemoPlayer&    player  = rig.m_player;
 			started_demo_t&    started = rig.m_started;
 			const std::string& single  = rig.m_single;
 			const auto         play    = [ & ]( bool playing, std::int32_t tick, bool loading = false ) {
@@ -710,34 +694,34 @@ namespace p2sr::tests {
 
 			// a seek lands on the other tick: the same hold, the demo's
 			// commands with it, and it doesn't start again.
-			started = { };
+			started.forget( );
 			play( true, 110 );
 			play( true, 112 );
-			bool sought = engine.m_alternate == "0" && engine.m_blocked && !start.starting( );
+			bool sought = rig.alternate( ) == "0" && player.blocked( ) && !start.starting( );
 			play( true, 113 );
-			sought = sought && engine.m_alternate == "1" && !engine.m_blocked && started.m_tick == -1;
+			sought = sought && rig.alternate( ) == "1" && !player.blocked( ) && started.m_tick == -1;
 
 			// stopped while held after a seek: back to the value it had.
 			play( false, 0, true );
 			play( true, 10 );
 			play( true, 12 );
-			sought = sought && engine.m_alternate == "0";
+			sought = sought && rig.alternate( ) == "0";
 			play( false, 0 );
-			sought = sought && engine.m_alternate == "1" && !engine.m_blocked;
+			sought = sought && rig.alternate( ) == "1" && !player.blocked( );
 
 			// stopped while held: back to the value it had.
-			started            = { };
-			engine.m_alternate = "2";
+			started.forget( );
+			rig.set_alternate( "2" );
 			start.play( single.c_str( ) );
 			play( true, 9 );
 			play( false, 0, true );
 			play( true, 2 );
-			bool stopped = engine.m_alternate == "0";
+			bool stopped = rig.alternate( ) == "0";
 
 			for( std::uint32_t index = 0; index <= demos::start_gap_frames; ++index )
 				play( false, 0 );
 
-			stopped = stopped && engine.m_alternate == "2" && !engine.m_blocked && !start.starting( ) &&
+			stopped = stopped && rig.alternate( ) == "2" && !player.blocked( ) && !start.starting( ) &&
 			          started.m_tick == -1;
 
 			if( !( sought && stopped ) )
@@ -749,7 +733,7 @@ namespace p2sr::tests {
 		// a fix that never aligns lets go; another demo, no tick pairs and removing end one too.
 		bool fix_lets_go( demo_start_rig_t& rig ) {
 			demos::DemoStart&  start   = rig.m_start;
-			FakeStartEngine&   engine  = rig.m_engine;
+			FakeDemoPlayer&    player  = rig.m_player;
 			started_demo_t&    started = rig.m_started;
 			const std::string& single  = rig.m_single;
 			const std::string& coop    = rig.m_coop;
@@ -759,48 +743,48 @@ namespace p2sr::tests {
 
 			// held while every frame runs an even number of ticks: let
 			// go after start_hold_frames, started unaligned at its tick.
-			started            = { };
-			engine.m_alternate = "1";
+			started.forget( );
+			rig.set_alternate( "1" );
 			start.play( single.c_str( ) );
 			play( true, 9 );
 			play( false, 0, true );
 			play( true, 20 );
-			bool unaligned = engine.m_alternate == "0" && start.starting( );
+			bool unaligned = rig.alternate( ) == "0" && start.starting( );
 
 			for( std::uint32_t index = 1; index <= demos::start_hold_frames; ++index )
 				play( true, 20 + static_cast< std::int32_t >( index ) * 12 );
 
-			unaligned = unaligned && engine.m_alternate == "1" && !engine.m_blocked && !start.starting( ) &&
+			unaligned = unaligned && rig.alternate( ) == "1" && !player.blocked( ) && !start.starting( ) &&
 			            started.m_path == single &&
 			            started.m_tick == 20 + static_cast< std::int32_t >( demos::start_hold_frames ) * 12;
-			engine.m_alternate = "2";
+			rig.set_alternate( "2" );
 
 			// another demo while held: the first one's fix ends first.
 			start.play( single.c_str( ) );
 			play( true, 9 );
 			play( false, 0, true );
 			play( true, 4 );
-			bool replaced = engine.m_alternate == "0";
+			bool replaced = rig.alternate( ) == "0";
 			start.play( coop.c_str( ) );
-			replaced = replaced && engine.m_alternate == "2" && !engine.m_blocked && !start.starting( ) &&
+			replaced = replaced && rig.alternate( ) == "2" && !player.blocked( ) && !start.starting( ) &&
 			           started.m_path == coop && started.m_tick == 0;
 
 			// no tick pairs: started at once. a removed fix lets go too.
-			engine.m_alternate = "0";
+			rig.set_alternate( "0" );
 			start.play( single.c_str( ) );
 			const bool pairless = !start.starting( ) && started.m_path == single && started.m_tick == 0 &&
 			                      start.seek_parity( ) == -1;
-			engine.m_alternate = "1";
+			rig.set_alternate( "1" );
 			start.play( single.c_str( ) );
 			play( true, 9 );
 			play( false, 0, true );
 			play( true, 2 );
-			start.remove( );
-			const bool removed = engine.m_alternate == "1" && !engine.m_blocked;
+			rig.m_client.stop( );
+			const bool removed = rig.alternate( ) == "1" && !player.blocked( );
 
 			if( !( unaligned && replaced && pairless && removed ) )
 				std::printf( "  unaligned=%d replaced=%d pairless=%d removed=%d commands=%u\n", unaligned, replaced,
-				             pairless, removed, static_cast< unsigned >( engine.m_commands.size( ) ) );
+				             pairless, removed, static_cast< unsigned >( rig.m_game.m_commands.size( ) ) );
 
 			return unaligned && replaced && pairless && removed;
 		}
@@ -827,6 +811,9 @@ namespace p2sr::tests {
 		    { "demos start", test_demo_start },
 		};
 	}
+
+	template struct private_member_t< g_started_path, &demos::WatchedRun::m_path >;
+	template struct private_member_t< g_started_tick, &demos::WatchedRun::m_shift >;
 
 	// demo start tests go here, in this file only.
 	const add_tests_t add{ tests };

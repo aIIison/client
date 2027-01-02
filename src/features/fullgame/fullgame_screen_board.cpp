@@ -5,7 +5,7 @@
 #include "client.h"
 #include "clock.h"
 #include "config.h"
-#include "demos/engine_demo_player.h"
+#include "demos/demo_start.h"
 #include "display_format.h"
 #include "partner_screen/partner_screen.h"
 #include "text.h"
@@ -401,7 +401,7 @@ namespace p2sr::fullgame {
 
 	bool FullgameScreen::watched_run( watched_t& run ) {
 		run.m_demo = m_watch.list_index( );
-		run.m_tick = get< demos::EngineStartFix >( ).playback_tick( );
+		run.m_tick = get< demos::DemoStart >( ).playback_tick( );
 
 		return m_watch.waiting( ) && m_watch.list_size( ) > 0;
 	}

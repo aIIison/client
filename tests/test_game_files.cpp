@@ -478,23 +478,6 @@ namespace p2sr::tests {
 
 		// -- in a demo --
 
-		const game_t*    g_game;           // what the stamps are told of
-		std::atomic_bool g_game_known{ };  // the client knows the game folder
-		bool             g_pack_gone{ };   // the last pack isn't mounted any more
-
-		std::string game_root( ) {
-			return g_game_known ? g_game->m_places.m_game_root : std::string{ };
-		}
-
-		bool game_mounts( void*, mounted_content_t& content ) {
-			content = g_game->m_places.m_mounted;
-
-			if( g_pack_gone )
-				content.m_archives.pop_back( );
-
-			return true;
-		}
-
 		std::string hash_of( const std::string& path ) {
 			blake3_digest_t hash{ };
 			file_blake3( path, hash );
@@ -527,10 +510,9 @@ namespace p2sr::tests {
 		// a demo that closed before the look ended says what it had, and the next one has everything. another mount during a
 		// recording gets a look of its own.
 		bool test_files_in_demos( ) {
-			game_t game;
-			g_game       = &game;
-			g_game_known = false;
-			g_pack_gone  = false;
+			game_t      game;
+			stamp_rig_t run;
+			run.m_game_folder.reset( );
 
 			const std::string first = game.m_game.file( "portal2_dlc3/pak01_dir.vpk" );
 			const std::string next  = game.m_game.file( "portal2_dlc3/pak02_dir.vpk" );
@@ -541,32 +523,27 @@ namespace p2sr::tests {
 			game.mount( game.m_game.file( "portal2" ) );
 			game.m_places.m_mounted.m_archives = { first, next };
 
-			Events                  events;
-			FakeSink                sink;
-			demos::DemoStamps       stamps;
-			demos::stamps_sources_t sources = stamp_sources( events, sink );
-			sources.m_game_root             = &game_root;
-			sources.m_mounted               = &game_mounts;
+			mounted_content_t& mounted = run.m_client.game( ).m_mounted.emplace( game.m_places.m_mounted );
 
-			if( !stamps.install( sources ) )
+			if( !run.m_client.start< demos::EngineDemoRecorder, demos::DemoStamps >( ) )
 				return false;
 
 			// the worker waits for the game folder all the while.
-			const std::string early = game.m_client.file( "early.dem" ), late = game.m_client.file( "late.dem" );
-			sink.m_tick = 2;
-			sink.open( );
-			sink.close( early, false );
+			const std::string early = run.m_folder.file( "early.dem" ), late = run.m_folder.file( "late.dem" );
+			run.m_recorder.m_tick = 2;
+			run.m_recorder.open( );
+			run.m_recorder.close( early, false );
 
 			// a recording it is through with, over which one of the packs goes.
-			g_game_known = true;
-			events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
-			stamps.flush_hashes( );
-			sink.open( );
-			g_pack_gone = true;
-			stamps.modpacks_changed( );
-			stamps.flush_hashes( );
-			sink.close( late, false );
-			stamps.remove( );
+			const LoadedEngine engine{ game.m_game };
+			run.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
+			run.flush( );
+			run.m_recorder.open( );
+			mounted.m_archives.pop_back( );
+			run.m_stamps.modpacks_changed( );
+			run.flush( );
+			run.m_recorder.close( late, false );
+			run.m_client.stop( );
 
 			const lines_t in_early{
 			    "game files: unfinished: 0 files with a checksum and 0 without, 1 folders not listed, 0 VPKs with a whole "

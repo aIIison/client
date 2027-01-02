@@ -217,8 +217,7 @@ goes back to its earlier value. The demo's own console commands are held while t
   - `src/engine/demo_player.cpp`: the player pointer, IsSkipping, the playback tick, and a
     call-site patch on that call. It returns an empty command while the fix holds the demo's
     commands. The entry of SkipToTick is hooked, to mute the game while it skips.
-  - `src/features/demos/demo_start.cpp` (the fix's steps) and `engine_demo_player.cpp` (its
-    engine side).
+  - `src/features/demos/demo_start.cpp`: the fix.
 - **Signature (Windows):**
   - the player's pointer at 0 in `stop_demos`; what it points at must have type data of the engine's.
   - slots 9 (`IsSkipping`) and 14 (`SkipToTick`).

@@ -8,11 +8,13 @@
 #include <string>
 #include <vector>
 
+namespace p2sr {
+	class EngineBridge;
+}
+
 // the client's messages a demo didn't take: they wait in the order they came, each with the moment it is of, and go in
 // as soon as a demo takes them. one that can't wait or can't be written is counted, and the demo says so.
 namespace p2sr::demos {
-	class StampSink;
-
 	// what a message is about. each kind waits in a room of its own, so many of one never push out another.
 	enum class stream_t : std::uint8_t {
 		libraries,  // the loaded-plugin record
@@ -45,7 +47,7 @@ namespace p2sr::demos {
 		void lose( stream_t stream, const char* reason, std::uint32_t count, const stamp::moment_t& moment );
 
 		// everything that waits goes in, then what was lost. false when the demo took less: the rest still waits.
-		bool deliver( StampSink& sink );
+		bool deliver( EngineBridge& game );
 
 		// what waited from before the file goes after this.
 		void append( HeldStamps&& earlier );

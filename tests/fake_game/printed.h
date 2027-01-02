@@ -16,6 +16,8 @@ namespace p2sr::tests {
 		}
 
 		Printed( ) {
+			// what a worker of an earlier test left waiting isn't part of it.
+			console_flush( );
 			m_text.clear( );
 			set_console_details( true );
 			console_connect( &keep );
@@ -25,12 +27,14 @@ namespace p2sr::tests {
 		Printed& operator=( const Printed& ) = delete;
 
 		// all of it, each line with its end.
-		const std::string& text( ) const noexcept {
+		const std::string& text( ) const {
+			// a worker's lines wait for this thread.
+			console_flush( );
 			return m_text;
 		}
 
 		bool has( const char* part ) const {
-			return m_text.find( part ) != std::string::npos;
+			return text( ).find( part ) != std::string::npos;
 		}
 
 	private:

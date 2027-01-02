@@ -4,8 +4,9 @@
 #include "custom_actions/custom_actions.h"
 #include "custom_actions/custom_actions_page.h"
 #include "custom_actions/step_rows.h"
-#include "demo_support.h"
 #include "demos/demo_stamps.h"
+#include "demos/engine_demo_recorder.h"
+#include "fake_game/fake_recorder.h"
 #include "feature_table.h"
 #include "game_options/game_options_model.h"
 #include "game_options/portal_funnel.h"
@@ -74,13 +75,12 @@ namespace p2sr::tests {
 			game_options::GameOptionsModel& m_options{ m_client.get< GameOptionsScreen >( ).model( ) };
 			settings::HeldValues&           m_held{ m_client.get< settings::HeldValues >( ) };
 			CustomActions&                  m_actions{ m_client.get< CustomActions >( ) };
-			demos::DemoStamps&              m_stamps{ m_client.get< demos::DemoStamps >( ) };
-			FakeSink                        m_sink;
+			FakeRecorder                    m_recorder{ m_game };
 			std::vector< std::string >      m_runs;   // what the demo was told of them: each run and end, with its number
 			std::vector< std::string >      m_ready;  // each action that could run from then on, or not any more
 
 			~bench_t( ) {
-				m_stamps.remove( );
+				m_client.stop( );
 			}
 
 			// Run mode, in single player.
@@ -99,10 +99,10 @@ namespace p2sr::tests {
 				go( settings::only_in::single_player | settings::only_in::practice );
 				m_model.set_row_state( member_callback< &settings::FeatureSettings::row_state >, &m_rows );
 
-				if( !m_stamps.install( stamp_sources( m_client.events( ), m_sink ) ) )
+				if( !m_client.start< demos::EngineDemoRecorder, demos::DemoStamps >( ) )
 					return false;
 
-				m_sink.open( );
+				m_recorder.open( );
 				m_options.refresh( );
 
 				return m_client.start< settings::HeldValues, CustomActions >( );
@@ -152,8 +152,8 @@ namespace p2sr::tests {
 			void read_demo( ) {
 				const demos::stamp::MessageWriter message = demos::stamp::message( demos::stamp::message_custom_action );
 				const std::string                 head( reinterpret_cast< const char* >( message.data( ) ), message.size( ) );
-				const std::string                 bytes( m_sink.m_bytes.begin( ), m_sink.m_bytes.end( ) );
-				m_sink.m_bytes.clear( );
+				const std::string                 bytes( m_recorder.m_bytes.begin( ), m_recorder.m_bytes.end( ) );
+				m_recorder.m_bytes.clear( );
 
 				for( std::size_t at = bytes.find( head ); at != std::string::npos; at = bytes.find( head, at ) ) {
 					at += head.size( );

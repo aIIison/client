@@ -1,8 +1,13 @@
 #include "sample_demos.h"
 
-#include "callback.h"
+#include "../../tests/private_member.h"
+#include "components.h"
 #include "demos/demos.h"
+#include "demos/demos_screen.h"
+#include "demos/engine_demo_recorder.h"
+#include "events.h"
 #include "files.h"
+#include "menus/menu_screen.h"
 #include "sandbox_common.h"
 #include "text.h"
 
@@ -11,6 +16,18 @@
 #include <filesystem>
 #include <system_error>
 #include <thread>
+#include <utility>
+
+namespace p2sr::tests {
+	namespace {
+		// only a start gives the client its folder, and the main menu isn't shown here.
+		std::string Client::* g_user_data{ };
+		bool Component::* g_works{ };
+	}
+
+	template struct private_member_t< g_user_data, &Client::m_user_data >;
+	template struct private_member_t< g_works, &Component::m_works >;
+}
 
 namespace p2sr::sandbox {
 	namespace {
@@ -51,18 +68,18 @@ namespace p2sr::sandbox {
 		constexpr std::size_t sample_count = sizeof( samples ) / sizeof( samples[ 0 ] );
 	}
 
-	SampleDemos::SampleDemos( Ui& ui ) : m_ui( ui ) {
+	SampleDemos::SampleDemos( Client& client, tests::FakeGame& game ) : m_client( client ), m_game( game ) {
 	}
 
 	SampleDemos::~SampleDemos( ) {
-		m_screen.remove( );
-		m_store.close( );
+		if( m_folder.empty( ) )
+			return;
 
-		if( !m_folder.empty( ) ) {
-			// a store in a temp folder of its own.
-			std::error_code error;
-			std::filesystem::remove_all( std::filesystem::u8path( m_folder ), error );
-		}
+		m_client.components( ).remove( stage_t::start, stage_t::display );
+		m_client.store( ).close( );
+
+		std::error_code error;
+		std::filesystem::remove_all( std::filesystem::u8path( m_folder ), error );
 	}
 
 	bool SampleDemos::start( const std::string& badge ) {
@@ -71,11 +88,12 @@ namespace p2sr::sandbox {
 		const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
 		const auto      path  = std::filesystem::temp_directory_path( error ) /
 		                  ( "p2sr_ui_sandbox_demos_" + std::to_string( stamp ) );
-		std::filesystem::create_directories( path / "demos", error );
-		m_folder       = path.u8string( );
-		m_demos_folder = m_folder + "/demos";
+		std::filesystem::create_directories( path, error );
 
-		if( !m_store.open( m_folder.c_str( ) ) )
+		m_folder                     = path.u8string( );
+		m_client.*tests::g_user_data = m_folder;
+
+		if( !m_client.store( ).open( m_folder.c_str( ) ) )
 			return false;
 
 		// the demos in it, then the screen.
@@ -84,13 +102,16 @@ namespace p2sr::sandbox {
 		if( !install_screen( ) )
 			return false;
 
-		m_screen.set_badge( sample_badge( badge, sample_mode( badge ) ) );
+		auto& screen = m_client.get< demos::DemosScreen >( );
+		screen.set_badge( sample_badge( badge, sample_mode( badge ) ) );
 
-		return m_screen.open( );
+		return screen.open( );
 	}
 
 	// record each demo, with a file of its size unless it is gone.
 	void SampleDemos::record_samples( ) {
+		Store& store = m_client.store( );
+
 		// a fixed "now", so the screenshot's dates never change.
 		const std::int64_t now = 1795960800;  // 2026-11-29 14:00 UTC
 
@@ -119,13 +140,13 @@ namespace p2sr::sandbox {
 			demo.m_ticks       = sample.m_ticks < 0 ? 0 : sample.m_ticks;
 			demo.m_recorded_at = recorded_at;
 			demo.m_pb          = sample.m_pb;
-			m_store.record_demo( demo );
+			store.record_demo( demo );
 
 			if( sample.m_kilobytes == 0 )
 				continue;
 
 			// zeros of the file's size.
-			const std::string path = m_demos_folder + "/" + file;
+			const std::string path = m_folder + "/demos/" + file;
 			std::error_code   error;
 			std::filesystem::create_directories( std::filesystem::u8path( path ).parent_path( ), error );
 			write_file( path, std::string( static_cast< std::size_t >( sample.m_kilobytes ) * 1024, '\0' ) );
@@ -137,58 +158,29 @@ namespace p2sr::sandbox {
 		demo_t     index[ sample_count ]{ };
 
 		while( std::chrono::steady_clock::now( ) < deadline &&
-		       m_store.demos( nullptr, index, sample_count ) < sample_count )
+		       store.demos( nullptr, index, sample_count ) < sample_count )
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 
 		std::printf( "sample store: %u demos\n", static_cast< unsigned >( sample_count ) );
 	}
 
-	// the screen over that store.
+	// the screen over that store, and what it asks of the client.
 	bool SampleDemos::install_screen( ) {
-		demos::DemosScreen::sources_t sources{ };
+		m_client.get< menu::MenuScreen >( ).*tests::g_works = true;
 
-		// the screen's presses go to the members below.
-		sources.m_folder                = m_demos_folder.c_str( );
-		sources.m_actions.m_play        = member_callback< &SampleDemos::play >;
-		sources.m_actions.m_delete      = member_callback< &SampleDemos::erase >;
-		sources.m_actions.m_open_folder = member_callback< &SampleDemos::open_folder >;
-		sources.m_actions.m_context     = this;
+		auto& screen = m_client.get< demos::DemosScreen >( );
+		m_client.components( ).install( m_client.get< demos::EngineDemoRecorder >( ) );
+		m_client.components( ).install( m_client.get< demos::Demos >( ) );
+		m_client.components( ).install( screen );
 
-		// nothing else is needed.
-		m_screen.use( { &m_events, nullptr, &m_store, &m_ui } );
-		return m_screen.install( sources );
+		return screen.works( );
 	}
 
 	void SampleDemos::frame( ) {
-		m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
-	}
+		m_client.events( ).dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_game.m_state } );
 
-	bool SampleDemos::play( const char* path, const char* ) {
-		char text[ 400 ];
-		std::snprintf( text, sizeof( text ), "The game would play %s now",
-		               std::filesystem::u8path( path ).filename( ).u8string( ).c_str( ) );
-		m_ui.toast( text, toast_t::success );
-
-		return true;
-	}
-
-	// as in the game: a run goes whole.
-	bool SampleDemos::erase( const char* file ) {
-		demos::demos_sources_t sources{ };
-		sources.m_events = &m_events;
-		sources.m_store  = &m_store;
-		sources.m_folder = m_demos_folder;
-
-		demos::Demos demos;
-
-		return demos.install( sources ) && demos.delete_demo( file );
-	}
-
-	bool SampleDemos::open_folder( const char* folder ) {
-		char text[ 400 ];
-		std::snprintf( text, sizeof( text ), "The file manager would open %s now", folder );
-		m_ui.toast( text, toast_t::info );
-
-		return true;
+		for( const std::string& path : std::exchange( m_game.m_played, { } ) )
+			say( m_client.ui( ), "The game would play %s now",
+			     std::filesystem::u8path( path ).filename( ).u8string( ).c_str( ) );
 	}
 }

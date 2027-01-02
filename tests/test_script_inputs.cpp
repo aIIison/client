@@ -1,3 +1,4 @@
+#include "bridge/engine_bridge.h"
 #include "bridge/script_compiler.h"
 #include "demo_support.h"
 #include "demos/demo_stamps.h"
@@ -184,31 +185,31 @@ namespace p2sr::tests {
 
 		// -- in a demo --
 
-		const char* g_script_problem{ };  // what the stamps are told
+		const char* ScriptCompiler::* g_compiler_problem{ };
+	}
 
-		// stamps with two script machines.
-		struct scripted_t {
-			scripted_t( ) {
-				g_stamp_clock = 1700000000000;
+	template struct private_member_t< g_compiler_problem, &ScriptCompiler::m_problem >;
 
-				demos::stamps_sources_t sources = stamp_sources( m_events, m_sink );
-				sources.m_unix_milliseconds     = []( ) { return g_stamp_clock; };
-				sources.m_scripts_problem       = []( void* ) { return g_script_problem; };
+	namespace {
+		// stamps with two script machines. the client hears of their texts when the game's compiler is hooked.
+		struct scripted_t : stamp_rig_t {
+			explicit scripted_t( bool hooked = true ) {
+				if( hooked )
+					m_client.client( ).game( ).script_compiler( ).*g_compiler_problem = nullptr;
 
-				m_installed = m_stamps.install( sources );
-				m_stamps.flush_hashes( );
-				m_sink.m_tick = 2;
+				m_installed       = start( );
+				m_recorder.m_tick = 2;
 			}
 
 			void frame( ) {
-				m_events.dispatch( frame_event_t{ 1, 0.01f, &m_game } );
+				m_events.dispatch( frame_event_t{ 1, 0.01f, &m_state } );
 			}
 
 			// the file closes; what p2sr_demo_verify prints of the scripts and of anything missing.
 			lines_t close( bool continues ) {
 				const std::string path = m_folder.file( "demo.dem" );
-				m_sink.close( path, continues );
-				m_stamps.flush_hashes( );
+				m_recorder.close( path, continues );
+				flush( );
 
 				stamp::report_t report;
 				lines_t         lines, wanted;
@@ -227,15 +228,10 @@ namespace p2sr::tests {
 				return wanted;
 			}
 
-			Events            m_events;
-			FakeSink          m_sink;
-			demos::DemoStamps m_stamps;
-			game_state_t      m_game{ };
-			TempFolder        m_folder{ "script_inputs" };
-			stamp::history_t  m_history{ };  // of the last file
-			bool              m_installed{ };
-			int               m_server{ };  // their addresses are the machines
-			int               m_client{ };
+			stamp::history_t m_history{ };  // of the last file
+			bool             m_installed{ };
+			int              m_server{ };  // their addresses are the machines
+			int              m_client_side{ };
 		};
 
 		std::string hash_text( const std::string& text ) {
@@ -255,22 +251,21 @@ namespace p2sr::tests {
 		// one named by a whole path, and the same again. then the level's machine goes and the next has its own.
 		bool test_script_inputs( ) {
 			scripted_t run;
-			g_script_problem = nullptr;
 
 			run.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
 			run.m_stamps.script_machine_made( &run.m_server, "server" );
 			run.m_stamps.script_input( &run.m_server, "glados.nut", "one" );
 			run.m_stamps.script_input( &run.m_server, "glados.nut", "one" );
-			run.m_stamps.script_machine_made( &run.m_client, "client" );
-			run.m_stamps.script_input( &run.m_client, "C:\\Users\\somebody\\mine.nut", "mine" );
-			run.m_stamps.flush_hashes( );
-			run.m_sink.open( );
+			run.m_stamps.script_machine_made( &run.m_client_side, "client" );
+			run.m_stamps.script_input( &run.m_client_side, "C:\\Users\\somebody\\mine.nut", "mine" );
+			run.flush( );
+			run.m_recorder.open( );
 
 			run.m_events.dispatch( level_start_event_t{ "sp_a1_intro1", 0 } );
 			run.m_stamps.script_input( &run.m_server, "glados.nut", "two" );
 			run.m_stamps.script_input( &run.m_server, "", "print( 1 )" );
 			run.m_stamps.script_input( &run.m_server, "empty.nut", "" );
-			run.m_stamps.flush_hashes( );
+			run.flush( );
 			run.frame( );
 
 			// the last one comes right before the level's end.
@@ -282,7 +277,7 @@ namespace p2sr::tests {
 			run.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
 			run.m_stamps.script_machine_made( &run.m_server, "server" );
 			run.m_stamps.script_input( &run.m_server, "glados.nut", "one" );
-			run.m_sink.open( );
+			run.m_recorder.open( );
 			const lines_t second = run.close( false );
 
 			const char* const at_intro1 = "held, 2023-11-14 22:13:20.000 UTC, tick 0 of sp_a1_intro1";
@@ -312,12 +307,11 @@ namespace p2sr::tests {
 		// a script that changes and changes back: the way back is there too, as the demo's very last input.
 		bool test_script_returns( ) {
 			scripted_t run;
-			g_script_problem = nullptr;
 
 			run.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
 			run.m_stamps.script_machine_made( &run.m_server, "server" );
 			run.m_stamps.script_input( &run.m_server, "glados.nut", "one" );
-			run.m_sink.open( );
+			run.m_recorder.open( );
 
 			run.m_events.dispatch( level_start_event_t{ "sp_a1_intro1", 0 } );
 			run.m_stamps.script_input( &run.m_server, "glados.nut", "two" );
@@ -340,11 +334,10 @@ namespace p2sr::tests {
 		// in between. a recording after that has nothing of it.
 		bool loss_between_files( bool one_more ) {
 			scripted_t run;
-			g_script_problem = nullptr;
 
 			run.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
 			run.m_stamps.script_machine_made( &run.m_server, "server" );
-			run.m_sink.open( );
+			run.m_recorder.open( );
 
 			for( std::size_t index = 0; index < demos::ScriptInputs::max_inputs; ++index )
 				run.m_stamps.script_input( &run.m_server, std::to_string( index ).c_str( ), "x" );
@@ -357,7 +350,7 @@ namespace p2sr::tests {
 
 			run.m_stamps.script_machine_gone( &run.m_server );
 			run.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
-			run.m_sink.open( );
+			run.m_recorder.open( );
 
 			const std::string none = "scripts: observed, 0 compile inputs, 0 of them without a hash";
 			lines_t           expected{ none };
@@ -372,7 +365,7 @@ namespace p2sr::tests {
 			const bool second = same( "the second file", run.close( false ), expected ) &&
 			                    run.m_history == ( one_more ? stamp::history_t::incomplete : stamp::history_t::complete );
 
-			run.m_sink.open( );
+			run.m_recorder.open( );
 
 			return run.m_installed && first == demos::ScriptInputs::max_inputs + 1 && whole && second &&
 			       same( "another recording", run.close( false ), { none } ) &&
@@ -430,10 +423,8 @@ namespace p2sr::tests {
 
 		// nobody hears of the scripts: the demo says so, and why.
 		bool test_scripts_unobserved( ) {
-			scripted_t run;
-			g_script_problem = "the game's script compiler couldn't be hooked";
-			run.m_sink.open( );
-			g_script_problem = nullptr;
+			scripted_t run{ false };
+			run.m_recorder.open( );
 
 			const std::string path = run.m_folder.file( "demo.dem" );
 			run.close( false );
@@ -441,7 +432,7 @@ namespace p2sr::tests {
 			stamp::report_t report;
 
 			return stamp::read_file( path, report ) &&
-			       stamp::scripts_text( report ) == "NOT OBSERVED, the game's script compiler couldn't be hooked";
+			       stamp::scripts_text( report ) == "NOT OBSERVED, the client hasn't reached the game's script manager";
 		}
 
 		constexpr test_t tests[]{

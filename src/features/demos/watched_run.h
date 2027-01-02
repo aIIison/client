@@ -40,42 +40,17 @@ namespace p2sr::demos {
 
 	// -- the feature --
 
-	struct watched_run_sources_t {
-		timer::Timer* m_timer;
-		const Store*  m_store;      // may be null: the run's time is the demo's length
-		std::string   m_folder;     // <user data>/demos
-		std::string   m_user_data;  // the trigger sets the splits are replayed with
-
-		// the game's folder, which has the maps whose outputs judge a split set's entity rules; null or "":
-		// positions only.
-		std::string ( *m_game_root )( ){ };
-
-		// the time of a board run's demo, as the board has it, and the run's segments on the boards (none when they
-		// have none); no_time, and no segments, for any other. null: none is known.
-		std::int32_t ( *m_board_run )( void* context, const char* path,
-		                               std::vector< leaderboard::segment_t >& segments ){ };
-		void* m_context{ };
-	};
-
+	// it listens to no event: the timer asks it for the splits on its own frames (timer::watched_poll_fn_t).
 	class WatchedRun : public SelfAdding< WatchedRun, Component > {
 	public:
 		WatchedRun( );
-		~WatchedRun( ) override;
 
-		void install( ) override;
-
-		// false without a timer. it listens to no event: the timer asks it for the splits on its own frames
-		// (timer::watched_poll_fn_t).
-		bool install( const watched_run_sources_t& sources );
 		void remove( ) override;
 
 		// the demo at path counts as started: the timer watches it when it is a challenge mode run's demo, and its
 		// splits follow once read. false for any other demo, or an unreadable one; a watch still running then ends.
 		// start_tick is the demo's tick on the frame the timer starts following it (0: its first).
 		bool watch( const char* path, std::int32_t start_tick = 0 );
-
-		// waits until the splits are read (tests); the timer takes them at its next frame.
-		void flush( );
 
 		// where the watched run's splits came from, and the split rules no data of the demo judges: "watched demo's splits:
 		// sp_a1_intro3: 5 splits from the demo; can't judge Exit".
@@ -100,8 +75,6 @@ namespace p2sr::demos {
 
 		// the timer's poll: the run once the read is done.
 		bool poll( timer::watched_run_t& run );
-
-		watched_run_sources_t m_sources{ };
 
 		// the read: its input set before the thread starts, its output read once m_done is set.
 		std::thread      m_thread;

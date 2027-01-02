@@ -288,7 +288,7 @@
 				<div class="button primary main-action" data-class-disabled="missing" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play</div>
 				<div class="row spread actions">
 					<div class="button plain" data-event-click="delete()"><span class="kbd">Del</span>Delete</div>
-					<div class="button plain swap" data-class-hidden="!can_open_folder" data-event-click="folder()"><span class="kbd">O</span>Open folder</div>
+					<div class="button plain" data-event-click="folder()"><span class="kbd">O</span>Open folder</div>
 				</div>
 			</div>
 		</div>

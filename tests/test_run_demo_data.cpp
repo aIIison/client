@@ -27,108 +27,6 @@ namespace p2sr::tests {
 
 		// -- a game that plays a run --
 
-		// the engine's recorder, for the recording and the data in it: a file per level.
-		class RunRecorder final : public demos::DemoRecorder, public demos::StampSink {
-		public:
-			explicit RunRecorder( std::string folder ) : m_folder( std::move( folder ) ) {
-			}
-
-			bool start( const char* ) override {
-				m_recording = true;
-				return true;
-			}
-
-			void stop( ) override {
-				const bool without_file = m_recording && !m_open;
-				m_recording             = false;
-
-				if( m_open )
-					close( false );
-				else if( without_file )
-					undone( );
-			}
-
-			void set_recording_listener( const recording_listener_t& listener ) override {
-				m_demos = listener;
-			}
-
-			bool ready( ) override {
-				return m_open && m_ticks;
-			}
-
-			bool write( const void* data, std::size_t size ) override {
-				add_custom( m_bytes, m_tick, static_cast< const std::uint8_t* >( data ), size );
-				return true;
-			}
-
-			bool visit_variables( variable_fn_t, void* ) override {
-				return true;
-			}
-
-			void set_variable_listener( variable_fn_t, void* ) override {
-			}
-
-			void set_file_listener( const file_listener_t& listener ) override {
-				m_stamps = listener;
-			}
-
-			// the next level's sign-on closes the file.
-			void sign_on_new( ) {
-				if( m_open )
-					close( true );
-			}
-
-			// the full update opens the next one: the data hears of it first, as in the client.
-			void full_update( ) {
-				if( !m_recording || m_open )
-					return;
-
-				m_open  = true;
-				m_bytes = demo_bytes( "sp_a1_intro1", 60 );
-				m_stamps.m_ready( m_stamps.m_context );
-
-				if( m_demos.m_opened )
-					m_demos.m_opened( m_demos.m_context );
-			}
-
-			bool m_ticks{ true };  // false: the open file's first tick is still to come
-
-		private:
-			void close( bool continues ) {
-				if( m_stamps.m_closing )
-					m_stamps.m_closing( m_stamps.m_context, continues );
-
-				m_open = false;
-
-				const std::string path = m_folder + "/" + std::to_string( ++m_files ) + ".dem";
-				add_frame( m_bytes, sdk::dem_stop, m_tick );
-				write_file( path, std::string( m_bytes.begin( ), m_bytes.end( ) ) );
-
-				if( m_stamps.m_closed )
-					m_stamps.m_closed( m_stamps.m_context, path.c_str( ), continues );
-
-				if( m_demos.m_closed )
-					m_demos.m_closed( m_demos.m_context, path.c_str( ), continues );
-			}
-
-			void undone( ) {
-				if( m_stamps.m_undone )
-					m_stamps.m_undone( m_stamps.m_context );
-
-				if( m_demos.m_undone )
-					m_demos.m_undone( m_demos.m_context, "" );
-			}
-
-			std::string                 m_folder;
-			std::vector< std::uint8_t > m_bytes;
-			std::int32_t                m_tick{ 2 };
-			int                         m_files{ };
-			bool                        m_recording{ };
-			bool                        m_open{ };
-			recording_listener_t        m_demos{ };
-			file_listener_t             m_stamps{ };
-		};
-
 		// when a load's file opens: before the client hears of the map, as in the game, or after. or before it, with its
 		// first tick only after the level's start.
 		enum class file_opens_t {
@@ -139,37 +37,23 @@ namespace p2sr::tests {
 
 		std::int64_t g_run_start{ };
 
-		// the timer's run, as the client tells the demo data of it.
-		void run_of( void* timer, demos::stamp_run_t& run ) {
-			run = demos::stamp_of( *static_cast< const fullgame::Timer* >( timer ), { }, false );
-		}
-
 		struct played_run_t {
 			explicit played_run_t( const char* name, file_opens_t opens ) : m_folder( name ), m_opens( opens ) {
-				m_demos.switch_to( true );
+				m_recorder.m_tick = 2;
+				m_game.m_test_client.set_user_data( m_folder.path( ) );
+				m_demos.set_clock( []( ) { return ++g_run_start; } );
+			}
+
+			~played_run_t( ) {
+				m_game.m_test_client.stop( );
 			}
 
 			// the demos and their data hear of each event before the timer, as in the client.
 			bool install( const char* category ) {
-				demos::stamps_sources_t data{ };
-				data.m_events         = &m_game.m_events;
-				data.m_sink           = &m_recorder;
-				data.m_client_library = os::executable_path( );
-				data.m_files          = &m_demos.files( );
-				data.m_state          = []( void*, demos::stamp_state_t& ) {};
-				data.m_context        = &m_game.m_timer;
-				data.m_run            = &run_of;
-
-				demos::demos_sources_t recording{ };
-				recording.m_events    = &m_game.m_events;
-				recording.m_recorder  = &m_recorder;
-				recording.m_folder    = m_folder.file( "demos" );
-				recording.m_unix_time = []( ) { return ++g_run_start; };
-
 				g_run_start = 1700000000;
 
-				return m_data.install( data ) && m_demos.install( recording ) && m_game.install( nullptr ) &&
-				       m_game.m_timer.set_category( category, false );
+				return m_game.m_test_client.start< demos::EngineDemoRecorder, demos::DemoStamps, demos::Demos >( ) &&
+				       m_game.install( nullptr ) && m_game.m_timer.set_category( category, false );
 			}
 
 			// a load, from the level's sign-on to its first frame.
@@ -177,7 +61,7 @@ namespace p2sr::tests {
 				m_game.m_state.m_loading = true;
 				m_game.frame( 7 );
 				m_recorder.sign_on_new( );
-				m_recorder.m_ticks = m_opens != file_opens_t::late_tick;
+				m_recorder.m_takes = m_opens != file_opens_t::late_tick;
 
 				if( m_opens != file_opens_t::after_map )
 					m_recorder.full_update( );
@@ -190,7 +74,7 @@ namespace p2sr::tests {
 				m_game.m_state.m_loading = false;
 				m_game.m_events.dispatch( level_start_event_t{ map, tick } );
 				m_recorder.full_update( );
-				m_recorder.m_ticks = true;
+				m_recorder.m_takes = true;
 				m_game.frame( tick );
 			}
 
@@ -210,18 +94,18 @@ namespace p2sr::tests {
 			// the demos of every run so far, in play order.
 			std::vector< std::string > files( );
 
-			TempFolder        m_folder;
-			file_opens_t      m_opens;
-			fullgame_rig_t    m_game;
-			RunRecorder       m_recorder{ m_folder.path( ) };
-			demos::Demos      m_demos;
-			demos::DemoStamps m_data;
+			GameFolder     m_game_folder;
+			TempFolder     m_folder;
+			file_opens_t   m_opens;
+			fullgame_rig_t m_game;
+			FakeRecorder   m_recorder{ m_game.m_test_client.game( ) };
+			demos::Demos&  m_demos{ m_game.m_test_client.get< demos::Demos >( ) };
 		};
 
 		// -- what its demos say --
 
 		std::vector< std::string > played_run_t::files( ) {
-			m_data.flush_hashes( );
+			finish_hashing( m_game.m_test_client.get< demos::DemoStamps >( ) );
 			m_demos.flush( );
 
 			std::vector< std::string > found;
@@ -495,7 +379,7 @@ namespace p2sr::tests {
 			run.play_ride( );
 			run.m_recorder.sign_on_new( );
 			run.m_game.m_timer.reset_run( );
-			run.m_recorder.stop( );
+			run.m_recorder.engine_stop( );
 			const bool given_up = !run.m_demos.in_run( ) && !run.m_demos.recording( );
 
 			if( !( waits && over && given_up ) )

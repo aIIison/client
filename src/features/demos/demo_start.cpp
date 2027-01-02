@@ -1,13 +1,10 @@
 #include "demo_start.h"
 
-#include "callback.h"
+#include "bridge/engine_bridge.h"
 #include "challenge_mode/cm_model.h"
-#include "client.h"
-#include "client_callbacks.h"
 #include "console.h"
 #include "demo_files/demo_positions.h"
 #include "demos.h"
-#include "engine_demo_player.h"
 #include "watched_run.h"
 
 #include <algorithm>
@@ -293,68 +290,33 @@ namespace p2sr::demos {
 
 	// it is in before the timer, so the timer follows the demo from the frame it is aligned.
 	DemoStart::DemoStart( ) : SelfAdding{ "demo_start", stage_t::demos } {
-		needs< EngineStartFix >( );
 	}
 
-	DemoStart::~DemoStart( ) {
-		remove( );
-	}
-
-	// a demo counts as started once its start is aligned; the watched run goes on from there.
 	void DemoStart::install( ) {
-		demo_start_sources_t sources{ };
-		sources.m_context = &client( );
-		sources.m_events  = &events( );
-		sources.m_engine  = &get< EngineStartFix >( );
-		sources.m_started = component_callback< &WatchedRun::watch >;
-
-		if( !install( sources ) )
-			fail( "there is no room for its listeners" );
-	}
-
-	bool DemoStart::install( const demo_start_sources_t& sources ) {
-		remove( );
-
-		if( !sources.m_events )
-			return false;
-
-		Events& events = *sources.m_events;
-
-		if( !events.add_listener< frame_event_t >( member_callback< &DemoStart::on_frame >, this ) )
-			return false;
+		listen< &DemoStart::on_frame >( );
 
 		// the game's shutdown takes the bridge's hooks out right after client_shutdown, so a fix still running ends
 		// there, while its console still runs the command that puts sv_alternateticks back.
-		if( !events.add_listener< client_shutdown_event_t >( member_callback< &DemoStart::on_shutdown >, this ) ) {
-			events.remove_listener< frame_event_t >( member_callback< &DemoStart::on_frame >, this );
-			return false;
-		}
-
-		m_sources = sources;
-
-		return true;
+		listen< &DemoStart::on_shutdown >( );
 	}
 
 	void DemoStart::remove( ) {
 		end( );
-
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-
-		m_sources = { };
 	}
 
 	void DemoStart::play( const char* path ) {
 		// the demo before this one is gone.
 		end( );
 
-		if( !path || !m_sources.m_events )
+		if( !path || !works( ) )
 			return;
 
+		m_path = path;
+
 		// only a game that runs its ticks in pairs has something to align.
-		StartFixEngine*   engine = m_sources.m_engine;
-		const std::string prior  = engine && engine->ready( ) ? engine->alternate_ticks( ) : std::string( );
-		const bool        pairs  = !prior.empty( ) && prior != "0";
+		const char* const value = game( ).demo_player( ) ? game( ).console_variable( "sv_alternateticks" ) : nullptr;
+		const std::string prior = value ? value : "";
+		const bool        pairs = !prior.empty( ) && prior != "0";
 
 		// and only in a single-player demo.
 		sdk::demoheader_t header{ };
@@ -362,14 +324,11 @@ namespace p2sr::demos {
 		const bool        single     = pairs && read_header( path, header ) && !cm::coop_map( header.mapname );
 
 		if( !single || !first_packet_tick_file( path, first_tick ) ) {
-			if( m_sources.m_started )
-				m_sources.m_started( m_sources.m_context, path, 0 );
-
+			started( 0 );
 			return;
 		}
 
 		// align it, with its own console commands held until it starts.
-		m_path  = path;
 		m_prior = prior;
 		begin_start_fix( m_fix, first_tick );
 		block( true );
@@ -378,10 +337,14 @@ namespace p2sr::demos {
 	}
 
 	void DemoStart::jump( std::int32_t tick ) {
-		if( !m_sources.m_engine || !begin_jump( m_fix, tick ) || m_held )
-			return;
+		if( begin_jump( m_fix, tick ) && !m_held )
+			act( start_action_t::hold, tick );
+	}
 
-		act( start_action_t::hold, tick );
+	std::int32_t DemoStart::playback_tick( ) const {
+		const DemoPlayer* const player = game( ).demo_player( );
+
+		return player ? player->playback_tick( ) : 0;
 	}
 
 	void DemoStart::on_frame( const frame_event_t& event ) {
@@ -389,10 +352,10 @@ namespace p2sr::demos {
 			return;
 
 		// where is the demo?
-		StartFixEngine*     engine  = m_sources.m_engine;
-		const game_state_t& state   = *event.m_state;
-		const bool          playing = state.m_demo_playback && !state.m_loading && engine->ready( );
-		const std::int32_t  tick    = playing ? engine->playback_tick( ) : 0;
+		const DemoPlayer* const player  = game( ).demo_player( );
+		const game_state_t&     state   = *event.m_state;
+		const bool              playing = state.m_demo_playback && !state.m_loading && player;
+		const std::int32_t      tick    = playing ? player->playback_tick( ) : 0;
 
 		// a coop demo the header didn't give away: left as it is.
 		if( playing && state.m_coop_role != coop_role_t::none ) {
@@ -408,7 +371,7 @@ namespace p2sr::demos {
 		start_frame_t frame{ };
 		frame.m_playing  = playing;
 		frame.m_loading  = state.m_loading;
-		frame.m_skipping = playing && engine->skipping( );
+		frame.m_skipping = playing && player->skipping( );
 		frame.m_tick     = tick;
 
 		act( start_fix_step( m_fix, frame ), tick );
@@ -416,17 +379,15 @@ namespace p2sr::demos {
 
 	// does what a frame of the fix asks for.
 	void DemoStart::act( start_action_t action, std::int32_t tick ) {
-		StartFixEngine* engine = m_sources.m_engine;
-
 		switch( action ) {
 		case start_action_t::skip:
-			engine->run( "demo_resume; demo_gototick 1" );
+			game( ).run_command( "demo_resume; demo_gototick 1" );
 			break;
 
 		case start_action_t::hold:
 			m_held = true;
 			block( true );
-			engine->run( "sv_alternateticks 0" );
+			game( ).run_command( "sv_alternateticks 0" );
 			break;
 
 		case start_action_t::release:
@@ -469,8 +430,7 @@ namespace p2sr::demos {
 		release( );
 		block( false );
 
-		if( m_sources.m_started )
-			m_sources.m_started( m_sources.m_context, m_path.c_str( ), tick );
+		get< WatchedRun >( ).watch( m_path.c_str( ), tick );
 	}
 
 	void DemoStart::end( ) {
@@ -486,10 +446,8 @@ namespace p2sr::demos {
 
 		m_held = false;
 
-		if( m_sources.m_engine ) {
-			const std::string line = "sv_alternateticks " + m_prior;
-			m_sources.m_engine->run( line.c_str( ) );
-		}
+		const std::string line = "sv_alternateticks " + m_prior;
+		game( ).run_command( line.c_str( ) );
 	}
 
 	void DemoStart::block( bool held ) {
@@ -498,8 +456,8 @@ namespace p2sr::demos {
 
 		m_blocked = held;
 
-		if( m_sources.m_engine )
-			m_sources.m_engine->block_commands( held );
+		if( DemoPlayer* const player = game( ).demo_player( ) )
+			player->set_commands_blocked( held );
 	}
 
 	void DemoStart::on_shutdown( const client_shutdown_event_t& ) {

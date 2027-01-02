@@ -26,22 +26,6 @@ namespace p2sr::demos {
 	// the card's verification lines that a read left empty get the em dash, so none is ever blank.
 	void fill_missing_lines( stamp_summary_t& summary ) noexcept;
 
-	// what the screen asks of the client.
-	struct demos_actions_t {
-		// play a demo file, by its absolute path; title names it for the playback controls.
-		bool ( *m_play )( void* context, const char* path, const char* title );
-
-		boards::play_problem_fn_t m_play_problem;
-
-		// delete a demo, or the whole run it is of: the files and their index rows. false when any of them is left.
-		bool ( *m_delete )( void* context, const char* file );
-
-		// show the demos folder in the system's file manager. may be null: the screen then has no Open folder.
-		bool ( *m_open_folder )( void* context, const char* folder );
-
-		void* m_context;
-	};
-
 	class DemosScreen : public Screen< DemosScreen > {
 	public:
 		// -- installing --
@@ -51,13 +35,6 @@ namespace p2sr::demos {
 		// the frames a played demo may take to start before the screen gives up on it and comes back (loads don't
 		// count).
 		static constexpr std::int32_t start_frames = boards::DemoWatch::start_frames;
-
-		struct sources_t {
-			const char*     m_folder;  // <user data>/demos, which the index's files are relative to
-			demos_actions_t m_actions;
-
-			workshop::map_names_t m_names{ };
-		};
 
 		// the map filter as the dropdown template binds it (row.id, row.value).
 		struct map_row_t {
@@ -73,18 +50,10 @@ namespace p2sr::demos {
 		};
 
 		DemosScreen( );
-		~DemosScreen( ) override;
 
 		void install( ) override;
 		void first_frame( ) override;
 		void remove( ) override;
-
-		bool install( const sources_t& sources );
-
-		// true while a demo started here plays: the screen comes back after it.
-		bool waiting( ) const noexcept {
-			return m_watch.waiting( );
-		}
 
 		// -- what the player does --
 
@@ -121,43 +90,12 @@ namespace p2sr::demos {
 
 		// -- what it shows --
 
-		std::int32_t selected( ) const noexcept {
-			return m_selected;
-		}
-
 		sort_t sort( ) const noexcept {
 			return static_cast< sort_t >( m_sort );
 		}
 
-		bool descending( ) const noexcept {
-			return m_descending;
-		}
-
 		confirm_t confirm( ) const noexcept {
 			return static_cast< confirm_t >( m_confirm );
-		}
-
-		const demo_row_t* rows( ) const noexcept {
-			return m_rows.data( );
-		}
-
-		std::size_t row_count( ) const noexcept {
-			return m_row_count;
-		}
-
-		// how many demos and personal bests it lists, and that it is only the newest when the index has more.
-		const char* subtitle( ) const noexcept {
-			return m_subtitle;
-		}
-
-		// the maps that have demos, in game order.
-		const std::vector< std::string >& maps( ) const noexcept {
-			return m_maps;
-		}
-
-		// the map filter's list; its one row's id is 0.
-		Dropdown& map_list( ) noexcept {
-			return m_map_list;
 		}
 
 		const demo_t& demo( std::int32_t index ) const noexcept {
@@ -222,8 +160,8 @@ namespace p2sr::demos {
 		// says why the name can't be, and shows the old one again.
 		bool refuse_rename( const char* why );
 
-		sources_t   m_sources{ };
-		std::string m_folder;
+		std::string           m_folder;  // the demos', which the index's files are relative to
+		workshop::map_names_t m_names;
 
 		// a demo played from here: the screen comes back once it ended (boards/demo_watch.h).
 		boards::DemoWatch m_watch;
@@ -250,9 +188,8 @@ namespace p2sr::demos {
 		bool                      m_descending{ true };
 
 		// bound: the selected demo's card.
-		std::int32_t m_selected{ -1 };  // into the index
-		std::int32_t m_confirm{ };      // confirm_t
-		bool         m_can_open_folder{ };
+		std::int32_t m_selected{ -1 };                  // into the index
+		std::int32_t m_confirm{ };                      // confirm_t
 		char         m_rename[ max_demo_name + 8 ]{ };  // the demo's name, as the field shows it
 		bool         m_rename_focus{ };                 // F2 put the focus in the name field
 		char         m_name[ workshop::max_shown_name ]{ };

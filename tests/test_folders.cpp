@@ -139,12 +139,16 @@ namespace p2sr::tests {
 			Config&    config = client.config( );
 			const bool chosen = config.set_text( config.find( crosshair::style_setting ), "picture:Dot" );
 
-			std::vector< demos::setting_file_t > files;
-			const demos::recorded_settings_t     recorded = demos::crosshair_settings( client );
-			recorded.m_files( recorded.m_context, crosshair::style_setting, files );
+			const auto pictures =
+			    demos::picture_messages( client.get< crosshair::Crosshair >( ), crosshair::style_setting );
 			client.shutdown( );
 
-			return written && chosen && files.size( ) == 1 && files[ 0 ].m_name == "Dot.PNG";
+			if( !written || !chosen || pictures.size( ) != 1 )
+				return false;
+
+			// the message has the file's name in it.
+			const std::string text{ reinterpret_cast< const char* >( pictures[ 0 ].data( ) ), pictures[ 0 ].size( ) };
+			return text.find( "Dot.PNG" ) != std::string::npos;
 		}
 
 		// a crosshair picture and a picture set without a name are left out, and shown with a '?'.

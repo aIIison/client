@@ -8,7 +8,6 @@
 #include "demo_files/demo_positions.h"
 #include "demos/demo_start.h"
 #include "demos/demo_timing.h"
-#include "demos/engine_demo_player.h"
 #include "fullgame/fullgame.h"
 #include "fullgame/fullgame_screen.h"
 #include "hud/hud.h"
@@ -53,7 +52,7 @@ namespace p2sr::boards {
 		sources.m_starting    = component_callback< &DemoStart::starting >;
 		sources.m_seek_parity = component_callback< &DemoStart::seek_parity >;
 		sources.m_jumping     = component_callback< &DemoStart::jump >;
-		sources.m_demo_tick   = component_callback< &demos::EngineStartFix::playback_tick >;
+		sources.m_demo_tick   = component_callback< &demos::DemoStart::playback_tick >;
 		sources.m_demo_ends   = engine_callback< &EngineBridge::demo_ends >;
 
 		// a coop run has a demo from each side.
@@ -147,6 +146,6 @@ namespace p2sr::boards {
 		if( !own_demo( ) )
 			return { };
 
-		return m_values.at( get< demos::EngineStartFix >( ).playback_tick( ) );
+		return m_values.at( get< demos::DemoStart >( ).playback_tick( ) );
 	}
 }

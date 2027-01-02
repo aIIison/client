@@ -19,7 +19,10 @@
 #include "demos/stamp_summary.h"
 #include "demos/watched_run.h"
 #include "events.h"
+#include "fake_game/printed.h"
+#include "private_member.h"
 #include "run/rules.h"
+#include "run/timer.h"
 #include "settings/settings_model.h"
 #include "store.h"
 #include "test_demo_files.h"
@@ -43,6 +46,12 @@ namespace p2sr::tests {
 	namespace {
 		namespace fs = std::filesystem;
 
+		std::uint32_t fullgame::Timer::* g_not_legal{ };
+	}
+
+	template struct private_member_t< g_not_legal, &fullgame::Timer::m_not_legal >;
+
+	namespace {
 		// a finished attempt: recorded, stopped at the finish, moved to its final name, a PB, and what Watch demo
 		// plays; the level's end records nothing more and keeps it for Watch demo from the menu.
 		bool records_finish( recording_rig_t& rig ) {
@@ -67,7 +76,7 @@ namespace p2sr::tests {
 
 			// the file has the finish's time.
 			sdk::demoheader_t header{ };
-			bool              passed = started && at_stop && !fs::exists( root / "game" / "p2sr_sp_a1_intro2_1.dem" ) &&
+			bool              passed = started && at_stop && names_in( rig.m_recording ).empty( ) &&
 			              demos::read_header( first.u8string( ), header ) && header.playback_ticks == 565;
 
 			// the level's end changes nothing.
@@ -151,36 +160,21 @@ namespace p2sr::tests {
 		bool test_recording( ) {
 			recording_rig_t rig{ "demos" };
 
-			if( !rig.m_store.open( rig.m_user.c_str( ) ) ||
-			    !rig.m_demos.install( { &rig.m_events, &rig.m_store, &rig.m_recorder, rig.m_user + "/demos", 2,
-			                            []( ) { return g_clock; } } ) )
+			if( !rig.start( 2 ) )
 				return false;
 
-			const bool passed = records_finish( rig ) && prunes_resets( rig ) && stays_off( rig );
-			rig.m_demos.remove( );
-			rig.m_store.close( );
-
-			return passed;
+			return records_finish( rig ) && prunes_resets( rig ) && stays_off( rig );
 		}
-
-		std::int64_t g_finish_clock{ };
 
 		// Watch demo plays the file filed at this attempt's finish, never an older one's, and nothing once a
 		// restart or new map began another; a reset stopping the game's timer files nothing early.
 		bool test_finished_demo( ) {
-			const TempFolder folder{ "demos_finished" };
-			const fs::path   root = fs::u8path( folder.path( ) );
-			std::error_code  error;
-			fs::create_directories( root / "game", error );
-			const std::string user = root.u8string( );
-
-			Events       events;
-			FakeRecorder recorder( root / "game" );
-			demos::Demos demos;
-			demos.switch_to( true );
-			g_finish_clock = 1700000000;
-			bool passed =
-			    demos.install( { &events, nullptr, &recorder, user + "/demos", 0, []( ) { return g_finish_clock; } } );
+			recording_rig_t rig{ "demos_finished" };
+			const fs::path& root     = rig.m_root;
+			Events&         events   = rig.m_events;
+			FakeRecorder&   recorder = rig.m_recorder;
+			demos::Demos&   demos    = rig.m_demos;
+			bool            passed   = rig.start( );
 
 			// a reset: the game's timer stops unfinished, the demo keeps recording.
 			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
@@ -190,7 +184,7 @@ namespace p2sr::tests {
 
 			// the next attempt starts while the worker may still be moving the reset's file: it records under its
 			// own name, so neither is lost, and finishes under its own start time.
-			++g_finish_clock;
+			++g_clock;
 			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
 			events.dispatch( cm_timer_stop_event_t{ 665, 565, true } );
 			demos.flush( );
@@ -203,11 +197,9 @@ namespace p2sr::tests {
 			// Restart on the panel: a new attempt, nothing to watch until it finishes.
 			events.dispatch( restart_event_t{ "sp_a1_intro2", 700 } );
 			passed = passed && demos.finished_demo( ).empty( ) && recorder.m_stops == 2;
-			++g_finish_clock;
+			++g_clock;
 			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
 			passed = passed && demos.recording( ) && demos.finished_demo( ).empty( );
-
-			demos.remove( );
 
 			if( !passed )
 				std::printf( "  stops=%d starts=%d finished=%s\n", recorder.m_stops, recorder.m_starts,
@@ -224,8 +216,7 @@ namespace p2sr::tests {
 			Events&         events   = rig.m_events;
 			FakeRecorder&   recorder = rig.m_recorder;
 
-			if( !rig.m_demos.install(
-			        { &events, nullptr, &recorder, rig.m_user + "/demos", 0, []( ) { return g_clock; } } ) )
+			if( !rig.start( ) )
 				return false;
 
 			// saved in the first attempt, which then finishes.
@@ -260,12 +251,11 @@ namespace p2sr::tests {
 			                   fs::exists( demos / "sp_a1_intro2_20231114-221321_11-08.dem" ) &&
 			                   fs::exists( demos / "sp_a1_intro2_20231114-221322_12-75.dem" ) &&
 			                   fs::exists( demos / "sp_a1_intro2_20231114-221323_reset.dem" );
-			const bool clean = !fs::exists( fs::u8path( undone ) ) && fs::is_empty( rig.m_root / "game" );
+			const bool clean = !fs::exists( fs::u8path( undone ) ) && fs::is_empty( rig.m_recording );
 
 			// with auto demos off since, the recording stays stopped.
 			rig.m_demos.switch_to( false );
 			const bool stays_stopped = !recorder.load_savestate( saved ) && !rig.m_demos.recording( );
-			rig.m_demos.remove( );
 
 			const bool passed = resumed && fresh && filed && clean && stays_stopped;
 			if( !passed )
@@ -316,13 +306,11 @@ namespace p2sr::tests {
 			return none && found;
 		}
 
-		std::int64_t g_run_clock{ };
-
 		// one level: its full update (a recording going on opens its file
 		// for it), it starts, plays and ends, and the next level's sign-on
 		// closes the file.
 		void play_level( Events& events, FakeRecorder& recorder, const char* map, std::int32_t tick ) {
-			++g_run_clock;
+			++g_clock;
 			recorder.full_update( );
 			events.dispatch( level_start_event_t{ map, tick } );
 			events.dispatch( level_end_event_t{ map, tick + 500 } );
@@ -365,7 +353,7 @@ namespace p2sr::tests {
 			                    recorder.m_stops == 0 && recorder.m_continued == 2;
 
 			// finished in the third.
-			++g_run_clock;
+			++g_clock;
 			recorder.full_update( );
 			events.dispatch( level_start_event_t{ "sp_a1_intro3", 1300 } );
 			events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 1565, default_interval_per_tick, 1565.0 / 60.0 } );
@@ -394,12 +382,12 @@ namespace p2sr::tests {
 
 			// two runs reset as their second map loads.
 			for( int attempt = 0; attempt < 2; ++attempt ) {
-				++g_run_clock;
+				++g_clock;
 				events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
 				events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 160 } );
 				events.dispatch( level_end_event_t{ "sp_a1_intro1", 600 } );
 				recorder.sign_on_new( );
-				++g_run_clock;
+				++g_clock;
 				recorder.full_update( );
 				events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 1040 } );
 				rig.m_demos.flush( );
@@ -438,11 +426,8 @@ namespace p2sr::tests {
 		// oldest reset pruned whole.
 		bool test_run_recording( ) {
 			recording_rig_t rig{ "demos_run" };
-			g_run_clock = 1700000000;
 
-			if( !rig.m_store.open( rig.m_user.c_str( ) ) ||
-			    !rig.m_demos.install( { &rig.m_events, &rig.m_store, &rig.m_recorder, rig.m_user + "/demos", 1,
-			                            []( ) { return g_run_clock; } } ) )
+			if( !rig.start( 1 ) )
 				return false;
 
 			const fs::path finished = rig.m_root / "demos" / "fullgame" / "sp" / "20231114-221320_26-08";
@@ -459,9 +444,6 @@ namespace p2sr::tests {
 			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
 			events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro2", "cm", 100 } );
 			const bool chamber = demos.recording( ) && !demos.in_run( );
-
-			rig.m_demos.remove( );
-			rig.m_store.close( );
 
 			if( !chamber )
 				std::printf( "  chamber=%d\n", chamber );
@@ -492,31 +474,20 @@ namespace p2sr::tests {
 			events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, ticks, default_interval_per_tick, ticks / 60.0 } );
 		}
 
-		std::string g_run_line;
-
 		// a finished run whose demos can't get into the folder with its time keeps them where they are, and a line says
 		// so. the index has them there too, so Delete takes them.
 		bool test_run_folder_refused( ) {
 			recording_rig_t rig{ "demos_run_refused" };
-			g_run_clock = 1700000000;
-			g_run_line.clear( );
+			const Printed   printed;
 
-			demos::demos_sources_t sources{ };
-			sources.m_events    = &rig.m_events;
-			sources.m_store     = &rig.m_store;
-			sources.m_recorder  = &rig.m_recorder;
-			sources.m_folder    = rig.m_user + "/demos";
-			sources.m_unix_time = []( ) { return g_run_clock; };
-			sources.m_print     = []( void*, const char* line ) { g_run_line = line; };
-
-			if( !rig.m_store.open( rig.m_user.c_str( ) ) || !rig.m_demos.install( sources ) )
+			if( !rig.start( ) )
 				return false;
 
 			const fs::path runs = rig.m_root / "demos" / "fullgame" / "sp";
 			play_blocked_run( rig, runs / "20231114-221320_26-08", 1565 );
 			rig.m_demos.flush( );
 
-			const bool said = g_run_line.find( "20231114-221320_reset" ) != std::string::npos;
+			const bool said = printed.has( "20231114-221320_reset" );
 			const bool kept = run_holds( runs / "20231114-221320_reset", { "01_sp_a1_intro1.dem", "02_sp_a1_intro2.dem" } );
 
 			// the index has the run's time under the folder's old name.
@@ -532,7 +503,7 @@ namespace p2sr::tests {
 			const bool gone = deleted && demos::stored_demos( rig.m_store ).empty( );
 
 			if( !( said && indexed && gone ) )
-				std::printf( "  indexed=%d gone=%d line: %s\n", indexed, gone, g_run_line.c_str( ) );
+				std::printf( "  indexed=%d gone=%d line: %s\n", indexed, gone, printed.text( ).c_str( ) );
 
 			return said && kept && indexed && gone;
 		}
@@ -540,19 +511,12 @@ namespace p2sr::tests {
 		// a run's recording goes on through a reload of its level; one the engine stops itself (a disconnect)
 		// is filed and the next level records again. a reset ends the chain.
 		bool test_run_through_loads( ) {
-			const TempFolder folder{ "demos_run_loads" };
-			const fs::path   root = fs::u8path( folder.path( ) );
-			std::error_code  error;
-			fs::create_directories( root / "game", error );
-			const std::string user = root.u8string( );
-
-			Events       events;
-			FakeRecorder recorder( root / "game" );
-			demos::Demos demos;
-			demos.switch_to( true );
-			g_run_clock = 1700000000;
-			bool passed =
-			    demos.install( { &events, nullptr, &recorder, user + "/demos", 0, []( ) { return g_run_clock; } } );
+			recording_rig_t rig{ "demos_run_loads" };
+			const fs::path& root     = rig.m_root;
+			Events&         events   = rig.m_events;
+			FakeRecorder&   recorder = rig.m_recorder;
+			demos::Demos&   demos    = rig.m_demos;
+			bool            passed   = rig.start( );
 
 			events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
 			events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 160 } );
@@ -581,8 +545,6 @@ namespace p2sr::tests {
 
 			passed = passed && run_holds( run, { "01_sp_a1_intro1.dem", "02_sp_a1_intro1.dem", "03_sp_a1_intro2.dem" } );
 
-			demos.remove( );
-
 			if( !passed )
 				std::printf( "  starts=%d stops=%d continued=%d\n", recorder.m_starts, recorder.m_stops,
 				             recorder.m_continued );
@@ -591,27 +553,20 @@ namespace p2sr::tests {
 		}
 
 		// a chapter run's folder holds its maps only: the map before, ended before its start, stays a demo of
-		// its own. with nobody to ask, every run counts.
+		// its own.
 		bool test_chapter_run( ) {
-			const TempFolder folder{ "demos_chapter" };
-			const fs::path   root = fs::u8path( folder.path( ) );
-			std::error_code  error;
-			fs::create_directories( root / "game", error );
-			const std::string user = root.u8string( );
-
-			Events       events;
-			Store        store;
-			FakeRecorder recorder( root / "game" );
-			demos::Demos demos;
-			demos.switch_to( true );
-			g_run_clock = 1700000000;
-			bool passed = store.open( user.c_str( ) ) && demos.install( { &events, &store, &recorder, user + "/demos", 0,
-			                                                              []( ) { return g_run_clock; } } );
+			recording_rig_t rig{ "demos_chapter" };
+			const fs::path& root     = rig.m_root;
+			Events&         events   = rig.m_events;
+			Store&          store    = rig.m_store;
+			FakeRecorder&   recorder = rig.m_recorder;
+			demos::Demos&   demos    = rig.m_demos;
+			bool            passed   = rig.start( ) && rig.m_client.get< fullgame::Timer >( ).set_category( "sp_ch2", false );
 
 			// the chapter before, then chapter 2 from its first map's load to
 			// its last map's end, which the timer sees when the next map loads.
 			play_level( events, recorder, "sp_a2_intro", 100 );
-			++g_run_clock;
+			++g_clock;
 			events.dispatch( level_start_event_t{ "sp_a2_laser_intro", 100 } );
 			events.dispatch(
 			    timer_start_event_t{ timer_kind_t::fullgame, "sp_a2_laser_intro", "fullgame:sp_ch2", 100 } );
@@ -623,8 +578,8 @@ namespace p2sr::tests {
 			events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 1000, default_interval_per_tick, 1000.0 / 60.0 } );
 
 			// that load has no frame, and the index has the chapter's demos already.
-			store.close( );
-			passed = passed && store.open( user.c_str( ) ) && demos::stored_demos( store, "sp_a2_laser_stairs" ).size( ) == 1;
+			rig.reopen_store( );
+			passed = passed && demos::stored_demos( store, "sp_a2_laser_stairs" ).size( ) == 1;
 
 			// its last demo only has the finish, and the name of the map that loads.
 			passed = passed && demos::stored_demos( store, "sp_a2_dual_lasers" ).size( ) == 1;
@@ -638,15 +593,11 @@ namespace p2sr::tests {
 			passed = passed && run_holds( chapter, { "01_sp_a2_laser_intro.dem", "02_sp_a2_laser_stairs.dem", "03_sp_a2_dual_lasers.dem" } ) &&
 			         fs::exists( root / "demos" / "sp_a2_intro_20231114-221321_reset.dem" ) &&
 			         fs::exists( root / "demos" / "sp_a2_dual_lasers_20231114-221324_reset.dem" );
-			store.close( );
-			store.open( user.c_str( ) );
+			rig.reopen_store( );
 
 			demo_t            index[ 8 ]{ };
 			const std::size_t count = store.demos( "sp_a2_laser_intro", index, 8 );
 			const bool        pb    = count == 1 && index[ 0 ].m_pb && index[ 0 ].m_ticks == 1000;
-
-			demos.remove( );
-			store.close( );
 
 			if( !( passed && pb ) )
 				std::printf( "  ok=%d pb=%d (count %zu)\n", passed, pb, count );
@@ -654,12 +605,10 @@ namespace p2sr::tests {
 			return passed && pb;
 		}
 
-		bool g_run_counts{ };
-
 		// a run through one map, finished after ticks. the timer says whether it counts, and stores it then.
 		void finish_run( recording_rig_t& rig, std::int32_t ticks, bool counts ) {
-			g_run_counts = counts;
-			++g_run_clock;
+			rig.m_client.get< fullgame::Timer >( ).*g_not_legal = counts ? 0 : 1;
+			++g_clock;
 
 			play_run( rig.m_events, ticks );
 			rig.m_events.dispatch( level_end_event_t{ "sp_a1_intro1", 1800 } );
@@ -680,17 +629,8 @@ namespace p2sr::tests {
 		// a faster run that doesn't count isn't the PB, one that counts is, and the PB before it stays marked.
 		bool test_run_pb( ) {
 			recording_rig_t rig{ "demos_run_pb" };
-			g_run_clock = 1700000000;
 
-			demos::demos_sources_t sources{ };
-			sources.m_events     = &rig.m_events;
-			sources.m_store      = &rig.m_store;
-			sources.m_recorder   = &rig.m_recorder;
-			sources.m_folder     = rig.m_user + "/demos";
-			sources.m_unix_time  = []( ) { return g_run_clock; };
-			sources.m_run_counts = []( void* ) { return g_run_counts; };
-
-			if( !rig.m_store.open( rig.m_user.c_str( ) ) || !rig.m_demos.install( sources ) )
+			if( !rig.start( ) )
 				return false;
 
 			finish_run( rig, 1500, true );
@@ -726,38 +666,31 @@ namespace p2sr::tests {
 		// a new number for Demos to keep counts from the next demo on; changing it deletes nothing.
 		bool test_keep_follows( ) {
 			recording_rig_t rig{ "demos_keep" };
-			Config          config;
-			const fs::path  demos = rig.m_root / "demos";
-			g_clock               = 1700000000;
 
-			if( !rig.m_store.open( rig.m_user.c_str( ) ) ||
-			    !rig.m_demos.install( { &rig.m_events, &rig.m_store, &rig.m_recorder, rig.m_user + "/demos", 0,
-			                            []( ) { return g_clock; } } ) ||
-			    !rig.m_demos.follow_keep( config ) )
+			if( !rig.start( ) )
 				return false;
 
 			// lowered: the next demo takes the oldest ones along.
-			const setting_id_t keep = config.find( "demos_keep" );
 			reset_attempts( rig, 4 );
-			config.set_integer( keep, 2 );
+			rig.set_keep( 2 );
 			rig.m_demos.flush( );
-			const bool untouched = names_in( demos ).size( ) == 4;
+			const bool untouched = rig.filed( ).size( ) == 4;
 			reset_attempts( rig, 1 );
-			const bool lowered = names_in( demos ).size( ) == 2;
+			const bool lowered = rig.filed( ).size( ) == 2;
 
 			// raised, then no limit.
-			config.set_integer( keep, 3 );
+			rig.set_keep( 3 );
 			reset_attempts( rig, 2 );
-			const bool raised = names_in( demos ).size( ) == 3;
-			config.set_integer( keep, 0 );
+			const bool raised = rig.filed( ).size( ) == 3;
+			rig.set_keep( 0 );
 			reset_attempts( rig, 2 );
-			const bool all = names_in( demos ).size( ) == 5;
+			const bool all = rig.filed( ).size( ) == 5;
 
 			// removed, it listens no more.
-			rig.m_demos.remove( );
-			config.set_integer( keep, 1 );
+			rig.m_client.stop( );
+			rig.set_keep( 1 );
 
-			const bool followed = untouched && lowered && raised && all && names_in( demos ).size( ) == 5;
+			const bool followed = untouched && lowered && raised && all && rig.filed( ).size( ) == 5;
 
 			if( !followed )
 				std::printf( "  untouched=%d lowered=%d raised=%d all=%d\n", untouched, lowered, raised, all );
@@ -766,16 +699,6 @@ namespace p2sr::tests {
 		}
 
 		// -- deleting --
-
-		// Demos over the rig's store and folder, with nothing that records.
-		bool start_deleting( recording_rig_t& rig ) {
-			demos::demos_sources_t sources{ };
-			sources.m_events = &rig.m_events;
-			sources.m_store  = &rig.m_store;
-			sources.m_folder = rig.m_user + "/demos";
-
-			return rig.m_store.open( rig.m_user.c_str( ) ) && rig.m_demos.install( sources );
-		}
 
 		// demos in the index, oldest first, with a file each.
 		void add_demos( recording_rig_t& rig, const std::vector< std::string >& files ) {
@@ -813,7 +736,7 @@ namespace p2sr::tests {
 			demos::Demos&   demos = rig.m_demos;
 			const fs::path  runs  = rig.m_root / "demos" / "fullgame" / "sp";
 
-			if( !start_deleting( rig ) )
+			if( !rig.start( ) )
 				return false;
 
 			add_demos( rig, { "fullgame/sp/a_reset/01_a.dem", "fullgame/sp/a_reset/02_b.dem", "z.dem",
@@ -850,7 +773,7 @@ namespace p2sr::tests {
 			recording_rig_t rig{ "demos_delete_part" };
 			const fs::path  run = rig.m_root / "demos" / "fullgame" / "sp" / "a_reset";
 
-			if( !start_deleting( rig ) )
+			if( !rig.start( ) )
 				return false;
 
 			add_demos( rig, { "fullgame/sp/a_reset/01_a.dem", "fullgame/sp/a_reset/02_b.dem",
@@ -881,7 +804,7 @@ namespace p2sr::tests {
 			const fs::path  demos = rig.m_root / "demos";
 			const fs::path  run   = demos / "fullgame" / "sp" / "a_reset";
 
-			if( !start_deleting( rig ) )
+			if( !rig.start( ) )
 				return false;
 
 			// files the index doesn't know, among its demos and beside the folder.
@@ -923,7 +846,7 @@ namespace p2sr::tests {
 			}
 
 			// everything is still there.
-			const bool files = fs::exists( others[ 0 ] ) && run_holds( demos, { "fullgame", "own.dem", "z.dem" } ) &&
+			const bool files = fs::exists( others[ 0 ] ) && rig.filed( ) == std::vector< std::string >{ "fullgame", "own.dem", "z.dem" } &&
 			                   run_holds( run, { "01_a.dem", "own.dem" } );
 
 			return refused && files && index_holds( rig, { "z.dem", "fullgame/sp/a_reset/01_a.dem" } );
@@ -934,11 +857,8 @@ namespace p2sr::tests {
 		bool test_delete_outside( ) {
 			recording_rig_t rig{ "demos_delete_outside" };
 			const fs::path  outside = rig.m_root / "outside.dem";
-			g_clock                 = 1700000000;
 
-			if( !rig.m_store.open( rig.m_user.c_str( ) ) ||
-			    !rig.m_demos.install( { &rig.m_events, &rig.m_store, &rig.m_recorder, rig.m_user + "/demos", 1,
-			                            []( ) { return g_clock; } } ) )
+			if( !rig.start( 1 ) )
 				return false;
 
 			const std::vector< std::string > names{ "../outside.dem", "fullgame/../../outside.dem",
@@ -965,11 +885,8 @@ namespace p2sr::tests {
 		// the worker moves and deletes the files, and the rows follow with the next frame, on the game thread.
 		bool test_clean_up_rows( ) {
 			recording_rig_t rig{ "demos_clean_up_rows" };
-			g_clock = 1700000000;
 
-			if( !rig.m_store.open( rig.m_user.c_str( ) ) ||
-			    !rig.m_demos.install( { &rig.m_events, &rig.m_store, &rig.m_recorder, rig.m_user + "/demos", 1,
-			                            []( ) { return g_clock; } } ) )
+			if( !rig.start( 1 ) )
 				return false;
 
 			// a second reset, with one kept: the first one's file goes.
@@ -979,7 +896,7 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( restart_event_t{ "sp_a1_intro2", 150 } );
 			rig.m_demos.files( ).flush( );
 			rig.reopen_store( );
-			const bool file_gone = names_in( rig.m_root / "demos" ).size( ) == 1 &&
+			const bool file_gone = rig.filed( ).size( ) == 1 &&
 			                       index_holds( rig, { "sp_a1_intro2_20231114-221321_reset.dem" } );
 
 			const game_state_t state{ };
@@ -992,11 +909,7 @@ namespace p2sr::tests {
 		// row that leads nowhere.
 		bool test_run_goes_on( ) {
 			recording_rig_t rig{ "demos_run_goes_on" };
-			g_run_clock = 1700000000;
-
-			if( !rig.m_store.open( rig.m_user.c_str( ) ) ||
-			    !rig.m_demos.install( { &rig.m_events, &rig.m_store, &rig.m_recorder, rig.m_user + "/demos", 0,
-			                            []( ) { return g_run_clock; } } ) )
+			if( !rig.start( ) || !rig.m_client.get< fullgame::Timer >( ).set_category( "coop_all", false ) )
 				return false;
 
 			// two levels, and the host is gone in the second.
@@ -1014,7 +927,7 @@ namespace p2sr::tests {
 			rig.m_demos.flush( );
 
 			// a minute later the run is back.
-			g_run_clock += 60;
+			g_clock += 60;
 			start.m_goes_on = true;
 			events.dispatch( level_start_event_t{ "mp_coop_doors", 100 } );
 			events.dispatch( start );
@@ -1037,18 +950,15 @@ namespace p2sr::tests {
 			std::mutex         gate;
 			recording_rig_t    rig{ "demos_run_rows" };
 			const game_state_t state{ };
-			g_run_clock = 1700000000;
 
-			if( !rig.m_store.open( rig.m_user.c_str( ) ) ||
-			    !rig.m_demos.install( { &rig.m_events, &rig.m_store, &rig.m_recorder, rig.m_user + "/demos", 0,
-			                            []( ) { return g_run_clock; } } ) )
+			if( !rig.start( ) )
 				return false;
 
 			// two runs finish while the worker is busy.
 			std::unique_lock busy{ gate };
 			rig.m_demos.files( ).post( [ &gate ] { const std::lock_guard wait{ gate }; } );
 			play_run( rig.m_events, 1565 );
-			++g_run_clock;
+			++g_clock;
 			play_run( rig.m_events, 1200 );
 			rig.m_events.dispatch( frame_event_t{ 1, 0.0f, &state } );
 			const bool none = index_holds( rig, { } );
@@ -1065,11 +975,8 @@ namespace p2sr::tests {
 		// what is in the way of the folder with the time only for a moment doesn't keep the demos out of it.
 		bool test_run_folder_held( ) {
 			recording_rig_t rig{ "demos_run_held" };
-			g_run_clock = 1700000000;
 
-			if( !rig.m_store.open( rig.m_user.c_str( ) ) ||
-			    !rig.m_demos.install( { &rig.m_events, &rig.m_store, &rig.m_recorder, rig.m_user + "/demos", 0,
-			                            []( ) { return g_run_clock; } } ) )
+			if( !rig.start( ) )
 				return false;
 
 			// it goes while the worker tries.
@@ -1089,23 +996,21 @@ namespace p2sr::tests {
 		bool quits_at_finish( bool refused ) {
 			recording_rig_t rig{ "demos_run_quit" };
 			const fs::path  demos = rig.m_root / "demos";
-			g_clock               = 1600000000;
-			g_run_clock           = 1700000000;
 
-			if( !rig.m_store.open( rig.m_user.c_str( ) ) ||
-			    !rig.m_demos.install( { &rig.m_events, &rig.m_store, &rig.m_recorder, rig.m_user + "/demos", 1,
-			                            []( ) { return g_run_clock; } } ) )
+			if( !rig.start( 1 ) )
 				return false;
 
-			// one more than is kept, and maybe a file in the way of the run's folder.
+			// one more than is kept, older than the run, and maybe a file in the way of the run's folder.
+			g_clock = 1600000000;
 			add_demos( rig, { "older.dem", "old.dem" } );
+			g_clock = 1700000000;
 
 			if( refused )
 				play_blocked_run( rig, demos / "fullgame/sp/20231114-221320_26-08", 1565 );
 			else
 				play_run( rig.m_events, 1565 );
 
-			rig.m_demos.remove( );
+			rig.m_client.stop( );
 
 			// the index has the run where it is, and the clean-up is done.
 			const std::string folder = refused ? "fullgame/sp/20231114-221320_reset" : "fullgame/sp/20231114-221320_26-08";
@@ -1128,18 +1033,15 @@ namespace p2sr::tests {
 
 		// a reset attempt's demo has no finish to show, whatever the player calls its file.
 		bool test_watched_reset( ) {
-			recording_rig_t   rig{ "demos_watched_reset" };
-			const std::string folder = rig.m_user + "/demos";
-			const std::string path   = folder + "/my try.dem";
-			TestClient        client;
-			timer::Timer&     timer = client.get< timer::Timer >( );
-			demos::WatchedRun watched;
+			recording_rig_t    rig{ "demos_watched_reset" };
+			timer::Timer&      timer   = rig.m_client.get< timer::Timer >( );
+			demos::WatchedRun& watched = rig.m_client.get< demos::WatchedRun >( );
 
-			if( !start_deleting( rig ) || !start_timer( client ) ||
-			    !watched.install( { &timer, &rig.m_store, folder, rig.m_user } ) )
+			if( !rig.start( ) || !rig.m_client.start< timer::Timer, demos::WatchedRun >( ) )
 				return false;
 
 			// 565 ticks long, and only the index knows that it was a reset.
+			const std::string                 path  = rig.m_demos.folder( ) + "/my try.dem";
 			const std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro2", 565 );
 			write_file( path, std::string( bytes.begin( ), bytes.end( ) ) );
 			demo_t reset{ };
@@ -1149,17 +1051,19 @@ namespace p2sr::tests {
 			rig.reopen_store( );
 
 			const bool watching = watched.watch( path.c_str( ) );
-			watched.flush( );
+
+			while( watched.status( ).find( "reading" ) != std::string::npos )
+				std::this_thread::sleep_for( std::chrono::milliseconds{ 1 } );
 
 			// played to its end and past it, the time runs on.
-			client.game( ).enter( "sp_a1_intro2" );
-			game_state_t& state       = client.game( ).m_state;
+			rig.m_client.game( ).enter( "sp_a1_intro2" );
+			game_state_t& state       = rig.m_client.game( ).m_state;
 			state.m_interval_per_tick = default_interval_per_tick;
 			state.m_demo_playback     = true;
 
 			for( std::int32_t tick = 100; tick <= 700; tick += 200 ) {
 				state.m_tick = tick;
-				client.frame( );
+				rig.m_client.frame( );
 			}
 
 			const bool running = timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == 600;

@@ -1,6 +1,9 @@
 #include "demo_stamps.h"
 
+#include "bridge/engine_bridge.h"
+#include "client.h"
 #include "files.h"
+#include "mod_loader.h"
 #include "os.h"
 
 #include <algorithm>
@@ -16,15 +19,14 @@ namespace p2sr::demos {
 
 		// the loaded libraries a record lists.
 		struct module_scan_t {
-			classify_t m_where;
-			bool ( *m_server_plugin )( std::uintptr_t base );
+			classify_t                    m_where;
 			std::vector< stamp_module_t > m_modules;
 		};
 
 		// os::for_each_module's callbacks: always true, for every module is looked at.
 		bool scan_module( const os::module_info_t& module, void* context ) {
 			auto&          scan          = *static_cast< module_scan_t* >( context );
-			const bool     server_plugin = scan.m_server_plugin && scan.m_server_plugin( module.m_base );
+			const bool     server_plugin = EngineBridge::server_plugin( module.m_base );
 			stamp_module_t found{ };
 
 			if( classify( scan.m_where, module.m_path, server_plugin, found ) )
@@ -58,7 +60,7 @@ namespace p2sr::demos {
 	}
 
 	std::vector< stamp::plugin_entry_t > DemoStamps::scan( ) {
-		module_scan_t loaded{ known_libraries( ), m_sources.m_server_plugin, {} };
+		module_scan_t loaded{ known_libraries( ), {} };
 		os::for_each_module( &scan_module, &loaded );
 
 		// the client's own entry first: its messages come under its name.
@@ -88,19 +90,12 @@ namespace p2sr::demos {
 	// the folders and libraries that say where a loaded one belongs.
 	classify_t DemoStamps::known_libraries( ) {
 		classify_t where;
-		where.m_client_library = fold_path( m_sources.m_client_library );
-
-		if( m_sources.m_game_root )
-			where.m_game_root = fold_path( m_sources.m_game_root( ) );
+		where.m_client_library = fold_path( m_client_library );
+		where.m_game_root      = fold_path( Client::game_root( ) );
 
 		// the native mods' libraries.
-		if( m_sources.m_native_mods ) {
-			std::vector< stamp_mod_t > mods;
-			m_sources.m_native_mods( m_sources.m_context, mods );
-
-			for( const stamp_mod_t& mod : mods )
-				where.m_mods.push_back( fold_path( mod.m_library ) );
-		}
+		for( const mods::native_mod_t& mod : get< mods::ModLoader >( ).native_mods( ) )
+			where.m_mods.push_back( fold_path( mod.m_library ) );
 
 		// and the names they registered.
 		for( const auto& [ library, binding ] : m_bindings )
@@ -165,7 +160,7 @@ namespace p2sr::demos {
 		// the game files after, so they are known by the time a map is loaded. what is mounted isn't known yet.
 		content_places_t places;
 		places.m_game_root     = wait_for_game( );
-		places.m_client_folder = m_sources.m_client_folder;
+		places.m_client_folder = client( ).user_data( );
 
 		if( !m_stop )
 			m_files.look( places, m_stop );
@@ -174,7 +169,7 @@ namespace p2sr::demos {
 	void DemoStamps::checksum_binaries( ) {
 		std::uint32_t crc{ };
 
-		for( const std::string& binary : m_sources.m_binaries ) {
+		for( const std::string& binary : { m_client_library, os::executable_path( ) } ) {
 			std::string bytes;
 
 			if( p2sr::read_file( binary, bytes, 256 * 1024 * 1024 ) )
@@ -186,15 +181,11 @@ namespace p2sr::demos {
 
 	// the client starts before the engine: the game folder is known once the engine is loaded.
 	std::string DemoStamps::wait_for_game( ) {
-		std::string root;
+		std::string root = Client::game_root( );
 
-		while( m_sources.m_game_root && !m_stop ) {
-			root = m_sources.m_game_root( );
-
-			if( !root.empty( ) )
-				break;
-
+		while( root.empty( ) && !m_stop ) {
 			std::this_thread::sleep_for( std::chrono::milliseconds( 250 ) );
+			root = Client::game_root( );
 		}
 
 		return root;

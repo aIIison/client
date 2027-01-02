@@ -1,26 +1,12 @@
-#include "boards/board_runs.h"
-#include "config.h"
-#include "demo_files/demo_carried.h"
-#include "demo_files/demo_entities.h"
-#include "demo_files/demo_lag.h"
-#include "demo_files/demo_positions.h"
-#include "demo_files/demo_reader.h"
-#include "demo_files/demo_runner.h"
-#include "demo_files/demo_signals.h"
-#include "demo_files/demo_usercmds.h"
+#include "boards/boards.h"
 #include "demo_support.h"
-#include "demos/demo_commands.h"
-#include "demos/demo_signature.h"
-#include "demos/demo_stamps.h"
-#include "demos/demo_start.h"
-#include "demos/demo_timing.h"
-#include "demos/demo_values.h"
 #include "demos/demos.h"
-#include "demos/stamp_summary.h"
+#include "demos/engine_demo_recorder.h"
+#include "demos/stamp_format.h"
 #include "demos/watched_run.h"
-#include "events.h"
-#include "run/rules.h"
-#include "settings/settings_model.h"
+#include "fake_game/test_client.h"
+#include "private_member.h"
+#include "run/timer.h"
 #include "store.h"
 #include "test_demo_files.h"
 #include "test_support.h"
@@ -28,32 +14,69 @@
 #include "text.h"
 #include "timer_test_support.h"
 
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <string>
 #include <system_error>
+#include <thread>
+#include <utility>
 #include <vector>
 
 namespace p2sr::tests {
 	namespace {
 		namespace fs = std::filesystem;
 
-		// the engine side of playback: each call is a frame of the demo at a tick.
-		struct demo_playback_t {
-			Events&       m_events;
-			game_state_t  m_state{ };
-			std::uint64_t m_frame{ };
+		// the boards' run that Watch downloaded: its time, its segments and its demo.
+		std::int32_t boards::Boards::*        g_board_ticks{ };
+		std::vector< leaderboard::segment_t > boards::Boards::* g_board_segments{ };
+		void ( *g_set_board_demo )( boards::Boards& boards, const std::string& path ){ };
 
-			void start( const char* map ) {
-				m_state.m_interval_per_tick = default_interval_per_tick;
-				m_state.m_demo_playback     = true;
-				std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "%s", map );
+		template < auto watched >
+		void set_board_demo( boards::Boards& boards, const std::string& path ) {
+			( boards.*watched )[ 0 ].m_path = path;
+		}
+
+		// the player's demos, as the client names their folder.
+		std::string demos_folder( const std::string& user_data ) {
+			return ( fs::u8path( user_data ) / "demos" ).u8string( );
+		}
+
+		// a timer, the player's demos and the watcher on them.
+		struct watch_rig_t {
+			TestClient         m_client;
+			timer::Timer&      m_timer{ m_client.get< timer::Timer >( ) };
+			demos::WatchedRun& m_watched{ m_client.get< demos::WatchedRun >( ) };
+
+			bool install( const std::string& user_data ) {
+				m_client.set_user_data( user_data.c_str( ) );
+
+				return m_client.store( ).open( user_data.c_str( ) ) &&
+				       m_client.start< demos::EngineDemoRecorder, demos::Demos, timer::Timer, demos::WatchedRun >( );
+			}
+
+			// the demo is watched, and its splits are read: the timer takes them at its next frame.
+			bool watch( const std::string& path ) {
+				if( !m_watched.watch( path.c_str( ) ) || !m_timer.watching( ) )
+					return false;
+
+				while( m_watched.status( ).find( "reading" ) != std::string::npos )
+					std::this_thread::sleep_for( std::chrono::milliseconds{ 1 } );
+
+				return true;
+			}
+
+			// the demo plays on the map, and each play( ) is a frame of it at a tick.
+			void start_playback( const char* map ) {
+				m_client.game( ).enter( map );
+				m_client.game( ).m_state.m_interval_per_tick = default_interval_per_tick;
+				m_client.game( ).m_state.m_demo_playback     = true;
 			}
 
 			void play( std::int32_t tick ) {
-				m_state.m_tick = tick;
-				m_events.dispatch( frame_event_t{ ++m_frame, 0.016f, &m_state } );
+				m_client.game( ).m_state.m_tick = tick;
+				m_client.frame( );
 			}
 		};
 
@@ -106,7 +129,7 @@ namespace p2sr::tests {
 			// Door and Exit zones, from an attempt indexed at 40 ticks.
 			const TempFolder  folder{ "demos_watched" };
 			const std::string user_data = folder.path( );
-			const std::string demos     = user_data + "/demos";
+			const std::string demos     = demos_folder( user_data );
 			const std::string file      = "sp_a1_intro3_20261202-120000_0-66.dem";
 			std::error_code   error;
 			fs::create_directories( fs::u8path( demos ), error );
@@ -124,43 +147,42 @@ namespace p2sr::tests {
 			    !index_walk_demo( store, user_data, "workshop.dem", "workshop/12/sp_a1_intro3" ) )
 				return false;
 
-			// a timer and the watcher on it.
-			timer::Timer&     timer = client.get< timer::Timer >( );
-			demos::WatchedRun watched;
+			store.close( );
 
-			if( !start_timer( client ) || !watched.install( { &timer, &store, demos, user_data } ) )
+			// a timer and the watcher on it.
+			watch_rig_t rig;
+
+			if( !rig.install( user_data ) )
 				return false;
 
 			// only a run's demo that exists is watched.
-			const bool other = !watched.watch( ( demos + "/credits.dem" ).c_str( ) ) &&
+			timer::Timer&      timer   = rig.m_timer;
+			demos::WatchedRun& watched = rig.m_watched;
+			const bool         other   = !watched.watch( ( demos + "/credits.dem" ).c_str( ) ) &&
 			                   !watched.watch( ( demos + "/workshop.dem" ).c_str( ) ) && !timer.watching( ) &&
 			                   !watched.watch( ( demos + "/missing.dem" ).c_str( ) );
-			const bool armed = watched.watch( ( demos + "/" + file ).c_str( ) ) && timer.watching( ) &&
-			                   std::strcmp( timer.map( ), "sp_a1_intro3" ) == 0;
-			watched.flush( );
+			const bool armed = rig.watch( demos + "/" + file ) && std::strcmp( timer.map( ), "sp_a1_intro3" ) == 0;
 
 			// playback: without the run's own timer in the demo, its time (40)
 			// ends with the last position (29), so the first tick is the run's
 			// 11th, as a board run's replay has it.
-			demo_playback_t playback{ client.events( ) };
-			playback.start( "sp_a1_intro3" );
-			playback.play( 500 );
+			rig.start_playback( "sp_a1_intro3" );
+			rig.play( 500 );
 			const bool started = timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == 11 &&
 			                     timer.split_count( ) == 0;
-			playback.play( 515 );
+			rig.play( 515 );
 			const bool door = timer.split_count( ) == 1 &&
 			                  std::strcmp( timer.splits( )[ 0 ].m_split.m_name, "Door" ) == 0 &&
 			                  timer.splits( )[ 0 ].m_split.m_ticks == 21;
-			playback.play( 540 );
+			rig.play( 540 );
 			const bool done = timer.state( ) == timer::timer_state_t::finished && timer.ticks( ) == 40 &&
 			                  timer.split_count( ) == 2 &&
 			                  std::strcmp( timer.splits( )[ 1 ].m_split.m_name, "Exit" ) == 0 &&
 			                  timer.splits( )[ 1 ].m_split.m_ticks == 31;
 
 			// nothing was stored.
-			watched.remove( );
-			client.stop( );
-			store.close( );
+			rig.m_client.stop( );
+			rig.m_client.store( ).close( );
 			chamber_stats_t stats{ };
 
 			const bool untouched = store.open( user_data.c_str( ) ) && !store.chamber( "sp_a1_intro3", "cm", stats );
@@ -251,7 +273,7 @@ namespace p2sr::tests {
 
 		// the demo, a split set on an entity, the index's attempt and a PB 4 ticks slower at each split.
 		bool write_recorded_run( const std::string& user_data, const std::string& file ) {
-			const std::string demos = user_data + "/demos";
+			const std::string demos = demos_folder( user_data );
 			std::error_code   error;
 			fs::create_directories( fs::u8path( demos ), error );
 			const std::vector< std::uint8_t > bytes = timed_walk_demo( );
@@ -294,47 +316,36 @@ namespace p2sr::tests {
 			// one of the player's own demos, from an attempt indexed at 40 ticks.
 			const TempFolder  folder{ "demos_watched_recorded" };
 			const std::string user_data = folder.path( );
-			const std::string demos     = user_data + "/demos";
+			const std::string demos     = demos_folder( user_data );
 			const std::string file      = "sp_a1_intro3_20261214-100000_0-66.dem";
 
 			if( !write_recorded_run( user_data, file ) )
 				return false;
 
-			TestClient client;
-			Store&     store = client.store( );
-
-			if( !store.open( user_data.c_str( ) ) )
-				return false;
-
 			// a timer and the watcher on it.
-			timer::Timer&     timer = client.get< timer::Timer >( );
-			demos::WatchedRun watched;
+			watch_rig_t rig;
 
-			if( !start_timer( client ) || !watched.install( { &timer, &store, demos, user_data } ) )
+			if( !rig.install( user_data ) )
 				return false;
 
-			const bool armed = watched.watch( ( demos + "/" + file ).c_str( ) ) && timer.watching( ) &&
-			                   timer.pb_ticks( ) == 48;
-			watched.flush( );
+			timer::Timer& timer = rig.m_timer;
+			const bool    armed = rig.watch( demos + "/" + file ) && timer.pb_ticks( ) == 48;
 
 			// playback: the first tick is the run's 11th (test_watched_run); the
 			// splits come at the recorded times with their deltas, a seek back
 			// takes them back and one ahead again.
-			demo_playback_t playback{ client.events( ) };
-			playback.start( "sp_a1_intro3" );
-			playback.play( 500 );
-			playback.play( 515 );
+			rig.start_playback( "sp_a1_intro3" );
+			rig.play( 500 );
+			rig.play( 515 );
 			const bool door = timer.split_count( ) == 1 &&
 			                  std::strcmp( timer.splits( )[ 0 ].m_split.m_name, "Door" ) == 0 &&
 			                  timer.splits( )[ 0 ].m_split.m_ticks == 21 && timer.splits( )[ 0 ].m_pb_delta == -4;
-			playback.play( 503 );
+			rig.play( 503 );
 			const bool back = timer.split_count( ) == 0;
-			playback.play( 540 );
+			rig.play( 540 );
 			const bool done = timer.state( ) == timer::timer_state_t::finished && timer.split_count( ) == 2 &&
 			                  std::strcmp( timer.splits( )[ 1 ].m_split.m_name, "Exit" ) == 0 &&
 			                  timer.splits( )[ 1 ].m_split.m_ticks == 31 && timer.splits( )[ 1 ].m_pb_delta == -4;
-			watched.remove( );
-			client.stop( );
 
 			if( !( armed && door && back && done ) )
 				std::printf( "  armed=%d door=%d back=%d done=%d splits=%u\n", armed, door, back, done,
@@ -351,21 +362,11 @@ namespace p2sr::tests {
 
 		// a board run's demo without the client's stamps (a SAR demo) gets its splits from the boards' segments,
 		// entity rules included, in single player and coop; a demo the board doesn't know still replays.
-		struct board_run_t {
-			std::string                           m_path;
-			std::int32_t                          m_ticks;
-			std::vector< leaderboard::segment_t > m_segments;
-		};
-
-		std::int32_t board_run( void* context, const char* path, std::vector< leaderboard::segment_t >& segments ) {
-			const auto* run = static_cast< const board_run_t* >( context );
-			segments.clear( );
-
-			if( run->m_path != path )
-				return no_time;
-
-			segments = run->m_segments;
-			return run->m_ticks;
+		void set_board_run( boards::Boards& boards, const std::string& path, std::int32_t ticks,
+		                    std::vector< leaderboard::segment_t > segments ) {
+			g_set_board_demo( boards, path );
+			boards.*g_board_ticks    = ticks;
+			boards.*g_board_segments = std::move( segments );
 		}
 
 		// a board's split set for a map: a start on load, then these rules.
@@ -450,24 +451,23 @@ namespace p2sr::tests {
 
 		// single player: the run's 40 ticks end with the demo's 30, so its
 		// first tick is the run's 11th; Door at 21, Exit at 31, both 4 ahead.
-		bool board_solo_replayed( timer::Timer& timer, demos::WatchedRun& watched, demo_playback_t& playback,
-		                          const std::string& solo_path, const std::string& unknown ) {
-			playback.start( "sp_a1_intro3" );
-			const bool solo_armed = watched.watch( solo_path.c_str( ) ) && timer.watching( );
-			watched.flush( );
-			playback.play( 500 );
-			playback.play( 515 );
+		bool board_solo_replayed( watch_rig_t& rig, const std::string& solo_path, const std::string& unknown ) {
+			timer::Timer& timer = rig.m_timer;
+			rig.start_playback( "sp_a1_intro3" );
+			const bool solo_armed = rig.watch( solo_path );
+			rig.play( 500 );
+			rig.play( 515 );
 			const bool door = timer.split_count( ) == 1 &&
 			                  std::strcmp( timer.splits( )[ 0 ].m_split.m_name, "Door" ) == 0 &&
 			                  timer.splits( )[ 0 ].m_split.m_ticks == 21 && timer.splits( )[ 0 ].m_pb_delta == -4;
-			playback.play( 540 );
+			rig.play( 540 );
 			const bool exit = timer.split_count( ) == 2 &&
 			                  std::strcmp( timer.splits( )[ 1 ].m_split.m_name, "Exit" ) == 0 &&
 			                  timer.splits( )[ 1 ].m_split.m_ticks == 31 && timer.splits( )[ 1 ].m_pb_delta == -4;
 
 			// a demo outside the demo folder the boards don't know (a fullgame
 			// run's from speedrun.com): no challenge mode run is watched.
-			const bool other = !watched.watch( unknown.c_str( ) ) && !timer.watching( );
+			const bool other = !rig.m_watched.watch( unknown.c_str( ) ) && !timer.watching( );
 
 			if( !( solo_armed && door && exit && other ) )
 				std::printf( "  solo_armed=%d door=%d exit=%d other=%d splits=%u\n", solo_armed, door, exit, other,
@@ -477,20 +477,19 @@ namespace p2sr::tests {
 		}
 
 		// coop: each player's ground split under the segments' older names; Orange lands first, both ahead of the PB.
-		bool board_coop_replayed( timer::Timer& timer, demos::WatchedRun& watched, demo_playback_t& playback,
-		                          const std::string& coop_path ) {
-			playback.start( "mp_coop_doors" );
-			const bool coop_armed = watched.watch( coop_path.c_str( ) ) && timer.watching( );
-			watched.flush( );
-			playback.play( 1009 );
-			playback.play( 1009 + 130 );
+		bool board_coop_replayed( watch_rig_t& rig, const std::string& coop_path ) {
+			timer::Timer& timer = rig.m_timer;
+			rig.start_playback( "mp_coop_doors" );
+			const bool coop_armed = rig.watch( coop_path );
+			rig.play( 1009 );
+			rig.play( 1009 + 130 );
 			timer::row_players_t ground{ };
 			timer.players( "Ground", ground );
 			const bool half = timer.split_count( ) == 1 &&
 			                  std::strcmp( ground.m_players[ 1 ].m_split, "Ground Orange" ) == 0 &&
 			                  ground.m_players[ 1 ].m_ticks == 120 && ground.m_players[ 1 ].m_compare == 149 &&
 			                  ground.m_players[ 0 ].m_ticks == no_time;
-			playback.play( 1009 + 240 );
+			rig.play( 1009 + 240 );
 			timer.players( "Ground", ground );
 			const bool portal = timer.split_count( ) == 3 &&
 			                    std::strcmp( timer.splits( )[ 2 ].m_split.m_name, "Portal" ) == 0 &&
@@ -515,7 +514,7 @@ namespace p2sr::tests {
 			// the folders the demos are in.
 			const TempFolder  folder{ "demos_watched_board" };
 			const std::string user_data = folder.path( );
-			const std::string demos     = user_data + "/demos";
+			const std::string demos     = demos_folder( user_data );
 			const std::string cache     = user_data + "/cache/demos";
 			std::error_code   error;
 			fs::create_directories( fs::u8path( demos ), error );
@@ -530,34 +529,23 @@ namespace p2sr::tests {
 			    !write_board_pbs( user_data ) )
 				return false;
 
-			TestClient client;
-			Store&     store = client.store( );
+			watch_rig_t rig;
 
-			if( !store.open( user_data.c_str( ) ) )
+			if( !rig.install( user_data ) )
 				return false;
 
-			// the watcher asks the board about the single player run first.
-			board_run_t       run{ solo_path, 40, { { "Board - Door", 21 }, { "Board - Exit", 10 }, { "Board - End", 9 } } };
-			timer::Timer&     timer = client.get< timer::Timer >( );
-			demos::WatchedRun watched;
+			// the board's run is the single player one first.
+			boards::Boards& boards = rig.m_client.get< boards::Boards >( );
+			set_board_run( boards, solo_path, 40, { { "Board - Door", 21 }, { "Board - Exit", 10 }, { "Board - End", 9 } } );
+			const bool solo = board_solo_replayed( rig, solo_path, unknown );
 
-			if( !start_timer( client ) ||
-			    !watched.install( { &timer, &store, demos, user_data, nullptr, &board_run, &run } ) )
-				return false;
-
-			demo_playback_t playback{ client.events( ) };
-			const bool      solo = board_solo_replayed( timer, watched, playback, solo_path, unknown );
-
-			// then the board holds the coop run.
-			run             = { coop_path,
-			                    290,
-			                    { { "Doors - Ground O", 120 },
-			                      { "Doors - Ground B", 19 },
-			                      { "Doors - Portal", 91 },
-			                      { "Doors - End", 60 } } };
-			const bool coop = board_coop_replayed( timer, watched, playback, coop_path );
-			watched.remove( );
-			client.stop( );
+			// then the coop one.
+			set_board_run( boards, coop_path, 290,
+			               { { "Doors - Ground O", 120 },
+			                 { "Doors - Ground B", 19 },
+			                 { "Doors - Portal", 91 },
+			                 { "Doors - End", 60 } } );
+			const bool coop = board_coop_replayed( rig, coop_path );
 
 			return solo && coop;
 		}
@@ -568,6 +556,10 @@ namespace p2sr::tests {
 		    { "demos watched board run's segments", test_watched_board_segments },
 		};
 	}
+
+	template struct private_member_t< g_board_ticks, &boards::Boards::m_watched_ticks >;
+	template struct private_member_t< g_board_segments, &boards::Boards::m_watched_segments >;
+	template struct private_member_t< g_set_board_demo, &set_board_demo< &boards::Boards::m_watched > >;
 
 	// watched run tests go here, in this file only.
 	const add_tests_t add{ tests };

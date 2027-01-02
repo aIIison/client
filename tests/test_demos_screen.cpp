@@ -1,12 +1,17 @@
-#include "callback.h"
+#include "boards/playback.h"
 #include "client.h"
+#include "demo_recording_test_support.h"
 #include "demos/demos.h"
 #include "demos/demos_screen.h"
 #include "display_format.h"
 #include "events.h"
+#include "fake_game/fake_display.h"
 #include "files.h"
 #include "game_state.h"
+#include "menus/menu_screen.h"
+#include "private_member.h"
 #include "screen_input.h"
+#include "shown.h"
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
@@ -17,8 +22,11 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <memory>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace p2sr::tests {
@@ -348,53 +356,57 @@ namespace p2sr::tests {
 			       text_is( summary.m_timer, display::missing_text );
 		}
 
-		// a store with four demos (newest first: intro2 PB, intro4, intro3
-		// whose file is gone, intro2), files for three of them, and Demos over both, which deletes for the screen.
-		struct rig_t {
-			TempFolder   m_folder{ "demos_screen" };
-			std::string  m_demos_folder{ m_folder.file( "demos" ) };
-			Store        m_store;
-			Events       m_events;
-			Ui           m_ui;
-			game_state_t m_state{ };
-			demo_t       m_demos[ 4 ]{
+		// -- what the screen and the controls over a demo keep to themselves --
+
+		std::vector< demos::demo_row_t > demos::DemosScreen::* g_rows{ };
+		std::size_t demos::DemosScreen::* g_row_count{ };
+		std::int32_t demos::DemosScreen::* g_selected{ };
+		std::vector< std::string > demos::DemosScreen::* g_maps{ };
+		boards::DemoWatch demos::DemosScreen::* g_watch{ };
+		char ( boards::PlaybackControls::*g_title )[ 256 ]{ };
+	}
+
+	template struct private_member_t< g_rows, &demos::DemosScreen::m_rows >;
+	template struct private_member_t< g_row_count, &demos::DemosScreen::m_row_count >;
+	template struct private_member_t< g_selected, &demos::DemosScreen::m_selected >;
+	template struct private_member_t< g_maps, &demos::DemosScreen::m_maps >;
+	template struct private_member_t< g_watch, &demos::DemosScreen::m_watch >;
+	template struct private_member_t< g_title, &boards::PlaybackControls::m_next_title >;
+
+	namespace {
+		// the screen over a store with four demos (newest first: intro2 PB, intro4, intro3 whose file is gone, intro2) and
+		// files for three of them.
+		struct rig_t : recording_rig_t {
+			const std::string m_demos_folder{ ( m_root / "demos" ).u8string( ) };
+			const demo_t      m_stored[ 4 ]{
                 make_demo( "sp_a1_intro2", 601, now - 3000, false ), make_demo( "sp_a1_intro3", 446, now - 2000, true ),
                 make_demo( "sp_a1_intro4", -1, now - 1000, false ), make_demo( "sp_a1_intro2", 565, now, true ) };
 
-			// on events of its own: listeners( ) counts the screen's.
-			Events       m_deleter_events;
-			demos::Demos m_deleter;
+			FakeDisplay         m_display{ m_client.client( ) };
+			FakeGame&           m_game{ m_client.game( ) };
+			game_state_t&       m_state{ m_game.m_state };
+			Ui&                 m_ui{ m_client.ui( ) };
+			demos::DemosScreen& m_screen{ m_client.get< demos::DemosScreen >( ) };
+			std::size_t         m_others{ };  // what else hears of frames
 
-			std::string m_log;              // what the screen's actions did, in order
-			std::string m_title;            // of the demo played last
-			bool        m_delete_fails{ };  // as when another program has the files open
-
-			demos::DemosScreen m_screen;
+			rig_t( ) : recording_rig_t{ "demos_screen" } {
+			}
 
 			bool start( ) {
-				if( !m_store.open( m_folder.path( ) ) )
+				if( !m_store.open( m_user.c_str( ) ) )
 					return false;
 
 				// a file for every demo but the intro3 one.
-				for( const demo_t& demo : m_demos )
+				for( const demo_t& demo : m_stored )
 					add( demo, std::strcmp( demo.m_map, "sp_a1_intro3" ) != 0 );
 
-				demos::demos_sources_t deleter{ };
-				deleter.m_events = &m_deleter_events;
-				deleter.m_store  = &m_store;
-				deleter.m_folder = m_demos_folder;
+				reopen_store( );
 
-				if( !reopen_store( ) || !m_deleter.install( deleter ) )
-					return false;
+				const bool started = set_keep( 0 ) && m_client.start< demos::EngineDemoRecorder, demos::Demos,
+				                                                      menu::MenuScreen, demos::DemosScreen >( );
+				m_others           = m_events.listener_count( event_t::frame );
 
-				// the screen over that store, its actions logged.
-				demos::DemosScreen::sources_t sources{ };
-				sources.m_folder            = m_demos_folder.c_str( );
-				sources.m_actions.m_play    = member_callback< &rig_t::play >;
-				sources.m_actions.m_delete  = member_callback< &rig_t::erase >;
-				sources.m_actions.m_context = this;
-				m_screen.use( { &m_events, nullptr, &m_store, &m_ui } );
-				return m_screen.install( sources );
+				return started;
 			}
 
 			// a demo in the index, and its file.
@@ -404,48 +416,105 @@ namespace p2sr::tests {
 				if( !with_file )
 					return;
 
-				const std::string path = m_demos_folder + "/" + demo.m_file;
-				std::error_code   error;
-				fs::create_directories( fs::u8path( path ).parent_path( ), error );
-				write_file( path, std::string( 4096, 'd' ) );
-			}
-
-			// the writes land, and the cache is read back from disk.
-			bool reopen_store( ) {
-				m_store.close( );
-
-				return m_store.open( m_folder.path( ) );
-			}
-
-			bool play( const char* path, const char* title ) {
-				m_log += "play:" + fs::u8path( path ).filename( ).u8string( ) + ";";
-				m_title = title;
-
-				return true;
-			}
-
-			bool erase( const char* file ) {
-				m_log += std::string( "delete:" ) + file + ";";
-
-				if( !m_delete_fails )
-					return m_deleter.delete_demo( file );
-
-				// of a run, the first file still goes.
+				const fs::path  path = file( demo );
 				std::error_code error;
+				fs::create_directories( path.parent_path( ), error );
+				write_file( path.u8string( ), std::string( 4096, 'd' ) );
+			}
 
-				if( demos::run_demo( file ) )
-					fs::remove( fs::u8path( m_demos_folder + "/" + file ), error );
+			fs::path file( const demo_t& demo ) const {
+				return fs::u8path( m_demos_folder + "/" + demo.m_file );
+			}
 
-				return false;
+			bool file_exists( const demo_t& demo ) const {
+				std::error_code error;
+				return fs::exists( file( demo ), error );
 			}
 
 			void frame( ) {
 				m_events.dispatch( frame_event_t{ 0, 0.0f, &m_state } );
 			}
 
-			std::size_t listeners( ) const {
-				return m_events.listener_count( event_t::frame );
+			// -- what came of it --
+
+			// the demo the game was asked to play, of those since the last look; "" for none.
+			std::string played( ) {
+				std::string names;
+
+				for( const std::string& path : std::exchange( m_game.m_played, { } ) )
+					names += fs::u8path( path ).filename( ).u8string( );
+
+				return names;
 			}
+
+			// what the playback controls call it.
+			const char* title( ) const {
+				return m_client.get< boards::PlaybackControls >( ).*g_title;
+			}
+
+			// the screen's own.
+			std::size_t listeners( ) const {
+				return m_events.listener_count( event_t::frame ) - m_others;
+			}
+
+			const std::vector< demos::demo_row_t >& rows( ) const {
+				return m_screen.*g_rows;
+			}
+
+			std::size_t row_count( ) const {
+				return m_screen.*g_row_count;
+			}
+
+			std::int32_t selected( ) const {
+				return m_screen.*g_selected;
+			}
+
+			const std::vector< std::string >& maps( ) const {
+				return m_screen.*g_maps;
+			}
+
+			// a demo it played hasn't ended yet.
+			bool waiting( ) const {
+				return ( m_screen.*g_watch ).waiting( );
+			}
+
+			bool descending( ) const {
+				return shown( demos::DemosScreen::screen_id, "descending" ) == "1";
+			}
+
+			std::string subtitle( ) const {
+				return shown( demos::DemosScreen::screen_id, "subtitle" );
+			}
+		};
+
+		// another program has these files open until it goes, and nobody can delete them: Windows keeps an open file, and
+		// Linux one in a folder that nobody may change.
+		class HeldFiles {
+		public:
+			~HeldFiles( ) {
+				set_folders( fs::perm_options::add );
+			}
+
+			explicit HeldFiles( std::vector< fs::path > files ) : m_files{ std::move( files ) } {
+				for( const fs::path& file : m_files )
+					m_open.emplace_back( file, std::ios::binary );
+
+				set_folders( fs::perm_options::remove );
+			}
+
+			HeldFiles( const HeldFiles& )            = delete;
+			HeldFiles& operator=( const HeldFiles& ) = delete;
+
+		private:
+			void set_folders( fs::perm_options change ) const {
+				std::error_code error;
+
+				for( const fs::path& file : m_files )
+					fs::permissions( file.parent_path( ), fs::perms::owner_write, change, error );
+			}
+
+			std::vector< fs::path >      m_files;
+			std::vector< std::ifstream > m_open;
 		};
 
 		// adds demos older than the rig's, without their files.
@@ -467,33 +536,33 @@ namespace p2sr::tests {
 			// opened, it lists all four and listens to frames.
 			demos::DemosScreen& screen = rig.m_screen;
 			const bool          opened = screen.open( ) && rig.m_ui.showing( demos::DemosScreen::screen_id ) &&
-			                    rig.listeners( ) == 1 && screen.row_count( ) == 4 && screen.selected( ) == 0;
+			                    rig.listeners( ) == 1 && rig.row_count( ) == 4 && rig.selected( ) == 0;
 
 			// newest first, each row as it shows.
 			const bool newest = opened &&
-			                    text_is( screen.demo( screen.rows( )[ 0 ].m_index ).m_file, rig.m_demos[ 3 ].m_file ) &&
-			                    text_is( screen.demo( screen.rows( )[ 3 ].m_index ).m_file, rig.m_demos[ 0 ].m_file ) &&
-			                    screen.rows( )[ 0 ].m_pb && text_is( screen.rows( )[ 1 ].m_time, "Reset" ) &&
-			                    screen.rows( )[ 2 ].m_missing && text_is( screen.rows( )[ 2 ].m_size, "Missing" ) &&
-			                    !screen.rows( )[ 0 ].m_missing && text_is( screen.rows( )[ 0 ].m_size, "4 KB" );
+			                    text_is( screen.demo( rig.rows( )[ 0 ].m_index ).m_file, rig.m_stored[ 3 ].m_file ) &&
+			                    text_is( screen.demo( rig.rows( )[ 3 ].m_index ).m_file, rig.m_stored[ 0 ].m_file ) &&
+			                    rig.rows( )[ 0 ].m_pb && text_is( rig.rows( )[ 1 ].m_time, "Reset" ) &&
+			                    rig.rows( )[ 2 ].m_missing && text_is( rig.rows( )[ 2 ].m_size, "Missing" ) &&
+			                    !rig.rows( )[ 0 ].m_missing && text_is( rig.rows( )[ 0 ].m_size, "4 KB" );
 
 			// the maps in game order; Right steps through them, Left back to all.
-			const bool maps = screen.maps( ).size( ) == 3 && screen.maps( )[ 0 ] == "sp_a1_intro2" &&
-			                  screen.maps( )[ 2 ] == "sp_a1_intro4";
+			const bool maps = rig.maps( ).size( ) == 3 && rig.maps( )[ 0 ] == "sp_a1_intro2" &&
+			                  rig.maps( )[ 2 ] == "sp_a1_intro4";
 			screen.key( ui_key::right );
-			const bool intro2 = screen.row_count( ) == 2 && screen.selected( ) == 0;
+			const bool intro2 = rig.row_count( ) == 2 && rig.selected( ) == 0;
 			screen.key( ui_key::right );
-			const bool intro3 = screen.row_count( ) == 1 && screen.rows( )[ 0 ].m_missing;
+			const bool intro3 = rig.row_count( ) == 1 && rig.rows( )[ 0 ].m_missing;
 			screen.key( ui_key::left );
 			screen.key( ui_key::left );
-			const bool every = screen.row_count( ) == 4;
+			const bool every = rig.row_count( ) == 4;
 
 			// PBs only; Down moves within the rows; a missing file doesn't play.
 			screen.key( ui_key::p );
-			const bool pbs = screen.row_count( ) == 2 && screen.rows( )[ 0 ].m_pb && screen.rows( )[ 1 ].m_pb;
+			const bool pbs = rig.row_count( ) == 2 && rig.rows( )[ 0 ].m_pb && rig.rows( )[ 1 ].m_pb;
 			screen.key( ui_key::down );
-			const bool missing = screen.rows( )[ 1 ].m_index == screen.selected( ) && !screen.play( ) &&
-			                     rig.m_log.empty( );
+			const bool missing = rig.rows( )[ 1 ].m_index == rig.selected( ) && !screen.play( ) &&
+			                     rig.played( ).empty( );
 			screen.set_pbs_only( false );
 
 			// Escape closes it, and with it the frame listener.
@@ -507,7 +576,6 @@ namespace p2sr::tests {
 			rig.frame( );
 			const bool map_closed = !screen.showing( ) && rig.listeners( ) == 0;
 
-			screen.remove( );
 			return opened && newest && maps && intro2 && intro3 && every && pbs && missing && closed && map_closed;
 		}
 
@@ -526,20 +594,19 @@ namespace p2sr::tests {
 
 			demos::DemosScreen& screen = rig.m_screen;
 			screen.open( );
-			const std::vector< std::string >& maps = screen.maps( );
+			const std::vector< std::string >& maps = rig.maps( );
 
 			const bool listed = maps.size( ) == 5 && maps[ 3 ] == apple.m_map && maps[ 4 ] == zebra.m_map;
 
 			// the last map's only row, and Play on it.
 			screen.select_map( 4 );
-			const bool row = screen.row_count( ) == 1 && text_is( screen.rows( )[ 0 ].m_map, "zebra" ) &&
-			                 !screen.rows( )[ 0 ].m_missing;
-			const bool played = screen.play( ) && rig.m_log == std::string( "play:" ) + zebra.m_file + ";" &&
-			                    rig.m_title == "zebra \xC2\xB7 11.50";
+			const bool row = rig.row_count( ) == 1 && text_is( rig.rows( )[ 0 ].m_map, "zebra" ) &&
+			                 !rig.rows( )[ 0 ].m_missing;
+			const bool played = screen.play( ) && rig.played( ) == zebra.m_file &&
+			                    text_is( rig.title( ), "zebra \xC2\xB7 11.50" );
 
 			if( !( listed && row && played ) )
-				std::printf( "  listed=%d row=%d played=%d %s %s\n", listed, row, played, rig.m_log.c_str( ),
-				             rig.m_title.c_str( ) );
+				std::printf( "  listed=%d row=%d played=%d %s\n", listed, row, played, rig.title( ) );
 
 			return listed && row && played;
 		}
@@ -556,10 +623,10 @@ namespace p2sr::tests {
 			screen.open( );
 
 			// play the newest.
-			const std::string newest = rig.m_demos[ 3 ].m_file;
+			const std::string newest = rig.m_stored[ 3 ].m_file;
 
-			const bool played = screen.play( ) && rig.m_log == "play:" + newest + ";" && !screen.showing( ) &&
-			                    screen.waiting( ) && rig.listeners( ) == 1;
+			const bool played = screen.play( ) && rig.played( ) == newest && !screen.showing( ) &&
+			                    rig.waiting( ) && rig.listeners( ) == 1;
 
 			// it loads, plays, and the game goes back to its menu.
 			rig.m_state.m_loading = true;
@@ -572,16 +639,16 @@ namespace p2sr::tests {
 				rig.frame( );
 
 			// hidden while the demo plays.
-			const bool during           = !screen.showing( ) && screen.waiting( );
+			const bool during           = !screen.showing( ) && rig.waiting( );
 			rig.m_state.m_demo_playback = false;
 			rig.m_state.m_map[ 0 ]      = '\0';
 			rig.frame( );
 
 			// a frame after the main menu reopened.
-			const bool after_menu = !screen.showing( ) && screen.waiting( );
+			const bool after_menu = !screen.showing( ) && rig.waiting( );
 			rig.frame( );
-			const bool back = after_menu && screen.showing( ) && !screen.waiting( ) && rig.listeners( ) == 1 &&
-			                  screen.selected( ) == 0;
+			const bool back = after_menu && screen.showing( ) && !rig.waiting( ) && rig.listeners( ) == 1 &&
+			                  rig.selected( ) == 0;
 
 			// a demo that never starts: back after start_frames at the menu.
 			screen.play( );
@@ -589,29 +656,25 @@ namespace p2sr::tests {
 			for( int frame = 0; frame < demos::DemosScreen::start_frames; ++frame )
 				rig.frame( );
 
-			const bool still = !screen.showing( ) && screen.waiting( );
+			const bool still = !screen.showing( ) && rig.waiting( );
 			rig.frame( );
-			const bool given_up = screen.showing( ) && !screen.waiting( );
+			const bool given_up = screen.showing( ) && !rig.waiting( );
 
-			// the console's play picks the demo by file, open or not.
+			// the console's play picks the demo by file, open or not. what was played before is told already.
 			screen.close( );
-			const bool console = screen.play_file( rig.m_demos[ 0 ].m_file ) &&
-			                     rig.m_log.find( std::string( "play:" ) + rig.m_demos[ 0 ].m_file ) !=
-			                         std::string::npos &&
-			                     !screen.play_file( "nope.dem" );
+			rig.played( );
+			const bool console = screen.play_file( rig.m_stored[ 0 ].m_file ) &&
+			                     rig.played( ) == rig.m_stored[ 0 ].m_file && !screen.play_file( "nope.dem" );
 
-			screen.remove( );
-			const bool removed = rig.listeners( ) == 0;
+			rig.m_client.stop( );
+			const bool removed = rig.m_events.listener_count( event_t::frame ) == 0;
 
 			return played && during && back && still && given_up && console && removed;
 		}
 
 		// the title a demo of the index plays under.
 		std::string played_title( rig_t& rig, const demo_t& demo ) {
-			rig.m_title.clear( );
-			rig.m_screen.play_file( demo.m_file );
-
-			return rig.m_title;
+			return rig.m_screen.play_file( demo.m_file ) ? rig.title( ) : "";
 		}
 
 		// what the playback controls call a demo: a run's says that its time is the whole run's, and a long name isn't
@@ -636,9 +699,9 @@ namespace p2sr::tests {
 
 			// a chamber's: a PB, another time and a reset.
 			const bool chamber =
-			    played_title( rig, rig.m_demos[ 3 ] ) == "Portal Carousel \xC2\xB7 9.41 \xC2\xB7 personal best" &&
-			    played_title( rig, rig.m_demos[ 0 ] ) == "Portal Carousel \xC2\xB7 10.01" &&
-			    played_title( rig, rig.m_demos[ 2 ] ) == "Smooth Jazz \xC2\xB7 Reset";
+			    played_title( rig, rig.m_stored[ 3 ] ) == "Portal Carousel \xC2\xB7 9.41 \xC2\xB7 personal best" &&
+			    played_title( rig, rig.m_stored[ 0 ] ) == "Portal Carousel \xC2\xB7 10.01" &&
+			    played_title( rig, rig.m_stored[ 2 ] ) == "Smooth Jazz \xC2\xB7 Reset";
 
 			// the runs'.
 			const std::string of_run = " \xC2\xB7 in a full game run of 7:38.20";
@@ -647,7 +710,7 @@ namespace p2sr::tests {
 			                  played_title( rig, reset ) == "Portal Carousel \xC2\xB7 in a full game run that was reset";
 
 			if( !( chamber && runs ) )
-				std::printf( "  chamber=%d runs=%d last=%s\n", chamber, runs, rig.m_title.c_str( ) );
+				std::printf( "  chamber=%d runs=%d last=%s\n", chamber, runs, rig.title( ) );
 
 			return chamber && runs;
 		}
@@ -672,27 +735,25 @@ namespace p2sr::tests {
 			screen.open( );
 			screen.set_pbs_only( true );
 			const bool unlisted = screen.play_file( oldest.m_file ) &&
-			                      rig.m_log == std::string( "play:" ) + oldest.m_file + ";" &&
-			                      screen.row_count( ) == 2 && !screen.showing( );
+			                      rig.played( ) == oldest.m_file &&
+			                      rig.row_count( ) == 2 && !screen.showing( );
 
 			// a listed one is selected, though a search was hiding it.
-			rig.m_log.clear( );
 			screen.search( "nothing here" );
-			const bool hidden = screen.play_file( rig.m_demos[ 0 ].m_file ) &&
-			                    rig.m_log == std::string( "play:" ) + rig.m_demos[ 0 ].m_file + ";" &&
-			                    text_is( screen.demo( screen.selected( ) ).m_file, rig.m_demos[ 0 ].m_file ) &&
-			                    screen.row_count( ) == demos::max_listed;
+			const bool hidden = screen.play_file( rig.m_stored[ 0 ].m_file ) &&
+			                    rig.played( ) == rig.m_stored[ 0 ].m_file &&
+			                    text_is( screen.demo( rig.selected( ) ).m_file, rig.m_stored[ 0 ].m_file ) &&
+			                    rig.row_count( ) == demos::max_listed;
 
 			// without its file there is nothing to play.
-			rig.m_log.clear( );
-			const bool missing = !screen.play_file( lost.m_file ) && rig.m_log.empty( );
+			const bool missing = !screen.play_file( lost.m_file ) && rig.played( ).empty( );
 
 			// nor for a file the index doesn't have, and an open list shows what the index has by now.
 			screen.open( );
-			rig.m_store.forget_demo( rig.m_demos[ 3 ].m_file );
+			rig.m_store.forget_demo( rig.m_stored[ 3 ].m_file );
 			rig.reopen_store( );
-			const bool unknown = !screen.play_file( rig.m_demos[ 3 ].m_file ) && rig.m_log.empty( ) &&
-			                     text_is( screen.rows( )[ 0 ].m_time, "Reset" );
+			const bool unknown = !screen.play_file( rig.m_stored[ 3 ].m_file ) && rig.played( ).empty( ) &&
+			                     text_is( rig.rows( )[ 0 ].m_time, "Reset" );
 
 			if( !( unlisted && hidden && missing && unknown ) )
 				std::printf( "  unlisted=%d hidden=%d missing=%d unknown=%d\n", unlisted, hidden, missing, unknown );
@@ -749,12 +810,12 @@ namespace p2sr::tests {
 			// the files on disk.
 			const std::string folder = rig.m_demos_folder + "/";
 			std::error_code   error;
-			const bool        files = !fs::exists( fs::u8path( folder + rig.m_demos[ 3 ].m_file ), error ) &&
-			                   !fs::exists( fs::u8path( folder + rig.m_demos[ 2 ].m_file ), error ) &&
-			                   fs::exists( fs::u8path( folder + rig.m_demos[ 0 ].m_file ), error );
+			const bool        files = !fs::exists( fs::u8path( folder + rig.m_stored[ 3 ].m_file ), error ) &&
+			                   !fs::exists( fs::u8path( folder + rig.m_stored[ 2 ].m_file ), error ) &&
+			                   fs::exists( fs::u8path( folder + rig.m_stored[ 0 ].m_file ), error );
 
-			return files && count == 2 && text_is( left[ 0 ].m_file, rig.m_demos[ 1 ].m_file ) &&
-			       text_is( left[ 1 ].m_file, rig.m_demos[ 0 ].m_file );
+			return files && count == 2 && text_is( left[ 0 ].m_file, rig.m_stored[ 1 ].m_file ) &&
+			       text_is( left[ 1 ].m_file, rig.m_stored[ 0 ].m_file );
 		}
 
 		// Delete asks first, and a PB asks twice; it removes the file and the
@@ -769,22 +830,22 @@ namespace p2sr::tests {
 			screen.open( );
 
 			// the newest is a PB: Delete, Delete again, then Escape cancels.
+			const demo_t& newest = rig.m_stored[ 3 ];
 			screen.key( ui_key::del );
-			const bool asked = screen.confirm( ) == demos::DemosScreen::confirm_t::ask && rig.m_log.empty( );
+			const bool asked = screen.confirm( ) == demos::DemosScreen::confirm_t::ask && rig.file_exists( newest );
 			screen.key( ui_key::del );
-			const bool asked_pb = screen.confirm( ) == demos::DemosScreen::confirm_t::ask_pb && rig.m_log.empty( );
+			const bool asked_pb = screen.confirm( ) == demos::DemosScreen::confirm_t::ask_pb && rig.file_exists( newest );
 			screen.key( ui_key::escape );
 			const bool cancelled = screen.confirm( ) == demos::DemosScreen::confirm_t::none && screen.showing( ) &&
-			                       screen.row_count( ) == 4;
+			                       rig.row_count( ) == 4;
 
 			// a PB takes three presses.
-			const std::string pb_file = rig.m_demos[ 3 ].m_file;
 			screen.request_delete( );
 			screen.request_delete( );
 			screen.request_delete( );
-			const bool pb_gone = rig.m_log == "delete:" + pb_file + ";" && screen.row_count( ) == 3 &&
-			                     screen.selected( ) == 0 &&
-			                     text_is( screen.demo( screen.selected( ) ).m_file, rig.m_demos[ 2 ].m_file );
+			const bool pb_gone = !rig.file_exists( newest ) && rig.row_count( ) == 3 &&
+			                     rig.selected( ) == 0 &&
+			                     text_is( screen.demo( rig.selected( ) ).m_file, rig.m_stored[ 2 ].m_file );
 
 			// a demo that isn't a PB takes two; selecting another one cancels.
 			screen.request_delete( );
@@ -793,14 +854,11 @@ namespace p2sr::tests {
 			screen.select( 0 );
 			screen.request_delete( );
 			screen.request_delete( );
-			const bool gone = screen.row_count( ) == 2 &&
-			                  rig.m_log.find( std::string( "delete:" ) + rig.m_demos[ 2 ].m_file ) !=
-			                      std::string::npos &&
-			                  text_is( screen.subtitle( ), "2 demos, 1 personal best" );
+			const bool gone = rig.row_count( ) == 2 && !rig.file_exists( rig.m_stored[ 2 ] ) &&
+			                  rig.subtitle( ) == "2 demos, 1 personal best";
 
 			// the files are gone and the store forgot both rows.
 			const bool forgotten = deleted_pb_and_next( rig );
-			screen.remove( );
 
 			return asked && asked_pb && cancelled && pb_gone && reselected && gone && forgotten;
 		}
@@ -819,8 +877,8 @@ namespace p2sr::tests {
 			screen.select( 1 );
 			screen.request_delete( );
 			const bool asked = screen.confirm( ) == confirm_t::ask;
-			screen.play_file( rig.m_demos[ 1 ].m_file );
-			const bool played = screen.selected( ) == 2 && screen.confirm( ) == confirm_t::none;
+			screen.play_file( rig.m_stored[ 1 ].m_file );
+			const bool played = rig.selected( ) == 2 && screen.confirm( ) == confirm_t::none;
 
 			// another demo was recorded meanwhile, so the list that is read again has a different one in that place.
 			screen.open( );
@@ -834,15 +892,17 @@ namespace p2sr::tests {
 			screen.open( );
 			screen.search( "sp_a1_intro2" );
 			screen.request_delete( );
-			const bool renamed = screen.rename( "mine" ) && screen.row_count( ) == 1 &&
-			                     text_is( screen.demo( screen.selected( ) ).m_file, rig.m_demos[ 0 ].m_file ) &&
+			const bool renamed = screen.rename( "mine" ) && rig.row_count( ) == 1 &&
+			                     text_is( screen.demo( rig.selected( ) ).m_file, rig.m_stored[ 0 ].m_file ) &&
 			                     screen.confirm( ) == confirm_t::none;
 			screen.request_delete( );
 
 			if( !( asked && played && unknown && renamed ) )
 				std::printf( "  asked=%d played=%d unknown=%d renamed=%d\n", asked, played, unknown, renamed );
 
-			return asked && played && unknown && renamed && rig.m_log.empty( );
+			// nothing was deleted or played by any of it.
+			return asked && played && unknown && renamed && rig.file_exists( rig.m_stored[ 0 ] ) &&
+			       rig.file_exists( rig.m_stored[ 2 ] ) && rig.played( ).empty( );
 		}
 
 		// adds a full game run over three maps to the rig, between its two newest demos.
@@ -865,7 +925,7 @@ namespace p2sr::tests {
 			const std::string folder = rig.m_demos_folder + "/";
 			std::error_code   error;
 			const bool        files = !fs::exists( fs::u8path( folder + folder_of( run[ 0 ].m_file ) ), error ) &&
-			                   fs::exists( fs::u8path( folder + rig.m_demos[ 3 ].m_file ), error );
+			                   fs::exists( fs::u8path( folder + rig.m_stored[ 3 ].m_file ), error );
 
 			// the rows, as read back from disk.
 			rig.reopen_store( );
@@ -889,20 +949,19 @@ namespace p2sr::tests {
 			const std::vector< demo_t > run    = add_run( rig, true );
 			demos::DemosScreen&         screen = rig.m_screen;
 			screen.open( );
-			const bool listed = screen.row_count( ) == 7 && screen.maps( ).size( ) == 4;
+			const bool listed = rig.row_count( ) == 7 && rig.maps( ).size( ) == 4;
 
 			// the run's second demo, in the middle of its three rows.
 			screen.select( 2 );
 			screen.request_delete( );
 			const bool asked = screen.confirm( ) == demos::DemosScreen::confirm_t::ask;
 			screen.request_delete( );
-			const bool asked_pb = screen.confirm( ) == demos::DemosScreen::confirm_t::ask_pb && rig.m_log.empty( );
+			const bool asked_pb = screen.confirm( ) == demos::DemosScreen::confirm_t::ask_pb && rig.file_exists( run[ 1 ] );
 			screen.request_delete( );
 
 			// all three rows are gone, and a map only the run had.
-			const bool gone = rig.m_log == std::string( "delete:" ) + run[ 1 ].m_file + ";" &&
-			                  screen.row_count( ) == 4 && screen.maps( ).size( ) == 3 &&
-			                  text_is( screen.demo( screen.selected( ) ).m_file, rig.m_demos[ 2 ].m_file );
+			const bool gone = rig.row_count( ) == 4 && rig.maps( ).size( ) == 3 &&
+			                  text_is( screen.demo( rig.selected( ) ).m_file, rig.m_stored[ 2 ].m_file );
 
 			return listed && asked && asked_pb && gone && deleted_run( rig, run );
 		}
@@ -918,11 +977,11 @@ namespace p2sr::tests {
 			demos::DemosScreen&         screen = rig.m_screen;
 			screen.open( );
 			screen.select_map( 0 );
-			const bool filtered = screen.row_count( ) == 2 && screen.maps( )[ 0 ] == "sp_a1_intro1";
+			const bool filtered = rig.row_count( ) == 2 && rig.maps( )[ 0 ] == "sp_a1_intro1";
 
 			screen.request_delete( );
 			screen.request_delete( );
-			const bool every = screen.row_count( ) == 4 && screen.selected( ) == screen.rows( )[ 0 ].m_index;
+			const bool every = rig.row_count( ) == 4 && rig.selected( ) == rig.rows( )[ 0 ].m_index;
 
 			return filtered && every && deleted_run( rig, run );
 		}
@@ -937,28 +996,32 @@ namespace p2sr::tests {
 			const std::vector< demo_t > run    = add_run( rig, false );
 			demos::DemosScreen&         screen = rig.m_screen;
 			screen.open( );
-			rig.m_delete_fails = true;
+
+			// of the run, the newest one's file is gone already, so that one goes all the same.
+			fs::remove( rig.file( run[ 2 ] ) );
+			auto held = std::make_unique< HeldFiles >(
+			    std::vector< fs::path >{ rig.file( rig.m_stored[ 2 ] ), rig.file( run[ 0 ] ), rig.file( run[ 1 ] ) } );
 
 			// a chamber's demo stays, and stays selected.
 			screen.select( 4 );
 			screen.request_delete( );
 			screen.request_delete( );
-			const bool stays = screen.row_count( ) == 7 && screen.selected( ) == 4 &&
+			const bool stays = rig.row_count( ) == 7 && rig.selected( ) == 4 &&
 			                   screen.confirm( ) == demos::DemosScreen::confirm_t::none;
 
 			// of the run, two of three stay.
 			screen.select( 1 );
 			screen.request_delete( );
 			screen.request_delete( );
-			const bool part = screen.row_count( ) == 6 &&
-			                  text_is( screen.demo( screen.selected( ) ).m_file, run[ 1 ].m_file );
+			const bool part = rig.row_count( ) == 6 &&
+			                  text_is( screen.demo( rig.selected( ) ).m_file, run[ 1 ].m_file );
 
 			// the next try takes them.
-			rig.m_delete_fails = false;
+			held.reset( );
 			screen.request_delete( );
 			screen.request_delete( );
 
-			return stays && part && screen.row_count( ) == 4 && deleted_run( rig, run );
+			return stays && part && rig.row_count( ) == 4 && deleted_run( rig, run );
 		}
 
 		// the subtitle counts a run as one personal best, and says when the index has more demos than it lists.
@@ -971,23 +1034,23 @@ namespace p2sr::tests {
 			demos::DemosScreen& screen = rig.m_screen;
 			add_run( rig, true );
 			screen.open( );
-			const bool runs = text_is( screen.subtitle( ), "7 demos, 3 personal bests" );
+			const bool runs = rig.subtitle( ) == "7 demos, 3 personal bests";
 
 			// as many as it lists.
 			add_older( rig, demos::max_listed - 7 );
 			rig.reopen_store( );
 			screen.close( );
 			screen.open( );
-			const bool full = screen.row_count( ) == demos::max_listed &&
-			                  text_is( screen.subtitle( ), "512 demos, 3 personal bests" );
+			const bool full = rig.row_count( ) == demos::max_listed &&
+			                  rig.subtitle( ) == "512 demos, 3 personal bests";
 
 			// and one that is older than all of them.
 			rig.add( make_demo( "sp_a1_intro4", 600, now - 9000, true ), false );
 			rig.reopen_store( );
 			screen.close( );
 			screen.open( );
-			const bool more = screen.row_count( ) == demos::max_listed &&
-			                  text_is( screen.subtitle( ), "The newest 512 demos, 3 personal bests" );
+			const bool more = rig.row_count( ) == demos::max_listed &&
+			                  rig.subtitle( ) == "The newest 512 demos, 3 personal bests";
 
 			return runs && full && more;
 		}
@@ -1007,8 +1070,8 @@ namespace p2sr::tests {
 			add_older( rig, demos::max_listed + 2 - 7 );
 			rig.reopen_store( );
 			screen.open( );
-			const bool full = screen.row_count( ) == demos::max_listed &&
-			                  text_is( screen.subtitle( ), "The newest 512 demos, 3 personal bests" );
+			const bool full = rig.row_count( ) == demos::max_listed &&
+			                  rig.subtitle( ) == "The newest 512 demos, 3 personal bests";
 
 			// by time, the run's three come last before the reset. without them it lists all that are left.
 			screen.sort_by( demos::sort_t::time );
@@ -1016,18 +1079,18 @@ namespace p2sr::tests {
 			screen.request_delete( );
 			screen.request_delete( );
 			screen.request_delete( );
-			const bool all = screen.row_count( ) == demos::max_listed - 1 &&
-			                 text_is( screen.subtitle( ), "511 demos, 2 personal bests" );
+			const bool all = rig.row_count( ) == demos::max_listed - 1 &&
+			                 rig.subtitle( ) == "511 demos, 2 personal bests";
 
-			return full && all && text_is( screen.demo( screen.selected( ) ).m_file, rig.m_demos[ 2 ].m_file );
+			return full && all && text_is( screen.demo( rig.selected( ) ).m_file, rig.m_stored[ 2 ].m_file );
 		}
 
 		// the start of each shown row's file name, in order.
-		std::string shown_files( demos::DemosScreen& screen ) {
+		std::string shown_files( const rig_t& rig ) {
 			std::string text;
 
-			for( std::size_t row = 0; row < screen.row_count( ); ++row )
-				text += std::string( screen.demo( screen.rows( )[ row ].m_index ).m_file ).substr( 0, 12 ) + ",";
+			for( std::size_t row = 0; row < rig.row_count( ); ++row )
+				text += std::string( rig.m_screen.demo( rig.rows( )[ row ].m_index ).m_file ).substr( 0, 12 ) + ",";
 
 			return text;
 		}
@@ -1043,21 +1106,21 @@ namespace p2sr::tests {
 			demos::DemosScreen& screen = rig.m_screen;
 			screen.open( );
 			screen.sort_by( demos::sort_t::date );
-			const bool oldest_first = !screen.descending( );
+			const bool oldest_first = !rig.descending( );
 
-			screen.select( screen.rows( )[ 0 ].m_index );
+			screen.select( rig.rows( )[ 0 ].m_index );
 			screen.request_delete( );
 			screen.request_delete( );
-			const bool below = screen.row_count( ) == 3 && screen.selected( ) >= 0 &&
-			                   text_is( screen.demo( screen.selected( ) ).m_file, rig.m_demos[ 1 ].m_file );
+			const bool below = rig.row_count( ) == 3 && rig.selected( ) >= 0 &&
+			                   text_is( screen.demo( rig.selected( ) ).m_file, rig.m_stored[ 1 ].m_file );
 
 			// the newest is a PB, which takes a third press.
-			screen.select( screen.rows( )[ 2 ].m_index );
+			screen.select( rig.rows( )[ 2 ].m_index );
 			screen.request_delete( );
 			screen.request_delete( );
 			screen.request_delete( );
-			const bool above = screen.row_count( ) == 2 && screen.selected( ) >= 0 &&
-			                   text_is( screen.demo( screen.selected( ) ).m_file, rig.m_demos[ 2 ].m_file );
+			const bool above = rig.row_count( ) == 2 && rig.selected( ) >= 0 &&
+			                   text_is( screen.demo( rig.selected( ) ).m_file, rig.m_stored[ 2 ].m_file );
 
 			return oldest_first && below && above;
 		}
@@ -1073,44 +1136,43 @@ namespace p2sr::tests {
 
 			demos::DemosScreen& screen = rig.m_screen;
 			screen.open( );
-			const bool newest = screen.sort( ) == demos::sort_t::date && screen.descending( ) &&
-			                    text_is( screen.demo( screen.rows( )[ 0 ].m_index ).m_file, rig.m_demos[ 3 ].m_file );
+			const bool newest = screen.sort( ) == demos::sort_t::date && rig.descending( ) &&
+			                    text_is( screen.demo( rig.rows( )[ 0 ].m_index ).m_file, rig.m_stored[ 3 ].m_file );
 
 			// the next column (size) sorts largest first; Shift+S turns it around.
 			screen.key( ui_key::s );
-			const bool size = screen.sort( ) == demos::sort_t::size && screen.descending( ) &&
-			                  screen.rows( )[ 3 ].m_missing;
+			const bool size = screen.sort( ) == demos::sort_t::size && rig.descending( ) &&
+			                  rig.rows( )[ 3 ].m_missing;
 			screen.key( ui_key::s, true );
-			const bool smallest = screen.sort( ) == demos::sort_t::size && !screen.descending( ) &&
-			                      screen.rows( )[ 0 ].m_missing;
+			const bool smallest = screen.sort( ) == demos::sort_t::size && !rig.descending( ) &&
+			                      rig.rows( )[ 0 ].m_missing;
 
 			// on past the last column to the first: game order.
 			screen.key( ui_key::s );
-			const bool by_map = screen.sort( ) == demos::sort_t::map && !screen.descending( ) &&
-			                    shown_files( screen ) == "sp_a1_intro2,sp_a1_intro2,sp_a1_intro3,sp_a1_intro4,";
+			const bool by_map = screen.sort( ) == demos::sort_t::map && !rig.descending( ) &&
+			                    shown_files( rig ) == "sp_a1_intro2,sp_a1_intro2,sp_a1_intro3,sp_a1_intro4,";
 			screen.sort_by( demos::sort_t::time );
-			const bool by_time = !screen.descending( ) && text_is( screen.rows( )[ 0 ].m_time, "7.43" ) &&
-			                     text_is( screen.rows( )[ 3 ].m_time, "Reset" );
+			const bool by_time = !rig.descending( ) && text_is( rig.rows( )[ 0 ].m_time, "7.43" ) &&
+			                     text_is( rig.rows( )[ 3 ].m_time, "Reset" );
 			screen.sort_by( demos::sort_t::time );
-			const bool slowest = screen.descending( ) && text_is( screen.rows( )[ 0 ].m_time, "10.01" ) &&
-			                     text_is( screen.rows( )[ 3 ].m_time, "Reset" );
+			const bool slowest = rig.descending( ) && text_is( rig.rows( )[ 0 ].m_time, "10.01" ) &&
+			                     text_is( rig.rows( )[ 3 ].m_time, "Reset" );
 
 			// the selection stays on its row through a sort; Home and End go to the first and the last row.
 			screen.key( ui_key::end );
 			screen.sort_by( demos::sort_t::date );
-			const bool kept = screen.selected( ) == screen.rows( )[ 3 ].m_index;
+			const bool kept = rig.selected( ) == rig.rows( )[ 3 ].m_index;
 			screen.key( ui_key::home );
-			const bool home = screen.selected( ) == screen.rows( )[ 0 ].m_index;
+			const bool home = rig.selected( ) == rig.rows( )[ 0 ].m_index;
 
 			// a search keeps the matches; one that matches none empties the list.
 			screen.search( "CAROUSEL" );
-			const bool found = screen.row_count( ) == 2 && screen.selected( ) == screen.rows( )[ 0 ].m_index;
+			const bool found = rig.row_count( ) == 2 && rig.selected( ) == rig.rows( )[ 0 ].m_index;
 			screen.search( "nothing here" );
-			const bool empty = screen.row_count( ) == 0 && screen.selected( ) == -1;
+			const bool empty = rig.row_count( ) == 0 && rig.selected( ) == -1;
 			screen.search( "" );
-			const bool all = screen.row_count( ) == 4;
+			const bool all = rig.row_count( ) == 4;
 
-			screen.remove( );
 			return newest && size && smallest && by_map && by_time && slowest && kept && home && found && empty && all;
 		}
 
@@ -1129,7 +1191,6 @@ namespace p2sr::tests {
 			if( refused )
 				std::printf( "  %d of 10 renames refused\n", refused );
 
-			rig.m_screen.remove( );
 			return refused == 0;
 		}
 
@@ -1146,15 +1207,15 @@ namespace p2sr::tests {
 			screen.open( );
 
 			// rename the newest, with spaces and its ending typed.
-			const std::string old_file = rig.m_demos[ 3 ].m_file;
+			const std::string old_file = rig.m_stored[ 3 ].m_file;
 			const std::string folder   = rig.m_demos_folder + "/";
 			std::error_code   error;
 
 			const bool renamed = screen.rename( "  my pb .dem" ) &&
-			                     text_is( screen.demo( screen.selected( ) ).m_file, "my pb.dem" ) &&
+			                     text_is( screen.demo( rig.selected( ) ).m_file, "my pb.dem" ) &&
 			                     fs::exists( fs::u8path( folder + "my pb.dem" ), error ) &&
-			                     !fs::exists( fs::u8path( folder + old_file ), error ) && screen.rows( )[ 0 ].m_pb &&
-			                     screen.row_count( ) == 4;
+			                     !fs::exists( fs::u8path( folder + old_file ), error ) && rig.rows( )[ 0 ].m_pb &&
+			                     rig.row_count( ) == 4;
 
 			// the same name, an empty one (Escape) and a bad one change nothing.
 			const bool same = !screen.rename( "my pb" ) && !screen.rename( "" ) && !screen.rename( "a/b" ) &&
@@ -1162,25 +1223,24 @@ namespace p2sr::tests {
 
 			// another demo's name is taken, in the folder or only in the list.
 			screen.key( ui_key::down );
-			const std::string other = screen.demo( screen.selected( ) ).m_file;
+			const std::string other = screen.demo( rig.selected( ) ).m_file;
 			const bool        taken = !screen.rename( "MY PB" ) &&
-			                   text_is( screen.demo( screen.selected( ) ).m_file, other.c_str( ) );
+			                   text_is( screen.demo( rig.selected( ) ).m_file, other.c_str( ) );
 			const std::string gone =
-			    std::string( rig.m_demos[ 1 ].m_file ).substr( 0, std::strlen( rig.m_demos[ 1 ].m_file ) - 4 );
+			    std::string( rig.m_stored[ 1 ].m_file ).substr( 0, std::strlen( rig.m_stored[ 1 ].m_file ) - 4 );
 			const bool listed = !screen.rename( gone.c_str( ) ) && fs::exists( fs::u8path( folder + other ), error );
 
 			// a demo whose file is gone can't be renamed.
 			screen.select( 2 );
-			const bool missing = screen.selected( ) == 2 && !screen.rename( "back" );
+			const bool missing = rig.selected( ) == 2 && !screen.rename( "back" );
 
 			// the store holds the new name once its writes landed.
 			rig.reopen_store( );
 			demo_t            stored[ 8 ]{ };
 			const std::size_t count = rig.m_store.demos( nullptr, stored, 8 );
 			const bool        index = count == 4 && text_is( stored[ 0 ].m_file, "my pb.dem" ) && stored[ 0 ].m_pb &&
-			                   stored[ 0 ].m_ticks == rig.m_demos[ 3 ].m_ticks;
+			                   stored[ 0 ].m_ticks == rig.m_stored[ 3 ].m_ticks;
 
-			screen.remove( );
 			return renamed && same && taken && listed && missing && index;
 		}
 
@@ -1200,7 +1260,7 @@ namespace p2sr::tests {
 			demos::DemosScreen& screen = rig.m_screen;
 
 			return screen.open( ) && !screen.rename( "Taken" ) &&
-			       text_is( screen.demo( screen.selected( ) ).m_file, rig.m_demos[ 3 ].m_file );
+			       text_is( screen.demo( rig.selected( ) ).m_file, rig.m_stored[ 3 ].m_file );
 		}
 
 		// Del held on a demo: its presses as the window's input hands them on.
@@ -1235,7 +1295,7 @@ namespace p2sr::tests {
 			hold_delete( screen );
 			const bool asked = screen.confirm( ) == demos::DemosScreen::confirm_t::ask;
 
-			return pb_asked && asked && screen.row_count( ) == 4;
+			return pb_asked && asked && rig.row_count( ) == 4;
 		}
 
 		constexpr test_t tests[]{

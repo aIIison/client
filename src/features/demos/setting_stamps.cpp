@@ -1,7 +1,13 @@
 #include "setting_stamps.h"
 
+#include "blake3.h"
+#include "client.h"
+#include "hud/crosshair.h"
+
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
+#include <iterator>
 
 // writes the client's own settings into a demo, with the pictures they draw.
 namespace p2sr::demos {
@@ -38,37 +44,29 @@ namespace p2sr::demos {
 	// -- what is recorded --
 
 	namespace {
-		// the setting, when it is one of those recorded; else null.
-		const setting_info_t* covered( const recorded_settings_t& recorded, setting_id_t setting ) {
-			const setting_info_t* info = recorded.m_config ? recorded.m_config->info( setting ) : nullptr;
+		// in the order a demo has them.
+		constexpr const char* recorded_names[]{
+		    // the crosshair.
+		    crosshair::style_setting,
+		    crosshair::size_setting,
+		    crosshair::gap_setting,
+		    crosshair::thickness_setting,
+		    crosshair::outline_setting,
+		    crosshair::resolution_setting,
+		    crosshair::scaling_setting,
+		    crosshair::colour_setting,
+		    // the portal indicator.
+		    crosshair::quickhud_style_setting,
+		    crosshair::blue_setting,
+		    crosshair::orange_setting,
+		};
 
-			if( !info )
-				return nullptr;
-
-			const std::vector< std::string >& names = recorded.m_names;
-			const bool                        named = std::find( names.begin( ), names.end( ), info->m_name ) != names.end( );
-
-			return named ? info : nullptr;
-		}
-
-		std::vector< setting_file_t > files_of( const recorded_settings_t& recorded, const char* setting ) {
-			std::vector< setting_file_t > files;
-
-			if( recorded.m_files )
-				recorded.m_files( recorded.m_context, setting, files );
-
-			return files;
-		}
-
-		// the recorded settings the Config has.
-		std::vector< setting_id_t > recorded_ids( const recorded_settings_t& recorded ) {
+		// those of them the client has.
+		std::vector< setting_id_t > recorded_ids( const Config& config ) {
 			std::vector< setting_id_t > ids;
 
-			if( !recorded.m_config )
-				return ids;
-
-			for( const std::string& name : recorded.m_names ) {
-				const setting_id_t setting = recorded.m_config->find( name.c_str( ) );
+			for( const char* const name : recorded_names ) {
+				const setting_id_t setting = config.find( name );
 
 				if( setting != invalid_setting )
 					ids.push_back( setting );
@@ -76,51 +74,65 @@ namespace p2sr::demos {
 
 			return ids;
 		}
+
+		// the pictures the crosshair loaded for it.
+		std::vector< crosshair::picture_file_t > files_of( const crosshair::Crosshair& crosshair, const char* setting ) {
+			std::vector< crosshair::picture_file_t > files;
+			crosshair.picture_files( setting, files );
+
+			return files;
+		}
+	}
+
+	bool setting_recorded( const Config& config, setting_id_t setting ) {
+		const setting_info_t* info = config.info( setting );
+
+		return info && std::any_of( std::begin( recorded_names ), std::end( recorded_names ), [ info ]( const char* name ) {
+			       return std::strcmp( name, info->m_name ) == 0;
+		       } );
 	}
 
 	// -- as messages --
 
-	bool setting_message( const recorded_settings_t& recorded, setting_id_t setting,
-	                      std::vector< stamp::MessageWriter >& out ) {
-		const setting_info_t* info = covered( recorded, setting );
-
-		if( !info )
-			return false;
-
-		const std::string value = setting_text( *recorded.m_config, setting );
-		out.push_back( stamp::setting( info->m_name, value.c_str( ) ) );
-
-		return true;
+	stamp::MessageWriter setting_message( const Config& config, setting_id_t setting ) {
+		return stamp::setting( config.info( setting )->m_name, setting_text( config, setting ).c_str( ) );
 	}
 
-	void picture_messages( const recorded_settings_t& recorded, const char* setting,
-	                       std::vector< stamp::MessageWriter >& out ) {
-		for( const setting_file_t& file : files_of( recorded, setting ) )
-			out.push_back( stamp::picture( setting, file.m_name.c_str( ), file.m_digest ) );
+	std::vector< stamp::MessageWriter > picture_messages( const crosshair::Crosshair& crosshair, const char* setting ) {
+		std::vector< stamp::MessageWriter > messages;
+
+		for( const crosshair::picture_file_t& file : files_of( crosshair, setting ) )
+			messages.push_back( stamp::picture( setting, file.m_name.c_str( ), file.m_digest ) );
+
+		return messages;
 	}
 
-	void all_setting_messages( const recorded_settings_t& recorded, std::vector< stamp::MessageWriter >& out ) {
-		for( const setting_id_t setting : recorded_ids( recorded ) ) {
-			setting_message( recorded, setting, out );
-			picture_messages( recorded, recorded.m_config->info( setting )->m_name, out );
+	std::vector< stamp::MessageWriter > all_setting_messages( Client& client ) {
+		const Config&                       config = client.config( );
+		std::vector< stamp::MessageWriter > messages;
+
+		for( const setting_id_t setting : recorded_ids( config ) ) {
+			messages.push_back( setting_message( config, setting ) );
+
+			const char* const name = config.info( setting )->m_name;
+			for( const stamp::MessageWriter& picture : picture_messages( client.get< crosshair::Crosshair >( ), name ) )
+				messages.push_back( picture );
 		}
+
+		return messages;
 	}
 
 	// -- as lines --
 
-	namespace {
-		void print_setting( const recorded_settings_t& recorded, setting_id_t setting, print_fn_t print,
-		                    void* context ) {
-			const setting_info_t* info = covered( recorded, setting );
+	void print_settings( Client& client, print_fn_t print, void* context ) {
+		const Config& config = client.config( );
 
-			if( !info )
-				return;
-
-			const std::string name  = info->m_name;
-			const std::string value = name + " = " + setting_text( *recorded.m_config, setting );
+		for( const setting_id_t setting : recorded_ids( config ) ) {
+			const std::string name  = config.info( setting )->m_name;
+			const std::string value = name + " = " + setting_text( config, setting );
 			print( context, value.c_str( ) );
 
-			for( const setting_file_t& file : files_of( recorded, info->m_name ) ) {
+			for( const crosshair::picture_file_t& file : files_of( client.get< crosshair::Crosshair >( ), name.c_str( ) ) ) {
 				const bool        read    = file.m_digest != blake3_digest_t{ };
 				const std::string hash    = read ? blake3_hex( file.m_digest ) : "unreadable";
 				const std::string picture = "picture " + name + " = " + file.m_name + " " + hash;
@@ -128,13 +140,5 @@ namespace p2sr::demos {
 				print( context, picture.c_str( ) );
 			}
 		}
-	}
-
-	void print_settings( const recorded_settings_t& recorded, print_fn_t print, void* context ) {
-		if( !print )
-			return;
-
-		for( const setting_id_t setting : recorded_ids( recorded ) )
-			print_setting( recorded, setting, print, context );
 	}
 }

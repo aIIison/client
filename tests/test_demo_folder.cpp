@@ -3,6 +3,7 @@
 #include "demos/demos.h"
 #include "demos/demos_screen.h"
 #include "events.h"
+#include "fake_game/printed.h"
 #include "files.h"
 #include "store.h"
 #include "test_support.h"
@@ -31,34 +32,11 @@ namespace p2sr::tests {
 		const char* const second_map = "sp_a1_intro2";
 		const char* const third_map  = "sp_a1_intro3";
 
-		std::string g_said;  // what the worker said in the console
-
-		// the maps of the run going: all but the workshop's, as while no map is in challenge mode yet.
-		bool in_run( void*, const char* map ) {
-			return !starts_with( map, "workshop/" );
-		}
-
-		// the game starts with the client.
-		bool start_game( recording_rig_t& rig ) {
-			demos::demos_sources_t sources{ };
-			sources.m_events    = &rig.m_events;
-			sources.m_store     = &rig.m_store;
-			sources.m_recorder  = &rig.m_recorder;
-			sources.m_folder    = rig.m_user + "/demos";
-			sources.m_unix_time = []( ) { return g_clock; };
-			sources.m_run_map   = &in_run;
-			sources.m_print     = []( void*, const char* line ) { g_said += line; };
-
-			g_said.clear( );
-
-			return rig.m_store.open( rig.m_user.c_str( ) ) && rig.m_demos.install( sources );
-		}
-
 		// it quits, and is started again.
 		bool start_again( recording_rig_t& rig ) {
-			rig.m_demos.remove( );
+			rig.m_client.stop( );
 			rig.m_store.close( );
-			const bool started = start_game( rig );
+			const bool started = rig.start( );
 			rig.m_demos.flush( );
 
 			return started;
@@ -160,9 +138,8 @@ namespace p2sr::tests {
 		bool test_other_maps( ) {
 			recording_rig_t rig{ "demos_other_maps" };
 			Events&         events = rig.m_events;
-			g_clock                = 1700000000;
 
-			if( !start_game( rig ) )
+			if( !rig.start( ) )
 				return false;
 
 			begin_run( rig );
@@ -207,9 +184,8 @@ namespace p2sr::tests {
 		// the run's recording goes on through a load into a workshop map: that file is none of the run's.
 		bool test_load_into_other_map( ) {
 			recording_rig_t rig{ "demos_other_map_load" };
-			g_clock = 1700000000;
 
-			if( !start_game( rig ) )
+			if( !rig.start( ) )
 				return false;
 
 			begin_run( rig );
@@ -228,9 +204,8 @@ namespace p2sr::tests {
 		// file. the run's next level is recorded all the same.
 		bool test_left_in_load( ) {
 			recording_rig_t rig{ "demos_left_in_load" };
-			g_clock = 1700000000;
 
-			if( !start_game( rig ) )
+			if( !rig.start( ) )
 				return false;
 
 			begin_run( rig );
@@ -248,9 +223,8 @@ namespace p2sr::tests {
 		// a run is reset, and the next one starts in the same second and finishes: each keeps its own files.
 		bool test_runs_in_one_second( ) {
 			recording_rig_t rig{ "demos_two_runs" };
-			g_clock = 1700000000;
 
-			if( !start_game( rig ) )
+			if( !rig.start( ) )
 				return false;
 
 			begin_run( rig );
@@ -278,9 +252,8 @@ namespace p2sr::tests {
 		// attempts of one map with the same second and the same time have a file each, and Watch demo plays the last one's.
 		bool test_attempts_in_one_second( ) {
 			recording_rig_t rig{ "demos_two_attempts" };
-			g_clock = 1700000000;
 
-			if( !start_game( rig ) )
+			if( !rig.start( ) )
 				return false;
 
 			for( int attempt = 0; attempt < 2; ++attempt ) {
@@ -312,9 +285,8 @@ namespace p2sr::tests {
 		bool test_run_folder_open( ) {
 			recording_rig_t rig{ "demos_folder_open" };
 			const fs::path  resets = demos_folder( rig ) / "fullgame/sp/20231114-221320_reset";
-			g_clock                = 1700000000;
 
-			if( !start_game( rig ) )
+			if( !rig.start( ) )
 				return false;
 
 			begin_run( rig );
@@ -337,10 +309,10 @@ namespace p2sr::tests {
 		// what couldn't follow the run into the folder with its time is tried again at the next start.
 		bool test_run_catches_up( ) {
 			recording_rig_t rig{ "demos_catch_up" };
+			const Printed   printed;
 			const fs::path  named = demos_folder( rig ) / "fullgame/sp/20231114-221320_26-08";
-			g_clock               = 1700000000;
 
-			if( !start_game( rig ) )
+			if( !rig.start( ) )
 				return false;
 
 			begin_run( rig );
@@ -351,7 +323,7 @@ namespace p2sr::tests {
 			write_file( named.u8string( ), "in the way" );
 			begin_map( rig, second_map );
 			finish_run( rig, 1565 );
-			const bool said   = g_said.find( "20231114-221320_reset" ) != std::string::npos;
+			const bool said   = printed.has( "20231114-221320_reset" );
 			const bool stayed = holds( rig, { "fullgame/sp/20231114-221320_reset/01_sp_a1_intro1.dem",
 			                                  "fullgame/sp/20231114-221320_reset/02_sp_a1_intro2.dem" } );
 
@@ -374,9 +346,8 @@ namespace p2sr::tests {
 		bool test_run_file_stuck( ) {
 			recording_rig_t   rig{ "demos_file_stuck" };
 			const std::string own = ( demos_folder( rig ) / "fullgame/sp/20231114-221320_26-08/01_sp_a1_intro1.dem" ).u8string( );
-			g_clock               = 1700000000;
 
-			if( !start_game( rig ) )
+			if( !rig.start( ) )
 				return false;
 
 			begin_run( rig );
@@ -401,15 +372,16 @@ namespace p2sr::tests {
 		// to watch, a run's as little as an attempt's.
 		bool test_recording_stuck( ) {
 			recording_rig_t rig{ "demos_stuck" };
-			g_clock = 1700000000;
+			const Printed   printed;
 
-			if( !start_game( rig ) )
+			if( !rig.start( ) )
 				return false;
 
-			// a file is where the folder was.
+			// a file is where the folder was, and the game records elsewhere.
 			std::error_code error;
 			fs::remove_all( demos_folder( rig ), error );
 			write_file( demos_folder( rig ).u8string( ), "in the way" );
+			rig.m_client.set_user_data( ( rig.m_root / "elsewhere" ).u8string( ).c_str( ) );
 
 			begin_map( rig, second_map );
 			const std::string recorded = rig.m_recorder.file_path( );
@@ -421,11 +393,11 @@ namespace p2sr::tests {
 			finish_run( rig, 1565 );
 
 			const bool none  = rows( rig ).empty( ) && unwatched;
-			const bool named = g_said.find( "sp_a1_intro2_20231114-221320_9-41.dem" ) != std::string::npos;
+			const bool named = printed.has( "sp_a1_intro2_20231114-221320_9-41.dem" );
 			const bool there = fs::exists( fs::u8path( recorded ), error );
 
 			if( !( none && named && there ) )
-				std::printf( "  none=%d named=%d there=%d said: %s\n", none, named, there, g_said.c_str( ) );
+				std::printf( "  none=%d named=%d there=%d said: %s\n", none, named, there, printed.text( ).c_str( ) );
 
 			return none && named && there;
 		}
@@ -434,18 +406,14 @@ namespace p2sr::tests {
 		// are there with the run's time, as PBs, and nothing is left where the game records.
 		bool test_waits_over_starts( ) {
 			recording_rig_t rig{ "demos_wait_starts" };
-			const fs::path  runs      = demos_folder( rig ) / "fullgame";
-			const fs::path  recording = demos_folder( rig ) / "recording";
-			g_clock                   = 1700000000;
+			const fs::path  runs = demos_folder( rig ) / "fullgame";
 
-			// the game records in its real place, and a file is where the runs' folder goes.
-			std::error_code error;
-			fs::create_directories( recording, error );
-			rig.m_recorder.m_folder = recording;
-			write_file( runs.u8string( ), "in the way" );
-
-			if( !start_game( rig ) )
+			if( !rig.start( ) )
 				return false;
+
+			// a file is where the runs' folder goes.
+			std::error_code error;
+			write_file( runs.u8string( ), "in the way" );
 
 			begin_run( rig );
 			end_map( rig, first_map );
@@ -458,7 +426,7 @@ namespace p2sr::tests {
 			const bool started = start_again( rig );
 			const bool filed   = holds( rig, { "fullgame/sp/20231114-221320_26-08/01_sp_a1_intro1.dem",
 			                                   "fullgame/sp/20231114-221320_26-08/02_sp_a1_intro2.dem" } );
-			const bool tidy    = fs::is_empty( recording, error );
+			const bool tidy    = fs::is_empty( rig.m_recording, error );
 			bool       times   = true;
 
 			for( const demo_t& demo : demos::stored_demos( rig.m_store ) )
@@ -477,9 +445,8 @@ namespace p2sr::tests {
 			recording_rig_t rig{ "demos_wait_game" };
 			const fs::path  runs = demos_folder( rig ) / "fullgame";
 			std::error_code error;
-			g_clock = 1700000000;
 
-			if( !start_game( rig ) )
+			if( !rig.start( ) )
 				return false;
 
 			write_file( runs.u8string( ), "in the way" );
@@ -501,7 +468,7 @@ namespace p2sr::tests {
 			reset_run( rig );
 			rig.m_demos.flush( );
 			fs::remove( runs, error );
-			rig.m_demos.remove( );
+			rig.m_client.stop( );
 			const std::vector< std::string > there = files( rig );
 			const std::string                last  = "fullgame/sp/20231114-221331_reset/01_sp_a1_intro1.dem";
 			const std::vector< std::string > named = rows( rig );
@@ -530,14 +497,8 @@ namespace p2sr::tests {
 		// once, with its row and its time.
 		bool test_held_open( ) {
 			recording_rig_t rig{ "demos_held_open" };
-			const fs::path  recording = demos_folder( rig ) / "recording";
-			g_clock                   = 1700000000;
 
-			std::error_code error;
-			fs::create_directories( recording, error );
-			rig.m_recorder.m_folder = recording;
-
-			if( !start_game( rig ) )
+			if( !rig.start( ) )
 				return false;
 
 			begin_map( rig, second_map );
@@ -546,10 +507,11 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 665, 565, true } );
 			const bool closed_held = start_again( rig );
 			g_held.close( );
+			std::error_code error;
 
 			const bool started = start_again( rig );
 			const bool filed   = holds( rig, { "sp_a1_intro2_20231114-221320_9-41.dem" } );
-			const bool tidy    = fs::is_empty( recording, error );
+			const bool tidy    = fs::is_empty( rig.m_recording, error );
 			const bool timed   = filed && demos::stored_demos( rig.m_store ).front( ).m_ticks == 565;
 
 			if( !( closed_held && started && filed && tidy && timed ) )
@@ -571,7 +533,7 @@ namespace p2sr::tests {
 			write_demo( runs / "20231114-221320_reset/02_sp_a1_intro2.dem", second_map );
 			write_demo( runs / "20231114-221400_reset/01_sp_a1_intro1.dem", first_map );
 
-			if( !start_game( rig ) )
+			if( !rig.start( ) )
 				return false;
 
 			rig.m_demos.flush( );
@@ -629,14 +591,13 @@ namespace p2sr::tests {
 		// before the newest row may be a copy of the player's and stays without one.
 		bool test_lost_attempt( ) {
 			recording_rig_t rig{ "demos_lost_attempt" };
-			g_clock = 1700000000;
 
-			if( !start_game( rig ) )
+			if( !rig.start( ) )
 				return false;
 
 			begin_map( rig, second_map );
 			rig.m_events.dispatch( restart_event_t{ second_map, 150 } );
-			rig.m_demos.remove( );
+			rig.m_client.stop( );
 
 			write_demo( demos_folder( rig ) / "sp_a1_intro3_20231114-221330_9-41_2.dem", third_map );
 			write_demo( demos_folder( rig ) / "sp_a1_intro3_20231114-221310_9-41.dem", third_map );
@@ -652,8 +613,8 @@ namespace p2sr::tests {
 		// ended goes, and so does one that was filed as a copy. what isn't ours stays, and a new one takes no name of these.
 		bool test_leftovers( ) {
 			recording_rig_t rig{ "demos_leftovers" };
-			g_clock                  = 1700000500;
-			const fs::path recording = demos_folder( rig ) / "recording";
+			g_clock                   = 1700000500;
+			const fs::path& recording = rig.m_recording;
 
 			// one cut off in the middle, one that ended, one with a note, one that is a demo already, and half a copy.
 			write_demo( recording / "p2sr_sp_a1_intro2_1.dem", second_map, 0 );
@@ -670,13 +631,13 @@ namespace p2sr::tests {
 			write_demo( recording / "mine.dem", second_map );
 			write_demo( recording / "p2sr_folder.dem" / "mine.dem", second_map );
 
-			if( !start_game( rig ) )
+			if( !rig.start( ) )
 				return false;
 
 			rig.m_demos.flush( );
 			begin_map( rig, second_map );
-			const bool own_name = rig.m_recorder.m_names.back( ) == "p2sr_sp_a1_intro2_" + std::to_string( g_clock + 1 );
-			rig.m_demos.remove( );
+			const bool own_name = base_name( rig.m_recorder.m_names.back( ) ) == "p2sr_sp_a1_intro2_" + std::to_string( g_clock + 1 );
+			rig.m_client.stop( );
 
 			// the one without a note has the time it ended, less its length.
 			std::vector< std::string > there = files( rig );
@@ -752,9 +713,8 @@ namespace p2sr::tests {
 		// a finish that wasn't recorded has nothing to watch, also after one that was.
 		bool test_second_finish( ) {
 			recording_rig_t rig{ "demos_second_finish" };
-			g_clock = 1700000000;
 
-			if( !start_game( rig ) )
+			if( !rig.start( ) )
 				return false;
 
 			begin_map( rig, second_map );

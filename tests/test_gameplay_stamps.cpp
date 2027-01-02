@@ -1,4 +1,5 @@
 #include "bridge/coop_logic.h"
+#include "bridge/engine_bridge.h"
 #include "bridge/gameplay_watch.h"
 #include "demo_support.h"
 #include "demos/demo_stamps.h"
@@ -78,7 +79,7 @@ namespace p2sr::tests {
 
 		// -- a level that is recorded --
 
-		class RecordedLevel {
+		class RecordedLevel : public stamp_rig_t {
 		public:
 			explicit RecordedLevel( const char* map = "sp_a4_finale4", std::int32_t players = 1 ) : m_map{ map } {
 				find_fields( );
@@ -97,11 +98,17 @@ namespace p2sr::tests {
 				if( players > 1 )
 					add( 2, m_second );
 
-				install( );
+				// the game's hooks for these are in.
+				for( const event_t seen : { event_t::entity_input, event_t::crouch_fly, event_t::portal_placed } )
+					m_events.set_available( seen, true );
+
+				start( );
+				copy_text( m_state.m_map, m_map );
+				m_events.dispatch( map_loaded_event_t{ m_map } );
 			}
 
 			~RecordedLevel( ) {
-				m_stamps.remove( );
+				m_client.stop( );
 				sdk::CBaseEntity::find_fields( nullptr );
 				sdk::CProp_Portal::find_fields( nullptr );
 			}
@@ -119,15 +126,15 @@ namespace p2sr::tests {
 			}
 
 			void open( ) {
-				m_sink.m_takes = true;
-				m_sink.open( );
+				m_recorder.m_takes = true;
+				m_recorder.open( );
 			}
 
 			// the file is there, and its first tick isn't yet. the engine would take a write all the same.
 			void open_early( ) {
-				m_sink.m_takes = false;
-				m_sink.m_tick  = -1;
-				m_sink.open( );
+				m_recorder.m_takes = false;
+				m_recorder.m_tick  = -1;
+				m_recorder.open( );
 			}
 
 			// the server's ticks, each with a frame after it.
@@ -141,9 +148,9 @@ namespace p2sr::tests {
 						m_started += m_watch.sample_crouch_fly( number, beam, m_globals.tickcount ) ? 1 : 0;
 					}
 
-					m_game.m_tick = m_globals.tickcount;
-					m_sink.m_tick = m_globals.tickcount;
-					m_events.dispatch( frame_event_t{ ++m_frames, 1.0f / 60.0f, &m_game } );
+					m_state.m_tick    = m_globals.tickcount;
+					m_recorder.m_tick = m_globals.tickcount;
+					m_events.dispatch( frame_event_t{ ++m_frames, 1.0f / 60.0f, &m_state } );
 				}
 			}
 
@@ -184,9 +191,9 @@ namespace p2sr::tests {
 				const std::string path = m_folder.file( "demo.dem" );
 				stamp::report_t   report;
 
-				m_sink.close( path, continues );
-				m_sink.m_takes = false;
-				m_stamps.flush_hashes( );
+				m_recorder.close( path, continues );
+				m_recorder.m_takes = false;
+				flush( );
 
 				if( !stamp::read_file( path, report ) || !stamp::valid( report ) )
 					std::printf( "  the demo isn't valid\n" );
@@ -196,15 +203,10 @@ namespace p2sr::tests {
 
 			Thing                                m_first{ "player", "" };
 			Thing                                m_second{ "player", "" };
-			game_state_t                         m_game{ };
-			gameplay_sight_t                     m_sight{ };
 			std::array< sdk::tractor_beam_t, 2 > m_beams{ { { sdk::INVALID_EHANDLE_INDEX, 0 }, { sdk::INVALID_EHANDLE_INDEX, 0 } } };
 			bool                                 m_beams_known{ true };
 			int                                  m_started{ };  // crouch flies, by the event's own count
-			GameplayWatch                        m_watch;
-			Events                               m_events;
-			FakeSink                             m_sink;
-			demos::DemoStamps                    m_stamps;
+			GameplayWatch&                       m_watch{ m_client.client( ).game( ).gameplay( ) };
 
 		private:
 			static void find_fields( ) {
@@ -228,39 +230,10 @@ namespace p2sr::tests {
 				sdk::CProp_Portal::find_fields( &portal );
 			}
 
-			// as the client connects the bridge and the stamps.
-			void install( ) {
-				demos::stamps_sources_t sources = stamp_sources( m_events, m_sink );
-				sources.m_context               = this;
-				sources.m_sight                 = &sight_now;
-				sources.m_look_again            = member_callback< &RecordedLevel::m_watch, &GameplayWatch::look_again >;
-
-				m_stamps.install( sources );
-				m_stamps.flush_hashes( );
-
-				GameplayWatch::listener_t listener{ };
-				listener.m_listens    = member_callback< &demos::DemoStamps::watching >;
-				listener.m_input      = member_callback< &demos::DemoStamps::entity_input >;
-				listener.m_portal     = member_callback< &demos::DemoStamps::portal_seen >;
-				listener.m_crouch_fly = member_callback< &demos::DemoStamps::crouch_fly_seen >;
-				listener.m_finish     = member_callback< &demos::DemoStamps::challenge_finished >;
-				listener.m_context    = &m_stamps;
-				m_watch.listen( listener );
-
-				copy_text( m_game.m_map, m_map );
-				m_game.m_interval_per_tick = 1.0f / 60.0f;
-				m_events.dispatch( map_loaded_event_t{ m_map } );
-			}
-
-			static void sight_now( void* context, gameplay_sight_t& sight ) {
-				sight = static_cast< RecordedLevel* >( context )->m_sight;
-			}
-
 			const char*                    m_map;
 			std::array< sdk::edict_t, 32 > m_edicts{ };
 			sdk::CGlobalVars               m_globals{ };
 			std::uint64_t                  m_frames{ };
-			TempFolder                     m_folder{ "recorded_level" };
 		};
 
 		// every message of the type, a list's items each.
@@ -486,15 +459,15 @@ namespace p2sr::tests {
 			// a recording that stops before the first tick keeps nothing for the next one.
 			level.open_early( );
 			level.input( "logic_relay", "stale", "Trigger", nullptr, nullptr );
-			level.m_sink.close( "", false );
+			level.m_recorder.close( "", false );
 
 			level.open_early( );
 			level.input( "logic_relay", "early", "Trigger", nullptr, nullptr );
 			level.shoot( portal, { 1.0f, 2.0f, 3.0f } );
 			level.play( 3 );
-			const bool nothing = level.m_sink.m_writes == 0;
+			const bool nothing = level.m_recorder.m_writes == 0;
 
-			level.m_sink.m_takes = true;
+			level.m_recorder.m_takes = true;
 			level.play( 2 );
 			const stamp::report_t report = level.close( );
 
@@ -522,9 +495,9 @@ namespace p2sr::tests {
 
 			level.play( 3 );
 			level.start_run( timer );
-			const bool nothing = level.m_sink.m_writes == 0;
+			const bool nothing = level.m_recorder.m_writes == 0;
 
-			level.m_sink.m_takes = true;
+			level.m_recorder.m_takes = true;
 			level.play( 2 );
 			const stamp::report_t report = level.close( );
 
@@ -727,8 +700,7 @@ namespace p2sr::tests {
 		// a guest's run is ended by the partner's client first, then the guest sees the flags itself.
 		bool test_partner_said_so( ) {
 			RecordedLevel level{ "mp_coop_doors", 2 };
-			const char*   reason = "a guest doesn't see the server";
-			level.m_sight        = { coop_role_t::guest, reason, reason, reason };
+			level.m_state.m_coop_role = coop_role_t::guest;
 			level.open( );
 			level.start_run( timer_kind_t::challenge_mode );
 			level.play( 50 );
@@ -784,9 +756,8 @@ namespace p2sr::tests {
 		// only a serial that was asked for and took effect is told: not one that waits, was called off or that the
 		// protection changed.
 		bool test_serials( ) {
-			RecordedLevel level;
-			EntitySerials serials;
-			serials.set_applied_listener( member_callback< &demos::DemoStamps::serial_applied >, &level.m_stamps );
+			RecordedLevel  level;
+			EntitySerials& serials = level.m_client.get< PreventEhm >( ).serials( );
 
 			const auto list                           = std::make_unique< sdk::CBaseEntityList >( );
 			list->m_EntPtrArray[ 7 ].m_SerialNumber   = 20;
@@ -832,7 +803,15 @@ namespace p2sr::tests {
 		// the report counts them, and a demo from before says that it has none of this.
 		bool test_gameplay_report( ) {
 			RecordedLevel level;
-			level.m_sight.m_portals = "the portals' fields weren't found";
+			Thing         portal{ "prop_portal", "" };
+			level.add( 10, portal );
+
+			// this server's entities have no place.
+			const sdk::typedescription_t fields[]{ data_field( "m_iClassname", sdk::FIELD_STRING, class_at ),
+			                                       data_field( "m_iName", sdk::FIELD_STRING, name_at ) };
+			const sdk::datamap_t         base{ fields, 2, "CBaseEntity", nullptr };
+			sdk::CBaseEntity::find_fields( &base );
+
 			level.open( );
 			level.play( );
 			level.input( "logic_relay", "relay", "Trigger", nullptr, nullptr );

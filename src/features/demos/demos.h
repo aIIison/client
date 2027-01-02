@@ -1,6 +1,6 @@
 #pragma once
 
-#include "callback.h"
+#include "clock.h"
 #include "config.h"
 #include "demo_folder.h"
 #include "demofile/demoformat.h"
@@ -16,8 +16,7 @@
 #include <vector>
 
 // automatic demos: every attempt is recorded, named predictably, indexed in the store, PBs kept forever and the
-// rest pruned to a limit. Demos::install( ) starts it. How a demo is actually recorded is the engine bridge's job
-// behind DemoRecorder; this side never touches the game folder itself.
+// rest pruned to a limit. EngineDemoRecorder records them; this side never touches the game folder itself.
 namespace p2sr::demos {
 	// -- the .dem header (demo_header.cpp) --
 
@@ -124,93 +123,23 @@ namespace p2sr::demos {
 
 	// -- recording (demos.cpp) --
 
-	// what the engine bridge provides: start and stop the game's demo recording under a name, and say when the
-	// engine closed one of its files.
-	class DemoRecorder {
-	public:
-		// a recording goes on through a level change by itself, one file per level (engine/demo_recorder_data.h):
-		// the engine closes a level's file at the next level's sign-on, with continues true, and the last one at the
-		// stop, synchronously inside stop( ), with continues false. path borrowed for the call.
-		struct recording_listener_t {
-			void ( *m_closed )( void* context, const char* path, bool continues ){ };
-
-			// a level's file is open, and has what the stamps held for it.
-			void ( *m_opened )( void* context ){ };
-
-			// the recording is over without a file to keep: a savestate load went back to before it, and path is the
-			// file it left without an end. path is empty when none was open: the engine couldn't open one, or it stopped
-			// before the first or between two levels.
-			void ( *m_undone )( void* context, const char* path ){ };
-
-			// a load went back to a recording of ours that was stopped since. true lets it go on.
-			bool ( *m_brought_back )( void* context ){ };
-
-			void* m_context{ };
-		};
-
-		virtual ~DemoRecorder( ) = default;
-
-		virtual bool start( const char* name )                                      = 0;
-		virtual void stop( )                                                        = 0;
-		virtual void set_recording_listener( const recording_listener_t& listener ) = 0;
-	};
-
-	struct demos_sources_t {
-		Events*       m_events;
-		Store*        m_store;     // may be null: nothing is indexed
-		DemoRecorder* m_recorder;  // may be null: nothing is recorded
-		std::string   m_folder;    // <user data>/demos
-		std::size_t   m_keep;      // non-PB attempts to keep, and as many runs; 0 keeps everything. set_keep( ) changes it
-
-		// wall clock for names and the index; null uses the system clock.
-		std::int64_t ( *m_unix_time )( );
-
-		// the finished attempt counts (the timer's counts( )), and the finished run (the fullgame timer's): one that
-		// doesn't is never indexed as a PB demo. null: every one counts.
-		bool ( *m_counts )( void* context ){ };
-		bool ( *m_run_counts )( void* context ){ };
-
-		// the map that runs belongs to the run going. null: every one does.
-		bool ( *m_run_map )( void* context, const char* map ){ };
-		void* m_context{ };
-
-		// a line for the console, printed from the worker too. may be null.
-		print_fn_t m_print{ };
-
-		// a line for the player, on the game thread. may be null.
-		void ( *m_notice )( void* context, const char* text ){ };
-
-		// an attempt's demo is in the folder: its path, which may have another name than it was meant to get, or empty when
-		// it couldn't be moved. once for each attempt. may be null.
-		void ( *m_attempt_filed )( void* context, std::uint32_t attempt, const std::string& path ){ };
-
-		// a new recording requested at level start, before its first tick arrives.
-		void ( *m_level_demo )( void* context, const char* name ){ };
-	};
-
 	// off, no new recording starts; one that runs finishes as usual.
 	class Demos : public Feature< Demos > {
 	public:
 		Demos( );
-		~Demos( ) override;
 
 		void install( ) override;
-		bool install( const demos_sources_t& sources );
 		void remove( ) override;
+
+		// the wall clock for names and the index, before install( ).
+		void set_clock( std::int64_t ( *unix_time )( ) ) noexcept {
+			m_unix_time = unix_time;
+		}
 
 		// <user data>/demos.
 		const std::string& folder( ) const noexcept {
 			return m_folder;
 		}
-
-		// how many non-PB attempts to keep, and as many runs, from the next demo on: changing it deletes nothing.
-		void set_keep( std::size_t keep ) noexcept {
-			m_sources.m_keep = keep;
-		}
-
-		// takes that number from the "demos_keep" setting, now and at every change until remove( ). false when config
-		// has no room for the listener: then it is only taken now.
-		bool follow_keep( Config& config );
 
 		// the demo of a chamber's PB. without its file it doesn't count, so the one on the boards can play instead.
 		bool local_pb( const char* map, demo_t& pb ) const;
@@ -227,7 +156,7 @@ namespace p2sr::demos {
 			return m_finished;
 		}
 
-		// its attempt's number, from 1 on, as m_attempt_filed says it; 0 without a demo.
+		// its attempt's number, from 1 on, as BoardSubmit::demo_filed gets it; 0 without a demo.
 		std::uint32_t finished_attempt( ) const noexcept {
 			return m_finished.empty( ) ? 0 : m_finished_attempt;
 		}
@@ -262,11 +191,23 @@ namespace p2sr::demos {
 			return m_files;
 		}
 
-	private:
-		// demos_client.cpp: what it asks of the client.
-		demos_sources_t client_sources( ) const;
-		bool            in_run_map( const char* map ) const;
+		// -- what EngineDemoRecorder tells --
 
+		// a level's file is open, and has what the stamps held for it.
+		void file_opened( );
+
+		// the engine closed a file: a level's at the next level's sign-on, with continues true, and the last one at the
+		// stop, inside EngineDemoRecorder::stop( ).
+		void file_closed( const char* path, bool continues );
+
+		// the recording is over without a file to keep: a savestate load went back to before it, and path is the file
+		// of ours that it left without an end, or it never had one.
+		void recording_undone( const char* path );
+
+		// a load went back to a recording of ours that was stopped since. true: it goes on.
+		bool recording_brought_back( );
+
+	private:
 		// how the attempt that is recorded ended, while its recording stops.
 		struct attempt_end_t {
 			std::int32_t m_ticks{ -1 };  // -1: a reset
@@ -276,16 +217,13 @@ namespace p2sr::demos {
 
 		// a recording from its start to its files.
 		void begin_recording( );
-		void file_opened( );
-		void file_closed( const char* path, bool continues );
-		void recording_undone( const char* path );
-		bool recording_brought_back( );
 		void file_attempt( const std::string& source );
 		void end_recording( );
 		void file_run_demo( const std::string& source );
 
 		// a run. ticks < 0: it was reset.
 		bool records_run( ) const;
+		bool in_run_map( ) const;
 		void end_run( std::int32_t ticks );
 		void reset_run( );
 		bool end_with_next_file( std::int32_t ticks );
@@ -295,7 +233,7 @@ namespace p2sr::demos {
 		std::int32_t workshop_pb_ticks( const char* map ) const;
 		void         read_folder( );
 		void         prune( const demo_t& fresh );
-		void         update_index( );
+		void         update_index( bool tell = true );
 		void         mark_pbs( std::vector< demo_t >& found ) const;
 
 		// the game's events, and the setting's change.
@@ -310,9 +248,9 @@ namespace p2sr::demos {
 		void on_run_reset( const timer_reset_event_t& event );
 		void on_setting( setting_id_t setting );
 
-		demos_sources_t m_sources{ };
-		Config*         m_config{ };  // follow_keep( )'s
-		std::string     m_folder;
+		std::int64_t ( *m_unix_time )( ){ &unix_time };
+		std::string m_folder;
+		std::size_t m_keep{ };  // attempts to keep besides the PBs, and as many runs; 0 keeps everything
 
 		// what the game does.
 		bool        m_in_level{ };         // between level_start and level_end

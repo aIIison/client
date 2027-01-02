@@ -1,3 +1,4 @@
+#include "components.h"
 #include "demo_support.h"
 #include "demos/demo_stamps.h"
 #include "events.h"
@@ -41,15 +42,22 @@ namespace p2sr::tests {
 
 		// -- a pass --
 
-		// a feature as a component would tell of it, and one that never changes.
-		struct limiter_t {
+		// a feature that limits the frame rate, and another state of it that never changes.
+		struct limiter_t : Component {
+			limiter_t( ) : Component{ "limiter", stage_t::run } {
+			}
+
 			const char* m_word{ "precise" };
 			int         m_cap{ 300 };
 			double      m_carry{ 0.5 };
 			bool        m_fixed{ };
 			std::string m_source{ "own setting" };
 
-			void report( Report& report ) const {
+			mutable std::size_t m_asked{ };  // so many times what it does
+
+			void report( Report& report ) const override {
+				++m_asked;
+
 				report.state( "limiter", m_word );
 				report.value( "cap", m_cap );
 				report.value( "carry", m_carry );
@@ -116,43 +124,42 @@ namespace p2sr::tests {
 
 		// -- in a demo --
 
-		// a recorded level whose client has one limiter, and maybe one real part.
-		class ReportedRun {
-		public:
-			explicit ReportedRun( const Component* part = nullptr ) : m_part{ part } {
-				demos::stamps_sources_t sources = stamp_sources( m_events, m_sink );
-				sources.m_context               = this;
-				sources.m_report                = &report_now;
+		std::vector< Component* > Components::* g_order{ };
+	}
 
-				m_game.m_interval_per_tick = default_interval_per_tick;
-				copy_text( m_game.m_map, "sp_a1_intro3" );
-				m_stamps.install( sources );
-				m_stamps.flush_hashes( );
-				m_sink.open( );
+	template struct private_member_t< g_order, &Components::m_order >;
+
+	namespace {
+		// a recorded level of a client that has the limiter too.
+		class ReportedRun : public stamp_rig_t {
+		public:
+			ReportedRun( ) {
+				( m_client.client( ).components( ).*g_order ).push_back( &m_limiter );
+
+				copy_text( m_state.m_map, "sp_a1_intro3" );
+				start( );
+				m_recorder.open( );
 			}
 
 			~ReportedRun( ) {
-				m_stamps.remove( );
+				m_client.stop( );
 			}
-
-			ReportedRun( const ReportedRun& )            = delete;
-			ReportedRun& operator=( const ReportedRun& ) = delete;
 
 			// a frame of the game at a tick.
 			void frame( std::int32_t tick ) {
-				m_sink.m_tick = tick;
-				m_game.m_tick = tick;
-				m_events.dispatch( frame_event_t{ m_frames++, 0.016f, &m_game } );
+				m_recorder.m_tick = tick;
+				m_state.m_tick    = tick;
+				m_events.dispatch( frame_event_t{ m_frames++, 0.016f, &m_state } );
 			}
 
-			// the demo's states of the limiter or the part, in its order.
+			// the demo's states of the limiter or of another part, in its order.
 			texts_t close( const char* name = "limiter" ) {
 				const std::string path = m_folder.file( "demo.dem" );
 				stamp::report_t   report;
 				texts_t           found;
 
-				m_sink.close( path, false );
-				m_stamps.flush_hashes( );
+				m_recorder.close( path, false );
+				flush( );
 
 				if( !stamp::read_file( path, report ) || !stamp::valid( report ) )
 					return { "the demo couldn't be read" };
@@ -168,27 +175,10 @@ namespace p2sr::tests {
 			}
 
 			limiter_t        m_limiter;
-			std::size_t      m_passes{ };
-			FakeSink         m_sink;
 			stamp::history_t m_history{ };  // of the demo closed last
 
 		private:
-			static void report_now( void* context, Report& report ) {
-				auto& run = *static_cast< ReportedRun* >( context );
-
-				++run.m_passes;
-				run.m_limiter.report( report );
-
-				if( run.m_part )
-					run.m_part->report( report );
-			}
-
-			const Component*  m_part;
-			Events            m_events;
-			demos::DemoStamps m_stamps;
-			game_state_t      m_game{ };
-			TempFolder        m_folder{ "reports" };
-			std::uint64_t     m_frames{ };
+			std::uint64_t m_frames{ };
 		};
 
 		// a demo has the state at its start, and each change once, off and back on included, at the tick it came with.
@@ -216,13 +206,13 @@ namespace p2sr::tests {
 		bool test_report_once_a_tick( ) {
 			ReportedRun run;
 			run.frame( 5 );
-			const std::size_t before = run.m_passes;
+			const std::size_t before = run.m_limiter.m_asked;
 
 			run.frame( 6 );
 			run.frame( 6 );
 			run.frame( 6 );
 
-			return run.m_passes == before + 1;
+			return run.m_limiter.m_asked == before + 1;
 		}
 
 		// the change a file closes with is still in it.
@@ -251,7 +241,7 @@ namespace p2sr::tests {
 			                                     { "0" + start + " source=own_setting", "6" + start + " [cut here]", "8" + start + " source=x" } );
 			const bool        incomplete = run.m_history == stamp::history_t::incomplete;
 
-			run.m_sink.open( );
+			run.m_recorder.open( );
 			const bool next = run.close( ).size( ) == 1 && run.m_history == stamp::history_t::complete;
 
 			return told && incomplete && next;
@@ -261,7 +251,7 @@ namespace p2sr::tests {
 		bool test_report_rewound( ) {
 			ReportedRun run;
 			run.frame( 5 );
-			run.m_sink.m_files.m_rewound( run.m_sink.m_files.m_context );
+			run.m_recorder.rewind( );
 
 			const texts_t found = run.close( );
 			return found.size( ) == 2 && found.front( ).substr( 2 ) == found.back( ).substr( 2 );
@@ -330,7 +320,7 @@ namespace p2sr::tests {
 			const bool        loses = same( "lost", run.close( ), lost );
 
 			// the next demo begins without usable frames.
-			run.m_sink.open( );
+			run.m_recorder.open( );
 			frames.end( 10 );
 			frame_of( run, frames, 12 );
 
@@ -467,9 +457,9 @@ namespace p2sr::tests {
 
 		// a game without a device for it, and one whose buffers were all made before the recording.
 		bool test_report_vertex_memory( ) {
-			VertexMemory memory;
-			ReportedRun  without{ &memory };
-			const bool   none = same( "unavailable", without.close( "vertex_memory" ), { "0 unavailable buffers=0" } );
+			ReportedRun   run;
+			VertexMemory& memory = run.m_client.get< VertexMemory >( );
+			const bool    none   = same( "unavailable", run.close( "vertex_memory" ), { "0 unavailable buffers=0" } );
 
 			fake_device_t device{ 8 };
 			fake_queue_t  queue;
@@ -478,7 +468,7 @@ namespace p2sr::tests {
 			queue.run( );
 
 			// the next load has room for three, and is unknown until the render thread got to it.
-			ReportedRun run{ &memory };
+			run.m_recorder.open( );
 			memory.on_level_end( { } );
 			run.frame( 5 );
 			memory.on_map_loaded( loaded );
@@ -496,15 +486,17 @@ namespace p2sr::tests {
 			fake_device_t device{ 8 };
 			fake_queue_t  before;
 			fake_queue_t  after;
-			VertexMemory  memory;
+			ReportedRun   run;
+			VertexMemory& memory = run.m_client.get< VertexMemory >( );
 
+			run.close( );
 			memory.install( device.device( ), before.materials( ) );
 			memory.on_map_loaded( loaded );
 			memory.on_level_end( { } );
 			memory.install( device.device( ), after.materials( ) );
 			memory.on_map_loaded( loaded );
 
-			ReportedRun run{ &memory };
+			run.m_recorder.open( );
 			before.run( );
 			run.frame( 5 );
 			after.run( );

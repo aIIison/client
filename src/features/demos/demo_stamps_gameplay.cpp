@@ -1,5 +1,8 @@
 #include "demo_stamps.h"
 
+#include "bridge/engine_bridge.h"
+#include "client.h"
+
 // what happens in the level, in a demo: entity inputs in groups, and each of the rest as it comes.
 namespace p2sr::demos {
 	namespace {
@@ -12,9 +15,32 @@ namespace p2sr::demos {
 	void DemoStamps::start_gameplay( ) {
 		m_inputs.clear( );
 		m_sight_written = false;
+		game( ).gameplay( ).look_again( );
+	}
 
-		if( m_sources.m_look_again )
-			m_sources.m_look_again( m_sources.m_context );
+	// what the server says, a guest's client doesn't hear.
+	gameplay_sight_t DemoStamps::sight_now( ) const {
+		constexpr const char* guest_reason{ "a guest doesn't see the server" };
+		constexpr const char* hook_reason{ "the client didn't find it in this version of the game" };
+
+		const Events& events = this->events( );
+
+		gameplay_sight_t sight{ };
+		sight.m_role = client( ).game_state( ).m_coop_role;
+
+		if( sight.m_role == coop_role_t::guest ) {
+			sight.m_inputs     = guest_reason;
+			sight.m_portals    = guest_reason;
+			sight.m_crouch_fly = guest_reason;
+
+			return sight;
+		}
+
+		sight.m_inputs     = events.available( event_t::entity_input ) ? nullptr : hook_reason;
+		sight.m_crouch_fly = events.available( event_t::crouch_fly ) ? nullptr : hook_reason;
+		sight.m_portals    = events.available( event_t::portal_placed ) ? game( ).gameplay( ).portals_problem( ) : hook_reason;
+
+		return sight;
 	}
 
 	void DemoStamps::follow_gameplay( ) {
@@ -24,11 +50,10 @@ namespace p2sr::demos {
 			write_inputs( );
 
 		// what the client sees, once it is in a level.
-		if( !m_playing || !m_sources.m_sight )
+		if( !m_playing )
 			return;
 
-		gameplay_sight_t sight{ };
-		m_sources.m_sight( m_sources.m_context, sight );
+		const gameplay_sight_t sight = sight_now( );
 
 		if( m_sight_written && sight == m_sight )
 			return;

@@ -2,7 +2,10 @@
 #include "demos/demo_stamps.h"
 #include "demos/stamp_summary.h"
 #include "events.h"
+#include "fullgame/fullgame.h"
+#include "private_member.h"
 #include "run/ghost.h"
+#include "run/timer.h"
 #include "test_support.h"
 #include "tests.h"
 
@@ -18,53 +21,50 @@ namespace p2sr::tests {
 	namespace {
 		namespace stamp = demos::stamp;
 
+		run_id_t fullgame::Timer::* g_run_id{ };
+	}
+
+	template struct private_member_t< g_run_id, &fullgame::Timer::m_run_id >;
+
+	namespace {
 		// stamps that record a run over several files, each read back as it closes.
-		class Recording {
+		class Recording : public stamp_rig_t {
 		public:
 			Recording( ) {
-				g_stamp_clock = 1700000000000;
+				m_client.get< fullgame::Timer >( ).*g_run_id = run_id_t{ 1 };
 
-				demos::stamps_sources_t sources = stamp_sources( m_events, m_sink );
-				sources.m_unix_milliseconds     = []( ) { return g_stamp_clock; };
-				sources.m_context               = this;
-				sources.m_state                 = &state_now;
-				sources.m_run                   = &run_now;
-				sources.m_incomplete            = &told_incomplete;
-
-				m_installed = m_stamps.install( sources );
-				m_stamps.flush_hashes( );
-				m_game.m_interval_per_tick = default_interval_per_tick;
+				m_installed = m_client.start< timer::Timer, ghost::Ghost >( ) && start( );
 				m_events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
+				flush( );
 			}
 
 			void open( ) {
-				m_sink.m_takes = true;
-				m_sink.m_tick  = 2;
-				m_sink.open( );
+				m_recorder.m_takes = true;
+				m_recorder.m_tick  = 2;
+				m_recorder.open( );
 			}
 
 			// the file is there, and its first tick isn't yet. the engine would take a write all the same.
 			void open_early( ) {
-				m_sink.m_takes = false;
-				m_sink.m_tick  = -1;
-				m_sink.open( );
+				m_recorder.m_takes = false;
+				m_recorder.m_tick  = -1;
+				m_recorder.open( );
 			}
 
 			void frame( std::int32_t tick ) {
 				g_stamp_clock += 10;
-				m_sink.m_tick = tick;
-				m_game.m_tick = tick;
-				m_events.dispatch( frame_event_t{ static_cast< std::uint64_t >( tick ), 0.01f, &m_game } );
+				m_recorder.m_tick = tick;
+				m_state.m_tick    = tick;
+				m_events.dispatch( frame_event_t{ static_cast< std::uint64_t >( tick ), 0.01f, &m_state } );
 			}
 
-			// the ghost's row, as the client applies it.
 			void set_ghost( bool on ) {
-				m_ghost = on;
-				m_stamps.state_changed( );
+				m_client.client( ).features( )[ static_cast< std::size_t >( ghost::Ghost::which( ) ) ] = on;
+				m_client.client( ).apply_enabled_state( );
 			}
 
 			void variable( const char* value ) {
-				m_sink.m_listener( m_sink.m_context, "probe", value );
+				m_recorder.set_variable( "probe", value );
 			}
 
 			void start_run( ) {
@@ -82,9 +82,9 @@ namespace p2sr::tests {
 				const std::string path = m_folder.file( "demo.dem" );
 				stamp::report_t   report;
 
-				m_sink.close( path, continues );
-				m_sink.m_takes = false;
-				m_stamps.flush_hashes( );
+				m_recorder.close( path, continues );
+				m_recorder.m_takes = false;
+				flush( );
 				m_valid = stamp::read_file( path, report ) && stamp::valid( report ) && m_valid;
 
 				return report;
@@ -95,36 +95,19 @@ namespace p2sr::tests {
 			}
 
 			// how often the player was told that a demo is incomplete.
-			int told( ) const noexcept {
-				return m_told;
-			}
+			int told( ) const {
+				const std::string& toasts = m_client.toasts( );
+				int                count{ };
 
-			Events            m_events;
-			FakeSink          m_sink;
-			game_state_t      m_game{ };
-			demos::DemoStamps m_stamps;
+				for( std::size_t at = 0; ( at = toasts.find( "missing some verification data", at ) ) != std::string::npos; ++at )
+					++count;
+
+				return count;
+			}
 
 		private:
-			static void state_now( void* context, demos::stamp_state_t& state ) {
-				const bool ghost = static_cast< Recording* >( context )->m_ghost;
-				state.m_mode     = run_mode_t::run;
-
-				state.m_features[ static_cast< std::size_t >( ghost::Ghost::which( ) ) ] = { ghost, true, ghost };
-			}
-
-			static void run_now( void*, demos::stamp_run_t& run ) {
-				run.m_id.fill( 1 );
-			}
-
-			static void told_incomplete( void* context ) {
-				++static_cast< Recording* >( context )->m_told;
-			}
-
-			TempFolder m_folder{ "demo_history" };
-			bool       m_ghost{ };
-			bool       m_installed{ };
-			bool       m_valid{ true };
-			int        m_told{ };
+			bool m_installed{ };
+			bool m_valid{ true };
 		};
 
 		// the entries of a type (and name) in the file's order: "<tick>: <value>", or "<moment>: <value>" for one that
@@ -200,7 +183,7 @@ namespace p2sr::tests {
 			run.m_stamps.input( true, "e", "+use" );
 
 			// a library's hash is missing: the reason comes right after the record, before all that waited.
-			run.m_sink.m_after_next.push_back( stamp::hash_missing( "bin/engine.dll", "the file couldn't be read" ) );
+			run.m_recorder.m_after_next.push_back( stamp::hash_missing( "bin/engine.dll", "the file couldn't be read" ) );
 			run.open( );
 
 			const stamp::report_t second = run.close( false );
@@ -231,10 +214,10 @@ namespace p2sr::tests {
 			Recording run;
 			run.open( );
 			run.frame( 3 );
-			run.m_sink.m_refuses = true;
+			run.m_recorder.m_refuses = true;
 			run.set_ghost( true );
 			run.frame( 4 );
-			run.m_sink.m_refuses = false;
+			run.m_recorder.m_refuses = false;
 			run.frame( 5 );
 
 			const stamp::report_t late = run.close( false );
@@ -248,11 +231,11 @@ namespace p2sr::tests {
 			// one that is refused to the end can't say so: the missing end does.
 			run.open( );
 			run.frame( 3 );
-			run.m_sink.m_refuses = true;
+			run.m_recorder.m_refuses = true;
 			run.set_ghost( false );
 
 			const stamp::report_t never = run.close( false );
-			run.m_sink.m_refuses        = false;
+			run.m_recorder.m_refuses    = false;
 
 			return run.valid( ) && told && history_is( "never", never, stamp::history_t::unknown );
 		}
@@ -261,9 +244,9 @@ namespace p2sr::tests {
 		// what is so, not something that changed before it.
 		bool test_refused_opening( ) {
 			Recording run;
-			run.m_sink.m_refuses = true;
+			run.m_recorder.m_refuses = true;
 			run.open( );
-			run.m_sink.m_refuses = false;
+			run.m_recorder.m_refuses = false;
 			run.frame( 3 );
 			run.set_ghost( true );
 
@@ -280,7 +263,7 @@ namespace p2sr::tests {
 
 			// the engine takes nothing at all.
 			Recording none;
-			none.m_sink.m_refuses = true;
+			none.m_recorder.m_refuses = true;
 			none.open( );
 			none.frame( 3 );
 
@@ -290,33 +273,33 @@ namespace p2sr::tests {
 		// a file gets nothing before its first tick, and then all of it once: what waited, then what it starts with.
 		bool test_late_first_tick( ) {
 			Recording run;
-			copy_text( run.m_game.m_map, "sp_a1_intro1" );
+			copy_text( run.m_state.m_map, "sp_a1_intro1" );
 			run.m_stamps.script_machine_made( &run, "server" );
 			run.m_stamps.script_input( &run, "glados.nut", "one" );
-			run.m_stamps.flush_hashes( );
+			run.flush( );
 
 			run.open_early( );
 			run.set_ghost( true );
 			run.m_events.dispatch( level_start_event_t{ "sp_a1_intro1", 0 } );
 			run.frame( -1 );
-			const bool nothing = run.m_sink.m_writes == 0;
+			const bool nothing = run.m_recorder.m_writes == 0;
 
-			run.m_sink.m_takes = true;
+			run.m_recorder.m_takes = true;
 			run.frame( 2 );
 			run.frame( 3 );
 			const stamp::report_t first = run.close( true );
 
 			// the next file, with one key more than there is room for.
-			const std::size_t written = run.m_sink.m_writes;
+			const std::size_t written = run.m_recorder.m_writes;
 			run.open_early( );
 
 			for( std::size_t key = 0; key <= demos::HeldStamps::max_held; ++key )
 				run.m_stamps.input( true, "w", "+forward" );
 
 			run.frame( -1 );
-			const bool still_nothing = run.m_sink.m_writes == written;
+			const bool still_nothing = run.m_recorder.m_writes == written;
 
-			run.m_sink.m_takes = true;
+			run.m_recorder.m_takes = true;
 			run.frame( 2 );
 			const stamp::report_t second = run.close( false );
 
@@ -435,7 +418,7 @@ namespace p2sr::tests {
 
 			const stamp::report_t last = run.close( true );
 			run.set_ghost( true );
-			run.m_sink.m_files.m_undone( run.m_sink.m_files.m_context );
+			run.m_recorder.undo( );
 
 			// the next recording has the change of this level as one from before it.
 			run.open( );
@@ -449,23 +432,18 @@ namespace p2sr::tests {
 
 		// the game's files that weren't read before the demo closed are unknown, not none.
 		bool test_files_outstanding( ) {
-			Events            events;
-			FakeSink          sink;
-			demos::DemoStamps stamps;
-			const TempFolder  folder{ "files_outstanding" };
-			const std::string path = folder.file( "demo.dem" );
+			// the game's folder isn't known, so the worker waits for it.
+			stamp_rig_t rig;
+			rig.m_game_folder.reset( );
 
-			// the game folder isn't known, so the worker waits for it.
-			demos::stamps_sources_t sources = stamp_sources( events, sink );
-			sources.m_game_root             = []( ) { return std::string{ }; };
-
-			if( !stamps.install( sources ) )
+			if( !rig.m_client.start< demos::EngineDemoRecorder, demos::DemoStamps >( ) )
 				return false;
 
-			sink.m_tick = 2;
-			sink.open( );
-			sink.close( path, false );
-			stamps.remove( );
+			const std::string path = rig.m_folder.file( "demo.dem" );
+			rig.m_recorder.m_tick  = 2;
+			rig.m_recorder.open( );
+			rig.m_recorder.close( path, false );
+			rig.m_client.stop( );
 
 			stamp::report_t report;
 
@@ -483,15 +461,15 @@ namespace p2sr::tests {
 		// a demo without a variable says whether all of them are at their defaults or couldn't be listed.
 		bool test_variables_listed( ) {
 			Recording run;
-			run.m_sink.m_variables = false;
+			run.m_recorder.m_variables = false;
 			run.open( );
 			const stamp::report_t defaults = run.close( false );
 
-			run.m_sink.m_lists = false;
+			run.m_recorder.m_lists = false;
 			run.open( );
 			const stamp::report_t unknown = run.close( false );
 
-			run.m_sink.m_lists = true;
+			run.m_recorder.m_lists = true;
 			run.open( );
 			const stamp::report_t next = run.close( false );
 
@@ -512,8 +490,8 @@ namespace p2sr::tests {
 			run.open( );
 			run.frame( 3 );
 			run.set_ghost( true );
-			run.m_sink.m_tick = 3;
-			run.m_sink.m_files.m_rewound( run.m_sink.m_files.m_context );
+			run.m_recorder.m_tick = 3;
+			run.m_recorder.rewind( );
 
 			const stamp::report_t report = run.close( false );
 

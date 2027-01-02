@@ -1,12 +1,22 @@
+#include "bridge/engine_bridge.h"
+#include "bridge/rush.h"
 #include "demo_support.h"
 #include "demos/demo_stamps.h"
 #include "demos/timing_meters.h"
 #include "events.h"
+#include "fake_cvars.h"
+#include "fps/frametime_uncap.h"
+#include "fullgame/fullgame.h"
+#include "loading/load_uncap.h"
+#include "menus/pause_screen.h"
+#include "private_member.h"
+#include "store.h"
 #include "test_support.h"
 #include "tests.h"
 #include "ticks.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -18,6 +28,39 @@ namespace p2sr::tests {
 	namespace {
 		namespace stamp = demos::stamp;
 		using texts_t   = std::vector< std::string >;
+
+		// -- what the client's parts know of a frame --
+
+		const float* FrametimeUncap::* g_passed{ };
+		const float* FrametimeUncap::* g_counted{ };
+		BytePatch FrametimeUncap::* g_floor_patch{ };
+		sdk::ConVar* LoadUncap::* g_fps_max{ };
+		LoadUncapValue LoadUncap::* g_lifted_cap{ };
+		float Rush::* g_fixed_step{ };
+		bool pause::PauseScreen::* g_pause_open{ };
+
+		bool fullgame::Timer::* g_own_map{ };
+		bool fullgame::Timer::* g_in_level{ };
+		char ( fullgame::Timer::*g_timer_map )[ max_store_map ]{ };
+		double fullgame::Timer::* g_paused_seconds{ };
+		timer::timer_state_t fullgame::Timer::* g_timer_state{ };
+	}
+
+	template struct private_member_t< g_passed, &FrametimeUncap::m_passed >;
+	template struct private_member_t< g_counted, &FrametimeUncap::m_counted >;
+	template struct private_member_t< g_floor_patch, &FrametimeUncap::m_patch >;
+	template struct private_member_t< g_fps_max, &LoadUncap::m_fps_max >;
+	template struct private_member_t< g_lifted_cap, &LoadUncap::m_value >;
+	template struct private_member_t< g_fixed_step, &Rush::m_frame >;
+	template struct private_member_t< g_pause_open, &pause::PauseScreen::m_open >;
+
+	template struct private_member_t< g_own_map, &fullgame::Timer::m_own_map >;
+	template struct private_member_t< g_in_level, &fullgame::Timer::m_in_level >;
+	template struct private_member_t< g_timer_map, &fullgame::Timer::m_map >;
+	template struct private_member_t< g_paused_seconds, &fullgame::Timer::m_wakeup_paused_seconds >;
+	template struct private_member_t< g_timer_state, &fullgame::Timer::m_state >;
+
+	namespace {
 
 		constexpr double tick_seconds{ 1.0 / 60.0 };
 
@@ -105,22 +148,18 @@ namespace p2sr::tests {
 		// -- a demo --
 
 		// a recording in a level that comes in after 60 ticks of play, on a clock of the test's own.
-		class TimedRun {
+		class TimedRun : public stamp_rig_t {
 		public:
 			TimedRun( ) {
-				g_stamp_clock = 1700000000000;
+				start( );
 
-				demos::stamps_sources_t sources = stamp_sources( m_events, m_sink );
-				sources.m_unix_milliseconds     = []( ) { return g_stamp_clock; };
-				sources.m_context               = this;
-				sources.m_frame                 = &frame_now;
+				// the run's timer is in the only map it counts pauses on.
+				m_timer.*g_own_map  = true;
+				m_timer.*g_in_level = true;
+				copy_text( m_timer.*g_timer_map, "sp_a1_wakeup" );
 
-				m_stamps.install( sources );
-				m_stamps.flush_hashes( );
-
-				copy_text( m_game.m_map, "sp_a1_wakeup" );
-				m_game.m_interval_per_tick    = default_interval_per_tick;
-				m_game.m_server_visible       = true;
+				copy_text( m_state.m_map, "sp_a1_wakeup" );
+				m_state.m_server_visible      = true;
 				m_seen.m_times_known          = true;
 				m_seen.m_setup.m_cap_known    = true;
 				m_seen.m_setup.m_cap          = 300.0f;
@@ -129,8 +168,8 @@ namespace p2sr::tests {
 			}
 
 			void open( ) {
-				m_sink.m_takes = true;
-				m_sink.open( );
+				m_recorder.m_takes = true;
+				m_recorder.open( );
 			}
 
 			// a frame that took this long: the engine counts it within its limits, and the game goes on by ticks.
@@ -139,12 +178,13 @@ namespace p2sr::tests {
 				m_seen.m_passed   = static_cast< float >( seconds );
 				m_seen.m_counted  = std::clamp( m_seen.m_passed, floor, 0.1f );
 
-				const bool stands = m_game.m_paused || m_game.m_loading;
-				m_game.m_tick += stands ? 0 : ticks;
-				m_sink.m_tick = m_game.m_tick;
+				const bool stands = m_state.m_paused || m_state.m_loading;
+				m_state.m_tick += stands ? 0 : ticks;
+				m_recorder.m_tick = m_state.m_tick;
 
 				g_stamp_clock += static_cast< std::int64_t >( seconds * 1000.0 );
-				m_events.dispatch( frame_event_t{ ++m_frames, static_cast< float >( seconds ), &m_game } );
+				show_frame( );
+				m_events.dispatch( frame_event_t{ ++m_frames, static_cast< float >( seconds ), &m_state } );
 			}
 
 			void play( std::int32_t ticks ) {
@@ -154,15 +194,15 @@ namespace p2sr::tests {
 
 			// a load, then the level's first 60 ticks and one more.
 			void load( ) {
-				m_game.m_loading = true;
+				m_state.m_loading = true;
 				frame( 2.0, 0 );
-				m_game.m_loading = false;
+				m_state.m_loading = false;
 				play( 62 );
 			}
 
 			// paused frames: the server's idle ticks and the timer's credit go up by this in each.
 			void pause( std::int32_t frames, double seconds, std::uint32_t idle, std::int32_t credited ) {
-				m_game.m_paused = true;
+				m_state.m_paused = true;
 
 				for( std::int32_t index = 0; index < frames; ++index ) {
 					m_seen.m_pause_counts.m_idle_ticks += idle;
@@ -172,21 +212,21 @@ namespace p2sr::tests {
 			}
 
 			void resume( double seconds ) {
-				m_game.m_paused = false;
+				m_state.m_paused = false;
 				frame( seconds, 0 );
 			}
 
 			void start_run( timer_kind_t timer ) {
-				m_events.dispatch( timer_start_event_t{ timer, "sp_a1_wakeup", "fullgame:sp", m_game.m_tick } );
+				m_events.dispatch( timer_start_event_t{ timer, "sp_a1_wakeup", "fullgame:sp", m_state.m_tick } );
 			}
 
 			stamp::report_t close( bool continues ) {
 				const std::string path = m_folder.file( "demo.dem" );
 				stamp::report_t   report;
 
-				m_sink.close( path, continues );
-				m_sink.m_takes = false;
-				m_stamps.flush_hashes( );
+				m_recorder.close( path, continues );
+				m_recorder.m_takes = false;
+				flush( );
 				m_valid = stamp::read_file( path, report ) && stamp::valid( report ) && m_valid;
 
 				return report;
@@ -196,20 +236,52 @@ namespace p2sr::tests {
 				return m_valid;
 			}
 
-			game_state_t         m_game{ };
-			demos::stamp_frame_t m_seen{ };
+			demos::stamp_frame_t m_seen{ };  // the frame that comes, as the demo sees it
 
 		private:
-			static void frame_now( void* context, demos::stamp_frame_t& frame ) {
-				frame = static_cast< TimedRun* >( context )->m_seen;
+			// gives each part of the client what it says of the frame.
+			void show_frame( ) {
+				const stamp::frame_setup_t& setup = m_seen.m_setup;
+
+				// its time, and the engine's floor.
+				m_uncap.*g_passed  = m_seen.m_times_known ? &m_seen.m_passed : nullptr;
+				m_uncap.*g_counted = m_seen.m_times_known ? &m_seen.m_counted : nullptr;
+
+				if( setup.m_floor )
+					( m_uncap.*g_floor_patch ).remove( );
+				else
+					( m_uncap.*g_floor_patch ).install( m_floor.data( ), { 0x90, 0x90 }, { 0xeb, 0x00 } );
+
+				// fps_max, and whether a load lifted it.
+				m_fps_max.m_fValue      = setup.m_cap;
+				m_load_uncap.*g_fps_max = setup.m_cap_known ? &m_fps_max : nullptr;
+
+				if( setup.m_cap_lifted )
+					( m_load_uncap.*g_lifted_cap ).lift( "300", 300.0f );
+				else
+					( m_load_uncap.*g_lifted_cap ).restore( 0.0f );
+
+				m_client.client( ).game( ).rush( ).*g_fixed_step = setup.m_step;
+
+				// a pause: the server's ticks, and what the run's timer counts.
+				const double seconds = static_cast< double >( m_seen.m_pause_counts.m_credited ) * tick_seconds;
+
+				m_client.game( ).m_idle_ticks = m_seen.m_pause_counts.m_idle_ticks;
+				m_timer.*g_paused_seconds     = seconds;
+				m_timer.*g_timer_state        = m_seen.m_pauses_count ? timer::timer_state_t::running : timer::timer_state_t::idle;
+
+				m_client.get< pause::PauseScreen >( ).*g_pause_open = m_seen.m_pause_cause != nullptr;
 			}
 
-			Events            m_events;
-			FakeSink          m_sink;
-			demos::DemoStamps m_stamps;
-			TempFolder        m_folder{ "timed_run" };
-			std::uint64_t     m_frames{ };
-			bool              m_valid{ true };
+			fullgame::Timer& m_timer{ m_client.get< fullgame::Timer >( ) };
+			FrametimeUncap&  m_uncap{ m_client.get< FrametimeUncap >( ) };
+			LoadUncap&       m_load_uncap{ m_client.get< LoadUncap >( ) };
+
+			sdk::ConVar                   m_fps_max{ fake_variable( "fps_max", 300.0f, 0 ) };
+			std::array< std::uint8_t, 2 > m_floor{ 0x90, 0x90 };  // the code of the engine's floor
+
+			std::uint64_t m_frames{ };
+			bool          m_valid{ true };
 		};
 
 		texts_t values( const stamp::report_t& report, stamp::message_t type ) {
@@ -258,7 +330,7 @@ namespace p2sr::tests {
 			const stamp::report_t paused = run.close( true );
 
 			// the next map, at half speed for a second, and an hour's jump of the wall clock.
-			run.m_game.m_tick = 0;
+			run.m_state.m_tick = 0;
 			run.load( );
 			run.open( );
 			run.play( 40 );
@@ -314,9 +386,9 @@ namespace p2sr::tests {
 			run.frame( tick_seconds, 30 );
 
 			// a load's frames are no play, a pause's are told apart.
-			run.m_game.m_loading = true;
+			run.m_state.m_loading = true;
 			run.frame( 3.0, 0 );
-			run.m_game.m_loading = false;
+			run.m_state.m_loading = false;
 			run.pause( 1, 0.4, 24, 0 );
 
 			const stamp::report_t report = run.close( false );
@@ -364,7 +436,7 @@ namespace p2sr::tests {
 			for( const float cap : { 90.0f, 999.0f } ) {
 				TimedRun              run;
 				stamp::frame_setup_t& setup = run.m_seen.m_setup;
-				run.m_game.m_loading        = true;
+				run.m_state.m_loading       = true;
 				setup.m_cap                 = 0.0f;
 				setup.m_cap_lifted          = true;
 				setup.m_floor               = true;
@@ -373,8 +445,8 @@ namespace p2sr::tests {
 				run.frame( 0.0004, 0 );
 
 				// the first frame that is played, and what the client does in it.
-				run.m_game.m_loading = false;
-				setup.m_floor        = false;
+				run.m_state.m_loading = false;
+				setup.m_floor         = false;
 				run.frame( 0.002, 0 );
 				setup.m_cap        = cap;
 				setup.m_cap_lifted = false;
@@ -460,9 +532,9 @@ namespace p2sr::tests {
 			run.resume( 0.5 );
 
 			// a partner's side: its server isn't here.
-			run.m_game.m_coop_role      = coop_role_t::guest;
-			run.m_game.m_server_visible = false;
-			run.m_seen.m_pauses_count   = false;
+			run.m_state.m_coop_role      = coop_role_t::guest;
+			run.m_state.m_server_visible = false;
+			run.m_seen.m_pauses_count    = false;
 			run.pause( 1, 0.5, 0, 0 );
 			run.resume( 0.5 );
 
@@ -479,7 +551,7 @@ namespace p2sr::tests {
 		// a pause from before the recording, one that a file ends in, and one that the recording stops in.
 		bool test_pause_over_files( ) {
 			TimedRun run;
-			run.m_game.m_coop_role = coop_role_t::host;
+			run.m_state.m_coop_role = coop_role_t::host;
 			run.load( );
 			run.pause( 4, 0.5, 30, 0 );
 			run.open( );

@@ -3,8 +3,10 @@
 #include "boards/boards.h"
 #include "callback.h"
 #include "config.h"
-#include "demo_recording_test_support.h"
+#include "demos/demos.h"
+#include "demos/engine_demo_recorder.h"
 #include "events.h"
+#include "fake_game/fake_recorder.h"
 #include "fake_game/printed.h"
 #include "fake_game/test_client.h"
 #include "leaderboard.h"
@@ -911,57 +913,58 @@ namespace p2sr::tests {
 		}
 
 		// an attempt from the level's start to its finish, as the client offers it.
-		const char* finish_in_game( rig_t& rig, recording_rig_t& game, std::int32_t ticks ) {
-			game.m_recorder.full_update( );
-			game.m_events.dispatch( level_start_event_t{ map, 100 } );
-			game.m_events.dispatch( cm_timer_stop_event_t{ 100 + ticks, ticks, true } );
+		const char* finish_in_game( rig_t& rig, FakeRecorder& recorder, std::int32_t ticks ) {
+			Events& events = rig.m_client->events( );
+			recorder.full_update( );
+			events.dispatch( level_start_event_t{ map, 100 } );
+			events.dispatch( cm_timer_stop_event_t{ 100 + ticks, ticks, true } );
 
-			return rig.m_submit->submit( counting( ), { map, ticks, interval, game.m_demos.finished_attempt( ), "" } );
+			const std::uint32_t attempt = rig.m_client->get< demos::Demos >( ).finished_attempt( );
+
+			return rig.m_submit->submit( counting( ), { map, ticks, interval, attempt, "" } );
 		}
 
 		// another demo has the name an attempt's was meant to get: the attempt's own goes to the boards, under its own
 		// name, or none when it couldn't be saved.
 		bool test_name_taken( ) {
-			rig_t           rig{ "board_submit_name_taken" };
-			recording_rig_t game{ "board_submit_name_taken_demos" };
-			checks_t        check;
+			rig_t    rig{ "board_submit_name_taken" };
+			checks_t check;
 
-			demos::demos_sources_t sources{ };
-			sources.m_events        = &game.m_events;
-			sources.m_store         = &game.m_store;
-			sources.m_recorder      = &game.m_recorder;
-			sources.m_folder        = game.m_user + "/demos";
-			sources.m_unix_time     = []( ) { return g_clock; };
-			sources.m_attempt_filed = member_callback< &BoardSubmit::demo_filed >;
-
-			if( !rig.start( ) || !rig.link( ) || !game.m_store.open( game.m_user.c_str( ) ) )
-				return false;
-
-			sources.m_context = rig.m_submit;
-			if( !game.m_demos.install( sources ) )
+			if( !rig.start( ) || !rig.link( ) )
 				return false;
 
 			rig.switch_on( );
 
+			// the client records its attempts.
+			TestClient&       client = *rig.m_client;
+			FakeRecorder      recorder{ client.game( ) };
+			demos::Demos&     demos  = client.get< demos::Demos >( );
+			const std::string folder = rig.m_folder.file( "demos" );
+			demos.set_clock( []( ) { return std::int64_t{ 1700000000 }; } );
+
+			if( !client.store( ).open( rig.m_folder.path( ) ) || !client.start< demos::EngineDemoRecorder, demos::Demos >( ) )
+				return false;
+
 			// an older demo that is whole has the name.
 			const std::string older = "HL2DEMO" + std::string( 2000, '\0' ) + "older";
-			const std::string taken = sources.m_folder + "/sp_a1_intro3_20231114-221320_9-41.dem";
-			check( put_file( taken, older ) && !finish_in_game( rig, game, 565 ) );
+			const std::string taken = folder + "/sp_a1_intro3_20231114-221320_9-41.dem";
+			check( put_file( taken, older ) && !finish_in_game( rig, recorder, 565 ) );
 
-			game.m_demos.flush( );
+			demos.flush( );
 			rig.settle( );
 
-			const std::string own = game.m_demos.finished_demo( );
-			check( game.m_demos.finished_filed( ) && own != taken && rig.submits( ) == 1 );
+			const std::string own = demos.finished_demo( );
+			check( demos.finished_filed( ) && own != taken && rig.submits( ) == 1 );
 			check( rig.m_board.m_submitted.back( ).m_file_name == "sp_a1_intro3_20231114-221320_9-41_2.dem" );
 			check( value_of( rig.m_board.m_submitted, "demoFile" ) == read_text( own ) && read_text( taken ) == older );
 
-			// the next one's can't be moved: something else has the demos folder's name.
+			// the next one's can't be moved: something else has the demos folder's name, and the game records elsewhere.
 			std::error_code error;
-			std::filesystem::remove_all( std::filesystem::u8path( sources.m_folder ), error );
-			check( put_file( sources.m_folder, "in the way" ) && !finish_in_game( rig, game, 500 ) );
+			std::filesystem::remove_all( std::filesystem::u8path( folder ), error );
+			client.set_user_data( rig.m_folder.file( "elsewhere" ).c_str( ) );
+			check( put_file( folder, "in the way" ) && !finish_in_game( rig, recorder, 500 ) );
 
-			game.m_demos.flush( );
+			demos.flush( );
 			rig.pass( 60 );
 			check( rig.submits( ) == 1 && same( rig.m_submit->history_label( map, 500 ), "not sent" ) );
 
