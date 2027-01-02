@@ -12,6 +12,7 @@
 #include "render/avatar_cache.h"
 #include "run/ghost.h"
 #include "sample_coop_lobby.h"
+#include "sample_player.h"
 #include "sandbox_common.h"
 #include "text.h"
 
@@ -77,9 +78,6 @@ namespace p2sr::sandbox {
 		    { "sp_a1_intro2", "62758", 2588, "2025-06-12T18:31:27" },
 		    { "sp_a1_intro2", "62758", 2695, "2025-03-01T14:03:59" },
 		};
-
-		// the player on the fake boards.
-		constexpr const char* sample_profile = "76561198000000042";
 
 		// made-up runners below the WR; none is a real player.
 		constexpr const char* runner_names[]{ "Aster", "Bramble", "Cobalt", "Dune", "Ember", "Fennel",

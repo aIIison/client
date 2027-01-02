@@ -1,8 +1,11 @@
 #include "sample_menu.h"
 
+#include "boards/boards.h"
 #include "callback.h"
 #include "clock.h"
-#include "sample_coop_lobby.h"
+#include "components.h"
+#include "coop/coop_lobby_screen.h"
+#include "sample_player.h"
 #include "sandbox_common.h"
 #include "text.h"
 #include "ticks.h"
@@ -14,6 +17,7 @@
 #include <filesystem>
 #include <system_error>
 #include <thread>
+#include <vector>
 
 namespace p2sr::sandbox {
 	namespace {
@@ -57,8 +61,7 @@ namespace p2sr::sandbox {
 		return static_cast< std::uint32_t >( count );
 	}
 
-	SampleMenu::SampleMenu( Ui& ui, Config& config, settings::SettingsScreen& settings )
-	    : m_ui( ui ), m_config( config ), m_settings( settings ) {
+	SampleMenu::SampleMenu( Client& client, tests::FakeGame& game ) : m_client( client ), m_game( game ) {
 	}
 
 	SampleMenu::~SampleMenu( ) {
@@ -73,29 +76,24 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	bool SampleMenu::start( const std::string& badge, menu::PlayerCard& player_card, GamePictures& pictures,
-	                        bool invite ) {
+	bool SampleMenu::start( const std::string& badge, bool invite ) {
 		if( !open_store( ) )
 			return false;
 
 		fill_store( );
-		m_pictures    = &pictures;
-		m_badge       = badge;
-		m_player_card = &player_card;
+		set_board( );
+		m_badge = badge;
 
 		if( invite )
-			sample_invite( m_invite );
+			sample_invite( m_client.get< coop_lobby::CoopLobbyScreen >( ).invite_card( ) );
 
 		if( !install_menu( ) )
 			return false;
 
-		set_mode( sample_mode( badge ) );
-
 		// what the game will do: a CM map loads (remembered for Continue),
 		// then the player goes back to the menu.
-		m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
-		game_state_t at_menu{ };
-		m_events.dispatch( frame_event_t{ 1, 0.0f, &at_menu } );
+		m_client.events( ).dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
+		frame( 0.0f );
 
 		return m_menu.showing( );
 	}
@@ -142,36 +140,49 @@ namespace p2sr::sandbox {
 		m_store.record_attempt( attempt( map, attempt_result_t::finished, ticks, at ), nullptr, 0 );
 	}
 
-	// the menu over that store.
+	// Portal Carousel's WR on the public boards (2026-12), 23.63, and a place of the player's.
+	void SampleMenu::set_board( ) {
+		leaderboard::board_entry_t record{ };
+		record.m_score        = 2363;
+		record.m_rank         = 1;
+		record.m_runner_count = 1;
+
+		leaderboard::board_entry_t player = record;
+		player.m_score                    = 2545;
+		player.m_rank                     = 81;
+		copy_text( player.m_runners[ 0 ].m_profile, sample_profile );
+
+		m_client.get< boards::Boards >( ).set_board( "sp_a1_intro2", { record, player }, board_status_t::ok,
+		                                             leaderboard::source_t::new_boards, unix_time( ) );
+	}
+
+	// the menu over that store, in the badge's mode.
 	bool SampleMenu::install_menu( ) {
-		// what the menu reads and what its presses do.
-		menu::MenuScreen::sources_t sources{ };
-		sources.m_ui                 = &m_ui;
-		sources.m_store              = &m_store;
-		sources.m_config             = &m_config;
-		sources.m_events             = &m_events;
-		sources.m_actions.m_resume   = member_callback< &SampleMenu::resume >;
-		sources.m_actions.m_open     = member_callback< &SampleMenu::open >;
-		sources.m_actions.m_set_mode = member_callback< &SampleMenu::set_mode >;
-		sources.m_actions.m_quit     = member_callback< &SampleMenu::quit >;
-		sources.m_actions.m_board    = &board_entry;
-		sources.m_actions.m_context  = this;
-		sources.m_invite_card        = &m_invite;
-		sources.m_player_card        = m_player_card;
-		sources.m_workshop           = true;
-		sources.m_pictures           = m_pictures;
+		m_client.available( ).fill( true );
+		m_client.components( ).install( m_menu );
 
-		// then install it.
+		if( !m_menu.works( ) )
+			return false;
+
+		// the mode switch changes the badge, as Run mode does it.
+		m_client.events( ).add_listener< mode_changed_event_t >( member_callback< &SampleMenu::show_badge >, this );
+
 		m_menu.switch_to( true );
+		m_client.apply_mode( sample_mode( m_badge ) );
+		m_menu.set_badge( sample_badge( m_badge, m_client.mode( ) ) );
 
-		return m_menu.install( sources );
+		return true;
+	}
+
+	void SampleMenu::show_badge( const mode_changed_event_t& event ) {
+		m_menu.set_badge( sample_badge( m_badge, event.m_mode ) );
 	}
 
 	// -- the runner checklist --
 
 	bool SampleMenu::open_checklist( const std::string& state ) {
 		m_checklist.m_state = state;
-		m_checklist.use( { &m_events, &m_config, nullptr, &m_ui } );
+		m_checklist.use( { &m_client.events( ), &m_client.config( ), nullptr, &m_client.ui( ) } );
 		m_checklist.install( );
 
 		return m_checklist.open( );
@@ -228,42 +239,7 @@ namespace p2sr::sandbox {
 	}
 
 	void SampleMenu::frame( float seconds ) {
-		game_state_t at_menu{ };
-		m_events.dispatch( frame_event_t{ ++m_frame, seconds, &at_menu } );
-	}
-
-	bool SampleMenu::resume( const char* map ) {
-		return say( m_ui, "The game would load %s now", map );
-	}
-
-	bool SampleMenu::open( const char* screen ) {
-		if( std::strcmp( screen, "settings" ) != 0 )
-			return false;
-
-		// the menu stays open behind it, as in the game.
-		return m_settings.open( );
-	}
-
-	// the client's set_mode switches, fires mode_changed and hands out the
-	// badge; so does this.
-	void SampleMenu::set_mode( run_mode_t mode ) {
-		const run_mode_t before = m_mode;
-		m_mode                  = mode;
-		m_events.dispatch( mode_changed_event_t{ mode, before } );
-		m_menu.set_badge( sample_badge( m_badge, mode ) );
-	}
-
-	// Portal Carousel's WR on the public boards (2026-12), 23.63, and a place of the player's.
-	bool SampleMenu::board_entry( void*, const char* map, cm::board_entry_t& entry ) {
-		if( std::strcmp( map, "sp_a1_intro2" ) != 0 )
-			return false;
-
-		entry = { ticks_from_centiseconds( 2363, default_interval_per_tick ), 81 };
-
-		return true;
-	}
-
-	void SampleMenu::quit( ) {
-		m_ui.toast( "The game would quit now", toast_t::warning );
+		m_client.events( ).dispatch( frame_event_t{ ++m_frame, seconds, &m_client.game_state( ) } );
+		show_commands( m_client, m_game );
 	}
 }

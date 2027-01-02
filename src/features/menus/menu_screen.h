@@ -18,8 +18,7 @@
 #include <cstdint>
 
 // the main menu (docs/design.md): shown whenever the game sits at its own menu, with navigation, the last chamber to
-// resume, the player's ranks and the Run/Practice switch. What it does to the game goes through
-// menu_actions_t, which the client provides. Everything on the game thread.
+// resume, the player's ranks and the Run/Practice switch. Everything on the game thread.
 namespace p2sr::menu {
 	// the menu's entries, in order.
 	enum class entry_t : std::int32_t {
@@ -34,26 +33,6 @@ namespace p2sr::menu {
 		count
 	};
 
-	// what the menu asks of the client. open returns false for a screen that
-	// doesn't exist yet; the menu then says so. any may be null.
-	struct menu_actions_t {
-		bool ( *m_resume )( void* context, const char* map );
-		bool ( *m_open )( void* context, const char* screen );
-		void ( *m_set_mode )( void* context, run_mode_t mode );
-		void ( *m_quit )( void* context );
-
-		// what the boards know of a chamber: its world record and the player's place.
-		bool ( *m_board )( void* context, const char* map, cm::board_entry_t& entry );
-
-		// bumped when the boards' answers changed, so the card is built again.
-		std::uint32_t ( *m_board_revision )( void* context );
-
-		// Continue's first board answer is still out: its times show together
-		// once it is in; null never waits.
-		bool ( *m_board_pending )( void* context, const char* map );
-		void* m_context;
-	};
-
 	class MenuScreen : public Feature< MenuScreen > {
 	public:
 		static constexpr const char* screen_id = "main_menu";
@@ -63,38 +42,12 @@ namespace p2sr::menu {
 		// state, not a choice: the '.' keeps it off the Settings screen.
 		static constexpr const char* last_chamber_setting = "menu.last_chamber";
 
-		// the config setting that cycles the pictures behind the
-		// menu; off shows one still picture.
-
-		struct sources_t {
-			Ui*            m_ui;
-			Store*         m_store;   // may be null: no stats
-			Config*        m_config;  // may be null: Continue isn't remembered
-			Events*        m_events;  // may be null: shown only when opened by hand
-			menu_actions_t m_actions;
-			std::int64_t ( *m_unix_time )( );  // null: the system clock
-
-			// whether the Workshop entry shows.
-			bool m_workshop{ };
-
-			// a friend's coop invite, with Accept; null: none shows.
-			coop_lobby::InviteCard* m_invite_card{ };
-
-			// the player's standing beside Continue, asked for again when the menu opens; null: it stays as it is.
-			PlayerCard* m_player_card{ };
-
-			// the game's own pictures behind the menu; null, or none of them there: it stays dark.
-			GamePictures* m_pictures{ };
-		};
-
 		MenuScreen( );
 		~MenuScreen( ) override;
 
 		void install( ) override;
 		void first_frame( ) override;
 		void remove( ) override;
-
-		bool install( const sources_t& sources );
 
 		// over a session that only changes its host, the game is at its menu for a moment.
 		void keep_closed( bool closed ) noexcept {
@@ -161,19 +114,14 @@ namespace p2sr::menu {
 		}
 
 	private:
-		// what it does with the client (menu_screen_client.cpp).
-		menu_actions_t client_actions( ) const;
-		bool           board_pending( const char* map ) const;
-
 		// install( )'s steps.
-		void add_settings( Config& config );
+		void add_settings( );
 		bool bind_model( );
 		void bind_events( model_binder_t& bind );
 
 		void publish( );
 		void set_focus( std::int32_t focus );
 		void move_focus( std::int32_t step );
-		void set_mode( run_mode_t mode );
 		void press_quit( );
 		void notice( const char* text );
 
@@ -189,10 +137,7 @@ namespace p2sr::menu {
 		bool boards_answered( ) const;
 		bool store_changed( ) const;
 
-		// the client's own, which tests leave empty.
-		GamePictures m_pictures;
-
-		sources_t    m_sources{ };
+		GamePictures m_pictures;  // the game's own, behind the menu; none of them there: it stays dark
 		ui_model_t   m_model{ invalid_model };
 		setting_id_t m_last_chamber{ invalid_setting };
 		bool         m_open{ };

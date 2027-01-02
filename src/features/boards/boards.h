@@ -308,6 +308,7 @@ namespace p2sr::boards {
 		void show_progress( Leaderboard& source );
 		void take( board_result_t& result );
 		void take_scores( board_result_t& result );
+		void ask_standing( );
 		void take_standing( const board_result_t& result );
 		void take_peak( const board_result_t& result );
 		void take_changes( board_result_t& result );

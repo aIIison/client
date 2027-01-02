@@ -1,18 +1,31 @@
 #include "menu_screen.h"
 
 #include "boards/boards.h"
+#include "bridge/engine_bridge.h"
 #include "callback.h"
+#include "challenge_mode/cm_finish_screen.h"
+#include "challenge_mode/cm_screen.h"
+#include "client.h"
 #include "clock.h"
 #include "cm_maps.h"
+#include "console.h"
+#include "coop/coop_lobby_screen.h"
+#include "demos/demos_screen.h"
 #include "find_or_add.h"
+#include "fullgame/fullgame_screen.h"
+#include "game_display.h"
+#include "game_menu.h"
 #include "player_card.h"
+#include "practice/practice_screen.h"
 #include "screen_input.h"
-#include "text.h"
+#include "settings/open_settings.h"
+#include "workshop/workshop_screen.h"
 
 #include <algorithm>
 #include <cstdio>
-#include <cstring>
 #include <iterator>
+#include <string>
+#include <string_view>
 
 namespace p2sr::menu {
 	namespace {
@@ -39,6 +52,18 @@ namespace p2sr::menu {
 		    { "settings", "Settings" },
 		};
 
+		// p2sr_menu: the chamber the main menu resumes (tests/game/menu_board_pb.cfg).
+		void menu_command( const sdk::CCommand& ) {
+			const MenuScreen&  menu = g_client.get< MenuScreen >( );
+			const menu_view_t& view = menu.view( );
+
+			const char* state        = menu.showing( ) ? "open" : "closed";
+			const char* continue_map = view.m_has_continue ? view.m_continue_map : "none";
+
+			console_print( "[p2sr] main menu: %s, continue %s, PB %s, WR %s, gap %s, rank %s\n", state,
+			               continue_map, view.m_pb, view.m_world_record, view.m_gap,
+			               view.m_rank[ 0 ] ? view.m_rank : "none" );
+		}
 	}
 
 	// -- set-up --
@@ -57,57 +82,58 @@ namespace p2sr::menu {
 		remove( );
 	}
 
-	bool MenuScreen::install( const sources_t& sources ) {
-		if( !sources.m_ui )
-			return false;
-
-		remove( );
-		m_sources = sources;
-		if( !m_sources.m_unix_time )
-			m_sources.m_unix_time = &unix_time;
-
-		if( m_sources.m_config )
-			add_settings( *m_sources.m_config );
-
-		// it opens and closes with the game's own menu.
-		if( Events* events = m_sources.m_events ) {
-			events->add_listener< map_loaded_event_t >( member_callback< &MenuScreen::map_loaded >, this );
-			events->add_listener< mode_changed_event_t >( member_callback< &MenuScreen::mode_changed >, this );
-			events->add_listener< frame_event_t >( member_callback< &MenuScreen::frame >, this );
+	// it shows whenever the game is at its own menu, which hide_stock_menu keeps from drawing.
+	void MenuScreen::install( ) {
+		if( const std::string problem = get< GameDisplay >( ).ui_problem( document ); !problem.empty( ) ) {
+			fail( problem );
+			return;
 		}
 
-		Ui& ui  = *m_sources.m_ui;
-		m_model = ui.create_model( "menu" );
-		if( m_model == invalid_model )
-			return false;
+		add_settings( );
 
-		m_installed = bind_model( ) && ui.add_screen( screen_id, document );
+		// it opens and closes with the game's own menu.
+		events( ).add_listener< map_loaded_event_t >( member_callback< &MenuScreen::map_loaded >, this );
+		events( ).add_listener< mode_changed_event_t >( member_callback< &MenuScreen::mode_changed >, this );
+		events( ).add_listener< frame_event_t >( member_callback< &MenuScreen::frame >, this );
+
+		m_model     = ui( ).create_model( "menu" );
+		m_installed = m_model != invalid_model && bind_model( ) && ui( ).add_screen( screen_id, document );
+
+		if( !m_installed ) {
+			fail( "the UI refused its document or data" );
+			return;
+		}
+
 		refresh( );
-
-		return m_installed;
 	}
 
-	void MenuScreen::add_settings( Config& config ) {
+	void MenuScreen::first_frame( ) {
+		m_pictures.start( static_cast< std::uint32_t >( unix_time( ) ) );
+
+		game( ).add_command( "p2sr_menu", "Print the main menu's Continue card and recent PBs.", &menu_command );
+	}
+
+	void MenuScreen::add_settings( ) {
 		// the chamber Continue offers lives in the config, so it survives restarts.
-		m_last_chamber = find_or_add( config,
+		m_last_chamber = find_or_add( config( ),
 		                              { last_chamber_setting, "client", "Menu", "Last chamber",
 		                                "The challenge mode chamber the main menu's Continue resumes.",
 		                                setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
 	}
 
 	bool MenuScreen::bind_model( ) {
-		Ui&            ui = *m_sources.m_ui;
-		model_binder_t bind{ ui, m_model, this };
+		model_binder_t bind{ ui( ), m_model, this };
 
 		// the entries, the mode and what sits around them.
 		bind.value( "focus", m_focus );
 		bind.value( "mode", m_mode );
-		bind.value( "workshop", m_sources.m_workshop );
 		bind.value( "confirm_quit", m_confirm_quit );
 		bind.value( "arrived", m_arrived );
-		bind.also( m_badge.bind( ui, m_model ) );
-		bind.also( m_backdrop.bind( ui, m_model ) );
-		bind.also( !m_sources.m_invite_card || m_sources.m_invite_card->bind( ui, m_model ) );
+		bind.also( m_badge.bind( ui( ), m_model ) );
+		bind.also( m_backdrop.bind( ui( ), m_model ) );
+
+		// a friend's coop invite, kept by the coop lobby.
+		bind.also( get< coop_lobby::CoopLobbyScreen >( ).invite_card( ).bind( ui( ), m_model ) );
 
 		// the chamber to resume.
 		bind.value( "has_continue", m_view.m_has_continue );
@@ -130,56 +156,46 @@ namespace p2sr::menu {
 	}
 
 	void MenuScreen::remove( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
+		events( ).remove_listeners( this );
+		get< coop_lobby::CoopLobbyScreen >( ).invite_card( ).unbind( m_model );
 
-		if( m_sources.m_invite_card )
-			m_sources.m_invite_card->unbind( m_model );
-
-		if( m_sources.m_ui && m_model != invalid_model ) {
-			m_sources.m_ui->close( screen_id );
-			m_sources.m_ui->destroy_model( m_model );
+		if( m_model != invalid_model ) {
+			ui( ).close( screen_id );
+			ui( ).destroy_model( m_model );
 		}
 
 		m_model     = invalid_model;
 		m_open      = false;
 		m_installed = false;
-		m_sources   = { };
 	}
 
 	// -- what the menu shows --
 
 	void MenuScreen::refresh( ) {
 		// which chamber was played last?
-		const char* last = "";
-		if( m_sources.m_config && m_last_chamber != invalid_setting )
-			last = m_sources.m_config->text( m_last_chamber );
+		const char* last = m_last_chamber != invalid_setting ? config( ).text( m_last_chamber ) : "";
 
 		// its world record and the player's place, when the boards know them.
-		const menu_actions_t& actions = m_sources.m_actions;
-		cm::board_entry_t     board{ no_time, 0 };
-		if( last[ 0 ] && actions.m_board )
-			actions.m_board( actions.m_context, last, board );
+		boards::Boards&   boards = get< boards::Boards >( );
+		cm::board_entry_t board{ no_time, 0 };
 
-		m_waiting        = last[ 0 ] && actions.m_board_pending && actions.m_board_pending( actions.m_context, last );
-		m_board_revision = actions.m_board_revision ? actions.m_board_revision( actions.m_context ) : 0;
+		if( last[ 0 ] )
+			boards.peek( last, board );
 
-		m_store_revision = m_sources.m_store ? m_sources.m_store->revision( ) : 0;
+		// its times show together once the boards' first answer is in.
+		m_waiting        = last[ 0 ] && boards.pending( last );
+		m_board_revision = boards.revision( );
+		m_store_revision = store( ).revision( );
 
-		if( m_sources.m_store )
-			build_view( *m_sources.m_store, last, board, m_view );
-		else
-			m_view = { };
-
-		if( m_sources.m_player_card )
-			m_sources.m_player_card->refresh( m_sources.m_unix_time( ) );
+		build_view( store( ), last, board, m_view );
+		get< PlayerCard >( ).refresh( unix_time( ) );
 
 		publish( );
 	}
 
 	void MenuScreen::publish( ) {
-		if( m_sources.m_ui && m_model != invalid_model )
-			m_sources.m_ui->dirty_all( m_model );
+		if( m_model != invalid_model )
+			ui( ).dirty_all( m_model );
 	}
 
 	bool MenuScreen::open( ) {
@@ -194,16 +210,16 @@ namespace p2sr::menu {
 		m_confirm_quit = false;
 
 		// the menu comes back with another picture each time.
-		if( m_sources.m_pictures && m_backdrop.start_slideshow( *m_sources.m_pictures ) )
+		if( m_backdrop.start_slideshow( m_pictures ) )
 			publish( );
 
-		m_open = m_sources.m_ui->open( screen_id ) || m_sources.m_ui->showing( screen_id );
+		m_open = ui( ).open( screen_id ) || ui( ).showing( screen_id );
 		return m_open;
 	}
 
 	void MenuScreen::close( ) {
 		if( m_installed && m_open )
-			m_sources.m_ui->close( screen_id );
+			ui( ).close( screen_id );
 
 		// nothing moves or changes behind a running map.
 		if( m_backdrop.stop( ) )
@@ -278,24 +294,13 @@ namespace p2sr::menu {
 		publish( );
 	}
 
-	// one entry up or down the list, stopping at its ends and passing over an entry that doesn't show.
+	// one entry up or down the list, stopping at its ends.
 	void MenuScreen::move_focus( std::int32_t step ) {
-		std::int32_t next = m_focus + step;
-
-		if( next == static_cast< std::int32_t >( entry_t::workshop ) && !m_sources.m_workshop )
-			next += step;
-
-		set_focus( std::clamp( next, 0, last_list_entry ) );
+		set_focus( std::clamp( m_focus + step, 0, last_list_entry ) );
 	}
 
 	void MenuScreen::notice( const char* text ) {
-		if( m_sources.m_ui )
-			m_sources.m_ui->toast( text, toast_t::info );
-	}
-
-	void MenuScreen::set_mode( run_mode_t mode ) {
-		if( m_sources.m_actions.m_set_mode )
-			m_sources.m_actions.m_set_mode( m_sources.m_actions.m_context, mode );
+		ui( ).toast( text, toast_t::info );
 	}
 
 	void MenuScreen::entry_pressed( std::int32_t entry ) {
@@ -305,7 +310,7 @@ namespace p2sr::menu {
 
 	void MenuScreen::mode_pressed( std::int32_t mode ) {
 		if( mode != m_mode )
-			set_mode( mode == 0 ? run_mode_t::run : run_mode_t::practice );
+			client( ).set_mode( mode == 0 ? run_mode_t::run : run_mode_t::practice );
 	}
 
 	void MenuScreen::key( std::int32_t key ) {
@@ -342,7 +347,7 @@ namespace p2sr::menu {
 
 			break;
 		case ui_key::tab:
-			set_mode( m_mode == 0 ? run_mode_t::practice : run_mode_t::run );
+			client( ).set_mode( m_mode == 0 ? run_mode_t::practice : run_mode_t::run );
 			break;
 		case ui_key::c:
 			m_badge.open_check( );
@@ -356,7 +361,6 @@ namespace p2sr::menu {
 	}
 
 	void MenuScreen::activate( entry_t entry ) {
-		const menu_actions_t& actions = m_sources.m_actions;
 		set_focus( static_cast< std::int32_t >( entry ) );
 
 		if( entry == entry_t::quit ) {
@@ -368,9 +372,7 @@ namespace p2sr::menu {
 
 		// Continue: the last chamber again.
 		if( entry == entry_t::resume ) {
-			const bool resumed = m_view.m_has_continue && actions.m_resume &&
-			                     actions.m_resume( actions.m_context, m_view.m_continue_map );
-			if( !resumed )
+			if( !m_view.m_has_continue || !get< cm::CmScreen >( ).play_chamber( m_view.m_continue_map ) )
 				notice( "Nothing to resume yet" );
 
 			return;
@@ -381,11 +383,43 @@ namespace p2sr::menu {
 
 		// the others open a screen.
 		const target_t& target = targets[ static_cast< std::size_t >( entry ) ];
-		if( !actions.m_open || !actions.m_open( actions.m_context, target.m_screen ) ) {
+		if( !open_screen( target.m_screen ) ) {
 			char text[ 64 ];
 			std::snprintf( text, sizeof( text ), "%s isn't available yet", target.m_name );
 			notice( text );
 		}
+	}
+
+	bool MenuScreen::open_screen( const char* screen ) {
+		const std::string_view wanted = screen;
+
+		// every screen but Practice starts sessions that go back to the browser.
+		if( wanted != practice::PracticeScreen::screen_id )
+			get< cm::CmFinishScreen >( ).set_chamber_list( cm::chamber_list_t::browser );
+
+		// open the one it names.
+		if( wanted == settings::SettingsScreen::screen_id )
+			return get< settings::OpenSettings >( ).open( );
+
+		if( wanted == cm::CmScreen::screen_id )
+			return get< cm::CmScreen >( ).open( );
+
+		if( wanted == fullgame::FullgameScreen::screen_id )
+			return get< fullgame::FullgameScreen >( ).open( );
+
+		if( wanted == practice::PracticeScreen::screen_id )
+			return get< practice::PracticeScreen >( ).open( );
+
+		if( wanted == workshop::WorkshopScreen::screen_id )
+			return get< workshop::WorkshopScreen >( ).open( );
+
+		if( wanted == demos::DemosScreen::screen_id )
+			return get< demos::DemosScreen >( ).open( );
+
+		if( wanted == coop_lobby::CoopLobbyScreen::screen_id )
+			return get< coop_lobby::CoopLobbyScreen >( ).open( );
+
+		return false;
 	}
 
 	// the first press asks; the next one quits.
@@ -393,19 +427,16 @@ namespace p2sr::menu {
 		m_confirm_quit = !m_confirm_quit;
 		publish( );
 
-		if( !m_confirm_quit && m_sources.m_actions.m_quit )
-			m_sources.m_actions.m_quit( m_sources.m_actions.m_context );
+		if( !m_confirm_quit )
+			get< GameMenu >( ).quit_game( );
 	}
 
 	// -- events --
 
 	// a chamber loaded is the one Continue offers next.
 	void MenuScreen::map_loaded( const map_loaded_event_t& event ) {
-		if( !m_sources.m_config || m_last_chamber == invalid_setting )
-			return;
-
-		if( event.m_map && find_cm_map( event.m_map ) )
-			m_sources.m_config->set_text( m_last_chamber, event.m_map );
+		if( m_last_chamber != invalid_setting && event.m_map && find_cm_map( event.m_map ) )
+			config( ).set_text( m_last_chamber, event.m_map );
 	}
 
 	void MenuScreen::mode_changed( const mode_changed_event_t& event ) {
@@ -415,13 +446,12 @@ namespace p2sr::menu {
 
 	// the boards have answered since the card was built.
 	bool MenuScreen::boards_answered( ) const {
-		const menu_actions_t& actions = m_sources.m_actions;
-		return actions.m_board_revision && actions.m_board_revision( actions.m_context ) != m_board_revision;
+		return get< boards::Boards >( ).revision( ) != m_board_revision;
 	}
 
 	// a run was deleted on the Full game screen, over this menu.
 	bool MenuScreen::store_changed( ) const {
-		return m_sources.m_store && m_sources.m_store->revision( ) != m_store_revision;
+		return store( ).revision( ) != m_store_revision;
 	}
 
 	void MenuScreen::frame( const frame_event_t& event ) {

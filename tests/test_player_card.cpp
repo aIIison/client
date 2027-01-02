@@ -1,7 +1,10 @@
 #include "boards/roles.h"
+#include "config.h"
 #include "display_format.h"
+#include "fake_game/test_client.h"
 #include "leaderboard_test_support.h"
 #include "menus/player_card.h"
+#include "private_member.h"
 #include "rank_colour.h"
 #include "test_support.h"
 #include "tests.h"
@@ -17,6 +20,12 @@
 
 // the main menu's player card: rank colours, roles, and both sites' recorded answers as the card's text.
 namespace p2sr::tests {
+	namespace {
+		speedrun::Boards menu::PlayerCard::* g_speedrun{ };
+	}
+
+	template struct private_member_t< g_speedrun, &menu::PlayerCard::m_speedrun >;
+
 	namespace {
 		// the boards' website on a dark background: the stops of its scale, places between them, and beyond it.
 		bool test_rank_colours( ) {
@@ -223,18 +232,18 @@ namespace p2sr::tests {
 
 		// no name: nothing is asked. a name typed in Settings is looked up once it rests, and its runs show.
 		bool test_player_card_name( ) {
-			TempFolder      folder{ "player_card" };
-			Config          config;
-			std::atomic_int requests{ };
+			const TempFolder folder{ "player_card" };
+			std::atomic_int  requests{ };
+			TestClient       client;
+			client.set_user_data( folder.path( ) );
 
-			menu::player_card_sources_t sources{ };
-			sources.m_config    = &config;
-			sources.m_context   = &requests;
-			sources.m_user_data = folder.path( );
-			sources.m_transport = &known_player;
+			menu::PlayerCard& card   = client.get< menu::PlayerCard >( );
+			Config&           config = client.config( );
+			( card.*g_speedrun ).set_transport( &known_player, &requests );
 
-			menu::PlayerCard card;
-			card.install( sources );
+			if( !client.start< menu::PlayerCard >( ) )
+				return false;
+
 			card.refresh( 1000 );
 			const bool invited = std::strstr( card.runs_note( ), "Add your speedrun.com name" ) && !card.tick( 5.0f );
 
@@ -256,7 +265,6 @@ namespace p2sr::tests {
 			card.refresh( 1070 );
 			const bool unknown = wait_for_card( card ) && card.view( ).m_run_count == 0 &&
 			                     text_is( card.runs_note( ), "speedrun.com has no player called Nobody." );
-			card.remove( );
 
 			return invited && !half && !early && asked && shown && once && unknown;
 		}
