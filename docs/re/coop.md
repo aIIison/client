@@ -2564,7 +2564,8 @@ Read with REA in `engine.dll` (sha256 `a9c3aa41...`). The issue's finding was re
 
 ### The death of a robot that lives on (#2436)
 
-Read with REA in `server.dll` (sha256 `012cfbc8...`).
+Read with REA in `server.dll` (sha256 `012cfbc8...`) and `server.so` (sha256 `ff9c09b4...`, #2437). Addresses without a
+file are the DLL's.
 
 - **Seen:** a recorded partner that stands at the end door until it opens explodes there again and again. Nothing can
   hurt it while its run plays (`m_takedamage` is `DAMAGE_NO`), so it lives on.
@@ -2586,7 +2587,28 @@ Read with REA in `server.dll` (sha256 `012cfbc8...`).
 - **How found:** the uses of `CoopBot.Explode_Gib`, then the callers of `TakeDamage` that pass 1000.
 - **Evidence:** `ev_8fca0f41afc1` (OnTakeDamage), `ev_30ee6f5db5c0` (the touch), `ev_71873f2a5985` (the slot).
 - **Confidence:** the code is observed; that it is the door's touch that was heard is inferred. **Status:** not seen in a
-  game yet. **Linux:** not ported, [#2437](https://github.com/aIIison/client/issues/2437).
+  game yet.
+
+**Linux:** slot 68 of the vtable `0xde3b10`, `0x99cda0`. The file has one pointer to it, at `0xde3c20`, and no direct
+call.
+
+- **The same code:** it copies the hit, whose members are where Windows has them (inflictor `0x24`, attacker `0x28`,
+  damage `0x30`). When the damage is at least the health (`0x218`, the data map's `m_iHealth`) in multiplayer, it sets
+  condition 4 and calls `[vtable + 0x848]`. Then it calls `CBasePlayer`'s (`0x93a860`, slot 68 of that class's vtable
+  `0xdcfe84`), which returns for a player with god mode.
+- **The death's slot is 530** (`0x996180`, with `CoopBot.Explode_Gib` at `0xde0938`), ten later than on Windows. So a
+  slot this far down can't be worked out from the other system's: read it.
+- **Who calls it:** `CBaseEntity::TakeDamage` (`0x744e00`) through `[vtable + 0x110]` at `0x745060`; in the DLL
+  `0x100e0530`, through `[vtable + 0x10c]` at `0x100e06da`. The unit test `unhurt_robots_slot` has both calls' bytes.
+- **How found:** the vtable from its signature ([coop_spawn.md](coop_spawn.md)), its slot 68, and the one use of
+  `CoopBot.Explode_Gib` in a slot that this function calls. REA has no provider for 32-bit ELF files on Windows, so each
+  function was cut out at its own address and read with REA's `inspect_with_objdump`.
+- **Evidence:** `ev_6f01b33d725a` (OnTakeDamage), `ev_97e884edaa28` (the death), `ev_22d4438d9cd5` (`CBasePlayer`'s),
+  `ev_8fe327654d76` (TakeDamage), `ev_c2a02d603b31` (TakeDamage in the DLL).
+- **Confidence:** observed. **Status:** verified in game on Linux: a partner that waited at Laser Crusher's shut end door got
+  ten hits of 1000 (`cmd2 hurtme 1000`). Without the hook it exploded there (`CoopBot.Explode_Gib` in
+  `sv_soundemitter_trace 0`) and lived on. With it, all ten were counted and nothing played, and the other robot still died
+  of the same hit.
 
 ---
 

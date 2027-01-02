@@ -48,7 +48,7 @@ namespace p2sr::sdk {
 		union {
 			// every hit on the player; in co-op one that would kill plays the robot's death first (docs/re/coop.md, "The
 			// death of a robot that lives on").
-			Virtual< int( const CTakeDamageInfo* damage ), 67, windows_only > OnTakeDamage;
+			Virtual< int( const CTakeDamageInfo* damage ), 67 > OnTakeDamage;
 
 			// once a server tick, runs the commands that came in for the player.
 			Virtual< void( ), 108 > PhysicsSimulate;

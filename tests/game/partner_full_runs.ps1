@@ -76,9 +76,9 @@ param(
 # - look: no finish, and it isn't settled whose fault that is ($unsure below).
 # In every mode a run also fails when the partner does what a player would notice at once (TestDrive::watch_partner):
 # it is crouched in the air for more than 3 ticks where its run stood, it takes what the player holds where its run
-# didn't, or a hit that would kill reaches it (on Windows, until #2437). The result says which, on which map and at which
-# tick of the run, for the first three; the log has them all. Its full width in a door for more than 3 ticks
-# fails nothing: the Notes column has those.
+# didn't, or a hit that would kill reaches it. The result says which, on which map and at which tick of the run, for the
+# first three; the log has them all. Its full width in a door for more than 3 ticks fails nothing: the Notes column has
+# those.
 # A driven player that died and went on from its respawn fails a run of the record ("player died"), but not where its
 # run died too: the Player column counts those apart.
 # The run's time is counted from our timer's start. The Start column says when that wasn't the run's own tick: the

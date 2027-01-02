@@ -589,6 +589,22 @@ namespace p2sr::tests {
 			return spared && counted && spawned && ended;
 		}
 
+		// the method that is hooked for them is the one the game calls at a hit.
+		bool test_unhurt_robots_slot( ) {
+			// CBaseEntity::TakeDamage's call, with the slot's offset at the end: server.dll 012cfbc8 and server.so ff9c09b4.
+			static constexpr std::uint8_t on_windows[]{ 0x8b, 0x07, 0x8b, 0x90, 0x0c, 0x01, 0x00, 0x00 };
+			static constexpr std::uint8_t on_linux[]{ 0x50, 0x53, 0xff, 0x91, 0x10, 0x01, 0x00, 0x00 };
+
+			std::uint32_t offset{ };
+			std::memcpy( &offset, ( os::linux_build ? on_linux : on_windows ) + 4, sizeof( offset ) );
+
+			void*       table[ 80 ]{ };
+			void**      object = table;
+			const auto* robot  = reinterpret_cast< const sdk::CPortal_Player* >( &object );
+
+			return ( &robot->OnTakeDamage ).m_slot == table + offset / sizeof( void* );
+		}
+
 		constexpr test_t tests[]{
 		    { "recv_prop_offset", test_recv_prop_offset },
 		    { "find_client_class", test_find_client_class },
@@ -604,6 +620,7 @@ namespace p2sr::tests {
 		    { "server_entity_fields", test_server_entity_fields },
 		    { "server_class_fields", test_server_class_fields },
 		    { "unhurt_robots", test_unhurt_robots },
+		    { "unhurt_robots_slot", test_unhurt_robots_slot },
 		};
 	}
 
