@@ -3,6 +3,7 @@
 #include "components.h"
 #include "events.h"
 #include "private_member.h"
+#include "settings/keyboard.h"
 #include "settings/open_settings.h"
 
 namespace p2sr::tests {
@@ -28,6 +29,9 @@ namespace p2sr::tests {
 	TestClient::TestClient( ) : m_game{ m_client->game( ), const_cast< game_state_t& >( m_client->game_state( ) ) } {
 		m_client->features( ) = default_features( );
 		m_client->ui( ).tell_toasts( &keep_toast, &m_toasts );
+
+		// a US keyboard, whichever one this computer has or an earlier test set.
+		settings::set_keyboard( nullptr, 0 );
 	}
 
 	void TestClient::set_user_data( const char* folder ) {

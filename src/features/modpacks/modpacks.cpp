@@ -1,7 +1,12 @@
 #include "modpacks.h"
 
-#include "assets/asset_mounts.h"
+#include "client.h"
+#include "demos/demo_stamps.h"
 #include "find_or_add.h"
+#include "modpacks_page.h"
+#include "report.h"
+#include "run/instant_restart.h"
+#include "run/run_mode.h"
 #include "text.h"
 
 #include <algorithm>
@@ -12,11 +17,9 @@
 // the modpacks' list, order and switches, the scan that reads them and the watch on their folders.
 namespace p2sr::modpacks {
 	namespace {
-
-		std::string user_folder( const char* user_data, const char* name ) {
-			return ( std::filesystem::u8path( user_data ? user_data : "" ) / name ).generic_u8string( );
+		std::string folder_in( const std::string& folder, const std::string& name ) {
+			return ( std::filesystem::u8path( folder ) / std::filesystem::u8path( name ) ).generic_u8string( );
 		}
-
 	}
 
 	// -- installing --
@@ -32,15 +35,10 @@ namespace p2sr::modpacks {
 		remove( );
 	}
 
-	bool Modpacks::install( const modpacks_sources_t& sources ) {
-		if( m_installed )
-			return true;
-
-		if( !sources.m_config || !sources.m_events || !sources.m_mounts )
-			return false;
-
-		m_sources      = sources;
-		Config& config = *sources.m_config;
+	// they mount through the engine bridge once the engine is up. whether this OS can is known at the first frame.
+	void Modpacks::install( ) {
+		// the client starts in Run mode, which they are to know before they are switched on.
+		m_approved_only = client( ).mode( ) == run_mode_t::run;
 
 		// the order, with each modpack's switch.
 		setting_info_t order{ };
@@ -51,9 +49,7 @@ namespace p2sr::modpacks {
 		order.m_description  = "The modpacks in their order, first wins, and which are on.";
 		order.m_type         = setting_type_t::text;
 		order.m_default_text = "";
-		m_order_setting      = find_or_add( config, order );
-		if( m_order_setting == invalid_setting )
-			return false;
+		m_order_setting      = find_or_add( config( ), order );
 
 		// the watch on their folders.
 		setting_info_t watch{ };
@@ -64,20 +60,20 @@ namespace p2sr::modpacks {
 		watch.m_description = "Reload a modpack on its own a moment after a file in its folder changes.";
 		watch.m_type        = setting_type_t::toggle;
 		watch.m_maximum     = 1.0;
-		m_watch_setting     = find_or_add( config, watch );
-		if( m_watch_setting == invalid_setting )
-			return false;
+		m_watch_setting     = find_or_add( config( ), watch );
+
+		if( m_order_setting == invalid_setting || m_watch_setting == invalid_setting ) {
+			fail( "the config refused their settings" );
+			return;
+		}
 
 		// what the file says now, and every change after it.
-		m_order            = parse_order( config.text( m_order_setting ) );
-		m_config_listening = config.add_listener( member_callback< &Modpacks::on_setting >, this );
-		m_installed        = true;
-
-		return true;
+		m_order = parse_order( config( ).text( m_order_setting ) );
+		config( ).add_listener( member_callback< &Modpacks::on_setting >, this );
 	}
 
 	void Modpacks::remove( ) {
-		if( !m_installed )
+		if( !works( ) )
 			return;
 
 		m_stop = true;
@@ -88,23 +84,15 @@ namespace p2sr::modpacks {
 		m_stop     = false;
 		m_scanning = false;
 
-		// the listeners, and the watch between them.
-		Events& events = *m_sources.m_events;
-		if( m_listening )
-			events.remove_listener< frame_event_t >( member_callback< &Modpacks::on_frame >, this );
-		if( m_watch_listening )
-			events.remove_listener< frame_event_t >( member_callback< &Modpacks::on_watch_frame >, this );
-
+		// nothing calls it any more.
+		config( ).remove_listener( member_callback< &Modpacks::on_setting >, this );
+		events( ).remove_listeners( this );
 		m_listening       = false;
 		m_watch_listening = false;
+		stop_level_end( );
+
 		m_watch.stop( );
 		m_watched.clear( );
-
-		if( m_config_listening )
-			m_sources.m_config->remove_listener( member_callback< &Modpacks::on_setting >, this );
-
-		m_config_listening = false;
-		stop_level_end( );
 
 		// the engine bridge takes the VPKs out itself while the file system is still loaded (remove_hooks);
 		// at process exit it may not be.
@@ -113,21 +101,17 @@ namespace p2sr::modpacks {
 		m_changes = { };
 		m_sounds_pending.clear( );
 		m_plan_pending = false;
-		m_installed    = false;
 	}
 
 	// -- the switches --
 
 	std::string Modpacks::folder( ) const {
-		return user_folder( m_sources.m_user_data, "modpacks" );
+		return folder_in( client( ).user_data( ), "modpacks" );
 	}
 
 	void Modpacks::set_enabled( bool active ) {
-		if( !m_installed || active == m_enabled )
-			return;
-
-		m_enabled = active;
 		update_watch( );
+
 		if( active ) {
 			reload( );
 			return;
@@ -141,24 +125,30 @@ namespace p2sr::modpacks {
 		changed( );
 	}
 
-	void Modpacks::set_approved_only( bool on ) {
-		if( on == m_approved_only )
+	const char* Modpacks::off_reason( ) const {
+		if( on( ) )
+			return nullptr;
+
+		return works( ) ? "Modpacks are switched off for this client."
+		                : "Modpacks aren't available: the client's status lists why.";
+	}
+
+	void Modpacks::follow( ) {
+		const bool in_run = client( ).mode( ) == run_mode_t::run;
+		if( in_run == m_approved_only )
 			return;
 
-		m_approved_only = on;
-		if( !m_installed )
-			return;
-
+		m_approved_only = in_run;
 		mark_run_refusals( );
 
-		// off: the mounts return.
-		if( m_enabled && !on ) {
+		// Practice: the mounts return.
+		if( on( ) && !in_run ) {
 			reload( );
 			return;
 		}
 
 		// what Run mode doesn't load comes out.
-		if( m_enabled ) {
+		if( on( ) ) {
 			act_now( );
 			const std::vector< mount_t >& now  = m_plan_pending ? m_plan : m_mounted;
 			std::vector< mount_t >        kept = run_mounts( now );
@@ -170,6 +160,18 @@ namespace p2sr::modpacks {
 	}
 
 	// -- what is mounted, for the badge, the demos and the console --
+
+	// which ones are mounted is a record of its own (docs/verification.md, 0x29).
+	void Modpacks::report( Report& report ) const {
+		report.state( "modpacks", state_word( ) );
+		report.value( "mounts", static_cast< int >( m_mounted.size( ) ) );
+
+		// what isn't as the player asked yet.
+		report.value( "change_waits", m_plan_pending );
+		report.value( "waits_for_level_end", m_level_end_waiting );
+		report.value( "waits_for_run", m_held );
+		report.value( "old_sounds", static_cast< int >( m_sounds_pending.size( ) ) );
+	}
 
 	std::string Modpacks::unapproved_mounted( ) const {
 		for( const mount_t& mount : m_mounted ) {
@@ -221,7 +223,7 @@ namespace p2sr::modpacks {
 	}
 
 	bool Modpacks::reload( ) {
-		if( !m_installed )
+		if( !works( ) )
 			return false;
 
 		act_now( );
@@ -231,13 +233,10 @@ namespace p2sr::modpacks {
 		else
 			start_scan( );
 
-		return m_enabled;
+		return on( );
 	}
 
 	void Modpacks::reload_changed( ) {
-		if( !m_installed )
-			return;
-
 		// a scan already running reads the folders again when it ends, and says what it found as any reload
 		// does.
 		if( m_scanning ) {
@@ -301,7 +300,7 @@ namespace p2sr::modpacks {
 	}
 
 	void Modpacks::save_order( ) {
-		m_sources.m_config->set_text( m_order_setting, format_order( m_order ).c_str( ) );
+		config( ).set_text( m_order_setting, format_order( m_order ).c_str( ) );
 	}
 
 	// -- p2sr_modpacks --
@@ -343,7 +342,7 @@ namespace p2sr::modpacks {
 
 	void Modpacks::print( print_fn_t print, void* context ) const {
 		char line[ 512 ];
-		std::snprintf( line, sizeof( line ), "modpacks: %s, %zu mounted, %s, folder %s", m_enabled ? "on" : "off",
+		std::snprintf( line, sizeof( line ), "modpacks: %s, %zu mounted, %s, folder %s", on( ) ? "on" : "off",
 		               m_mounted.size( ), m_watch.watching( ) ? "watching their folders" : "not watching",
 		               folder( ).c_str( ) );
 		print( context, line );
@@ -374,8 +373,7 @@ namespace p2sr::modpacks {
 
 	void Modpacks::listen( ) {
 		if( !m_listening )
-			m_listening = m_sources.m_events->add_listener< frame_event_t >( member_callback< &Modpacks::on_frame >,
-			                                                                 this );
+			m_listening = events( ).add_listener< frame_event_t >( member_callback< &Modpacks::on_frame >, this );
 	}
 
 	void Modpacks::on_frame( const frame_event_t& event ) {
@@ -393,7 +391,7 @@ namespace p2sr::modpacks {
 
 		// nothing waits any more.
 		if( !busy( ) ) {
-			m_sources.m_events->remove_listener< frame_event_t >( member_callback< &Modpacks::on_frame >, this );
+			events( ).remove_listener< frame_event_t >( member_callback< &Modpacks::on_frame >, this );
 			m_listening = false;
 		}
 	}
@@ -401,15 +399,13 @@ namespace p2sr::modpacks {
 	// -- the scan --
 
 	void Modpacks::start_scan( ) {
-		m_job                 = { };
-		m_job.m_packs_folder  = folder( );
-		m_job.m_cache_folder  = user_folder( m_sources.m_user_data, "cache/modpacks" );
-		m_job.m_order         = m_order;
-		m_job.m_generation    = m_generation;
-		m_job.m_list_only     = !m_enabled;
-		m_job.m_hashes        = m_hashes;
-		m_job.m_approved_list = m_sources.m_approved_list;
-		m_job.m_stop          = &m_stop;
+		m_job.m_packs_folder = folder( );
+		m_job.m_cache_folder = folder_in( client( ).user_data( ), "cache/modpacks" );
+		m_job.m_order        = m_order;
+		m_job.m_generation   = m_generation;
+		m_job.m_list_only    = !on( );
+		m_job.m_hashes       = m_hashes;
+		m_job.m_stop         = &m_stop;
 
 		// what is mounted, and what waits to be: the cache keeps their VPKs.
 		m_job.m_mounted = m_mounted;
@@ -421,7 +417,7 @@ namespace p2sr::modpacks {
 
 		// a list-only read changes nothing the player waits for, nor does the watch's until it finds
 		// something.
-		if( m_enabled && !m_quiet_reload )
+		if( on( ) && !m_quiet_reload )
 			m_state = "Reading the modpacks...";
 
 		listen( );
@@ -449,7 +445,7 @@ namespace p2sr::modpacks {
 		update_watch( );
 
 		// asked again while it ran, or switched on: read them again.
-		if( m_rescan || ( m_enabled && m_job.m_list_only ) ) {
+		if( m_rescan || ( on( ) && m_job.m_list_only ) ) {
 			m_rescan = false;
 			start_scan( );
 
@@ -458,7 +454,7 @@ namespace p2sr::modpacks {
 
 		if( !result.m_error.empty( ) )
 			m_state = "The modpacks couldn't be read: " + result.m_error;
-		else if( m_enabled && !m_job.m_list_only )
+		else if( on( ) && !m_job.m_list_only )
 			set_plan( m_approved_only ? run_mounts( result.m_mounts ) : std::move( result.m_mounts ) );
 
 		changed( );
@@ -504,19 +500,26 @@ namespace p2sr::modpacks {
 	}
 
 	void Modpacks::changed( ) {
-		if( m_sources.m_changed )
-			m_sources.m_changed( m_sources.m_changed_context );
+		get< ModpacksPage >( ).refresh( );
+
+		// the run badge marks a mounted modpack Run mode doesn't allow, whatever mounted it.
+		get< run_mode::RunMode >( ).set_unapproved_modpack( unapproved_mounted( ) );
+
+		// a kept level start has the files from before the change, also one that waits for the level's end.
+		get< instant_restart::InstantRestart >( ).forget( );
+
+		// a recording writes what is mounted now.
+		get< demos::DemoStamps >( ).modpacks_changed( );
 	}
 
 	// -- the watch on their folders --
 
-	bool Modpacks::watch_enabled( ) const noexcept {
-		return m_installed && m_sources.m_config->toggle( m_watch_setting );
+	bool Modpacks::watch_enabled( ) const {
+		return config( ).toggle( m_watch_setting );
 	}
 
 	void Modpacks::set_watch_enabled( bool on ) {
-		if( m_installed )
-			m_sources.m_config->set_toggle( m_watch_setting, on );
+		config( ).set_toggle( m_watch_setting, on );
 	}
 
 	void Modpacks::on_setting( setting_id_t setting ) {
@@ -529,11 +532,11 @@ namespace p2sr::modpacks {
 	void Modpacks::update_watch( ) {
 		// the folders to watch now.
 		std::vector< std::string > folders;
-		if( m_installed && m_enabled && watch_enabled( ) ) {
+		if( on( ) && watch_enabled( ) ) {
 			const std::string root = folder( );
 			for( const pack_info_t& pack : m_packs ) {
 				if( pack.m_enabled )
-					folders.push_back( user_folder( root.c_str( ), pack.m_name.c_str( ) ) );
+					folders.push_back( folder_in( root, pack.m_name ) );
 			}
 		}
 
@@ -550,9 +553,9 @@ namespace p2sr::modpacks {
 		// the frames that compare its count.
 		const auto on_watch = member_callback< &Modpacks::on_watch_frame >;
 		if( watching && !m_watch_listening )
-			m_watch_listening = m_sources.m_events->add_listener< frame_event_t >( on_watch, this );
+			m_watch_listening = events( ).add_listener< frame_event_t >( on_watch, this );
 		else if( !watching && m_watch_listening ) {
-			m_sources.m_events->remove_listener< frame_event_t >( on_watch, this );
+			events( ).remove_listener< frame_event_t >( on_watch, this );
 			m_watch_listening = false;
 		}
 	}

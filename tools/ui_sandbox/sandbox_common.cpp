@@ -1,6 +1,7 @@
 // the Sandbox after its start: the frames, the changes made for a picture or a clip, and the end.
 #include "sandbox_common.h"
 
+#include "../../tests/private_member.h"
 #include "os.h"
 #include "text.h"
 #include "ui_backend.h"
@@ -10,8 +11,29 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <system_error>
+
+namespace p2sr::tests {
+	namespace {
+		std::string Client::* g_user_data{ };
+	}
+
+	template struct private_member_t< g_user_data, &Client::m_user_data >;
+}
 
 namespace p2sr::sandbox {
+	namespace {
+		// in the system's temp folder, or the current one without it: a sandbox run never leaves files in the folder it
+		// was started from.
+		std::string user_data_folder( ) {
+			std::error_code             error;
+			const std::filesystem::path temp = std::filesystem::temp_directory_path( error );
+
+			return ( ( error ? "." : temp ) / "p2sr-sandbox" / "user data" ).u8string( );
+		}
+	}
+
 	run_mode::badge_t sample_badge( const std::string& state, run_mode_t mode ) {
 		feature_values_t values{ };
 		feature_flags_t  available{ };
@@ -36,15 +58,16 @@ namespace p2sr::sandbox {
 
 	Sandbox::Sandbox( const options_t& options )
 	    : m_options( options ), m_hud( m_ui ), m_player( m_ui, m_config ),
-	      m_menu( m_ui, m_config, m_settings ), m_modpacks( m_ui, m_config ),
+	      m_menu( m_ui, m_config, m_settings ), m_modpacks( m_client, m_game ),
 	      m_mods( m_ui, m_config, m_settings, m_modpacks.page( ) ), m_cm( m_ui ),
 	      m_fullgame_menu( m_client ), m_practice( m_ui ), m_partner( m_ui ), m_demos( m_ui ), m_workshop( m_ui ),
 	      m_game_options( m_client, m_settings, m_menu_sounds ),
 	      m_custom_actions( m_ui, m_config, m_game_options ), m_viewsnaps( m_client, m_game ),
 	      m_sar_import( m_client, m_game ), m_triggers( m_client, m_game ), m_pause( m_ui ),
-	      m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ), m_chat( m_ui ), m_cm_finish( m_ui ),
+	      m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_client, m_game ), m_chat( m_ui ), m_cm_finish( m_ui ),
 	      m_workshop_finish( m_ui ) {
-		m_client.features( ) = default_features( );
+		m_client.*tests::g_user_data = user_data_folder( );
+		m_client.features( )         = default_features( );
 		std::printf( "ui_sandbox %s: %s\n", version( ), options.m_document.c_str( ) );
 	}
 

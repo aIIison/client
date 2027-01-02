@@ -8,11 +8,14 @@
 #include "console_takeover.h"
 #include "console_test_support.h"
 #include "events.h"
+#include "fake_game/fake_display.h"
+#include "fake_game/test_client.h"
 #include "fake_object.h"
 #include "files.h"
 #include "frontend_interface.h"
 #include "game_state.h"
 #include "inputsystem/button_code.h"
+#include "private_member.h"
 #include "screen_input.h"
 #include "test_support.h"
 #include "tests.h"
@@ -31,6 +34,25 @@
 #include <RmlUi/Core/Input.h>
 
 namespace p2sr::tests {
+	namespace {
+		// how far down the console shows, in percent, and its filter box.
+		float console::Console::* g_height{ };
+		console::LineEditor console::Console::* g_filter{ };
+
+		// the takeover's hooks and its way to the engine, as no game has them here.
+		HookedFunction* g_show_console{ };
+		HookedFunction* g_activate{ };
+		bool ( HookedFunction::*g_replace_entry )( void** entry, void* ours ){ };
+		sdk::IEngineVGui* ConsoleTakeover::* g_engine_vgui{ };
+	}
+
+	template struct private_member_t< g_height, &console::Console::m_height >;
+	template struct private_member_t< g_filter, &console::Console::m_filter >;
+	template struct private_member_t< g_show_console, &ConsoleTakeover::m_ShowConsole >;
+	template struct private_member_t< g_activate, &ConsoleTakeover::m_Activate >;
+	template struct private_member_t< g_replace_entry, static_cast< decltype( g_replace_entry ) >( &HookedFunction::replace_entry ) >;
+	template struct private_member_t< g_engine_vgui, &ConsoleTakeover::m_engine_vgui >;
+
 	namespace {
 		// log visitor: keeps the newest line and stops.
 		bool keep_newest( void* context, const console_line_t& line ) {
@@ -672,48 +694,40 @@ namespace p2sr::tests {
 			return nothing && bound && !bound[ 0 ] && closed;
 		}
 
-		// the values of a game's few variables, sv_gravity and name changed from their defaults. everything else is a
-		// command.
-		const char* fake_value( void*, const char* name ) {
-			if( equal_without_case( name, "sv_cheats" ) )
-				return "0";
+		// what is listed for the end of a line, "<the line after the pick> (<what stands beside it>)" each. the game has a
+		// few variables, sv_gravity and name changed from their defaults; everything else is a command.
+		class ListedArguments {
+		public:
+			ListedArguments( ) {
+				FakeGame& game   = m_client.game( );
+				game.m_variables = { { "sv_cheats", "0" }, { "sv_gravity", "800" }, { "name", "Chell Doe" }, { "con_logfile", "" } };
+				game.m_defaults  = { { "sv_gravity", "600" }, { "name", "unnamed" } };
+			}
 
-			if( equal_without_case( name, "sv_gravity" ) )
-				return "800";
+			std::string operator( )( const char* typed ) {
+				const console::completing_t part = console::completing( typed );
+				if( part.m_kind != console::completes_t::arguments )
+					return "no arguments";
 
-			if( equal_without_case( name, "name" ) )
-				return "Chell Doe";
+				std::vector< console::command_entry_t > found;
+				console::list_arguments( typed + part.m_start, part.m_bind, sample_completions( ), m_client.client( ).game( ),
+				                         found );
 
-			return equal_without_case( name, "con_logfile" ) ? "" : nullptr;
-		}
+				std::string lines;
+				for( const console::command_entry_t& entry : found )
+					lines += console::completed_line( typed, entry.m_name ) + " (" + entry.m_help + ")|";
 
-		const char* fake_default( void*, const char* name ) {
-			if( equal_without_case( name, "sv_gravity" ) )
-				return "600";
+				return lines;
+			}
 
-			return equal_without_case( name, "name" ) ? "unnamed" : fake_value( nullptr, name );
-		}
-
-		// what is listed for the end of a line, "<the line after the pick> (<what stands beside it>)" each.
-		std::string listed( const char* typed ) {
-			const console::completing_t part = console::completing( typed );
-			if( part.m_kind != console::completes_t::arguments )
-				return "no arguments";
-
-			const console::Completions              names = sample_completions( );
-			const console::variables_t              variables{ &names, &fake_value, &fake_default, nullptr };
-			std::vector< console::command_entry_t > found;
-			console::list_arguments( typed + part.m_start, part.m_bind, variables, found );
-
-			std::string lines;
-			for( const console::command_entry_t& entry : found )
-				lines += console::completed_line( typed, entry.m_name ) + " (" + entry.m_help + ")|";
-
-			return lines;
-		}
+		private:
+			TestClient m_client;
+		};
 
 		// after a variable: its value now and its default, where they start with what is typed.
 		bool test_listed_values( ) {
+			ListedArguments listed;
+
 			const bool both  = listed( "sv_gravity " ) == "sv_gravity 800 (Its value now)|sv_gravity 600 (Its default)|";
 			const bool typed = listed( "noclip; SV_GRAVITY 6" ) == "noclip; SV_GRAVITY 600 (Its default)|" &&
 			                   listed( "sv_gravity 7" ).empty( );
@@ -735,6 +749,8 @@ namespace p2sr::tests {
 
 		// the commands that take a variable list the variables, and no command.
 		bool test_listed_variables( ) {
+			ListedArguments listed;
+
 			const std::string cheats  = "sv_cheats (Allow cheats on server)|";
 			const std::string gravity = "sv_gravity (World gravity.)|";
 
@@ -836,114 +852,79 @@ namespace p2sr::tests {
 			return view.m_rows == 1 && text_is( rows[ 0 ].m_text, "a   b" );
 		}
 
-		struct fake_game_t {
-			ConsoleLog   m_log;
-			bool         m_have_log{ true };
-			std::string  m_ran;
-			std::string  m_applied;          // the console's own settings
-			std::int32_t m_also_console{ };  // a second key bound to toggleconsole
-			bool         m_in_level{ };
-			int          m_pauses{ };
+		// what the console was given, instead of tier0's Msg.
+		std::string g_printed;
+
+		void keep_printed( const char* format, ... ) {
+			char    text[ 256 ];
+			va_list arguments;
+			va_start( arguments, format );
+			std::vsnprintf( text, sizeof( text ), format, arguments );
+			va_end( arguments );
+			g_printed += text;
+		}
+
+		// a client whose game's console prints into a log. its ` key opens the console, and 12 jumps.
+		struct console_rig_t {
+			ConsoleLog        m_log;
+			TestClient        m_client;
+			FakeDisplay       m_display{ m_client.client( ) };
+			FakeGame&         m_game{ m_client.game( ) };
+			console::Console& m_console{ m_client.get< console::Console >( ) };
+
+			console_rig_t( ) {
+				m_game.m_log  = &m_log;
+				m_game.m_keys = { { sdk::KEY_BACKQUOTE, "toggleconsole" }, { 12, "+jump" } };
+			}
+
+			bool start( ) {
+				return m_client.start< console::Console >( );
+			}
 		};
-
-		ConsoleLog* fake_log( void* context ) {
-			auto& game = *static_cast< fake_game_t* >( context );
-			return game.m_have_log ? &game.m_log : nullptr;
-		}
-
-		// the console key and m_also_console open the console; 12 jumps.
-		const char* fake_binding( void* context, std::int32_t code ) {
-			if( code == sdk::KEY_BACKQUOTE || code == static_cast< fake_game_t* >( context )->m_also_console )
-				return "toggleconsole";
-
-			return code == 12 ? "+jump" : nullptr;
-		}
-
-		void fake_run( void* context, const char* line ) {
-			static_cast< fake_game_t* >( context )->m_ran += std::string{ line } + ";";
-		}
-
-		void fake_apply( void* context, const char* line ) {
-			static_cast< fake_game_t* >( context )->m_applied += std::string{ line } + ";";
-		}
-
-		bool fake_in_level( void* context ) {
-			return static_cast< fake_game_t* >( context )->m_in_level;
-		}
-
-		bool fake_pause( void* context ) {
-			++static_cast< fake_game_t* >( context )->m_pauses;
-			return true;
-		}
-
-		// the console over the made-up game, on as its row turns it.
-		bool install( console::Console& console, const console::console_sources_t& sources ) {
-			console.switch_to( true );
-			return console.install( sources );
-		}
-
-		console::console_sources_t fake_sources( Ui& ui, Events& events, Config& config, fake_game_t& game,
-		                                         const std::string& history ) {
-			console::console_sources_t sources{ };
-			sources.m_ui      = &ui;
-			sources.m_events  = &events;
-			sources.m_config  = &config;
-			sources.m_context = &game;
-			sources.m_log     = &fake_log;
-			sources.m_binding = &fake_binding;
-			sources.m_run     = &fake_run;
-
-			sources.m_history_path = history;
-			return sources;
-		}
 
 		// developer 1 and no penetration error boxes run once at the start; contimes and con_notifytime
 		// follow their settings, only the one that changed, without echoing. contimes gets two more
 		// than the lines asked for, since the game shows two fewer.
 		bool test_engine_settings( ) {
-			Ui                         ui;
-			Events                     events;
-			Config                     config;
-			fake_game_t                game;
-			console::Console           console;
-			console::console_sources_t sources = fake_sources( ui, events, config, game, "" );
-			sources.m_apply                    = &fake_apply;
+			console_rig_t               rig;
+			Config&                     config   = rig.m_client.config( );
+			std::vector< std::string >& commands = rig.m_game.m_commands;
+			std::vector< std::string >  start{ "developer 1", "phys_penetration_error_time 0", "contimes 0", "con_notifytime 8" };
 
-			game_state_t state{ };
-			bool         passed = install( console, sources ) && config.find( "console_developer" ) == invalid_setting;
-			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-			const std::string start = "developer 1;phys_penetration_error_time 0;contimes 0;con_notifytime 8;";
-			passed                  = passed && game.m_applied == start && game.m_ran.empty( );
+			g_printed.clear( );
+			console_connect( &keep_printed );
+
+			bool passed = rig.start( ) && config.find( "console_developer" ) == invalid_setting;
+			rig.m_client.frame( );
+			passed = passed && commands == start;
 
 			// nothing again until a setting changes; then only that one.
-			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
-			passed = passed && game.m_applied == start;
+			rig.m_client.frame( );
+			passed = passed && commands == start;
 			passed = passed && config.set_integer( config.find( console::Console::notify_lines_setting ), 4 );
-			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
-			passed = passed && game.m_applied == start + "contimes 6;";
+			rig.m_client.frame( );
+			start.emplace_back( "contimes 6" );
+			passed = passed && commands == start;
 
-			game.m_applied.clear( );
+			commands.clear( );
 			passed = passed && config.set_integer( config.find( console::Console::notify_time_setting ), 3 );
-			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
-			passed = passed && game.m_applied == "con_notifytime 3;";
+			rig.m_client.frame( );
+			passed = passed && commands == std::vector< std::string >{ "con_notifytime 3" };
 
-			console.remove( );
-			return passed;
+			console_connect( nullptr );
+			return passed && g_printed.empty( );
 		}
 
 		// the console key (its toggleconsole bind) and the console's own key
 		// are taken from everyone else; other keys aren't. without output
 		// to show, no key is taken: the game's own console opens.
 		bool test_shortcut( ) {
-			Ui               ui;
-			Events           events;
-			Config           config;
-			fake_game_t      game;
-			console::Console console;
-			game_state_t     state{ };
-			bool             passed = install( console, fake_sources( ui, events, config, game, "" ) ) &&
+			console_rig_t     rig;
+			console::Console& console = rig.m_console;
+			const Events&     events  = rig.m_client.events( );
+			bool              passed  = events.listener_count( event_t::frame ) == 0 && rig.start( ) &&
 			              events.listener_count( event_t::frame ) == 1;
-			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			rig.m_client.frame( );
 
 			constexpr std::int32_t ui_grave{ Rml::Input::KI_OEM_3 };
 			passed = passed && console.on_shortcut( ui_grave, true ) &&
@@ -952,140 +933,133 @@ namespace p2sr::tests {
 			         !console.on_shortcut( ui_key::f1, true );
 
 			// a key bound to toggleconsole later, once the binds are read again.
-			game.m_also_console = 92;  // F1's engine code
+			rig.m_game.m_keys[ 92 ] = "toggleconsole";  // F1's engine code
 
 			for( std::uint32_t frame = 0; frame < console::Console::binding_interval_frames; ++frame )
-				events.dispatch( frame_event_t{ frame, 0.0f, &state } );
+				rig.m_client.frame( );
 
 			passed = passed && console.on_shortcut( ui_key::f1, true );
 
 			// no UI here: the toggle can't open it, and nothing breaks.
-			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			rig.m_client.frame( );
 			passed = passed && !console.showing( );
 
-			game.m_have_log = false;
-			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			rig.m_game.m_log = nullptr;
+			rig.m_client.frame( );
 
 			// without output to show, the console key isn't taken.
 			passed = passed && !console.on_shortcut( ui_grave, true );
 
 			// turned off, with the output back, it isn't taken either.
-			console.switch_to( false );
-			game.m_have_log = true;
-			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			passed           = passed && rig.m_client.client( ).set_feature( console::Console::which( ), 0 );
+			rig.m_game.m_log = &rig.m_log;
+			rig.m_client.frame( );
 			passed = passed && !console.on_shortcut( ui_grave, true ) && !console.open( );
 
-			console.remove( );
+			rig.m_client.stop( );
 			return passed && events.listener_count( event_t::frame ) == 0;
 		}
 
 		// in a level the console key's press goes to the game, whose bind opens the console and pauses
 		// at the stock moment; elsewhere the shortcut opens it. a console that couldn't open paused nothing.
 		bool test_key_to_game( ) {
-			Ui                         ui;
-			Events                     events;
-			Config                     config;
-			fake_game_t                game;
-			console::Console           console;
-			console::console_sources_t sources = fake_sources( ui, events, config, game, "" );
+			console_rig_t     rig;
+			console::Console& console  = rig.m_console;
+			ConsoleTakeover&  takeover = rig.m_client.get< ConsoleTakeover >( );
 
-			// a game that says whether it is in a level, and counts pauses.
-			game.m_in_level       = true;
-			sources.m_key_to_game = &fake_in_level;
-			sources.m_pause       = &fake_pause;
+			// the takeover is in, over functions of the test.
+			void* functions[]{ reinterpret_cast< void* >( &note0< 0 > ), reinterpret_cast< void* >( &note0< 1 > ) };
+			bool  passed = rig.start( ) && ( g_show_console->*g_replace_entry )( &functions[ 0 ], &functions ) &&
+			              ( g_activate->*g_replace_entry )( &functions[ 1 ], &functions ) && takeover.hooked( );
 
-			game_state_t           state{ };
+			// it pauses with the engine's object, in slots 2 and 3, on Linux 3 and 4.
+			fake_object_t engine_vgui;
+			engine_vgui.m_table[ 2 ] = reinterpret_cast< void* >( &note0< 2 > );
+			engine_vgui.m_table[ 3 ] = reinterpret_cast< void* >( &note0< 3 > );
+			engine_vgui.m_table[ 4 ] = reinterpret_cast< void* >( &note0< 4 > );
+			takeover.*g_engine_vgui  = reinterpret_cast< sdk::IEngineVGui* >( &engine_vgui );
+
 			constexpr std::int32_t ui_grave{ Rml::Input::KI_OEM_3 };
-			bool                   passed = install( console, sources );
-			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			rig.m_game.enter( "sp_a1_intro3" );
+			rig.m_client.frame( );
 
 			// in a level the press is left to the game.
 			passed = passed && !console.on_shortcut( ui_grave, true ) &&
 			         console.on_shortcut( ui_grave, false );
-			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
-			passed = passed && !console.showing( ) && game.m_pauses == 0;
+			rig.m_client.frame( );
+			passed = passed && !console.showing( );
 
-			// at the menu: the shortcut takes the key and toggles it (no UI
-			// here, so it doesn't open, and nothing pauses).
-			game.m_in_level = false;
-			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
+			// its bind opens the console there. no UI here, so it can't, and the engine isn't asked for a pause.
+			passed = passed && !console.open( ) && !console.holding_pause( ) && engine_vgui.m_slot < 0;
+			takeover.pause_game( );
+			passed = passed && engine_vgui.m_slot >= 0;
+
+			// at the menu: the shortcut takes the key and toggles it, which opens nothing here either.
+			rig.m_game.leave( );
+			rig.m_client.frame( );
 			passed = passed && console.on_shortcut( ui_grave, true ) &&
 			         console.on_shortcut( ui_grave, false );
-			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
-			passed = passed && !console.showing( ) && !console.holding_pause( ) && game.m_pauses == 0;
+			rig.m_client.frame( );
+			passed = passed && !console.showing( ) && !console.holding_pause( );
 
-			console.remove( );
+			takeover.remove( );
 			return passed;
 		}
 
 		// what Enter runs joins the history, which the user data keeps.
 		bool test_history_file( ) {
+			TempFolder folder{ "console" };
+
 			// run two commands and a blank one.
-			TempFolder        folder{ "console" };
-			const std::string path = folder.file( "console_history.txt" );
-			Ui                ui;
-			Events            events;
-			Config            config;
-			fake_game_t       game;
 			{
-				console::Console console;
-				bool             passed = install( console, fake_sources( ui, events, config, game, path ) );
+				console_rig_t rig;
+				rig.m_client.set_user_data( folder.path( ) );
+
+				console::Console& console = rig.m_console;
+				const bool        started = rig.start( );
 				console.set_input( "sv_cheats 1" );
 				console.submit( );
 				console.text( "noclip" );
 				console.key( ui_key::enter, false, false );
 				console.key( ui_key::enter, false, false );  // blank: not kept
-				passed = passed && console.history_size( ) == 2;
-				console.remove( );
 
-				if( !passed )
+				if( !started || console.history_size( ) != 2 )
 					return false;
 			}
 
 			// the next session reads them back.
-			std::string      saved;
-			console::Console console;
-			const bool       passed = read_file( path, saved ) && saved == "sv_cheats 1\nnoclip\n" &&
-			                    install( console, fake_sources( ui, events, config, game, path ) ) &&
-			                    console.history_size( ) == 2;
-			console.remove( );
+			std::string   saved;
+			console_rig_t rig;
+			rig.m_client.set_user_data( folder.path( ) );
 
-			return passed;
+			return read_file( folder.file( "console_history.txt" ), saved ) && saved == "sv_cheats 1\nnoclip\n" &&
+			       rig.start( ) && rig.m_console.history_size( ) == 2;
 		}
 
 		// Ctrl+F types into the filter box, and its text stays while the console is closed.
 		bool test_filter_box( ) {
-			Ui               ui;
-			Events           events;
-			Config           config;
-			fake_game_t      game;
-			console::Console console;
-			bool             passed = install( console, fake_sources( ui, events, config, game, "" ) ) &&
-			              console.filter( ).empty( );
+			console_rig_t              rig;
+			console::Console&          console = rig.m_console;
+			const console::LineEditor& filter  = console.*g_filter;
+			bool                       passed  = rig.start( ) && text_is( filter.text( ), "" );
 
 			console.open( );
 			console.key( ui_key::f, true, false );
 			console.text( "portal" );
 			console.close( );
-			passed = passed && console.filter( ) == "portal";
+			passed = passed && text_is( filter.text( ), "portal" );
 
 			console.set_filter( "" );
-			passed = passed && console.filter( ).empty( );
-			console.remove( );
-
-			return passed;
+			return passed && text_is( filter.text( ), "" );
 		}
 
 		// the input line's keys: Shift+arrows and Ctrl+A select, Ctrl+X cuts,
 		// typing replaces; a press in the output sends Ctrl+A there instead.
 		bool test_selection_keys( ) {
-			Ui               ui;
-			Events           events;
-			Config           config;
-			fake_game_t      game;
-			console::Console console;
-			bool             passed = install( console, fake_sources( ui, events, config, game, "" ) ) &&
-			              config.find( console::Console::height_setting ) != invalid_setting;
+			console_rig_t     rig;
+			console::Console& console = rig.m_console;
+			bool              passed  = rig.start( ) &&
+			              rig.m_client.config( ).find( console::Console::height_setting ) != invalid_setting;
 			std::size_t start{ };
 			std::size_t end{ };
 
@@ -1113,10 +1087,8 @@ namespace p2sr::tests {
 			// output selects nothing, but Ctrl+A goes to the output, not the line.
 			console.select_output( 0, 0, 0, 3 );
 			console.key( ui_key::a, true, false );
-			passed = passed && !console.input_selection( start, end );
 
-			console.remove( );
-			return passed;
+			return passed && !console.input_selection( start, end );
 		}
 
 		bool near_value( float value, float expected ) {
@@ -1134,97 +1106,84 @@ namespace p2sr::tests {
 			       near_value( console::console_height_pixels( 40.0f, 1080.0f, 1.0f ), 432.0f );
 		}
 
-		// one session's console and config, and the frames it is given.
-		struct height_session_t {
-			Config           m_config;
-			console::Console m_console;
-			Events&          m_events;
-			std::uint64_t    m_frame{ };
-			game_state_t     m_state{ };
-
-			void next( ) {
-				m_events.dispatch( frame_event_t{ m_frame++, 0.0f, &m_state } );
-			}
-		};
-
-		bool height_follows_drag( height_session_t& session, setting_id_t height ) {
-			console::Console& console = session.m_console;
-			Config&           config  = session.m_config;
+		bool height_follows_drag( console_rig_t& rig, setting_id_t height ) {
+			console::Console& console = rig.m_console;
+			Config&           config  = rig.m_client.config( );
 
 			// it starts at the default.
-			session.next( );
+			rig.m_client.frame( );
 
-			if( !( near_value( console.height( ), 40.0f ) && config.integer( height ) == 40 ) )
+			if( !( near_value( console.*g_height, 40.0f ) && config.integer( height ) == 40 ) )
 				return false;
 
 			// held 6 px below the edge (at 432 px of 1080): the edge keeps that offset and follows at once.
 			console.resize_press( 438.0f, 1080.0f, 1.0f );
 			console.resize_move( 654.0f );
-			session.next( );
+			rig.m_client.frame( );
 
-			if( !( near_value( console.height( ), 60.0f ) && config.integer( height ) == 40 ) )
+			if( !( near_value( console.*g_height, 60.0f ) && config.integer( height ) == 40 ) )
 				return false;
 
 			// the height is saved on release.
 			console.resize_move( 650.0f );
 			console.resize_release( );
-			session.next( );
+			rig.m_client.frame( );
 
-			return near_value( console.height( ), 64400.0f / 1080.0f ) && config.integer( height ) == 60;
+			return near_value( console.*g_height, 64400.0f / 1080.0f ) && config.integer( height ) == 60;
 		}
 
-		bool height_stops_at_limits( height_session_t& session, setting_id_t height ) {
-			console::Console& console = session.m_console;
-			Config&           config  = session.m_config;
+		bool height_stops_at_limits( console_rig_t& rig, setting_id_t height ) {
+			console::Console& console = rig.m_console;
+			Config&           config  = rig.m_client.config( );
 
 			// past the bottom: the screen less the margin.
 			console.resize_press( 650.0f, 1080.0f, 1.0f );
 			console.resize_move( 4000.0f );
 			console.resize_release( );
-			session.next( );
+			rig.m_client.frame( );
 
-			if( !( near_value( console.height( ), 103200.0f / 1080.0f ) && config.integer( height ) == 96 ) )
+			if( !( near_value( console.*g_height, 103200.0f / 1080.0f ) && config.integer( height ) == 96 ) )
 				return false;
 
 			// past the top: the least height, here at 1.5 dp per pixel.
 			console.resize_press( 1032.0f, 1080.0f, 1.5f );
 			console.resize_move( 0.0f );
 			console.resize_release( );
-			session.next( );
+			rig.m_client.frame( );
 
-			return near_value( console.height( ), 33000.0f / 1080.0f ) && config.integer( height ) == 31;
+			return near_value( console.*g_height, 33000.0f / 1080.0f ) && config.integer( height ) == 31;
 		}
 
-		bool height_resets_and_follows_the_setting( height_session_t& session, setting_id_t height ) {
-			console::Console& console = session.m_console;
-			Config&           config  = session.m_config;
+		bool height_resets_and_follows_the_setting( console_rig_t& rig, setting_id_t height ) {
+			console::Console& console = rig.m_console;
+			Config&           config  = rig.m_client.config( );
 
 			// a double click: the default, and the drag it started ends.
 			console.resize_press( 330.0f, 1080.0f, 1.0f );
 			console.resize_reset( );
 			console.resize_move( 900.0f );
 			console.resize_release( );
-			session.next( );
+			rig.m_client.frame( );
 
-			if( !( near_value( console.height( ), 40.0f ) && config.integer( height ) == 40 ) )
+			if( !( near_value( console.*g_height, 40.0f ) && config.integer( height ) == 40 ) )
 				return false;
 
 			// the Settings row: shown as it changes.
 			if( !config.set_integer( height, 72 ) )
 				return false;
 
-			session.next( );
+			rig.m_client.frame( );
 
-			if( !near_value( console.height( ), 72.0f ) )
+			if( !near_value( console.*g_height, 72.0f ) )
 				return false;
 
 			// a last drag, to half the screen.
 			console.resize_press( 777.6f, 1080.0f, 1.0f );
 			console.resize_move( 540.0f );
 			console.resize_release( );
-			session.next( );
+			rig.m_client.frame( );
 
-			return near_value( console.height( ), 50.0f ) && config.integer( height ) == 50;
+			return near_value( console.*g_height, 50.0f ) && config.integer( height ) == 50;
 		}
 
 		// the bottom edge's drag sizes the console within limits in dp (header, input, footer and about
@@ -1234,28 +1193,23 @@ namespace p2sr::tests {
 			if( !height_sizes_have_limits( ) )
 				return false;
 
-			TempFolder  folder{ "console_height" };
-			Ui          ui;
-			Events      events;
-			fake_game_t game;
+			TempFolder folder{ "console_height" };
 
 			// the first session drags the edge about.
 			{
-				height_session_t  session{ { }, { }, events };
-				Config&           config  = session.m_config;
-				console::Console& console = session.m_console;
+				console_rig_t rig;
+				Config&       config = rig.m_client.config( );
 
-				if( !( config.load( folder.path( ) ) &&
-				       install( console, fake_sources( ui, events, config, game, "" ) ) ) )
+				if( !config.load( folder.path( ) ) || !rig.start( ) )
 					return false;
 
 				const setting_id_t height = config.find( console::Console::height_setting );
 
-				if( !( height_follows_drag( session, height ) && height_stops_at_limits( session, height ) &&
-				       height_resets_and_follows_the_setting( session, height ) ) )
+				if( !( height_follows_drag( rig, height ) && height_stops_at_limits( rig, height ) &&
+				       height_resets_and_follows_the_setting( rig, height ) ) )
 					return false;
 
-				console.remove( );
+				rig.m_client.stop( );
 
 				// the Client saves; the console only set the value.
 				if( !config.save( ) )
@@ -1263,17 +1217,13 @@ namespace p2sr::tests {
 			}
 
 			// the next session starts at the saved height.
-			height_session_t session{ { }, { }, events };
+			console_rig_t rig;
 
-			if( !( session.m_config.load( folder.path( ) ) &&
-			       install( session.m_console, fake_sources( ui, events, session.m_config, game, "" ) ) ) )
+			if( !rig.m_client.config( ).load( folder.path( ) ) || !rig.start( ) )
 				return false;
 
-			session.next( );
-			const bool restored = near_value( session.m_console.height( ), 50.0f );
-			session.m_console.remove( );
-
-			return restored;
+			rig.m_client.frame( );
+			return near_value( rig.m_console.*g_height, 50.0f );
 		}
 
 		// the takeover hooks only once the client module is there; never in a test.
@@ -1294,18 +1244,6 @@ namespace p2sr::tests {
 
 			takeover.remove( );
 			return installed && waiting;
-		}
-
-		// what the console was given, instead of tier0's Msg.
-		std::string g_printed;
-
-		void keep_printed( const char* format, ... ) {
-			char    text[ 256 ];
-			va_list arguments;
-			va_start( arguments, format );
-			std::vsnprintf( text, sizeof( text ), format, arguments );
-			va_end( arguments );
-			g_printed += text;
 		}
 
 		// prints on a thread of its own, and keeps what the console had got by then.

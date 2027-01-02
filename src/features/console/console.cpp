@@ -1,7 +1,16 @@
 #include "console.h"
 
+#include "../../engine/console.h"
+#include "bridge/command_watch.h"
+#include "bridge/engine_bridge.h"
+#include "callback.h"
+#include "client.h"
+#include "console_filters.h"
+#include "custom_actions/custom_actions.h"
 #include "files.h"
 #include "find_or_add.h"
+#include "game_display.h"
+#include "loading/loading_screen.h"
 #include "screen_input.h"
 #include "settings/keyboard.h"
 #include "settings/settings_keys.h"
@@ -116,43 +125,43 @@ namespace p2sr::console {
 		remove( );
 	}
 
-	bool Console::install( const console_sources_t& sources ) {
-		if( !sources.m_ui || !sources.m_events || !sources.m_run )
-			return false;
+	// it shows the game's console output and runs the game's console underneath. without the
+	// engine bridge's capture it doesn't open, and the game's own console stays.
+	void Console::install( ) {
+		const std::string problem = get< GameDisplay >( ).ui_problem( document );
+		if( !problem.empty( ) ) {
+			fail( problem );
+			return;
+		}
 
-		remove( );
-		m_sources = sources;
-		if( m_sources.m_config )
-			add_settings( *m_sources.m_config );
+		add_settings( );
 
 		// the first frame sends the game its start lines and reads the height.
 		m_start_pending = true;
 		m_height_pending.store( true, std::memory_order_release );
 
 		// the screen.
-		Ui& ui  = *m_sources.m_ui;
-		m_model = ui.create_model( model_name );
-		if( m_model == invalid_model )
-			return false;
+		m_model = ui( ).create_model( model_name );
 
-		const bool shown = bind_model( ) && ui.add_screen( screen_id, document );
-		if( !shown ||
-		    !m_sources.m_events->add_listener< frame_event_t >( member_callback< &Console::on_frame >, this ) ) {
-			remove( );
-			return false;
+		const bool shown = m_model != invalid_model && bind_model( ) && ui( ).add_screen( screen_id, document );
+
+		// it hears the frames while it is off too: one that is open closes then.
+		if( !shown || !events( ).add_listener< frame_event_t >( member_callback< &Console::on_frame >, this ) ) {
+			fail( "the UI refused its document or data" );
+			return;
 		}
 
 		load_history( );
-		m_installed = true;
 
-		return true;
+		// its key opens it over every screen.
+		UiBackend::instance( ).set_shortcut_listener( member_callback< &Console::on_shortcut >, this );
 	}
 
-	void Console::add_settings( Config& config ) {
+	void Console::add_settings( ) {
 		const setting_info_t height = number_setting( height_setting, "Console height",
 		                                              "How far down the screen it reaches.", default_height, min_height,
 		                                              max_height );
-		m_height_setting            = find_or_add( config, height );
+		m_height_setting            = find_or_add( config( ), height );
 
 		// the game's notify area at the top left, by its defaults 8 lines for 8 seconds.
 		static_assert( std::size( engine_variables ) == engine_setting_count );
@@ -161,16 +170,16 @@ namespace p2sr::console {
 		                                                    default_notify_lines, 0, max_notify_lines );
 		const setting_info_t notify_time  = number_setting( notify_time_setting, "Seconds they stay", "",
 		                                                    default_notify_time, 1, max_notify_time );
-		m_engine_settings[ 0 ]            = find_or_add( config, notify_lines );
-		m_engine_settings[ 1 ]            = find_or_add( config, notify_time );
+		m_engine_settings[ 0 ]            = find_or_add( config( ), notify_lines );
+		m_engine_settings[ 1 ]            = find_or_add( config( ), notify_time );
 
 		// every game variable is sent once.
-		m_listening_config = config.add_listener( member_callback< &Console::on_setting >, this );
+		m_listening_config = config( ).add_listener( member_callback< &Console::on_setting >, this );
 		m_engine_pending   = ( 1u << engine_setting_count ) - 1;
 	}
 
 	bool Console::bind_model( ) {
-		model_binder_t bind{ *m_sources.m_ui, m_model, this };
+		model_binder_t bind{ ui( ), m_model, this };
 
 		// the input line and the filter.
 		bind_field( bind, "input", m_input_view );
@@ -227,61 +236,47 @@ namespace p2sr::console {
 
 		close( );
 
-		// its listeners.
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-		if( m_sources.m_config && m_listening_config )
-			m_sources.m_config->remove_listener( member_callback< &Console::on_setting >, this );
+		if( m_listening_config )
+			config( ).remove_listener( member_callback< &Console::on_setting >, this );
 
-		m_listening_config = false;
-		if( m_installed )
-			save_history( );
+		save_history( );
 
 		// its screen and model.
-		if( m_sources.m_ui && m_model != invalid_model ) {
-			m_sources.m_ui->close( screen_id );
-			m_sources.m_ui->destroy_model( m_model );
+		if( m_model != invalid_model ) {
+			ui( ).close( screen_id );
+			ui( ).destroy_model( m_model );
 		}
 
 		// as before install, for the next one.
-		m_model     = invalid_model;
-		m_open      = false;
-		m_paused    = false;
-		m_installed = false;
+		m_listening_config = false;
+		m_model            = invalid_model;
 		m_key_to_game.store( false, std::memory_order_relaxed );
 		m_have_log.store( false, std::memory_order_relaxed );
-		m_sources = { };
 	}
 
 	bool Console::open( ) {
-		if( !m_installed || !on( ) )
-			return false;
-
-		if( !m_sources.m_log || !m_sources.m_log( m_sources.m_context ) )
+		if( !on( ) || !game( ).console_log( ) )
 			return false;
 
 		if( m_open )
 			return true;
 
 		// show it.
-		Ui& ui = *m_sources.m_ui;
-		if( !ui.available( ) )
+		if( !ui( ).available( ) )
 			return false;
 
-		if( !ui.open( screen_id ) && !ui.showing( screen_id ) )
+		if( !ui( ).open( screen_id ) && !ui( ).showing( screen_id ) )
 			return false;
 
 		m_over_loading = loading( );
 
 		// the game stops under it.
 		m_open   = true;
-		m_paused = m_sources.m_pause && m_sources.m_pause( m_sources.m_context );
+		m_paused = pause_level( );
 		m_key_to_game.store( false, std::memory_order_relaxed );
 
 		// what the game and the player's filters have now.
-		if( m_sources.m_read_filters )
-			m_sources.m_read_filters( m_sources.m_context );
-
+		get< ConsoleFilters >( ).read_own( );
 		refresh_keys( );
 		refresh_commands( );
 
@@ -308,11 +303,10 @@ namespace p2sr::console {
 			return;
 
 		m_open = false;
-		if( m_sources.m_ui )
-			m_sources.m_ui->close( screen_id );
+		ui( ).close( screen_id );
 
-		if( m_paused && m_sources.m_resume )
-			m_sources.m_resume( m_sources.m_context );
+		if( m_paused )
+			resume_level( );
 
 		m_paused = false;
 
@@ -334,7 +328,7 @@ namespace p2sr::console {
 	}
 
 	bool Console::loading( ) const {
-		return m_sources.m_loading && m_sources.m_loading( m_sources.m_context );
+		return get< loading::LoadingScreen >( ).showing( );
 	}
 
 	void Console::close_for_game( ) {
@@ -394,11 +388,11 @@ namespace p2sr::console {
 
 	// once per frame.
 	void Console::frame( ) {
-		if( !m_installed )
+		if( !works( ) )
 			return;
 
 		// is there output to show?
-		ConsoleLog* log = m_sources.m_log ? m_sources.m_log( m_sources.m_context ) : nullptr;
+		ConsoleLog* const log = game( ).console_log( );
 		m_have_log.store( log != nullptr, std::memory_order_relaxed );
 
 		// the binds change rarely; a few seconds late is fine.
@@ -419,8 +413,7 @@ namespace p2sr::console {
 			toggle( );
 
 		if( !m_open ) {
-			const bool to_game = m_sources.m_key_to_game && enabled && log;
-			m_key_to_game.store( to_game && m_sources.m_key_to_game( m_sources.m_context ), std::memory_order_relaxed );
+			m_key_to_game.store( enabled && log && key_to_game( ), std::memory_order_relaxed );
 			return;
 		}
 
@@ -459,7 +452,7 @@ namespace p2sr::console {
 		m_built_revision = state;
 		m_built_log      = revision;
 		m_rows_stale     = false;
-		publish( );
+		ui( ).dirty_all( m_model );
 	}
 
 	void Console::take_requests( requests_t& now ) {
@@ -486,7 +479,7 @@ namespace p2sr::console {
 			if( equal_without_case( trim( line ), "clear" ) )
 				now.m_clear = true;
 
-			m_sources.m_run( m_sources.m_context, line.c_str( ) );
+			run_typed_line( line.c_str( ) );
 		}
 
 		if( now.m_clear ) {
@@ -505,14 +498,22 @@ namespace p2sr::console {
 			paste( );
 	}
 
+	// echoed the way the game's console echoes what is typed.
+	void Console::run_typed_line( const char* line ) {
+		console_print( "] %s\n", line );
+
+		const CommandWatch::SourceScope from{ game( ).command_watch( ), { command_origin_t::console } };
+		client( ).run_command( line );
+	}
+
 	// which keys toggle the console.
 	void Console::refresh_keys( ) {
-		std::uint64_t keys[ 2 ]{ };
-		if( m_sources.m_binding ) {
-			for( std::int32_t code = 1; code <= settings::key_last; ++code ) {
-				if( console_binding( m_sources.m_binding( m_sources.m_context, code ) ) && code < 128 )
-					keys[ code / 64 ] |= 1ull << ( code % 64 );
-			}
+		const EngineBridge& engine = game( );
+		std::uint64_t       keys[ 2 ]{ };
+
+		for( std::int32_t code = 1; code <= settings::key_last; ++code ) {
+			if( console_binding( engine.key_binding( code ) ) && code < 128 )
+				keys[ code / 64 ] |= 1ull << ( code % 64 );
 		}
 
 		// the shortcut reads them on the window thread.
@@ -523,9 +524,7 @@ namespace p2sr::console {
 	// the names Tab completes.
 	void Console::refresh_commands( ) {
 		m_completions.clear( );
-		if( m_sources.m_commands )
-			m_sources.m_commands( m_sources.m_context, &add_command, &m_completions );
-
+		game( ).visit_console_commands( &add_command, &m_completions );
 		m_completions.finish( );
 	}
 
@@ -571,30 +570,32 @@ namespace p2sr::console {
 		}
 
 		// the command's own list wins over the console's.
-		const auto own = m_sources.m_arguments;
-		if( !own || !own( m_sources.m_context, text, &add_argument, &found ) ) {
-			const variables_t variables{ &m_completions, m_sources.m_value, m_sources.m_default, m_sources.m_context };
-			list_arguments( text, part.m_bind, variables, found );
-
+		if( !game( ).visit_command_arguments( text, &add_argument, &found ) ) {
+			list_arguments( text, part.m_bind, m_completions, game( ), found );
 			return;
 		}
 
-		if( !m_sources.m_argument_note )
-			return;
+		// a custom action's line has its number, so its name stands beside it.
+		const auto& actions = get< custom_actions::CustomActions >( );
 
 		for( command_entry_t& line : found ) {
-			const char* note = m_sources.m_argument_note( m_sources.m_context, line.m_name.c_str( ) );
-			line.m_help      = note ? note : "";
+			std::uint32_t id{ };
+			const bool    numbered = custom_actions::parse_action_bind( line.m_name.c_str( ), id );
+
+			const custom_actions::action_t* action = numbered ? actions.find( id ) : nullptr;
+			if( action )
+				line.m_help = action->m_name;
 		}
 	}
 
 	// the keys that match what is typed, each with what it does now.
 	void Console::find_keys( const char* typed, bool bound_only, std::vector< command_entry_t >& found ) const {
-		Completions keys;
+		const EngineBridge& engine = game( );
+		Completions         keys;
 
 		for( std::int32_t code = 1; code <= settings::key_last; ++code ) {
 			const char* name  = settings::engine_key_name( code );
-			const char* bound = m_sources.m_binding ? m_sources.m_binding( m_sources.m_context, code ) : nullptr;
+			const char* bound = engine.key_binding( code );
 			const bool  works = bound && bound[ 0 ];
 
 			if( works || !bound_only )
@@ -625,38 +626,29 @@ namespace p2sr::console {
 	// the start lines at the first frame, and each game variable as its setting says, then whenever the
 	// setting changes.
 	void Console::apply_engine_settings( ) {
-		const auto run = m_sources.m_apply ? m_sources.m_apply : m_sources.m_run;
 		if( m_start_pending ) {
 			m_start_pending = false;
 			for( const char* line : start_lines )
-				run( m_sources.m_context, line );
+				client( ).run_command( line );
 		}
 
 		// which variables are due?
 		const std::uint32_t pending = m_engine_pending;
 		m_engine_pending            = 0;
-		if( !m_sources.m_config )
-			return;
 
-		const Config& config = *m_sources.m_config;
 		for( std::size_t index = 0; index < engine_setting_count; ++index ) {
 			const setting_id_t setting = m_engine_settings[ index ];
 			if( !( pending & ( 1u << index ) ) || setting == invalid_setting )
 				continue;
 
 			const engine_variable_t& variable = engine_variables[ index ];
-			const std::int32_t       value    = config.integer( setting );
+			const std::int32_t       value    = config( ).integer( setting );
 			const std::int32_t       sent     = value > 0 ? value + variable.m_offset : value;
 
 			char line[ 48 ];
 			std::snprintf( line, sizeof( line ), "%s %d", variable.m_name, static_cast< int >( sent ) );
-			run( m_sources.m_context, line );
+			client( ).run_command( line );
 		}
-	}
-
-	std::string Console::filter( ) const {
-		const std::lock_guard lock{ m_mutex };
-		return m_filter.text( );
 	}
 
 	void Console::on_setting( setting_id_t setting ) {
@@ -688,12 +680,10 @@ namespace p2sr::console {
 		const std::string text   = selection_text( log, filter.c_str( ), selection, lines );
 		const bool        copied = os::copy_text( text.c_str( ) );
 
-		if( m_sources.m_ui ) {
-			char message[ 64 ];
-			std::snprintf( message, sizeof( message ),
-			               copied ? "Copied %zu lines" : "The clipboard couldn't be reached", lines );
-			m_sources.m_ui->toast( message, copied ? toast_t::success : toast_t::error );
-		}
+		char message[ 64 ];
+		std::snprintf( message, sizeof( message ), copied ? "Copied %zu lines" : "The clipboard couldn't be reached",
+		               lines );
+		ui( ).toast( message, copied ? toast_t::success : toast_t::error );
 	}
 
 	// the clipboard is read on the game thread, as the OS layer asks.
@@ -706,9 +696,13 @@ namespace p2sr::console {
 		insert( line.c_str( ) );
 	}
 
+	std::string Console::history_path( ) const {
+		return client( ).user_data( ) + "/console_history.txt";
+	}
+
 	void Console::load_history( ) {
 		std::string text;
-		if( !m_sources.m_history_path.empty( ) && read_file( m_sources.m_history_path, text ) ) {
+		if( read_file( history_path( ), text ) ) {
 			const std::lock_guard lock{ m_mutex };
 			m_history.load( text );
 		}
@@ -718,18 +712,13 @@ namespace p2sr::console {
 		std::string text;
 		{
 			const std::lock_guard lock{ m_mutex };
-			if( !m_history_dirty || m_sources.m_history_path.empty( ) )
+			if( !m_history_dirty )
 				return;
 
 			text            = m_history.save( );
 			m_history_dirty = false;
 		}
 
-		write_file( m_sources.m_history_path, text );
-	}
-
-	void Console::publish( ) {
-		if( m_sources.m_ui && m_model != invalid_model )
-			m_sources.m_ui->dirty_all( m_model );
+		write_file( history_path( ), text );
 	}
 }

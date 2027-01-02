@@ -1,42 +1,32 @@
 #include "sample_modpacks.h"
 
-#include "callback.h"
+#include "../../tests/private_member.h"
 #include "blake3.h"
+#include "components.h"
 #include "files.h"
 
 #include <filesystem>
 #include <string>
 #include <system_error>
 
-namespace p2sr::sandbox {
+namespace p2sr::tests {
 	namespace {
-		// the system's temp folder, or the current one without it.
-		std::filesystem::path temp_folder( ) {
-			std::error_code             error;
-			const std::filesystem::path temp = std::filesystem::temp_directory_path( error );
-
-			return error ? "." : temp;
-		}
-
-		// the sample's user data folder, in the system's temp folder so a
-		// sandbox run never leaves files in the folder it was started from.
-		const std::string& user_data( ) {
-			static const std::string folder = ( temp_folder( ) / "p2sr-sandbox" / "user data" ).u8string( );
-
-			return folder;
-		}
-
-		bool write_sample( const char* path, const char* text ) {
-			const std::filesystem::path file = std::filesystem::u8path( user_data( ) ) / "modpacks" /
-			                                   std::filesystem::u8path( path );
-			std::error_code error;
-			std::filesystem::create_directories( file.parent_path( ), error );
-
-			return write_file( file.u8string( ), text );
-		}
+		// what the next scan gets, for a list of approved modpacks of the sample's own.
+		modpacks::scan_job_t modpacks::Modpacks::* g_job{ };
 	}
 
-	SampleModpacks::SampleModpacks( Ui& ui, Config& config ) : m_ui( ui ), m_config( config ) {
+	template struct private_member_t< g_job, &modpacks::Modpacks::m_job >;
+}
+
+namespace p2sr::sandbox {
+	SampleModpacks::SampleModpacks( Client& client, tests::FakeGame& game )
+	    : m_client( client ), m_game( game ), m_modpacks( client.get< modpacks::Modpacks >( ) ),
+	      m_page( client.get< modpacks::ModpacksPage >( ) ) {
+	}
+
+	// before the list a scan may still read goes.
+	SampleModpacks::~SampleModpacks( ) {
+		m_client.components( ).remove( m_modpacks.stage( ) );
 	}
 
 	bool SampleModpacks::start( ) {
@@ -46,12 +36,19 @@ namespace p2sr::sandbox {
 		approve_portal_gun( );
 
 		// the order Modpacks reads at install: three on, the last one off.
-		const setting_id_t order = m_config.add( { modpacks::Modpacks::order_setting, "client", "Modpacks", "Modpacks",
-		                                           "The modpacks in their order, first wins, and which are on.",
-		                                           setting_type_t::text, 0.0, 0.0, 0.0, "" } );
-		m_config.set_text( order, "HD portal gun:1,Clean HUD:1,Old textures:1,Quiet buttons:0" );
+		Config&            config = m_client.config( );
+		const setting_id_t order  = config.add( { modpacks::Modpacks::order_setting, "client", "Modpacks", "Modpacks",
+		                                          "The modpacks in their order, first wins, and which are on.",
+		                                          setting_type_t::text, 0.0, 0.0, 0.0, "" } );
+		config.set_text( order, "HD portal gun:1,Clean HUD:1,Old textures:1,Quiet buttons:0" );
 
-		return install_modpacks( ) && install_page( );
+		// on, and in Run mode, as the client starts. the page needs Settings, which is the sandbox's to put in.
+		m_game.m_asset_mounts = &m_mounts;
+		m_client.components( ).install( m_modpacks );
+		m_client.apply_enabled_state( );
+		m_page.install( );
+
+		return m_modpacks.works( ) && m_page.problem( ).empty( );
 	}
 
 	bool SampleModpacks::write_sample_modpacks( ) {
@@ -77,6 +74,15 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
+	bool SampleModpacks::write_sample( const char* path, const char* text ) {
+		const std::filesystem::path file = std::filesystem::u8path( m_client.user_data( ) ) / "modpacks" /
+		                                   std::filesystem::u8path( path );
+		std::error_code error;
+		std::filesystem::create_directories( file.parent_path( ), error );
+
+		return write_file( file.u8string( ), text );
+	}
+
 	// HD portal gun is approved for Run mode, as written above.
 	void SampleModpacks::approve_portal_gun( ) {
 		// the files of HD portal gun, and their hashes as the approved list has them.
@@ -94,45 +100,11 @@ namespace p2sr::sandbox {
 			m_approved_files[ index ] = { approved_files[ index ][ 0 ], m_hashes[ index ].c_str( ) };
 		}
 
-		m_approved[ 0 ] = { "HD portal gun", m_approved_files, 3 };
-	}
-
-	bool SampleModpacks::install_modpacks( ) {
-		// over the sample's folder, only approved packs on.
-		modpacks::modpacks_sources_t sources{ };
-		sources.m_config          = &m_config;
-		sources.m_events          = &m_events;
-		sources.m_user_data       = user_data( ).c_str( );
-		sources.m_mounts          = member_callback< &SampleModpacks::mounts >;
-		sources.m_context         = this;
-		sources.m_changed         = member_callback< &SampleModpacks::m_page, &modpacks::ModpacksPage::refresh >;
-		sources.m_changed_context = this;
-		sources.m_approved_list   = m_approved;
-
-		// then switched on.
-		if( !m_modpacks.install( sources ) )
-			return false;
-
-		m_modpacks.set_approved_only( true );
-		m_modpacks.set_enabled( true );
-
-		return true;
-	}
-
-	bool SampleModpacks::install_page( ) {
-		modpacks::page_sources_t page{ };
-		page.m_ui         = &m_ui;
-		page.m_modpacks   = &m_modpacks;
-		page.m_off_reason = []( void* ) -> const char* { return nullptr; };
-
-		return m_page.install( page );
-	}
-
-	AssetMounts* SampleModpacks::mounts( ) {
-		return &m_mounts;
+		m_approved[ 0 ]                              = { "HD portal gun", m_approved_files, 3 };
+		( m_modpacks.*tests::g_job ).m_approved_list = m_approved;
 	}
 
 	void SampleModpacks::frame( ) {
-		m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
+		m_client.events( ).dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_game.m_state } );
 	}
 }

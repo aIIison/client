@@ -7,8 +7,11 @@
 #include <string>
 #include <vector>
 
-// what the console completes: which part of a line, with which names, and what can follow them. plain data, so the
-// unit tests drive all of it.
+namespace p2sr {
+	class EngineBridge;
+}
+
+// what the console completes: which part of a line, with which names, and what can follow them.
 namespace p2sr::console {
 	// the flags that keep a command out of the completion list, as the stock console's: hidden ones
 	// and those only development builds have.
@@ -53,20 +56,10 @@ namespace p2sr::console {
 		std::vector< command_entry_t > m_entries;
 	};
 
-	// what the console asks about a variable.
-	struct variables_t {
-		const Completions* m_names;  // every command and variable
-
-		// a variable's value now, and the one it starts with; null for a command.
-		const char* ( *m_value )( void* context, const char* name );
-		const char* ( *m_default )( void* context, const char* name );
-		void* m_context;
-	};
-
 	// what can follow a command that has no list of its own, as whole lines: a variable's value now and its default,
-	// and the variables that toggle, incrementvar, multvar and BindToggle take. in_bind: a value that needs quotes is
-	// left out, since they would end the bind's.
-	void list_arguments( const char* command, bool in_bind, const variables_t& variables,
+	// and the variables that toggle, incrementvar, multvar and BindToggle take. names has every command and variable.
+	// in_bind: a value that needs quotes is left out, since they would end the bind's.
+	void list_arguments( const char* command, bool in_bind, const Completions& names, const EngineBridge& game,
 	                     std::vector< command_entry_t >& found );
 
 	// what the end of a line completes.

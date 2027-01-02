@@ -73,25 +73,22 @@ namespace p2sr::console {
 
 		m_height         = height;
 		m_resizing_shown = drag.m_resizing;
-		if( m_sources.m_ui && m_model != invalid_model ) {
-			m_sources.m_ui->dirty( m_model, "height" );
-			m_sources.m_ui->dirty( m_model, "resizing" );
-		}
+		ui( ).dirty( m_model, "height" );
+		ui( ).dirty( m_model, "resizing" );
 	}
 
 	// saves what the drag asks for; the height to show, the setting's when that changed.
 	float Console::stored_height( const height_drag_t& drag ) {
-		if( !m_sources.m_config || m_height_setting == invalid_setting )
+		if( m_height_setting == invalid_setting )
 			return drag.m_height;
 
-		Config& config = *m_sources.m_config;
 		if( drag.m_reset )
-			config.set_integer( m_height_setting, default_height );
+			config( ).set_integer( m_height_setting, default_height );
 		else if( drag.m_save )
-			config.set_integer( m_height_setting, static_cast< std::int32_t >( std::lround( drag.m_height ) ) );
+			config( ).set_integer( m_height_setting, static_cast< std::int32_t >( std::lround( drag.m_height ) ) );
 
 		// the drag's own height stays shown, not the whole percent saved.
-		const std::int32_t stored = config.integer( m_height_setting );
+		const std::int32_t stored = config( ).integer( m_height_setting );
 		if( drag.m_save && !drag.m_reset )
 			m_height_stored = stored;
 

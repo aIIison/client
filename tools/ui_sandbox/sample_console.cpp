@@ -1,13 +1,25 @@
 #include "sample_console.h"
 
-#include "callback.h"
+#include "../../tests/private_member.h"
+#include "components.h"
+#include "console.h"
 #include "screen_input.h"
 #include "settings/settings_keys.h"
 #include "text.h"
 #include "ui_backend.h"
 
+#include <cstdarg>
 #include <cstdio>
-#include <cstring>
+#include <iterator>
+
+namespace p2sr::tests {
+	namespace {
+		// how far down the console shows, in percent.
+		float console::Console::* g_height{ };
+	}
+
+	template struct private_member_t< g_height, &console::Console::m_height >;
+}
 
 namespace p2sr::sandbox {
 	namespace {
@@ -52,29 +64,6 @@ namespace p2sr::sandbox {
 		};
 		// clang-format on
 
-		bool list_arguments( void*, const char* line, console_argument_visit_fn_t visit, void* visit_context ) {
-			for( const char* argument_line : argument_lines ) {
-				if( starts_without_case( argument_line, line ) )
-					visit( visit_context, argument_line );
-			}
-
-			return true;
-		}
-
-		// a few keys that do something, the console's as in the game's default binds.
-		const char* key_binding( void*, std::int32_t code ) {
-			if( code == sdk::KEY_BACKQUOTE )
-				return "toggleconsole";
-
-			if( code == settings::key_named( "e" ) )
-				return "+use";
-
-			if( code == settings::key_named( "f" ) )
-				return "p2sr_snap next";
-
-			return code == settings::key_named( "MWHEELDOWN" ) ? "+jump" : nullptr;
-		}
-
 		const sample_command_t* find_command( const char* name ) {
 			for( const sample_command_t& command : commands ) {
 				if( equal_without_case( name, command.m_name ) )
@@ -84,16 +73,16 @@ namespace p2sr::sandbox {
 			return nullptr;
 		}
 
-		bool list_commands( void*, console_command_visit_fn_t visit, void* visit_context ) {
-			for( const sample_command_t& command : commands )
-				visit( visit_context, command.m_name, command.m_help, 0 );
+		// what the client prints to the game's console, its echo of a typed line too.
+		ConsoleLog* g_log{ };
 
-			return true;
-		}
-
-		const char* command_value( void*, const char* name ) {
-			const sample_command_t* command = find_command( name );
-			return command ? command->m_value : nullptr;
+		void print_to_log( const char* format, ... ) {
+			char    text[ 1024 ];
+			va_list arguments;
+			va_start( arguments, format );
+			std::vsnprintf( text, sizeof( text ), format, arguments );
+			va_end( arguments );
+			g_log->append( console_kind_t::normal, 0, text );
 		}
 
 		// made-up start-up output, as the game prints it: plain, coloured
@@ -155,79 +144,75 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	SampleConsole::SampleConsole( Ui& ui ) : m_ui( ui ) {
+	SampleConsole::SampleConsole( Client& client, tests::FakeGame& game )
+	    : m_client( client ), m_game( game ), m_display( client ), m_console( client.get< console::Console >( ) ) {
 	}
 
 	SampleConsole::~SampleConsole( ) {
-		if( UiBackend::alive( ) )
-			UiBackend::instance( ).set_shortcut_listener( nullptr, nullptr );
-
-		m_console.remove( );
+		m_client.components( ).remove( m_console.stage( ) );
+		console_connect( nullptr );
 	}
 
-	// echoes the line and answers for the variables and commands the sample knows.
-	void SampleConsole::run( const char* line ) {
-		char echo[ 300 ];
-		std::snprintf( echo, sizeof( echo ), "] %s\n", line );
-		m_log.append( console_kind_t::normal, 0, echo );
-
-		// answer as the console would for the first word.
+	// the game answers for the variables and commands the sample knows.
+	void SampleConsole::answer( const char* line ) {
+		// as the console would for the first word.
 		char name[ 64 ]{ };
 		std::sscanf( line, "%63s", name );
 		const sample_command_t* command = find_command( name );
-		char                    answer[ 300 ];
+		char                    text[ 300 ];
 
 		// an unknown word, a cvar or a command.
 		if( !command )
-			std::snprintf( answer, sizeof( answer ), "Unknown command \"%s\"\n", name );
+			std::snprintf( text, sizeof( text ), "Unknown command \"%s\"\n", name );
 
 		else if( command->m_value )
-			std::snprintf( answer, sizeof( answer ), "\"%s\" = \"%s\"\n - %s\n", command->m_name, command->m_value,
+			std::snprintf( text, sizeof( text ), "\"%s\" = \"%s\"\n - %s\n", command->m_name, command->m_value,
 			               command->m_help );
 
 		else
-			std::snprintf( answer, sizeof( answer ), "%s: the sandbox has no game to run it in\n", command->m_name );
+			std::snprintf( text, sizeof( text ), "%s: the sandbox has no game to run it in\n", command->m_name );
 
-		m_log.append( command ? console_kind_t::normal : console_kind_t::colored, 0xFF9A4D, answer );
-	}
-
-	ConsoleLog* SampleConsole::log( ) {
-		return &m_log;
+		m_log.append( command ? console_kind_t::normal : console_kind_t::colored, 0xFF9A4D, text );
 	}
 
 	bool SampleConsole::start( const std::string& state ) {
 		print_sample( m_log );
+		fill_game( );
 
-		if( !install_console( ) )
+		m_client.components( ).install( m_console );
+		m_client.apply_enabled_state( );
+
+		if( !m_console.open( ) )
 			return false;
 
-		// ` closes and opens it, as in the game.
-		UiBackend::instance( ).set_shortcut_listener( member_callback< &console::Console::on_shortcut >, &m_console );
+		// what it runs on its first frame needs no answer.
+		m_console.frame( );
+		m_game.m_commands.clear( );
 		show_state( state );
 
 		return true;
 	}
 
-	// the console over the sample log, commands and binds.
-	bool SampleConsole::install_console( ) {
-		// the console over the sandbox's log, answering from its made-up commands.
-		console::console_sources_t sources{ };
-		sources.m_ui        = &m_ui;
-		sources.m_events    = &m_events;
-		sources.m_config    = &m_config;
-		sources.m_context   = this;
-		sources.m_log       = member_callback< &SampleConsole::log >;
-		sources.m_commands  = &list_commands;
-		sources.m_value     = &command_value;
-		sources.m_arguments = &list_arguments;
-		sources.m_binding   = &key_binding;
+	// the sample's log, commands and binds.
+	void SampleConsole::fill_game( ) {
+		g_log        = &m_log;
+		m_game.m_log = &m_log;
+		console_connect( &print_to_log );
 
-		// then open it.
-		sources.m_run = member_callback< &SampleConsole::run >;
+		for( const sample_command_t& command : commands ) {
+			m_game.m_entries.push_back( { command.m_name, command.m_help, 0 } );
 
-		m_console.switch_to( true );
+			if( command.m_value )
+				m_game.m_variables[ command.m_name ] = command.m_value;
+		}
 
-		return m_console.install( sources ) && m_console.open( );
+		m_game.m_argument_lines.assign( std::begin( argument_lines ), std::end( argument_lines ) );
+
+		// a few keys that do something, the console's as in the game's default binds.
+		m_game.m_keys[ sdk::KEY_BACKQUOTE ]                  = "toggleconsole";
+		m_game.m_keys[ settings::key_named( "e" ) ]          = "+use";
+		m_game.m_keys[ settings::key_named( "f" ) ]          = "p2sr_snap next";
+		m_game.m_keys[ settings::key_named( "MWHEELDOWN" ) ] = "+jump";
 	}
 
 	void SampleConsole::show_state( const std::string& state ) {
@@ -315,8 +300,8 @@ namespace p2sr::sandbox {
 
 		// then print what the drag did.
 		if( m_frames == 20 )
-			std::printf( "console edge: height %.2f%%, saved %d%%\n", m_console.height( ),
-			             m_config.integer( m_config.find( console::Console::height_setting ) ) );
+			std::printf( "console edge: height %.2f%%, saved %d%%\n", m_console.*tests::g_height,
+			             m_client.config( ).integer( m_client.config( ).find( console::Console::height_setting ) ) );
 	}
 
 	// --console drag: a press on the red error line, a drag down to the
@@ -385,7 +370,12 @@ namespace p2sr::sandbox {
 		if( m_edge != edge_t::none )
 			edge( );
 
-		m_events.dispatch( frame_event_t{ m_frames, 0.0f, &m_state } );
+		m_client.events( ).dispatch( frame_event_t{ m_frames, 0.0f, &m_game.m_state } );
+
+		for( const std::string& line : m_game.m_commands )
+			answer( line.c_str( ) );
+
+		m_game.m_commands.clear( );
 
 		// a line now and then, so the view follows new output.
 		if( ++m_frames % 120 == 0 ) {
