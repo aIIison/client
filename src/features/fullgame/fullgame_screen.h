@@ -1,79 +1,28 @@
 #pragma once
 
 #include "boards/demo_watch.h"
-#include "challenge_mode/cm_model.h"
-#include "config.h"
 #include "events.h"
-#include "fullgame/fullgame.h"
-#include "fullgame/run_demos.h"
-#include "fullgame/speedrun_boards.h"
+#include "fullgame.h"
 #include "fullgame_board.h"
 #include "fullgame_menu_view.h"
 #include "menus/chamber_backdrop.h"
-#include "menus/game_pictures.h"
 #include "menus/screen.h"
 #include "run/attempt_stats.h"
-#include "store.h"
+#include "run_demos.h"
+#include "speedrun_boards.h"
 
 #include <array>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
 
 // the Full game screen: speedrun.com's categories in three groups, and a card with the selected one's numbers, its
-// board, and Play, Practice and Continue. what it does to the game goes through fullgame_actions_t. it is built when it
-// opens, and while it is closed no frame reaches it. game thread only.
+// board, and Play, Practice and Continue. it is built when it opens, and while it is closed no frame reaches it. game
+// thread only.
 namespace p2sr::fullgame {
-	// what the screen asks of the client. any may be null. a run that is going ends once the start of a new one worked,
-	// which the starts here see to: the pre-run check may hold them first, and Cancel there keeps the run.
-	struct fullgame_actions_t {
-		// start an official map, after switching to practice mode when practice is set.
-		bool ( *m_start )( void* context, const char* map, bool practice );
-
-		// start from a run save by name; practice as for m_start.
-		bool ( *m_load )( void* context, const char* save, bool practice );
-
-		// a coop category's map, played as a campaign run: at once when this game hosts its partner already,
-		// else through the coop lobby. category is its name for the lobby; practice as for m_start.
-		bool ( *m_coop_lobby )( void* context, const char* map, const char* category, bool practice );
-
-		void* m_context;
-
-		// a Solo Co-op category's map, as a splitscreen game of its own; practice as for m_start. null: Solo
-		// Co-op can't start.
-		bool ( *m_splitscreen )( void* context, const char* map, bool practice ){ };
-
-		// the Board tab. a demo file played through the client's playback (title names it for the controls);
-		// null: no Watch.
-		bool ( *m_play_demo )( void* context, const char* path, const char* title ){ };
-
-		// how many demos played to their own end (EngineBridge::demo_ends), so a run's demo that did starts the
-		// next; null: the run stops after its first demo.
-		std::uint32_t ( *m_demo_ends )( void* context ){ };
-
-		// the demo player's tick, for a watched run's time; null: 0.
-		std::int32_t ( *m_demo_tick )( void* context ){ };
-
-		// the recorded partner: practise with a coop run's downloaded demos as the partner set, or open the partner
-		// screen, for All Main Courses. null: not offered.
-		bool ( *m_practise_run )( void* context, const char* run_id, const std::vector< std::string >& demos ){ };
-		bool ( *m_practise_partner )( void* context ){ };
-
-		// Play switches to Run mode first, whatever the mode was, through the client's mode switch; null keeps
-		// the mode.
-		void ( *m_run_mode )( void* context ){ };
-
-		// a start didn't work: a mode that was switched for it goes back. null: it stays.
-		void ( *m_not_started )( void* context ){ };
-
-		// Continue: load the game's save by name, in the mode the player is in. a run that is going goes on.
-		bool ( *m_continue )( void* context, const char* save ){ };
-	};
-
 	// the board list's row window (ui/elements/row_window.h), bound as board_window.
 	struct board_window_t {
 		std::int32_t m_first;     // the first row bound
@@ -99,8 +48,7 @@ namespace p2sr::fullgame {
 		std::int32_t m_download_percent;  // 0 to 100; 0 while the size is unknown
 		char         m_download[ 128 ];   // "Downloading the run's demos · 45%", or why the last one failed
 
-		// coop, and the client offers it.
-		bool m_can_practise_run;
+		// the recorded partner plays runs of this category.
 		bool m_can_practise_partner;
 	};
 
@@ -108,38 +56,10 @@ namespace p2sr::fullgame {
 	public:
 		static constexpr const char* screen_id = "fullgame_menu";
 
-		struct sources_t {
-			Store*  m_store;   // may be null: no PB or sum of best
-			Config* m_config;  // the category and start (the fullgame timer's settings); may be null: the defaults
-
-			const char* m_saves;      // the game's save folder; null or empty: no Continue
-			const char* m_run_saves;  // the bundled run saves' folder; null or empty: no save starts
-
-			fullgame_actions_t m_actions;
-
-			// the fullgame timer: a run's demos played from the board show on it. null: they don't.
-			Timer* m_timer{ };
-
-			// the pictures the main menu goes through behind this screen, which asks for the category's game. null: any.
-			GamePictures* m_pictures{ };
-
-			// the Board tab's cache and downloads live in the user data folder; null or empty: no Board tab.
-			const char* m_user_data{ };
-			const char* m_user_agent{ };  // P2SR-Client/<version>
-
-			// the game's folder, whose maps judge where a watched run starts and ends; null: the demos' own
-			// start, and no end.
-			std::string ( *m_game_root )( ){ };
-		};
-
 		FullgameScreen( );
-		~FullgameScreen( ) override;
 
 		void install( ) override;
-		void first_frame( ) override;
 		void remove( ) override;
-
-		bool install( const sources_t& sources );
 
 		// an open one reads the saves again.
 		bool open( );
@@ -174,22 +94,12 @@ namespace p2sr::fullgame {
 		bool practice( );
 		bool resume( );
 
-		// a run from a map, from one of the client's run saves or as Solo Co-op, once the pre-run check lets it go.
-		bool play_fullgame( const char* map, bool practice );
-		bool play_run_save( const char* save, bool practice );
-		bool play_coop_fullgame( const char* map, const char* category, bool practice );
-		bool play_solo_coop( const char* map, bool practice );
-		bool continue_fullgame( const char* save );
-
-		// the selected category's attempt stats, on the card's runs page; they follow the selection while it
-		// shows.
-		const attempts::stats_view_t& stats( ) const noexcept {
-			return m_stats.view( );
-		}
-
-		const menu_view_t& view( ) const noexcept {
-			return m_view;
-		}
+		// a run from a map, from one of the client's run saves, with a partner or as Solo Co-op, once the pre-run check lets
+		// it go: Cancel there keeps the run that is going, which ends once the new one's start worked.
+		bool play_fullgame( const char* map );
+		bool play_run_save( const char* save );
+		bool play_coop_fullgame( const char* map, const char* category );
+		bool play_solo_coop( const char* map );
 
 		// -- the player's finished runs (fullgame_screen_runs.cpp) --
 
@@ -202,46 +112,18 @@ namespace p2sr::fullgame {
 		void delete_asked( );
 		void keep_asked( );
 
-		const run_rows_t& runs( ) const noexcept {
-			return m_run_rows;
-		}
-
-		// the selected run's row; -1 for none.
-		std::int32_t selected_run( ) const noexcept {
-			return m_run_selected;
-		}
-
-		bool asks_delete( ) const noexcept {
-			return m_run_asks;
-		}
-
 		// the Board tab in place of the category's card; it loads the selected category's board and follows the
 		// selection.
 		void show_board( bool shown );
 
-		bool board_shown( ) const noexcept {
-			return m_board_shown;
-		}
-
-		const board_view_t& board( ) const noexcept {
-			return m_board;
-		}
-
-		// the board's runs.
-		std::size_t board_runs( ) const noexcept {
-			return m_runs.size( );
-		}
-
 		// the list's row window bound from first on, as it scrolled.
 		void scroll_board( std::int32_t first );
 
-		// the list scrolls to a run's row (centred).
-		void jump_board( std::int32_t row );
-
 		// a row's run (a row is its index in the board's runs): Watch downloads its demos and plays them in
-		// order, then the screen comes back; the practise actions as fullgame_actions_t says. false, with a notice, when it can't.
+		// order, then the screen comes back. false, with a notice, when it can't.
 		bool watch_run( std::int32_t row );
-		bool practise_run( std::int32_t row );
+
+		// the recorded partner's screen, for a category it plays.
 		bool practise_partner( );
 
 		// plays a run's demo files as one list, shown on the fullgame timer from and to bounds (watch_bounds):
@@ -256,21 +138,12 @@ namespace p2sr::fullgame {
 		// stops a download going; what it fetched stays unplayed.
 		void cancel_download( );
 
-		// whether a run's demos are downloading.
-		bool downloading( ) const noexcept {
-			return m_fetching;
-		}
-
 		// for ui_sandbox and the tests, before the Board tab first loads: what answers speedrun.com's and the
 		// demo hosts' requests.
 		void set_board_transport( speedrun::Boards::transport_fn_t transport, void* context ) noexcept;
 		void set_demo_transport( run_demos::transport_fn_t transport, void* context ) noexcept;
 
 	private:
-		std::string m_game_saves;  // the game's own save folder
-
-		// fullgame_screen_board.cpp: the category's board, its rows and their runs.
-
 		void bind_values( model_binder_t& bind ) override;
 		void bind_board( model_binder_t& bind );
 		void bind_events( model_binder_t& bind );
@@ -287,8 +160,6 @@ namespace p2sr::fullgame {
 
 		// -- the fullgame timer's settings, so both always agree --
 
-		// invalid_setting when it isn't there.
-		setting_id_t          setting( const char* name ) const noexcept;
 		const category_t&     current( ) const noexcept;
 		const start_choice_t& start( ) const noexcept;
 		bool                  experimental( ) const noexcept;
@@ -311,12 +182,10 @@ namespace p2sr::fullgame {
 		// starts the category's run as its start plan says; false, with a notice, when it can't.
 		bool launch( bool practice );
 
-		// -- what it does with the client (fullgame_screen_client.cpp) --
+		// a finished run that doesn't count says why.
+		void on_finish( const timer_finish_event_t& event );
 
-		fullgame_actions_t client_actions( ) const;
-		void               on_finish( const timer_finish_event_t& event );
-
-		// what the pre-run check lets go.
+		// what the pre-run check lets go (fullgame_screen_play.cpp).
 		bool start_run( const char* map, const char* );
 		bool start_run_save( const char* save, const char* );
 		bool start_coop_run( const char* map, const char* category );
@@ -348,14 +217,6 @@ namespace p2sr::fullgame {
 
 		// -- a run's demos --
 
-		enum class after_fetch_t : std::uint8_t {
-			watch,
-			practise,
-		};
-
-		// downloads the row's demos on a thread of their own.
-		bool start_fetch( std::int32_t row, after_fetch_t after );
-
 		// the thread: the download, and what Watch plays of it.
 		void run_fetch( );
 		bool fetch_progress( std::uint64_t received, std::uint64_t total );
@@ -363,7 +224,6 @@ namespace p2sr::fullgame {
 		// the download's progress while it runs, its result once it is done. whether anything changed.
 		bool poll_fetch( );
 		void finish_fetch( );
-		void practise_fetched( );
 		void watch_fetched( );
 
 		// waits for the thread: only when the screen goes away.
@@ -375,11 +235,8 @@ namespace p2sr::fullgame {
 		bool          watched_run( watched_t& run );
 		void          watch_back( );
 
-		sources_t   m_sources{ };
-		std::string m_saves;
-		std::string m_run_saves;
-		std::string m_user_data;
-		std::string m_user_agent;
+		std::string m_saves;      // the game's save folder
+		std::string m_run_saves;  // the bundled run saves'
 
 		// the saves there were when it opened.
 		save_t        m_save{ };
@@ -413,7 +270,6 @@ namespace p2sr::fullgame {
 		// a run's demos, fetched on a thread of their own: what it is asked.
 		std::thread               m_fetch;
 		bool                      m_fetching{ };
-		after_fetch_t             m_after{ };
 		speedrun::run_t           m_fetch_run;
 		std::string               m_fetch_root;  // the game's folder, for the watch's bounds
 		const category_t*         m_fetch_category{ };

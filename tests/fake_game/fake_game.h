@@ -129,6 +129,17 @@ namespace p2sr::tests {
 		bool                            m_from_save{ true };  // the level goes on from a save; also when nobody knows
 		std::set< std::string >         m_classes;            // what the level has an entity of
 
+		const char* m_level_began{ "unknown" };  // how the level that runs did
+
+		// what the player got for a chapter's run, in order, unless there is no player to take it.
+		struct chapter_setup_t {
+			bool m_betsrighter;
+			bool m_fly;
+		};
+
+		std::vector< chapter_setup_t > m_chapter_setups;
+		bool                           m_takes_chapter_setups{ true };
+
 		// -- views --
 
 		std::optional< fake_view_t > m_view;

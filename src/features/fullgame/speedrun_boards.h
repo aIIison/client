@@ -84,9 +84,6 @@ namespace p2sr::speedrun {
 		// for tests, before install.
 		void set_transport( transport_fn_t transport, void* context ) noexcept;
 		void set_clock( clock_fn_t clock, void* context ) noexcept;
-		void set_min_interval( std::chrono::milliseconds interval ) noexcept {
-			m_min_interval = interval;
-		}
 
 		// queue a request; invalid_request when not installed, for a category with no speedrun.com board
 		// (board_key), a bad run id or a bad name.
@@ -97,11 +94,6 @@ namespace p2sr::speedrun {
 		// the next finished request, oldest first. game thread; never waits: false when nothing is ready, or
 		// the worker happens to hold the queue.
 		bool take_result( result_t& result );
-
-		// whether the last request reached speedrun.com.
-		bool online( ) const noexcept {
-			return m_online.load( std::memory_order_relaxed );
-		}
 
 	private:
 		struct job_t {
@@ -162,7 +154,6 @@ namespace p2sr::speedrun {
 		std::thread             m_worker;
 
 		std::atomic_bool m_cancel{ };
-		std::atomic_bool m_online{ true };
 
 		// worker thread only.
 		std::chrono::steady_clock::time_point m_next_turn{ };    // an interval after the last one's; a burst goes ahead of it

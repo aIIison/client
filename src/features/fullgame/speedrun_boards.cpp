@@ -316,7 +316,6 @@ namespace p2sr::speedrun {
 		// did speedrun.com answer at all?
 		const bool loaded   = response.m_status == os::http_status_t::ok;
 		const bool answered = loaded || received.m_too_big || response.m_status == os::http_status_t::http_error;
-		m_online.store( answered, std::memory_order_relaxed );
 
 		// a good answer is kept for the next time.
 		const std::int64_t answered_at = now( );

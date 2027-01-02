@@ -3,7 +3,6 @@
 #include "bridge/engine_bridge.h"
 #include "challenge_mode/cm_model.h"
 #include "client.h"
-#include "client_callbacks.h"
 #include "clock.h"
 #include "console.h"
 #include "report.h"
@@ -27,11 +26,6 @@ namespace p2sr::fullgame {
 
 			return index;
 		}
-
-		// what a chapter run starts with goes to the server's player.
-		bool give_chapter_setup( void* game, const chapter_setup_t& setup, const char*& why ) {
-			return static_cast< EngineBridge* >( game )->give_chapter_setup( setup.m_betsrighter, setup.m_fly, why );
-		}
 	}
 
 	Timer::Timer( ) : Feature{ "autosplitter", "split fullgame runs automatically on map changes" } {
@@ -39,31 +33,14 @@ namespace p2sr::fullgame {
 		after< map_start::MapStart >( );
 	}
 
-	Timer::~Timer( ) {
-		remove( );
-	}
-
 	void Timer::install( ) {
-		fullgame_sources_t sources{ };
-
-		// what it follows, and where it records runs.
-		sources.m_events = &events( );
-		sources.m_store  = &store( );
-		sources.m_config = &config( );
-		sources.m_state  = &client( ).game_state( );
-
-		sources.m_give_setup   = &give_chapter_setup;
-		sources.m_give_context = &game( );
-
-		// a run counts the same way as an attempt.
-		sources.m_not_legal         = component_callback< &run_mode::RunMode::fullgame_not_legal >;
-		sources.m_not_legal_context = &client( );
-
-		sources.m_level_began   = engine_callback< &EngineBridge::level_began >;
-		sources.m_level_context = &client( );
-
-		if( !install( sources ) )
+		if( !listen( ) ) {
 			fail( "there is no room for its listeners" );
+			return;
+		}
+
+		add_settings( );
+		read_settings( );
 	}
 
 	// the run saves are the approved ones bundled in the client folder, whatever the mode. a build without them still gets
@@ -75,78 +52,34 @@ namespace p2sr::fullgame {
 		                   "folder (see the engine bridge above)" );
 	}
 
-	bool Timer::install( const fullgame_sources_t& sources ) {
-		if( !sources.m_events )
-			return false;
-
-		// start over.
-		remove( );
-
-		m_sources = sources;
-		if( !m_sources.m_unix_time )
-			m_sources.m_unix_time = &unix_time;
-
-		if( !listen( ) ) {
-			remove( );
-			return false;
-		}
-
-		// the player's choices.
-		if( m_sources.m_config )
-			add_settings( *m_sources.m_config );
-
-		read_settings( );
-
-		return true;
-	}
-
+	// it hears them while it is off too: a run that is going still ends.
 	bool Timer::listen( ) {
-		Events& events = *m_sources.m_events;
+		Events& events = this->events( );
 
-		// the levels.
-		const bool levels =
-		    events.add_listener< map_loaded_event_t >( member_callback< &Timer::map_loaded_event >, this ) &&
-		    events.add_listener< level_start_event_t >( member_callback< &Timer::level_start_event >, this ) &&
-		    events.add_listener< level_end_event_t >( member_callback< &Timer::level_end_event >, this );
-
-		// coop.
-		const bool coop =
-		    events.add_listener< coop_level_resume_event_t >( member_callback< &Timer::coop_resume_event >, this ) &&
-		    events.add_listener< coop_level_transition_event_t >( member_callback< &Timer::coop_transition_event >,
-		                                                          this );
-
-		// the player, demos and the mode.
-		const bool player =
-		    events.add_listener< player_spawn_event_t >( member_callback< &Timer::player_spawn_event >, this ) &&
-		    events.add_listener< demo_start_event_t >( member_callback< &Timer::demo_start_event >, this ) &&
-		    events.add_listener< mode_changed_event_t >( member_callback< &Timer::mode_changed_event >, this );
-
-		// and every frame.
-		const bool frames = events.add_listener< frame_event_t >( member_callback< &Timer::frame_event >, this );
-
-		const bool listening = levels && coop && player;
-		if( !listening || !frames )
-			return false;
+		const bool listening =
+		    events.add_listener< map_loaded_event_t >( member_callback< &Timer::on_map_loaded >, this ) &&
+		    events.add_listener< level_start_event_t >( member_callback< &Timer::on_level_start >, this ) &&
+		    events.add_listener< level_end_event_t >( member_callback< &Timer::on_level_end >, this ) &&
+		    events.add_listener< coop_level_resume_event_t >( member_callback< &Timer::on_coop_resume >, this ) &&
+		    events.add_listener< coop_level_transition_event_t >( member_callback< &Timer::on_coop_transition >, this ) &&
+		    events.add_listener< player_spawn_event_t >( member_callback< &Timer::on_player_spawn >, this ) &&
+		    events.add_listener< demo_start_event_t >( member_callback< &Timer::on_demo_start >, this ) &&
+		    events.add_listener< mode_changed_event_t >( member_callback< &Timer::on_mode_changed >, this ) &&
+		    events.add_listener< frame_event_t >( member_callback< &Timer::on_frame >, this );
 
 		// the matchers come after the timer's own listeners, so a rule fires on a timer that is up to date.
-		m_start_matcher.m_timer = this;
-		m_start_matcher.m_start = true;
+		return listening && m_start_matcher.listen( *this, true ) && m_end_matcher.listen( *this, false );
+	}
 
-		triggers::listener_t start_listener{ };
-		start_listener.m_start   = member_callback< &rule_matcher_t::on_rule >;
-		start_listener.m_context = &m_start_matcher;
+	bool Timer::rule_matcher_t::listen( Timer& timer, bool start ) {
+		m_timer = &timer;
+		m_start = start;
 
-		if( !m_start_matcher.m_matcher.install( events, start_listener ) )
-			return false;
+		triggers::listener_t listener{ };
+		listener.m_start   = member_callback< &rule_matcher_t::on_rule >;
+		listener.m_context = this;
 
-		// the end's matcher, the same way.
-		m_end_matcher.m_timer = this;
-
-		triggers::listener_t end_listener{ };
-		end_listener.m_start   = member_callback< &rule_matcher_t::on_rule >;
-		end_listener.m_context = &m_end_matcher;
-
-		return m_end_matcher.m_matcher.install( events, end_listener );
+		return m_matcher.install( timer.events( ), listener );
 	}
 
 	void Timer::remove( ) {
@@ -154,15 +87,13 @@ namespace p2sr::fullgame {
 		m_start_matcher.m_matcher.remove( );
 		m_end_matcher.m_matcher.remove( );
 
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
+		events( ).remove_listeners( this );
 
 		// nor the settings.
-		if( m_listening && m_sources.m_config )
-			m_sources.m_config->remove_listener( member_callback< &Timer::on_setting >, this );
+		if( m_listening )
+			config( ).remove_listener( member_callback< &Timer::on_setting >, this );
 
 		m_listening = false;
-		m_sources   = { };
 
 		// no run is going, followed or watched.
 		m_state         = timer::timer_state_t::idle;
@@ -282,7 +213,7 @@ namespace p2sr::fullgame {
 			return "a coop guest's rules don't run, so runs start and end only when a host on the client sends its run "
 			       "(coop link)";
 
-		if( m_sources.m_events && !m_sources.m_events->available( event_t::entity_input ) )
+		if( !events( ).available( event_t::entity_input ) )
 			return "entity inputs unavailable, so runs can't start or end (a coop guest doesn't see them) unless a "
 			       "host on the client sends its run (coop link)";
 
@@ -291,27 +222,11 @@ namespace p2sr::fullgame {
 
 	// -- the events --
 
-	void Timer::map_loaded_event( const map_loaded_event_t& event ) {
-		on_map_loaded( event.m_map );
-	}
-
-	void Timer::level_start_event( const level_start_event_t& event ) {
-		on_level_start( event.m_tick );
-	}
-
-	void Timer::player_spawn_event( const player_spawn_event_t& event ) {
-		on_player_spawn( event.m_player );
-	}
-
-	void Timer::level_end_event( const level_end_event_t& event ) {
-		on_level_end( event.m_tick );
-	}
-
 	void Timer::expect_level_demo( const char* name ) {
 		m_level_demo = name;
 	}
 
-	void Timer::demo_start_event( const demo_start_event_t& event ) {
+	void Timer::on_demo_start( const demo_start_event_t& event ) {
 		// the recorder waits for a full update. only its first file requested at level start
 		// can move the base; a later recording leaves all the play before it on the clock.
 		if( m_level_demo.empty( ) || !event.m_name || m_level_demo != event.m_name )
@@ -322,29 +237,13 @@ namespace p2sr::fullgame {
 			m_level_base = event.m_tick;
 	}
 
-	void Timer::coop_resume_event( const coop_level_resume_event_t& event ) {
-		on_coop_resume( event.m_tick );
-	}
-
-	void Timer::coop_transition_event( const coop_level_transition_event_t& event ) {
-		on_coop_transition( event.m_tick );
-	}
-
-	void Timer::mode_changed_event( const mode_changed_event_t& event ) {
-		on_mode( event.m_mode );
-	}
-
-	void Timer::frame_event( const frame_event_t& event ) {
-		on_frame( *event.m_state, event.m_frame_time );
-	}
-
-	void Timer::on_map_loaded( const char* map ) {
+	void Timer::on_map_loaded( const map_loaded_event_t& event ) {
 		m_level_demo.clear( );
 
 		// a followed finish was on the screen until here.
 		back_to_own_category( );
 
-		copy_text( m_map, map );
+		copy_text( m_map, event.m_map );
 		judge_map( );
 		apply_rules( );
 
@@ -396,8 +295,8 @@ namespace p2sr::fullgame {
 			map_split( m_map, ticks );
 	}
 
-	void Timer::on_player_spawn( std::int32_t player ) {
-		if( !m_setup_pending || player != 0 )
+	void Timer::on_player_spawn( const player_spawn_event_t& event ) {
+		if( !m_setup_pending || event.m_player != 0 )
 			return;
 
 		// the spawn comes a tick after the level starts and sets the player's damage mode afresh, so the
@@ -406,7 +305,7 @@ namespace p2sr::fullgame {
 		give_setup( );
 	}
 
-	void Timer::on_level_start( std::int32_t tick ) {
+	void Timer::on_level_start( const level_start_event_t& event ) {
 		if( running( ) && m_own_map )
 			visit_level( );
 
@@ -416,20 +315,20 @@ namespace p2sr::fullgame {
 			if( host_counted( ) )
 				follow_count( m_follow_ticks, m_follow_tick );
 			else if( m_own_map )
-				follow_count( m_ticks, tick );
+				follow_count( m_ticks, event.m_tick );
 		}
 
 		// a run that a rule started before the level did counts from its rule. a coop level by the rules
 		// counts from its resume instead, which can come before or after this.
 		if( !m_in_level && !coop_rules( ) ) {
-			m_level_base = tick;
+			m_level_base = event.m_tick;
 			m_in_level   = true;
 		}
 
 		m_load_tail = true;
 	}
 
-	void Timer::on_level_end( std::int32_t tick ) {
+	void Timer::on_level_end( const level_end_event_t& event ) {
 		m_level_demo.clear( );
 
 		// the next level gets its own resume and transition. a coop level left without its transition (a
@@ -457,10 +356,8 @@ namespace p2sr::fullgame {
 		}
 
 		if( running( ) && m_in_level && m_own_map ) {
-			if( m_sources.m_state )
-				check_setup( *m_sources.m_state );
-
-			finish_level( tick, visit_end_t::level_over );
+			check_setup( client( ).game_state( ) );
+			finish_level( event.m_tick, visit_end_t::level_over );
 
 			// what the run counted paused on Wakeup, for verifiers.
 			if( m_wakeup_paused_seconds > 0.0 && std::strcmp( m_map, wakeup_map ) == 0 )
@@ -485,15 +382,16 @@ namespace p2sr::fullgame {
 		m_end_pending_ticks = m_ticks;
 	}
 
-	void Timer::on_mode( run_mode_t mode ) {
-		m_practice_mode = mode == run_mode_t::practice;
+	void Timer::on_mode_changed( const mode_changed_event_t& event ) {
+		m_practice_mode = event.m_mode == run_mode_t::practice;
 
 		// a run that touched practice mode is never a PB.
 		if( running( ) && m_practice_mode )
 			m_practice = true;
 	}
 
-	void Timer::on_frame( const game_state_t& state, float frame_time ) {
+	void Timer::on_frame( const frame_event_t& event ) {
+		const game_state_t& state = *event.m_state;
 		if( state.m_interval_per_tick > 0.0f )
 			m_interval = state.m_interval_per_tick;
 
@@ -540,21 +438,18 @@ namespace p2sr::fullgame {
 			m_from_transition = false;
 		}
 
-		add_frame_time( state, frame_time );
+		add_frame_time( state, event.m_frame_time );
 		m_load_tail = false;
 
 		// the live time holds still rather than step back when a level's count moves to its demo's first
-		// tick (demo_start_event).
+		// tick (on_demo_start).
 		m_ticks = std::max( m_ticks, run_ticks( state.m_tick ) );
 	}
 
 	// -- coop levels by the rules --
 
 	bool Timer::coop_events( ) const noexcept {
-		const Events* events = m_sources.m_events;
-
-		return events && events->available( event_t::coop_level_resume ) &&
-		       events->available( event_t::coop_level_transition );
+		return events( ).available( event_t::coop_level_resume ) && events( ).available( event_t::coop_level_transition );
 	}
 
 	bool Timer::coop_rules( ) const noexcept {
@@ -569,13 +464,13 @@ namespace p2sr::fullgame {
 		return coop_rules( ) && start_rule( *m_category, *m_start_choice ).m_kind == rule_kind_t::load;
 	}
 
-	void Timer::on_coop_resume( std::int32_t tick ) {
+	void Timer::on_coop_resume( const coop_level_resume_event_t& event ) {
 		// only the level's first resume says where it counts from.
 		const bool first = !m_resumed;
 		m_resumed        = true;
 
 		if( first )
-			m_resume_tick = tick;
+			m_resume_tick = event.m_tick;
 
 		// a followed level held for its resume counts from here on, unless the host's resume came first.
 		if( m_following ) {
@@ -593,24 +488,24 @@ namespace p2sr::fullgame {
 		// a course's load rule starts the run here (start counts from its tick).
 		if( !running( ) ) {
 			if( start_at_resume( ) && std::strcmp( start_rule( *m_category, *m_start_choice ).m_map, m_map ) == 0 )
-				start( tick );
+				start( event.m_tick );
 
 			return;
 		}
 
 		if( !m_in_level ) {
-			m_level_base = tick;
+			m_level_base = event.m_tick;
 			m_in_level   = true;
 		}
 	}
 
-	void Timer::on_coop_transition( std::int32_t tick ) {
+	void Timer::on_coop_transition( const coop_level_transition_event_t& event ) {
 		m_transitioned = true;
 
 		// a followed run holds the time until the host's split.
 		if( m_following ) {
 			if( running( ) && m_in_level && m_counting ) {
-				m_ticks = followed_ticks( tick );
+				m_ticks = followed_ticks( event.m_tick );
 				end_visit( followed_visit( m_ticks ), m_ticks, visit_end_t::transition );
 			}
 
@@ -623,7 +518,7 @@ namespace p2sr::fullgame {
 			return;
 
 		if( running( ) && m_in_level && m_own_map )
-			finish_level( tick, visit_end_t::transition );
+			finish_level( event.m_tick, visit_end_t::transition );
 
 		m_in_level = false;
 	}
@@ -692,9 +587,9 @@ namespace p2sr::fullgame {
 	// -- the run's start and end --
 
 	bool Timer::plays_run( ) const noexcept {
-		const game_state_t* state = m_sources.m_state;
+		const game_state_t& state = client( ).game_state( );
 
-		return !state || ( !state->m_challenge_mode && !state->m_demo_playback );
+		return !state.m_challenge_mode && !state.m_demo_playback;
 	}
 
 	void Timer::leave_to_chamber( std::int32_t tick ) {
@@ -711,10 +606,11 @@ namespace p2sr::fullgame {
 			end( attempt_result_t::reset, m_ticks, "challenge mode on its first map" );
 	}
 
-	// a start or finish input can arrive between two frame events.
+	// read every frame a map is played, so a setting changed for a moment still marks the run. a start or finish input
+	// can arrive between two frames.
 	void Timer::check_setup( const game_state_t& state ) {
-		if( m_sources.m_not_legal && state.m_map[ 0 ] && !state.m_loading )
-			m_not_legal |= m_sources.m_not_legal( m_sources.m_not_legal_context );
+		if( state.m_map[ 0 ] && !state.m_loading )
+			m_not_legal |= get< run_mode::RunMode >( ).fullgame_not_legal( );
 	}
 
 	void Timer::start( std::int32_t tick ) {
@@ -748,8 +644,7 @@ namespace p2sr::fullgame {
 		else
 			forget_marks( );
 
-		if( m_sources.m_state )
-			check_setup( *m_sources.m_state );
+		check_setup( client( ).game_state( ) );
 
 		// an explicit start input takes precedence even if the recorder is still waiting.
 		if( start_rule( *m_category, *m_start_choice ).m_kind == rule_kind_t::entity )
@@ -767,10 +662,10 @@ namespace p2sr::fullgame {
 		// what the run is stored as: the setups chosen now are its variant.
 		m_run_setup  = setup( );
 		m_run_start  = m_start_choice;
-		m_run_began  = m_sources.m_level_began ? m_sources.m_level_began( m_sources.m_level_context ) : "unknown";
+		m_run_began  = game( ).level_began( );
 		m_run_coop   = m_coop;
 		m_practice   = m_practice || m_practice_mode;
-		m_started_at = m_sources.m_unix_time ? m_sources.m_unix_time( ) : 0;
+		m_started_at = unix_time( );
 
 		// the first split begins here.
 		copy_text( m_run_map, m_map );
@@ -784,9 +679,6 @@ namespace p2sr::fullgame {
 		load_comparison( m_run_setup );
 		start_history( goes_on );
 
-		if( !m_sources.m_events )
-			return;
-
 		// tell the others.
 		char key[ max_store_category ];
 		store_category( *m_category, key, sizeof( key ), m_run_setup );
@@ -797,7 +689,7 @@ namespace p2sr::fullgame {
 		started.m_category = key;
 		started.m_tick     = tick;
 		started.m_goes_on  = goes_on;
-		m_sources.m_events->dispatch( started );
+		events( ).dispatch( started );
 	}
 
 	bool Timer::reset_run( ) {
@@ -864,8 +756,8 @@ namespace p2sr::fullgame {
 	void Timer::end( attempt_result_t result, std::int32_t ticks, const char* why ) {
 		const bool finished = result == attempt_result_t::finished;
 
-		if( m_in_level && m_sources.m_state )
-			check_setup( *m_sources.m_state );
+		if( m_in_level )
+			check_setup( client( ).game_state( ) );
 
 		if( finished && missing_chambers( ) )
 			m_skipped_map = true;
@@ -881,18 +773,16 @@ namespace p2sr::fullgame {
 			store_run( result, ticks );
 
 		// the other features hear of it.
-		if( Events* events = m_sources.m_events ) {
-			if( finished ) {
-				timer_finish_event_t finish{ };
-				finish.m_timer             = timer_kind_t::fullgame;
-				finish.m_ticks             = ticks;
-				finish.m_interval_per_tick = m_interval;
-				finish.m_seconds           = static_cast< double >( ticks ) * static_cast< double >( m_interval );
-				events->dispatch( finish );
-			}
-			else
-				events->dispatch( timer_reset_event_t{ timer_kind_t::fullgame, ticks } );
+		if( finished ) {
+			timer_finish_event_t finish{ };
+			finish.m_timer             = timer_kind_t::fullgame;
+			finish.m_ticks             = ticks;
+			finish.m_interval_per_tick = m_interval;
+			finish.m_seconds           = static_cast< double >( ticks ) * static_cast< double >( m_interval );
+			events( ).dispatch( finish );
 		}
+		else
+			events( ).dispatch( timer_reset_event_t{ timer_kind_t::fullgame, ticks } );
 
 		// a reset timer shows zero.
 		if( result == attempt_result_t::reset )

@@ -1,4 +1,3 @@
-#include "config.h"
 #include "events.h"
 #include "fullgame/fullgame.h"
 #include "fullgame/fullgame_hud.h"
@@ -15,6 +14,31 @@
 
 namespace p2sr::tests {
 	namespace {
+		// what the document of a HUD element reads, by the name it has there.
+		template < auto values >
+		struct element_values_t {
+			friend const void* value_of( const hud::HudElementBase& element, const char* name ) {
+				for( const auto& value : element.*values ) {
+					if( value.m_name == name )
+						return value.m_data;
+				}
+
+				return nullptr;
+			}
+		};
+
+		template struct element_values_t< &hud::HudElementBase::m_values >;
+
+		const void* value_of( const hud::HudElementBase& element, const char* name );
+
+		const char* text_of( const hud::HudElementBase& element, const char* name ) {
+			return static_cast< const char* >( value_of( element, name ) );
+		}
+
+		bool flag_of( const hud::HudElementBase& element, const char* name ) {
+			return *static_cast< const bool* >( value_of( element, name ) );
+		}
+
 		// the names splits and categories show.
 		bool test_fullgame_names( ) {
 			// the category's store key, and the names of maps and chapters.
@@ -219,15 +243,13 @@ namespace p2sr::tests {
 			return first && practiced && counted;
 		}
 
-		constexpr std::uint32_t cheats = run_mode::reason_bit( run_mode::reason_t::cheats );
-
 		// a whole run, with cheats on for one frame when cheat; true once it finished and was written.
 		bool finish_cheat_run( fullgame_rig_t& rig, const TempFolder& folder, bool cheat ) {
 			rig.load( "sp_a1_intro1", 0 );
 			rig.input( "camera_intro", "TeleportToView", "", 10 );
-			rig.m_not_legal = cheat ? cheats : 0;
+			rig.set_cheats( cheat );
 			rig.frame( 20 );
-			rig.m_not_legal = 0;
+			rig.set_cheats( false );
 			rig.level_end( 210 );
 			pass_maps_to( rig, "sp_a4_finale4" );
 			rig.load( "sp_a4_finale4", 0 );
@@ -248,14 +270,16 @@ namespace p2sr::tests {
 		bool loading_screen_ignored( fullgame_rig_t& rig ) {
 			rig.load( "sp_a1_intro1", 0 );
 			rig.input( "camera_intro", "TeleportToView", "", 10 );
-			rig.m_not_legal       = cheats;
 			rig.m_state.m_loading = true;
+			rig.set_cheats( true );
+			rig.frame( 20 );
+			const bool badge = rig.m_client.get< run_mode::RunMode >( ).badge( ).has( run_mode::reason_t::cheats );
+			rig.set_cheats( false );
 			rig.frame( 20 );
 			rig.m_state.m_loading = false;
-			rig.m_not_legal       = 0;
 			rig.frame( 30 );
 
-			return rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.counts( );
+			return badge && rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.counts( );
 		}
 
 		// a run the setup kept from counting, even for one frame in a map
@@ -270,7 +294,7 @@ namespace p2sr::tests {
 
 			// a cheated run, a loading screen's badge, then a clean run.
 			const bool cheated = finish_cheat_run( rig, folder, true ) && !rig.m_timer.counts( ) &&
-			                     rig.m_timer.not_legal( ) == cheats && rig.m_timer.sum_of_best( ) == no_time &&
+			                     ( rig.m_timer.not_legal( ) & cheats_bit ) && rig.m_timer.sum_of_best( ) == no_time &&
 			                     sp_stats( rig ).m_attempts == 0;
 			const bool loading = loading_screen_ignored( rig );
 
@@ -320,27 +344,27 @@ namespace p2sr::tests {
 			const char* dash = "\xE2\x80\x94";
 			rig.load( "sp_a1_intro1", 100 );
 			rig.input( "camera_intro", "TeleportToView", "", 200 );
-			const bool empty = std::strcmp( element.sum_of_best_text( ), dash ) == 0 &&
-			                   element.split_text( )[ 0 ] == '\0' && element.pb_text( )[ 0 ] == '\0';
+			const bool empty = std::strcmp( text_of( element, "sum_of_best" ), dash ) == 0 &&
+			                   text_of( element, "split" )[ 0 ] == '\0' && text_of( element, "pb" )[ 0 ] == '\0';
 			rig.level_end( 300 );
 			rig.load( "sp_a1_intro2", 1000 );
-			const bool first = std::strcmp( element.split_text( ), "Container Ride" ) == 0 &&
-			                   std::strcmp( element.split_time_text( ), "1.66" ) == 0 &&
-			                   std::strcmp( element.sum_of_best_text( ), dash ) == 0 && element.gold( ) &&
-			                   element.flash( );
+			const bool first = std::strcmp( text_of( element, "split" ), "Container Ride" ) == 0 &&
+			                   std::strcmp( text_of( element, "split_time" ), "1.66" ) == 0 &&
+			                   std::strcmp( text_of( element, "sum_of_best" ), dash ) == 0 && flag_of( element, "gold" ) &&
+			                   flag_of( element, "flash" );
 
 			// the highlight goes after gold_flash_seconds of frames.
 			for( std::int32_t tick = 1001; tick < 1100; ++tick )
 				rig.frame( tick );
 
-			const bool faded = !element.flash( ) && element.gold( );
+			const bool faded = !flag_of( element, "flash" ) && flag_of( element, "gold" );
 			rig.level_end( 1110 );
 			pass_maps_to( rig, "sp_a4_finale4" );
 			rig.load( "sp_a4_finale4", 0 );
 			rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 90 );
 			rig.frame( 91 );
 			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished &&
-			                      std::strcmp( element.sum_of_best_text( ), "5.00" ) == 0;
+			                      std::strcmp( text_of( element, "sum_of_best" ), "5.00" ) == 0;
 
 			const bool passed = empty && first && faded && finished;
 			if( !passed )
@@ -356,20 +380,21 @@ namespace p2sr::tests {
 			rig.input( "camera_intro", "TeleportToView", "", 10 );
 			rig.level_end( 60 );
 			rig.load( "sp_a1_intro2", 0 );
-			const bool second = element.gold( ) && element.flash( ) && std::strcmp( element.pb_text( ), "5.00" ) == 0 &&
-			                    std::strcmp( element.split_time_text( ), "0.83" ) == 0 &&
-			                    std::strcmp( element.sum_of_best_text( ), "4.16" ) == 0;
+			const bool second = flag_of( element, "gold" ) && flag_of( element, "flash" ) &&
+			                    std::strcmp( text_of( element, "pb" ), "5.00" ) == 0 &&
+			                    std::strcmp( text_of( element, "split_time" ), "0.83" ) == 0 &&
+			                    std::strcmp( text_of( element, "sum_of_best" ), "4.16" ) == 0;
 
 			// Portal Carousel 0.50 slower than its gold: no light.
 			rig.level_end( 140 );
 			rig.load( "sp_a1_intro3", 0 );
 			rig.frame( 80 );
-			const bool slower = !element.gold( ) && !element.flash( ) &&
-			                    std::strcmp( element.split_text( ), "Portal Carousel" ) == 0;
+			const bool slower = !flag_of( element, "gold" ) && !flag_of( element, "flash" ) &&
+			                    std::strcmp( text_of( element, "split" ), "Portal Carousel" ) == 0;
 
 			const bool passed = second && slower;
 			if( !passed )
-				std::printf( "  second=%d slower=%d split=%s\n", second, slower, element.split_text( ) );
+				std::printf( "  second=%d slower=%d split=%s\n", second, slower, text_of( element, "split" ) );
 
 			return passed;
 		}
@@ -393,7 +418,7 @@ namespace p2sr::tests {
 
 			const bool options = hud_has_options( rig.m_hud.registry( ) );
 			if( !options )
-				std::printf( "  options=0 sum=%s\n", element.sum_of_best_text( ) );
+				std::printf( "  options=0 sum=%s\n", text_of( element, "sum_of_best" ) );
 
 			return first_run && second_run && options;
 		}
@@ -441,7 +466,7 @@ namespace p2sr::tests {
 			rig.m_timer.set_category( category, false );
 			rig.load( map, 0 );
 
-			return std::strcmp( rig.get< fullgame::FullgameHud >( ).sum_of_best_text( ), sum ) == 0;
+			return std::strcmp( text_of( rig.get< fullgame::FullgameHud >( ), "sum_of_best" ), sum ) == 0;
 		}
 
 		// the HUD's sum of best is the selected category's: after
@@ -471,7 +496,7 @@ namespace p2sr::tests {
 
 			if( !( coop && single && back ) )
 				std::printf( "  coop=%d single=%d back=%d sum=%s\n", coop, single, back,
-				             rig.get< fullgame::FullgameHud >( ).sum_of_best_text( ) );
+				             text_of( rig.get< fullgame::FullgameHud >( ), "sum_of_best" ) );
 
 			return coop && single && back;
 		}
@@ -688,6 +713,11 @@ namespace p2sr::tests {
 			return passed;
 		}
 
+		// the document has the time in two sizes.
+		bool shows_time( const hud::HudElementBase& element, const char* time ) {
+			return std::string{ text_of( element, "time" ) } + text_of( element, "time_fraction" ) == time;
+		}
+
 		// three demos played in turn: the carried time, a split at the new map, and nothing kept once they stop.
 		bool demos_split_then_stop( fullgame_rig_t& rig, const TempFolder& folder, demos_t& demos,
 		                            const std::int32_t& sent ) {
@@ -699,7 +729,7 @@ namespace p2sr::tests {
 			demos.m_ticks = 60;
 			rig.frame( 60 );
 			const bool first = rig.m_timer.ticks( ) == 60 && rig.m_timer.split_count( ) == 0 &&
-			                   registry.drawn( rig.find( "fullgame" ) ) && std::strcmp( element.time_text( ), "1.00" ) == 0;
+			                   registry.drawn( rig.find( "fullgame" ) ) && shows_time( element, "1.00" );
 			rig.input( "camera_intro", "TeleportToView", "", 70 );
 			const bool no_live = rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.watching( );
 
@@ -710,8 +740,8 @@ namespace p2sr::tests {
 			rig.load( "sp_a1_intro2", 30 );
 			const bool second = rig.m_timer.ticks( ) == 630 && split_is( rig.m_timer, 0, "Container Ride", 600 ) &&
 			                    rig.m_timer.splits( )[ 0 ].m_pb_delta == 500 &&
-			                    std::strcmp( element.split_text( ), "Container Ride" ) == 0 &&
-			                    std::strcmp( element.time_text( ), "10.50" ) == 0;
+			                    std::strcmp( text_of( element, "split" ), "Container Ride" ) == 0 &&
+			                    shows_time( element, "10.50" );
 
 			// the same map in the next demo (a save load, a hub visit): no split.
 			demos.m_demo    = 2;
@@ -734,9 +764,8 @@ namespace p2sr::tests {
 
 			const bool passed = first && no_live && second && same && stopped && stored;
 			if( !passed )
-				std::printf( "  first=%d no_live=%d second=%d same=%d stopped=%d stored=%d ticks=%d time=%s\n", first,
-				             no_live, second, same, stopped, stored, static_cast< int >( rig.m_timer.ticks( ) ),
-				             element.time_text( ) );
+				std::printf( "  first=%d no_live=%d second=%d same=%d stopped=%d stored=%d ticks=%d\n", first, no_live,
+				             second, same, stopped, stored, static_cast< int >( rig.m_timer.ticks( ) ) );
 
 			return passed;
 		}
@@ -795,7 +824,7 @@ namespace p2sr::tests {
 		// per-chapter splits, with and without load removal.
 		bool splits_by_chapter( fullgame_rig_t& rig ) {
 			// chapters: no split inside chapter 1, one when chapter 2 begins.
-			rig.m_timer.set_chapter_splits( true );
+			rig.split_by_chapter( true );
 			rig.load( "sp_a1_intro1", 0 );
 			rig.input( "camera_intro", "TeleportToView", "", 0 );
 			rig.level_end( 100 );
@@ -810,7 +839,7 @@ namespace p2sr::tests {
 			const bool chapter = split_is( rig.m_timer, 0, "The Courtesy Call", 200 + 240 ) &&
 			                     rig.m_timer.ticks( ) == 200 + 361;
 			rig.m_timer.set_load_removal( true );
-			rig.m_timer.set_chapter_splits( false );
+			rig.split_by_chapter( false );
 
 			return same_chapter && chapter;
 		}
@@ -891,11 +920,10 @@ namespace p2sr::tests {
 		// names; SLA is offered only with experimental categories on, and a
 		// stored SLA reads as the default while it isn't.
 		bool test_fullgame_category_setting( ) {
-			// the timer's settings in a config.
-			Config         config;
 			fullgame_rig_t rig;
+			Config&        config = rig.m_config;
 
-			if( !rig.install( nullptr, &config ) )
+			if( !rig.install( ) )
 				return false;
 
 			const setting_id_t category     = config.find( fullgame::category_setting );
@@ -978,10 +1006,10 @@ namespace p2sr::tests {
 		bool test_fullgame_follow( ) {
 			// a timer with a store and settings, load removal off.
 			TempFolder     folder{ "fullgame_follow" };
-			Config         config;
 			fullgame_rig_t rig;
+			Config&        config = rig.m_config;
 
-			if( !rig.install( folder.path( ), &config ) )
+			if( !rig.install( folder.path( ) ) )
 				return false;
 
 			rig.m_timer.set_load_removal( false );

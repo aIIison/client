@@ -1,16 +1,18 @@
 #include "fullgame_screen.h"
 
-#include "game_maps.h"
-#include "display_format.h"
-#include "elements/row_window.h"
+#include "client.h"
+#include "config.h"
 #include "menus/menu_screen.h"
+#include "os.h"
+#include "recorded_partner/recorded_partner.h"
 #include "screen_input.h"
+#include "store.h"
 #include "text.h"
 
-#include <cstdio>
+#include <cstddef>
 #include <cstring>
 
-// the Full game screen: its categories, the selected one's card, and starting a run of it.
+// the Full game screen: its categories and the selected one's card.
 namespace p2sr::fullgame {
 	namespace {
 		// the category whose runs the recorded partner plays.
@@ -57,19 +59,14 @@ namespace p2sr::fullgame {
 		needs< menu::MenuScreen >( );
 	}
 
-	FullgameScreen::~FullgameScreen( ) {
-		remove( );
-	}
+	void FullgameScreen::install( ) {
+		// the game's own saves, which Continue loads the newest of, and the run saves bundled with the client. only read.
+		m_saves     = folder_of( os::executable_path( ) ) + "/portal2/SAVE";
+		m_run_saves = Client::run_saves_folder( );
 
-	bool FullgameScreen::install( const sources_t& sources ) {
-		remove( );
-
-		// the texts are kept: the caller's may go.
-		m_sources    = sources;
-		m_saves      = sources.m_saves ? sources.m_saves : "";
-		m_run_saves  = sources.m_run_saves ? sources.m_run_saves : "";
-		m_user_data  = sources.m_user_data ? sources.m_user_data : "";
-		m_user_agent = sources.m_user_agent ? sources.m_user_agent : "";
+		Screen::install( );
+		if( !installed( ) )
+			return;
 
 		// the list that plays a run's demos.
 		boards::DemoWatch::sources_t watch{ };
@@ -80,8 +77,7 @@ namespace p2sr::fullgame {
 		watch.m_demo_ends = member_callback< &FullgameScreen::watch_ends >;
 		m_watch.install( watch );
 
-		Screen::install( );
-		return installed( );
+		listen< &FullgameScreen::on_finish >( );
 	}
 
 	void FullgameScreen::bind_values( model_binder_t& bind ) {
@@ -113,7 +109,7 @@ namespace p2sr::fullgame {
 		// the lists, and the card's stats.
 		bind.list( "categories", category_fields, m_view.m_categories.data( ), m_view.m_category_count );
 		bind.list( "starts", start_fields, m_view.m_starts.data( ), m_view.m_start_count );
-		bind.also( m_stats.bind( ui( ), m_sources.m_store, model( ) ) );
+		bind.also( m_stats.bind( ui( ), &store( ), model( ) ) );
 
 		bind_runs( bind );
 		bind_board( bind );
@@ -131,7 +127,6 @@ namespace p2sr::fullgame {
 		bind.value( "downloading", m_board.m_downloading );
 		bind.value( "download_percent", m_board.m_download_percent );
 		bind.value( "download", m_board.m_download );
-		bind.value( "can_practise_run", m_board.m_can_practise_run );
 		bind.value( "can_practise_partner", m_board.m_can_practise_partner );
 
 		// the runs.
@@ -154,7 +149,6 @@ namespace p2sr::fullgame {
 		// the Board tab's.
 		bind.event< &FullgameScreen::pick_tab >( "board" );
 		bind.event< &FullgameScreen::watch_run >( "watch_run" );
-		bind.event< &FullgameScreen::practise_run >( "practise_run" );
 		bind.event< &FullgameScreen::scroll_board >( "scroll_board" );
 		bind.event< &FullgameScreen::practise_partner >( "practise_partner" );
 		bind.event< &FullgameScreen::cancel_download >( "cancel_download" );
@@ -164,6 +158,9 @@ namespace p2sr::fullgame {
 	}
 
 	void FullgameScreen::remove( ) {
+		if( !installed( ) )
+			return;
+
 		Screen::remove( );
 		m_stats.unbind( );
 
@@ -171,8 +168,7 @@ namespace p2sr::fullgame {
 		stop_fetch( );
 		m_watch.remove( );
 
-		if( m_sources.m_timer )
-			m_sources.m_timer->stop_watching( );
+		get< Timer >( ).stop_watching( );
 
 		// the board is asked for again after the next install.
 		m_speedrun.remove( );
@@ -186,45 +182,32 @@ namespace p2sr::fullgame {
 		m_run_rows     = { };
 		m_run_selected = -1;
 		m_run_asks     = false;
-		m_sources      = { };
 	}
 
 	// -- the timer's settings --
 
-	setting_id_t FullgameScreen::setting( const char* name ) const noexcept {
-		return m_sources.m_config ? m_sources.m_config->find( name ) : invalid_setting;
-	}
-
+	// one that isn't there has no text, which is no category and no start.
 	const category_t& FullgameScreen::current( ) const noexcept {
-		const setting_id_t chosen = setting( category_setting );
-		if( chosen == invalid_setting )
-			return categories[ 0 ];
-
-		const category_t* category = find_category( m_sources.m_config->text( chosen ), experimental( ) );
+		const char*       chosen   = config( ).text( config( ).find( category_setting ) );
+		const category_t* category = find_category( chosen, experimental( ) );
 
 		return category ? *category : categories[ 0 ];
 	}
 
 	const start_choice_t& FullgameScreen::start( ) const noexcept {
-		const setting_id_t chosen = setting( start_setting );
-		if( chosen == invalid_setting )
-			return start_choices[ 0 ];
-
-		const start_choice_t* choice = find_start_choice( m_sources.m_config->text( chosen ) );
+		const start_choice_t* choice = find_start_choice( config( ).text( config( ).find( start_setting ) ) );
 
 		return choice ? *choice : start_choices[ 0 ];
 	}
 
 	bool FullgameScreen::experimental( ) const noexcept {
-		const setting_id_t toggle = setting( experimental_setting );
-
-		return toggle != invalid_setting && m_sources.m_config->toggle( toggle );
+		return config( ).toggle( config( ).find( experimental_setting ) );
 	}
 
 	bool FullgameScreen::setup_on( const char* name ) const noexcept {
-		const setting_id_t toggle = setting( name );
+		const setting_id_t toggle = config( ).find( name );
 
-		return toggle == invalid_setting || m_sources.m_config->toggle( toggle );
+		return toggle == invalid_setting || config( ).toggle( toggle );
 	}
 
 	// -- opening and refreshing --
@@ -251,8 +234,7 @@ namespace p2sr::fullgame {
 	void FullgameScreen::closing( ) {
 		keep_asked( );
 
-		if( m_sources.m_pictures )
-			m_sources.m_pictures->show_only( picture_kind_t::any );
+		get< menu::MenuScreen >( ).pictures( ).show_only( picture_kind_t::any );
 
 		// the download's thread ends by itself and is joined later, so closing never waits on the network.
 		if( m_fetching )
@@ -261,19 +243,19 @@ namespace p2sr::fullgame {
 
 	void FullgameScreen::refresh( ) {
 		const category_t& category = current( );
+		refresh_card( category );
 
-		if( m_sources.m_store )
-			refresh_card( category );
-
-		if( m_sources.m_pictures )
-			m_sources.m_pictures->show_only( category.m_coop ? picture_kind_t::coop : picture_kind_t::single_player );
+		// the main menu goes through the pictures of the category's game behind this screen.
+		const picture_kind_t pictures = category.m_coop ? picture_kind_t::coop : picture_kind_t::single_player;
+		get< menu::MenuScreen >( ).pictures( ).show_only( pictures );
 
 		// the Board tab: offered for a category speedrun.com has a fullgame
-		// board for, and it follows the selection.
-		const fullgame_actions_t& actions = m_sources.m_actions;
-		m_board.m_offered                 = !m_user_data.empty( ) && speedrun::board_key( category.m_id );
-		m_board.m_can_practise_run        = category.m_coop && actions.m_practise_run;
-		m_board.m_can_practise_partner    = actions.m_practise_partner && std::strcmp( category.m_id, partner_category ) == 0;
+		// board for, and it follows the selection. its cache lives in the user data folder.
+		m_board.m_offered = !client( ).user_data( ).empty( ) && speedrun::board_key( category.m_id );
+
+		// without the partner there is nobody to practise with.
+		m_board.m_can_practise_partner = std::strcmp( category.m_id, partner_category ) == 0 &&
+		                                 get< recorded_partner::RecordedPartner >( ).installed( );
 
 		if( !m_board.m_offered )
 			m_board_shown = false;
@@ -295,8 +277,8 @@ namespace p2sr::fullgame {
 		choices.m_save         = m_save;
 		choices.m_betsrighter  = setup_on( betsrighter_setting );
 		choices.m_fly          = setup_on( fly_setting );
-		m_built_revision       = m_sources.m_store->revision( );
-		build_menu_view( *m_sources.m_store, choices, m_view );
+		m_built_revision       = store( ).revision( );
+		build_menu_view( store( ), choices, m_view );
 
 		// the runs and the stats, under the key the category's runs are kept under. the stats are read only while the
 		// runs page shows.
@@ -327,20 +309,12 @@ namespace p2sr::fullgame {
 		if( index < 0 || static_cast< std::size_t >( index ) >= category_count )
 			return;
 
-		const setting_id_t chosen = setting( category_setting );
-		if( chosen == invalid_setting )
-			return;
-
-		m_sources.m_config->set_text( chosen, categories[ index ].m_id );
+		config( ).set_text( config( ).find( category_setting ), categories[ index ].m_id );
 		refresh( );
 	}
 
 	bool FullgameScreen::select_start( std::int32_t index ) {
 		if( index < 0 || static_cast< std::size_t >( index ) >= start_choice_count )
-			return false;
-
-		const setting_id_t chosen = setting( start_setting );
-		if( chosen == invalid_setting )
 			return false;
 
 		// a save the client doesn't have can't start a run.
@@ -350,7 +324,7 @@ namespace p2sr::fullgame {
 		}
 
 		// kept as a setting; the timer reads it there.
-		m_sources.m_config->set_text( chosen, start_choices[ index ].m_id );
+		config( ).set_text( config( ).find( start_setting ), start_choices[ index ].m_id );
 		refresh( );
 
 		return true;
@@ -377,96 +351,11 @@ namespace p2sr::fullgame {
 	}
 
 	bool FullgameScreen::choose_setup( const char* name, bool on ) {
-		const setting_id_t chosen = setting( name );
-		if( chosen == invalid_setting )
-			return false;
-
 		// kept as a setting, which the timer reads when the next run starts. the PBs are that choice's now.
-		m_sources.m_config->set_toggle( chosen, on );
+		if( !config( ).set_toggle( config( ).find( name ), on ) )
+			return false;
+
 		refresh( );
-
-		return true;
-	}
-
-	// -- starting a run --
-
-	bool FullgameScreen::launch( bool practice ) {
-		const fullgame_actions_t& actions  = m_sources.m_actions;
-		void* const               context  = actions.m_context;
-		const category_t&         category = current( );
-		const start_choice_t&     choice   = start( );
-		const start_plan_t        plan     = start_plan( category, choice );
-
-		// the save may have come or gone since the screen opened, or it never did (the tests' console
-		// command).
-		if( plan.m_save ) {
-			m_found = find_run_saves( m_run_saves.c_str( ) );
-			refresh( );
-
-			if( !m_found[ static_cast< std::size_t >( &choice - start_choices ) ] ) {
-				notice( m_view.m_start_note );
-				return false;
-			}
-		}
-
-		bool        started{ };
-		const char* failure{ };
-
-		if( plan.m_save ) {
-			started = actions.m_load && actions.m_load( context, plan.m_save, practice );
-			failure = "The save couldn't load";
-		}
-		else if( plan.m_session == session_t::coop ) {
-			// a coop map never starts alone: the lobby plays it as a campaign run or says why it can't.
-			started = actions.m_coop_lobby && actions.m_coop_lobby( context, plan.m_map, category.m_name, practice );
-			failure = cm::lobby_unavailable_text;
-		}
-		else if( plan.m_session == session_t::splitscreen ) {
-			// Solo Co-op plays a splitscreen game of its own.
-			started = actions.m_splitscreen && actions.m_splitscreen( context, plan.m_map, practice );
-			failure = "The splitscreen game couldn't start";
-		}
-		else {
-			started = actions.m_start && actions.m_start( context, plan.m_map, practice );
-			failure = "The run couldn't start";
-		}
-
-		if( started )
-			return true;
-
-		if( actions.m_not_started )
-			actions.m_not_started( context );
-
-		notice( failure );
-		return false;
-	}
-
-	bool FullgameScreen::play( ) {
-		const fullgame_actions_t& actions = m_sources.m_actions;
-		if( actions.m_run_mode )
-			actions.m_run_mode( actions.m_context );
-
-		return launch( false );
-	}
-
-	bool FullgameScreen::practice( ) {
-		return launch( true );
-	}
-
-	bool FullgameScreen::resume( ) {
-		const fullgame_actions_t& actions = m_sources.m_actions;
-
-		// is there one?
-		if( !m_save.m_found ) {
-			notice( "No save to continue yet" );
-			return false;
-		}
-
-		// then load it.
-		if( !actions.m_continue || !actions.m_continue( actions.m_context, m_save.m_name ) ) {
-			notice( "The save couldn't load" );
-			return false;
-		}
 
 		return true;
 	}
@@ -557,7 +446,7 @@ namespace p2sr::fullgame {
 		const bool fetched = poll_fetch( );
 
 		// what the store wrote since: a run that was deleted, or one that just ended.
-		const bool written = m_sources.m_store && m_sources.m_store->revision( ) != m_built_revision;
+		const bool written = store( ).revision( ) != m_built_revision;
 		if( written )
 			refresh_card( current( ) );
 

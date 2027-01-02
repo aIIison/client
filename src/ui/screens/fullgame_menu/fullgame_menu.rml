@@ -36,9 +36,9 @@
 		board_window): board_rows are the runs from the window's first on (place,
 		runners, time, date; entry.run is the run's row, entry.you marks the
 		player's own), each with Watch while its demos can be downloaded
-		(row.demos 2), else why not (row.demos_note);
-		a coop category adds the recorded partner's two
-		actions when the client offers them.
+		(row.demos 2), else why not (row.demos_note).
+		All Main Courses has a button for the recorded partner's screen while
+		can_practise_partner.
 		downloading and download say how a run's demos are coming along.
 	-->
 	<style>
@@ -73,11 +73,6 @@
 			color: #C3CACF;
 			background-color: #171C20;
 			pointer-events: none;
-		}
-
-		/* clear of the pair's Practise button too. */
-		.board-note.wide {
-			right: 170dp;
 		}
 
 		/* the finished runs scroll in a list of their own. the row cut in half says there are more, so it has no bar
@@ -267,8 +262,7 @@
 								</div>
 								<span class="board-date swap" data-class-hidden="entry.coop">{{ entry.date }}</span>
 								<div class="board-buttons icon-slots">
-									<span class="board-note on-row swap" data-class-wide="can_practise_run" data-class-hidden="!entry.coop &amp;&amp; entry.demos == 2">{{ entry.demos == 2 ? entry.date : entry.demos_note }}</span>
-									<div class="icon-slot swap" data-class-hidden="!can_practise_run"><icon-button class="button small icon-button ghost reveal" data-class-hidden="entry.demos != 2" data-event-click="practise_run(entry.run)" tip="Practise with this run"><img src="../../theme/icons/target.tga"/></icon-button></div>
+									<span class="board-note on-row swap" data-class-hidden="!entry.coop &amp;&amp; entry.demos == 2">{{ entry.demos == 2 ? entry.date : entry.demos_note }}</span>
 									<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="entry.demos != 2" data-event-click="watch_run(entry.run)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
 								</div>
 								<span class="mono list-time">{{ entry.time }}</span>

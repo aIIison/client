@@ -16,29 +16,22 @@ namespace p2sr::fullgame {
 		m_pb_split_count = 0;
 		m_gold_count     = 0;
 
-		// what the store has for this category and setup.
-		Store* store = m_sources.m_store;
-		if( !store )
-			return;
-
-		const char* map = m_category->m_first_map;
+		// where the store has this category and setup.
+		Store&      store = this->store( );
+		const char* map   = m_category->m_first_map;
 		char        key[ max_store_category ];
 		store_category( *m_category, key, sizeof( key ), setup );
 
 		// the PB, its splits and the golds.
 		chamber_stats_t stats{ };
-		if( store->chamber( map, key, stats ) )
+		if( store.chamber( map, key, stats ) )
 			m_pb_ticks = stats.m_pb_ticks;
 
-		m_pb_split_count = store->pb_splits( map, key, m_pb_splits.data( ), m_pb_splits.size( ) );
-		m_gold_count     = store->gold_splits( map, key, m_golds.data( ), m_golds.size( ) );
+		m_pb_split_count = store.pb_splits( map, key, m_pb_splits.data( ), m_pb_splits.size( ) );
+		m_gold_count     = store.gold_splits( map, key, m_golds.data( ), m_golds.size( ) );
 	}
 
 	void Timer::store_run( attempt_result_t result, std::int32_t ticks ) {
-		Store* store = m_sources.m_store;
-		if( !store )
-			return;
-
 		// the run.
 		attempt_t attempt{ };
 		copy_text( attempt.m_map, m_category->m_first_map );
@@ -56,7 +49,7 @@ namespace p2sr::fullgame {
 		for( std::size_t index = 0; index < m_split_count; ++index )
 			splits[ index ] = m_splits[ index ].m_split;
 
-		store->record_attempt( attempt, splits.data( ), m_split_count );
+		store( ).record_attempt( attempt, splits.data( ), m_split_count );
 	}
 
 	// -- the visits --
@@ -206,7 +199,7 @@ namespace p2sr::fullgame {
 		++m_split_count;
 
 		// a watched run's splits are never sent.
-		if( !m_sources.m_events || m_watching )
+		if( m_watching )
 			return;
 
 		timer_split_event_t event{ };
@@ -216,7 +209,7 @@ namespace p2sr::fullgame {
 		event.m_ticks   = ticks;
 		event.m_segment = live.m_segment;
 		event.m_trigger = false;  // fullgame splits come from map or chapter changes, never from split triggers
-		m_sources.m_events->dispatch( event );
+		events( ).dispatch( event );
 	}
 
 	std::int32_t Timer::sum_of_best( ) const noexcept {

@@ -1,12 +1,11 @@
 #include "config.h"
+#include "coop_lobby_test_support.h"
 #include "display_format.h"
+#include "elements/row_window.h"
 #include "events.h"
 #include "files.h"
-#include "fullgame/fullgame.h"
-#include "fullgame/fullgame_screen.h"
+#include "fullgame_screen_test_support.h"
 #include "game_maps.h"
-#include "elements/row_window.h"
-#include "fullgame_test_support.h"
 #include "screen_input.h"
 #include "store.h"
 #include "test_support.h"
@@ -14,18 +13,23 @@
 #include "text.h"
 #include "ui.h"
 
-#include <algorithm>
 #include <atomic>
 #include <chrono>
-#include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <string>
 #include <system_error>
 #include <thread>
+#include <utility>
 
 namespace p2sr::tests {
+	namespace {
+		// the run's name as the coop lobby keeps it.
+		char ( coop_lobby::CoopLobbyScreen::*g_campaign_name )[ 64 ]{ };
+	}
+
+	template struct private_member_t< g_campaign_name, &coop_lobby::CoopLobbyScreen::m_campaign_name >;
+
 	namespace {
 		constexpr const char* dash = "\xE2\x80\x94";
 
@@ -110,8 +114,34 @@ namespace p2sr::tests {
 			       save.m_age_seconds < 600;
 		}
 
-		// a fullgame store: Single Player has two finished runs, one with a
-		// faster first split, and a reset; Chapter 3 has one finished run.
+		// a run of a category, split after its first and second chapter.
+		void record( Store& store, const char* id, attempt_result_t result, std::int32_t first, std::int32_t second ) {
+			const fullgame::category_t& category = *fullgame::find_category( id, true );
+			attempt_t                   attempt{ };
+			copy_text( attempt.m_map, category.m_first_map );
+			fullgame::store_category( category, attempt.m_category, sizeof( attempt.m_category ) );
+			attempt.m_result = result;
+			attempt.m_ticks  = second;
+			split_t splits[ 2 ]{ { "Chapter 1", first }, { "Chapter 2", second } };
+			store.record_attempt( attempt, splits, result == attempt_result_t::finished ? 2 : 0 );
+		}
+
+		// fills a store in folder: Single Player has two finished runs, one with a faster first split, and a reset;
+		// Chapter 3 has one finished run.
+		bool fill_store( Store& store, const char* folder ) {
+			if( !store.open( folder ) )
+				return false;
+
+			record( store, "sp", attempt_result_t::finished, 6000, 10000 );
+			record( store, "sp", attempt_result_t::finished, 5000, 10600 );
+			record( store, "sp", attempt_result_t::reset, 0, 900 );
+			record( store, "sp_ch3", attempt_result_t::finished, 2000, 3000 );
+			store.close( );
+
+			return store.open( folder );
+		}
+
+		// one of a test's own.
 		struct fullgame_store_t {
 			TempFolder m_folder{ "fullgame_menu" };
 			Store      m_store;
@@ -120,28 +150,8 @@ namespace p2sr::tests {
 				m_store.close( );
 			}
 
-			void record( const char* id, attempt_result_t result, std::int32_t first, std::int32_t second ) {
-				const fullgame::category_t& category = *fullgame::find_category( id, true );
-				attempt_t                   attempt{ };
-				copy_text( attempt.m_map, category.m_first_map );
-				fullgame::store_category( category, attempt.m_category, sizeof( attempt.m_category ) );
-				attempt.m_result = result;
-				attempt.m_ticks  = second;
-				split_t splits[ 2 ]{ { "Chapter 1", first }, { "Chapter 2", second } };
-				m_store.record_attempt( attempt, splits, result == attempt_result_t::finished ? 2 : 0 );
-			}
-
 			bool fill( ) {
-				if( !m_store.open( m_folder.path( ) ) )
-					return false;
-
-				record( "sp", attempt_result_t::finished, 6000, 10000 );
-				record( "sp", attempt_result_t::finished, 5000, 10600 );
-				record( "sp", attempt_result_t::reset, 0, 900 );
-				record( "sp_ch3", attempt_result_t::finished, 2000, 3000 );
-				m_store.close( );
-
-				return m_store.open( m_folder.path( ) );
+				return fill_store( m_store, m_folder.path( ) );
 			}
 		};
 
@@ -334,206 +344,104 @@ namespace p2sr::tests {
 			       !some[ 1 ] && some[ 2 ];
 		}
 
-		// what the fullgame actions were asked.
-		struct fullgame_log_t {
-			std::string m_log;
-			std::size_t m_run_modes{ };  // Play's switches to Run mode
-
-			static void run_mode( void* context ) {
-				++static_cast< fullgame_log_t* >( context )->m_run_modes;
-			}
-
-			static bool start( void* context, const char* map, bool practice ) {
-				auto& log = static_cast< fullgame_log_t* >( context )->m_log;
-				log += practice ? "practice " : "start ";
-				log += map;
-				log += ';';
-
-				return true;
-			}
-
-			static bool load( void* context, const char* save, bool practice ) {
-				auto& log = static_cast< fullgame_log_t* >( context )->m_log;
-				log += practice ? "practice load " : "load ";
-				log += save;
-				log += ';';
-
-				return true;
-			}
-
-			static bool resume( void* context, const char* save ) {
-				static_cast< fullgame_log_t* >( context )->m_log += std::string( "continue " ) + save + ";";
-
-				return true;
-			}
-
-			static bool splitscreen( void* context, const char* map, bool practice ) {
-				auto& log = static_cast< fullgame_log_t* >( context )->m_log;
-				log += practice ? "splitscreen practice " : "splitscreen ";
-				log += map;
-				log += ';';
-
-				return true;
-			}
-
-			static bool lobby( void* context, const char* map, const char* category, bool practice ) {
-				auto& log = static_cast< fullgame_log_t* >( context )->m_log;
-				log += practice ? "lobby practice " : "lobby ";
-				log += map;
-				log += " (";
-				log += category;
-				log += ");";
-
-				return true;
-			}
-		};
-
-		// a screen over a store, a config with the timer's settings, the
-		// game's and the client's save folders, and a log of its actions.
-		struct fullgame_screen_t {
-			fullgame_store_t         m_store;
-			TempFolder               m_saves{ "fullgame_saves" };
-			TempFolder               m_run_saves{ "fullgame_run_saves" };
-			Ui                       m_ui;
-			Config                   m_config;
-			Events                   m_events;
-			fullgame_log_t           m_log;
-			setting_id_t             m_category{ invalid_setting };
-			setting_id_t             m_start{ invalid_setting };
-			fullgame::Timer*         m_screen_timer{ };  // the run that is going; null: none
-			fullgame::FullgameScreen m_screen;
-
-			~fullgame_screen_t( ) {
-				m_screen.remove( );
-			}
-
-			// user_data: the Board tab's cache folder; null: no Board tab.
-			bool install( bool lobby = true, const char* user_data = nullptr ) {
-				m_category = m_config.add( { fullgame::category_setting, "client", "Fullgame", "Category", "",
-				                             setting_type_t::text, 0.0, 0.0, 0.0, fullgame::default_category } );
-				m_start    = m_config.add( { fullgame::start_setting, "client", "Fullgame", "Single player start", "",
-				                             setting_type_t::text, 0.0, 0.0, 0.0, fullgame::default_start } );
-				fullgame::FullgameScreen::sources_t sources{ };
-				sources.m_store              = &m_store.m_store;
-				sources.m_config             = &m_config;
-				sources.m_saves              = m_saves.path( );
-				sources.m_run_saves          = m_run_saves.path( );
-				sources.m_actions            = { &fullgame_log_t::start, &fullgame_log_t::load,
-                                      lobby ? &fullgame_log_t::lobby : nullptr, &m_log, &fullgame_log_t::splitscreen };
-				sources.m_actions.m_run_mode = &fullgame_log_t::run_mode;
-				sources.m_actions.m_continue = &fullgame_log_t::resume;
-				sources.m_timer              = m_screen_timer;
-				sources.m_user_data          = user_data;
-				m_screen.use( { &m_events, &m_config, &m_store.m_store, &m_ui } );
-				return m_store.fill( ) && m_screen.install( sources );
-			}
-
-			// the log since the last call.
-			std::string take( ) {
-				std::string log;
-				log.swap( m_log.m_log );
-
-				return log;
-			}
-		};
+		// the screen over a store with the runs above.
+		bool start_filled( fullgame_screen_t& fixture ) {
+			return fill_store( fixture.m_store, fixture.m_folder.path( ) ) && fixture.start( );
+		}
 
 		// keys and groups: the screen opens on the timer's category, Left and
 		// Right change the group, Up and Down the category (through the
 		// timer's setting); Continue only with a save; no frame while closed.
 		bool test_fullgame_screen( ) {
-			// a closed screen listens to no frames.
 			fullgame_screen_t fixture;
-
-			if( !fixture.install( ) || fixture.m_events.listener_count( event_t::frame ) != 0 )
+			if( !start_filled( fixture ) )
 				return false;
 
-			// opens on the timer's category.
-			fullgame::FullgameScreen& screen = fixture.m_screen;
-			Config&                   config = fixture.m_config;
+			// opens on the timer's category. a closed screen listens to no frames.
+			fullgame::FullgameScreen&    screen  = fixture.m_screen;
+			const fullgame::menu_view_t& card    = fixture.m_card;
+			Events&                      events  = fixture.m_client.events( );
+			const std::size_t            without = events.listener_count( event_t::frame );
 
-			const bool opened = screen.open( ) && fixture.m_ui.showing( fullgame::FullgameScreen::screen_id ) &&
-			                    fixture.m_events.listener_count( event_t::frame ) == 1 && screen.view( ).m_group == 0 &&
-			                    screen.view( ).m_category == 0;
-			const bool greyed = !screen.view( ).m_has_continue && !screen.resume( );
+			const bool opened = screen.open( ) && fixture.m_client.ui( ).showing( fullgame::FullgameScreen::screen_id ) &&
+			                    events.listener_count( event_t::frame ) == without + 1 && card.m_group == 0 &&
+			                    card.m_category == 0;
+			const bool greyed = !card.m_has_continue && !screen.resume( );
 
 			// the arrow keys move through groups and categories.
-			screen.key( 92 );  // Right: Chapters, its first category
-			const bool chapters = text_is( config.text( fixture.m_category ), "sp_ch1" ) && screen.view( ).m_group == 1;
-			screen.key( 93 );  // Down: Chapter 2
-			screen.key( 93 );  // Down: Chapter 3
-			const bool chapter = text_is( config.text( fixture.m_category ), "sp_ch3" ) &&
-			                     screen.view( ).m_category_count == 9;
-			screen.key( 92 );  // Right: Courses
-			const bool courses = text_is( config.text( fixture.m_category ), "coop_c1" ) && screen.view( ).m_group == 2;
-			screen.key( 92 );  // Right: nothing past Courses
-			screen.key( 91 );  // Up: nothing above the first
-			const bool edges = text_is( config.text( fixture.m_category ), "coop_c1" );
+			screen.key( ui_key::right );  // Chapters, its first category
+			const bool chapters = fixture.chose( fullgame::category_setting, "sp_ch1" ) && card.m_group == 1;
+			screen.key( ui_key::down );  // Chapter 2
+			screen.key( ui_key::down );  // Chapter 3
+			const bool chapter = fixture.chose( fullgame::category_setting, "sp_ch3" ) && card.m_category_count == 9;
+			screen.key( ui_key::right );  // Courses
+			const bool courses = fixture.chose( fullgame::category_setting, "coop_c1" ) && card.m_group == 2;
+			screen.key( ui_key::right );  // nothing past Courses
+			screen.key( ui_key::up );     // nothing above the first
+			const bool edges = fixture.chose( fullgame::category_setting, "coop_c1" );
 			screen.select_group( 0 );
-			screen.key( 81 );  // Escape
-			const bool closed = !fixture.m_ui.showing( fullgame::FullgameScreen::screen_id ) &&
-			                    fixture.m_events.listener_count( event_t::frame ) == 0;
+			screen.key( ui_key::escape );
+			const bool closed = !fixture.m_client.ui( ).showing( fullgame::FullgameScreen::screen_id ) &&
+			                    events.listener_count( event_t::frame ) == without;
 
 			// a save shows up the next time it opens.
 			write_file( fixture.m_saves.file( "autosave.sav" ), "save" );
 			screen.open( );
-			const bool resumable = screen.view( ).m_has_continue && screen.resume( ) &&
-			                       fixture.take( ) == "continue autosave;";
+			const bool resumable = card.m_has_continue && screen.resume( ) &&
+			                       fixture.started( ) == "run: sv_bonus_challenge 0; load autosave";
 
 			// a running map closes it.
-			game_state_t state{ };
-			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro1" );
-			fixture.m_events.dispatch( frame_event_t{ 1, 0.0f, &state } );
-			const bool left = !screen.showing( ) && fixture.m_events.listener_count( event_t::frame ) == 0;
+			fixture.m_game.enter( "sp_a1_intro1" );
+			fixture.m_client.frame( );
+			const bool left = !screen.showing( ) && events.listener_count( event_t::frame ) == without;
 
 			return opened && greyed && chapters && chapter && courses && edges && closed && resumable && left;
 		}
 
 		// is that chapter's page offering these setups?
-		bool offers( const fullgame::FullgameScreen& screen, bool betsrighter, bool fly ) {
-			return screen.view( ).m_offers_betsrighter == betsrighter && screen.view( ).m_offers_fly == fly;
+		bool offers( const fullgame_screen_t& fixture, bool betsrighter, bool fly ) {
+			return fixture.m_card.m_offers_betsrighter == betsrighter && fixture.m_card.m_offers_fly == fly;
 		}
 
 		// a chapter's setups are chosen on its page: which chapters offer which, the keys and the clicks, and the PB of
 		// the chosen variant.
 		bool test_fullgame_chapter_setups( ) {
 			fullgame_screen_t fixture;
-			if( !fixture.install( ) )
+			if( !start_filled( fixture ) )
 				return false;
 
-			Config&            config      = fixture.m_config;
-			const setting_id_t betsrighter = config.add( { fullgame::betsrighter_setting, "client", "Fullgame", "", "",
-			                                               setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-			const setting_id_t fly         = config.add( { fullgame::fly_setting, "client", "Fullgame", "", "",
-			                                               setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			const Config&      config      = fixture.m_config;
+			const setting_id_t betsrighter = config.find( fullgame::betsrighter_setting );
+			const setting_id_t fly         = config.find( fullgame::fly_setting );
 
 			// chapter 1, the full game and coop have none: their keys change nothing.
-			fullgame::FullgameScreen& screen = fixture.m_screen;
-			bool                      none   = screen.open( );
+			fullgame::FullgameScreen&    screen = fixture.m_screen;
+			const fullgame::menu_view_t& card   = fixture.m_card;
+			bool                         none   = screen.open( );
 
 			for( const char* id : { "sp", "sp_ch1", "coop_c1" } ) {
-				config.set_text( fixture.m_category, id );
+				fixture.choose( fullgame::category_setting, id );
 				screen.open( );  // open already: shown again
 				screen.key( ui_key::f );
-				none = none && offers( screen, false, false ) && !screen.select_betsrighter( 0 ) &&
+				none = none && offers( fixture, false, false ) && !screen.select_betsrighter( 0 ) &&
 				       !screen.select_fly( 0 );
 			}
 
 			// chapter 3 chooses betsrighter, with Tab or a click, and shows that variant's PB.
-			config.set_text( fixture.m_category, "sp_ch3" );
+			fixture.choose( fullgame::category_setting, "sp_ch3" );
 			screen.open( );
-			const bool with = offers( screen, true, false ) && screen.view( ).m_betsrighter && !screen.view( ).m_has_pb;
+			const bool with = offers( fixture, true, false ) && card.m_betsrighter && !card.m_has_pb;
 
 			screen.key( ui_key::tab );
-			const bool without = !config.toggle( betsrighter ) && !screen.view( ).m_betsrighter &&
-			                     screen.view( ).m_has_pb;
+			const bool without = !config.toggle( betsrighter ) && !card.m_betsrighter && card.m_has_pb;
 			const bool clicked = screen.select_betsrighter( 1 ) && config.toggle( betsrighter );
 
 			// chapter 9 chooses both.
-			config.set_text( fixture.m_category, "sp_ch9" );
+			fixture.choose( fullgame::category_setting, "sp_ch9" );
 			screen.open( );
-			const bool nine = offers( screen, true, true ) && config.toggle( fly );
+			const bool nine = offers( fixture, true, true ) && config.toggle( fly );
 			screen.key( ui_key::f );
-			const bool grounded = !config.toggle( fly ) && !screen.view( ).m_fly && config.toggle( betsrighter );
+			const bool grounded = !config.toggle( fly ) && !card.m_fly && config.toggle( betsrighter );
 
 			return none && with && without && clicked && nine && grounded;
 		}
@@ -567,12 +475,10 @@ namespace p2sr::tests {
 
 		// frames until the board is in.
 		bool board_in( fullgame_screen_t& fixture ) {
-			const game_state_t state{ };
+			for( int frame = 1; frame < 1000; ++frame ) {
+				fixture.m_client.frame( );
 
-			for( std::uint64_t frame = 1; frame < 1000; ++frame ) {
-				fixture.m_events.dispatch( frame_event_t{ frame, 0.01f, &state } );
-
-				if( !fixture.m_screen.board( ).m_loading )
+				if( !fixture.m_board.m_loading )
 					return true;
 
 				std::this_thread::sleep_for( std::chrono::milliseconds{ 5 } );
@@ -586,17 +492,17 @@ namespace p2sr::tests {
 			TempFolder        data{ "fullgame_whole_board" };
 			board_network_t   network;
 			fullgame_screen_t fixture;
+			fixture.m_client.set_user_data( data.path( ) );
 			fixture.m_screen.set_board_transport( &board_network_t::answer, &network );
 
-			if( !fixture.install( true, data.path( ) ) || !fixture.m_screen.open( ) )
+			if( !start_filled( fixture ) || !fixture.m_screen.open( ) )
 				return false;
 
 			fullgame::FullgameScreen&     screen = fixture.m_screen;
-			const fullgame::board_view_t& board  = screen.board( );
+			const fullgame::board_view_t& board  = fixture.m_board;
 			screen.show_board( true );
 
-			if( !board_in( fixture ) || screen.board_runs( ) != 150 ||
-			    !text_is( board.m_head, "150 runs from speedrun.com" ) )
+			if( !board_in( fixture ) || !text_is( board.m_head, "150 runs from speedrun.com" ) )
 				return false;
 
 			screen.scroll_board( 140 );
@@ -617,14 +523,13 @@ namespace p2sr::tests {
 		// selection; Escape closes the screen.
 		bool test_fullgame_stats( ) {
 			fullgame_screen_t fixture;
-
-			if( !fixture.install( ) || !fixture.m_screen.open( ) )
+			if( !start_filled( fixture ) || !fixture.m_screen.open( ) )
 				return false;
 
 			fullgame::FullgameScreen& screen = fixture.m_screen;
 			char                      median[ 16 ]{ };
 			display::format_time( 10300, median, sizeof( median ) );
-			const attempts::stats_view_t& stats = screen.stats( );
+			const attempts::stats_view_t& stats = ( screen.*g_stats ).view( );
 
 			const bool single = text_is( stats.m_attempts, "3" ) && text_is( stats.m_finished, "2 / 3" ) &&
 			                    text_is( stats.m_median, median ) && !stats.m_has_best;
@@ -633,77 +538,87 @@ namespace p2sr::tests {
 			screen.select_category( static_cast< std::int32_t >( any_category( "sp_ch3" ) - fullgame::categories ) );
 			const bool chapter = text_is( stats.m_attempts, "0" );
 
-			screen.key( 81 );  // Escape: the screen
+			screen.key( ui_key::escape );
 
 			return single && chapter && !screen.showing( );
 		}
 
+		// Play starts the chosen category with that command in Run mode, and Practice in Practice mode.
+		bool starts_with( fullgame_screen_t& fixture, const std::string& command ) {
+			const bool played    = fixture.m_screen.play( ) && fixture.started( ) == "run: " + command;
+			const bool practised = fixture.m_screen.practice( ) && fixture.started( ) == "practice: " + command;
+
+			return played && practised;
+		}
+
 		// New game and each run save, from Play, Practice and Enter; a missing save starts nothing.
 		bool plays_each_start( fullgame_screen_t& fixture ) {
-			fullgame::FullgameScreen& screen = fixture.m_screen;
-			Config&                   config = fixture.m_config;
+			fullgame::FullgameScreen&    screen = fixture.m_screen;
+			const fullgame::menu_view_t& card   = fixture.m_card;
 			write_file( fixture.m_run_saves.file( "p2sr_containerride.sav" ), "save" );
 			screen.open( );
 
-			const bool new_game = screen.play( ) && screen.practice( ) &&
-			                      fixture.take( ) == "start sp_a1_intro1;practice sp_a1_intro1;" &&
-			                      fixture.m_log.m_run_modes == 1;
-			screen.key( 72 );  // Enter: Play
-			const bool enter = fixture.take( ) == "start sp_a1_intro1;";
+			const bool new_game = starts_with( fixture, "disconnect; map sp_a1_intro1" );
+			screen.key( ui_key::enter );  // Play
+			const bool enter = fixture.started( ) == "run: disconnect; map sp_a1_intro1";
 
-			const bool container = screen.select_start( 1 ) &&
-			                       text_is( config.text( fixture.m_start ), "container_ride" ) &&
-			                       screen.view( ).m_start == 1 && screen.play( ) && screen.practice( ) &&
-			                       fixture.take( ) == "load p2sr_containerride;practice load p2sr_containerride;";
+			const bool container = screen.select_start( 1 ) && fixture.chose( fullgame::start_setting, "container_ride" ) &&
+			                       card.m_start == 1 &&
+			                       starts_with( fixture, "sv_bonus_challenge 0; load p2sr_containerride" );
 
 			// no Vault save: the choice is off and says it is missing.
-			const bool refused = !screen.select_start( 2 ) &&
-			                     text_is( config.text( fixture.m_start ), "container_ride" ) &&
-			                     !screen.view( ).m_starts[ 2 ].m_available &&
-			                     std::strstr( screen.view( ).m_start_note, "Vault save is missing" ) != nullptr;
+			const bool refused = !screen.select_start( 2 ) && fixture.chose( fullgame::start_setting, "container_ride" ) &&
+			                     !card.m_starts[ 2 ].m_available &&
+			                     std::strstr( card.m_start_note, "Vault save is missing" ) != nullptr;
 
 			// chosen before the save went away: Play says so and starts nothing.
-			config.set_text( fixture.m_start, "vault" );
-			const bool missing = !screen.play( ) && !screen.practice( ) && fixture.take( ).empty( );
+			fixture.choose( fullgame::start_setting, "vault" );
+			const bool missing = !screen.play( ) && !screen.practice( ) && fixture.m_game.m_commands.empty( );
 
 			// once it is there, it loads.
 			write_file( fixture.m_run_saves.file( "p2sr_vault.sav" ), "save" );
-			const bool vault = screen.play( ) && fixture.take( ) == "load p2sr_vault;";
+			const bool vault = screen.play( ) && fixture.started( ) == "run: sv_bonus_challenge 0; load p2sr_vault";
 
 			return new_game && enter && container && refused && missing && vault;
 		}
 
 		// a chapter starts its first map, chapter 1 from the save; Solo Co-op starts a splitscreen game.
 		bool plays_chapters_and_solo( fullgame_screen_t& fixture ) {
-			fullgame::FullgameScreen& screen = fixture.m_screen;
-
-			// a chapter starts on its first map; chapter 1 from the save.
-			screen.select_category( static_cast< std::int32_t >( any_category( "sp_ch3" ) - fullgame::categories ) );
-			const bool chapter = screen.play( ) && screen.practice( ) &&
-			                     fixture.take( ) == "start sp_a2_sphere_peek;practice sp_a2_sphere_peek;";
-			screen.select_category( static_cast< std::int32_t >( any_category( "sp_ch1" ) - fullgame::categories ) );
-			const bool chapter_one = screen.play( ) && fixture.take( ) == "load p2sr_vault;";
-
-			screen.select_category( static_cast< std::int32_t >( any_category( "solo" ) - fullgame::categories ) );
 			const std::string solo_map =
 			    fullgame::start_plan( *any_category( "solo" ), *fullgame::find_start_choice( "new_game" ) ).m_map;
-			const bool solo = screen.play( ) && screen.practice( ) &&
-			                  fixture.take( ) == "splitscreen " + solo_map + ";splitscreen practice " + solo_map + ";";
-			screen.select_category( static_cast< std::int32_t >( any_category( "solo_c1" ) - fullgame::categories ) );
-			const bool solo_course = screen.play( ) && fixture.take( ) == "splitscreen mp_coop_doors;";
 
-			return chapter && chapter_one && solo && solo_course;
+			const std::pair< const char*, std::string > starts[]{
+			    { "sp_ch3", "disconnect; map sp_a2_sphere_peek" },
+			    { "sp_ch1", "sv_bonus_challenge 0; load p2sr_vault" },
+			    { "solo", "disconnect; ss_map " + solo_map },
+			    { "solo_c1", "disconnect; ss_map mp_coop_doors" },
+			};
+
+			bool every = true;
+
+			for( const auto& [ id, command ] : starts ) {
+				const auto category = any_category( id ) - fullgame::categories;
+				fixture.m_screen.select_category( static_cast< std::int32_t >( category ) );
+				every = starts_with( fixture, command ) && every;
+			}
+
+			return every;
 		}
 
+		// Continue loads the newest save in the mode the player is in.
 		bool continue_keeps_mode( fullgame_screen_t& fixture ) {
-			fullgame::FullgameScreen& screen = fixture.m_screen;
-
-			// Continue loads the newest save in the mode the player is in.
-			const std::size_t run_modes = fixture.m_log.m_run_modes;
 			write_file( fixture.m_saves.file( "autosave.sav" ), "save" );
-			screen.open( );
-			const bool kept = screen.resume( ) && fixture.take( ) == "continue autosave;" &&
-			                  fixture.m_log.m_run_modes == run_modes;
+			fixture.m_screen.open( );
+
+			bool kept = true;
+
+			for( const run_mode_t mode : { run_mode_t::practice, run_mode_t::run } ) {
+				fixture.m_client.client( ).apply_mode( mode );
+				const std::string expected{ mode == run_mode_t::run ? "run: " : "practice: " };
+
+				kept = fixture.m_screen.resume( ) &&
+				       fixture.started( ) == expected + "sv_bonus_challenge 0; load autosave" && kept;
+			}
 
 			return kept;
 		}
@@ -712,88 +627,104 @@ namespace p2sr::tests {
 		// can't be chosen, a chapter starts its first map as a run, and Solo Co-op starts a splitscreen game.
 		bool test_fullgame_play( ) {
 			fullgame_screen_t fixture;
-
-			if( !fixture.install( ) )
+			if( !start_filled( fixture ) )
 				return false;
 
 			// each step goes on from the one before.
 			return plays_each_start( fixture ) && plays_chapters_and_solo( fixture ) && continue_keeps_mode( fixture );
 		}
 
-		// Play, Practice and Continue leave a run that is going alone, even on the map it is on: the pre-run check may
-		// still hold what they ask for. the client ends the run once a new one's start worked.
+		// Play and Practice leave a run that is going alone until a new one's start worked, even on the map it is on, and
+		// Continue goes on with it.
 		bool test_fullgame_play_leaves_run( ) {
-			// a screen with a timer, a run save and a save of the game's. the screen stops the timer when it goes.
-			fullgame::Timer   timer;
+			// a run save and a save of the game's.
 			fullgame_screen_t fixture;
-			fixture.m_screen_timer = &timer;
-
-			if( !fixture.install( ) || !timer.install( { &fixture.m_events, nullptr, &fixture.m_config, nullptr } ) )
+			if( !fixture.start( ) )
 				return false;
 
 			write_file( fixture.m_run_saves.file( "p2sr_vault.sav" ), "save" );
 			write_file( fixture.m_saves.file( "autosave.sav" ), "save" );
-			fixture.m_config.set_text( fixture.m_start, "vault" );
+			fixture.choose( fullgame::start_setting, "vault" );
 			fullgame::FullgameScreen& screen = fixture.m_screen;
 			screen.open( );
 
 			// a run from the save goes on its map (the frame names no map, which would close the screen).
-			fixture.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
-			fixture.m_events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
+			fullgame::Timer& timer  = fixture.m_client.get< fullgame::Timer >( );
+			Events&          events = fixture.m_client.events( );
+			events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
+			events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
 			timer.start( 100 );
-			game_state_t state{ };
-			state.m_interval_per_tick = default_interval_per_tick;
-			state.m_tick              = 400;
-			fixture.m_events.dispatch( frame_event_t{ 1, 1.0f / 60.0f, &state } );
-			const std::int32_t ticks = timer.ticks( );
+			fixture.m_game.m_state.m_interval_per_tick = default_interval_per_tick;
+			fixture.m_game.m_state.m_tick              = 400;
+			fixture.m_client.frame( );
 
-			// each asks for its own start.
-			const bool asked = screen.play( ) && screen.practice( ) && screen.resume( ) &&
-			                   fixture.take( ) == "load p2sr_vault;practice load p2sr_vault;continue autosave;";
-			const bool goes_on = timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == ticks &&
-			                     ticks == fullgame::find_start_choice( "vault" )->m_ticks + 300;
+			const std::int32_t ticks   = fullgame::find_start_choice( "vault" )->m_ticks + 300;
+			const auto         goes_on = [ & ]( ) {
+                return timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == ticks;
+			};
 
-			screen.close( );
-			timer.remove( );
+			// the game takes no command, so nothing starts.
+			fixture.m_game.m_takes_commands = false;
+			const bool failed               = !screen.play( ) && goes_on( ) && !screen.practice( ) && goes_on( );
 
-			return asked && goes_on;
+			fixture.m_game.m_takes_commands = true;
+			const bool continued            = screen.resume( ) && goes_on( );
+			const bool ended                = screen.play( ) && timer.state( ) == timer::timer_state_t::idle;
+
+			return failed && continued && ended;
+		}
+
+		// the coop lobby goes in, over the log's session.
+		void add_lobby( TestClient& client, lobby_log_t& log ) {
+			coop_lobby::CoopLobbyScreen::sources_t sources{ };
+			sources.m_ui      = &client.ui( );
+			sources.m_actions = log.actions( );
+
+			client.get< coop_lobby::CoopLobbyScreen >( ).install( sources );
+			pretend_there< coop_lobby::CoopLobbyScreen >( client );
+		}
+
+		// the lobby was opened on that category's first map, as a campaign run of its name.
+		bool lobby_opened_on( const fullgame_screen_t& fixture, lobby_log_t& log, const char* id ) {
+			const auto&                 lobby    = fixture.m_client.get< coop_lobby::CoopLobbyScreen >( );
+			const fullgame::category_t& category = *any_category( id );
+			const std::string           hosted   = std::exchange( log.m_log, { } );
+
+			return lobby.showing( ) && hosted == std::string{ "host:" } + category.m_first_map + ":campaign " &&
+			       text_is( lobby.*g_campaign_name, category.m_name );
 		}
 
 		// every coop category (full game and course) goes to the coop lobby
 		// on the run's map; without the lobby it says so and starts nothing.
 		bool test_fullgame_coop_lobby( ) {
+			lobby_log_t       log;
 			fullgame_screen_t fixture;
-
-			if( !fixture.install( ) || !fixture.m_screen.open( ) )
+			if( !start_filled( fixture ) || !fixture.m_screen.open( ) )
 				return false;
 
+			// no lobby: Play on a coop category fails, and nothing starts.
+			fullgame::FullgameScreen& screen = fixture.m_screen;
+			fixture.choose( fullgame::category_setting, "coop_amc" );
+			const bool refused = !screen.play( );
+
 			// each coop category goes to the lobby on its first map.
+			add_lobby( fixture.m_client, log );
 			bool every = true;
 
 			for( const fullgame::category_t& category : fullgame::categories ) {
 				if( !category.m_coop || category.m_session != fullgame::session_t::coop )
 					continue;
 
-				if( !fixture.m_config.set_text( fixture.m_category, category.m_id ) )
-					return false;
-
-				const bool        started  = fixture.m_screen.play( );
-				const std::string expected = std::string( "lobby " ) + category.m_first_map + " (" + category.m_name +
-				                             ");";
-				every = every && started && fixture.take( ) == expected;
+				fixture.choose( fullgame::category_setting, category.m_id );
+				every = fixture.chose( fullgame::category_setting, category.m_id ) && screen.play( ) &&
+				        lobby_opened_on( fixture, log, category.m_id ) && every;
 			}
 
-			fixture.m_config.set_text( fixture.m_category, "coop_c2" );
-			const bool practice = fixture.m_screen.practice( ) &&
-			                      fixture.take( ) == "lobby practice mp_coop_fling_3 (Course 2: Mass and Velocity);";
+			fixture.choose( fullgame::category_setting, "coop_c2" );
+			const bool practice = screen.practice( ) && lobby_opened_on( fixture, log, "coop_c2" ) &&
+			                      fixture.m_client.client( ).mode( ) == run_mode_t::practice;
 
-			// no lobby: Play on a coop category fails, and nothing starts.
-			fullgame_screen_t alone;
-
-			const bool refused = alone.install( false ) && alone.m_config.set_text( alone.m_category, "coop_amc" ) &&
-			                     !alone.m_screen.play( ) && alone.take( ).empty( );
-
-			return every && practice && refused;
+			return refused && every && practice && fixture.m_game.m_commands.empty( );
 		}
 
 		constexpr test_t tests[]{

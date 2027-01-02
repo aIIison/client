@@ -81,9 +81,9 @@ namespace p2sr::sandbox {
 		if( !m_card.install( sources ) )
 			return false;
 
-		// the name they gave in Settings.
+		// the name they gave in Settings, one that the full game screen's recorded board has.
 		if( m_state != "noname" )
-			m_config.set_text( m_config.find( speedrun::name_setting ), "RunnerName" );
+			m_config.set_text( m_config.find( speedrun::name_setting ), "interloper" );
 
 		m_card.refresh( unix_time( ) );
 		return true;

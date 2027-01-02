@@ -10,7 +10,7 @@
 // the coop level events don't fire in a demo, so a coop level counts all its demo.
 namespace p2sr::fullgame {
 	bool Timer::watch( watched_poll_fn_t poll, void* context, const watch_bounds_t& bounds ) {
-		if( !poll || !installed( ) || !enabled( ) )
+		if( !poll || !works( ) || !enabled( ) )
 			return false;
 
 		// a live run still going ends, a coop host's too.

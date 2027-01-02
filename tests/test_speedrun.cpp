@@ -2,6 +2,7 @@
 #include "fullgame/speedrun_board.h"
 #include "fullgame/speedrun_boards.h"
 #include "leaderboard_test_support.h"
+#include "private_member.h"
 #include "test_support.h"
 #include "tests.h"
 
@@ -18,6 +19,13 @@
 #include <vector>
 
 namespace p2sr::tests {
+	namespace {
+		// how far apart the requests go out.
+		std::chrono::milliseconds speedrun::Boards::* g_min_interval{ };
+	}
+
+	template struct private_member_t< g_min_interval, &speedrun::Boards::m_min_interval >;
+
 	namespace {
 		using speedrun::board_url;
 		using speedrun::Boards;
@@ -241,7 +249,7 @@ namespace p2sr::tests {
 		bool start_boards( Boards& boards, fake_network_t& network, const TempFolder& folder, int interval = 0 ) {
 			boards.set_transport( fake_transport, &network );
 			boards.set_clock( fake_clock, nullptr );
-			boards.set_min_interval( std::chrono::milliseconds{ interval } );
+			boards.*g_min_interval = std::chrono::milliseconds{ interval };
 
 			return boards.install( folder.path( ) );
 		}
@@ -277,7 +285,7 @@ namespace p2sr::tests {
 			network.m_down = true;
 
 			if( !ask_board( boards, "coop_amc", result ) || result.m_status != status_t::stale ||
-			    result.m_runs.size( ) != 5 || network.requests( ) != 2 || boards.online( ) )
+			    result.m_runs.size( ) != 5 || network.requests( ) != 2 )
 				return false;
 
 			// nothing cached and offline; then back online, a run by id.
@@ -287,7 +295,7 @@ namespace p2sr::tests {
 			network.m_down        = false;
 			const request_id_t id = boards.run( "9me610z7" );
 			if( id == invalid_request || !wait_result( boards, result ) || result.m_status != status_t::ok ||
-			    result.m_run.m_runners.size( ) != 2 || !boards.online( ) )
+			    result.m_run.m_runners.size( ) != 2 )
 				return false;
 
 			// a run speedrun.com doesn't know is an answer, not an outage.
@@ -386,7 +394,7 @@ namespace p2sr::tests {
 			result_t result;
 			network.m_endless = true;
 
-			if( !ask_board( boards, "coop_amc", result ) || result.m_status != status_t::bad_response || !boards.online( ) )
+			if( !ask_board( boards, "coop_amc", result ) || result.m_status != status_t::bad_response )
 				return false;
 
 			// the next try brings one, which is there when it is old.

@@ -13,7 +13,6 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
-#include <vector>
 
 namespace p2sr::tests {
 	namespace {
@@ -386,11 +385,10 @@ namespace p2sr::tests {
 		// the run's time begins at 0, 16868 or 18980 ticks; the setting picks
 		// one; how each category begins (the map or save, the session).
 		bool test_fullgame_starts( ) {
-			// the timer's settings in a config.
-			Config         config;
 			fullgame_rig_t rig;
+			Config&        config = rig.m_config;
 
-			if( !rig.install( nullptr, &config ) )
+			if( !rig.install( ) )
 				return false;
 
 			// the start setting is a choice, new game by default.
@@ -470,11 +468,10 @@ namespace p2sr::tests {
 		// each run save starts a run at the save's time, again after a reset; the save loads out of challenge
 		// mode, so the game's challenge mode timing never starts.
 		bool test_fullgame_save_restarts( ) {
-			Config         config;
 			fullgame_rig_t rig;
+			Config&        config = rig.m_config;
 
-			if( !rig.install( nullptr, &config ) ||
-			    !config.set_text( config.find( fullgame::category_setting ), "sp" ) )
+			if( !rig.install( ) || !config.set_text( config.find( fullgame::category_setting ), "sp" ) )
 				return false;
 
 			// both run saves, one after the other.
@@ -960,37 +957,18 @@ namespace p2sr::tests {
 			return chapters && nine && none && keys;
 		}
 
-		// records each setup the timer hands the player.
-		bool take_setup( void* context, const fullgame::chapter_setup_t& setup, const char*& ) {
-			static_cast< std::vector< fullgame::chapter_setup_t >* >( context )->push_back( setup );
-			return true;
-		}
-
 		// the setups go to the player when the chapter's first map's
 		// level starts with no run going, once per load, never mid-run and
 		// never in a full game run; the run is stored under its variant.
 		bool test_chapter_setup_timer( ) {
-			// a timer that hands its setups to a list.
-			const TempFolder                         folder{ "fullgame_setups" };
-			Config                                   config;
-			std::vector< fullgame::chapter_setup_t > given;
+			const TempFolder folder{ "fullgame_setups" };
+			fullgame_rig_t   rig;
+			Config&          config = rig.m_config;
+			const auto&      given  = rig.m_game.m_chapter_setups;
 
-			fullgame_rig_t rig;
-
-			if( !config.load( folder.path( ) ) || !rig.m_store.open( folder.path( ) ) )
-				return false;
-
-			fullgame::fullgame_sources_t sources{ &rig.m_events, &rig.m_store, &config, &fixed_clock };
-			sources.m_give_setup = &take_setup;
-
-			sources.m_give_context          = &given;
-			rig.m_state.m_interval_per_tick = default_interval_per_tick;
-
-			if( !rig.m_timer.install( sources ) ||
+			if( !config.load( folder.path( ) ) || !rig.install( folder.path( ) ) ||
 			    !config.set_text( config.find( fullgame::category_setting ), "sp_ch3" ) )
 				return false;
-
-			rig.m_timer.set_enabled( true );
 
 			// the chapter's first map: given once, when the player spawns there
 			// (a tick after the level starts, which sets its damage afresh).
@@ -1005,7 +983,7 @@ namespace p2sr::tests {
 			rig.load( "sp_a2_sphere_peek", 400 );
 			rig.m_events.dispatch( player_spawn_event_t{ 0, 401 } );
 			rig.load( "sp_a2_ricochet", 900 );
-			const bool once = given.size( ) == 1 && rig.m_timer.run_setup( ).m_betsrighter;
+			const bool once = given.size( ) == 1 && rig.m_timer.rules( ).m_setup.m_betsrighter;
 
 			// the stored attempt carries the variant.
 			rig.m_timer.reset_run( );
@@ -1039,15 +1017,10 @@ namespace p2sr::tests {
 
 		// neither an attempt at a chapter's first chamber nor a demo of it gets the setups. a run right after them does.
 		bool test_chapter_setup_only_runs( ) {
-			std::vector< fullgame::chapter_setup_t > given;
-			fullgame_rig_t                           rig;
+			fullgame_rig_t rig;
+			const auto&    given = rig.m_game.m_chapter_setups;
 
-			fullgame::fullgame_sources_t sources{ &rig.m_events, nullptr, nullptr, &fixed_clock };
-			sources.m_state        = &rig.m_state;
-			sources.m_give_setup   = &take_setup;
-			sources.m_give_context = &given;
-
-			if( !rig.m_timer.install( sources ) || !rig.m_timer.set_category( "sp_ch3", false ) )
+			if( !rig.install( ) || !rig.m_timer.set_category( "sp_ch3", false ) )
 				return false;
 
 			rig.m_state.m_challenge_mode = true;
@@ -1088,22 +1061,13 @@ namespace p2sr::tests {
 			return said;
 		}
 
-		bool refuse_setup( void*, const fullgame::chapter_setup_t&, const char*& ) {
-			return false;
-		}
-
 		// a demo tells what the player got from what is chosen, whenever its file opens.
 		bool test_chapter_setup_reports( ) {
-			const TempFolder                         folder{ "fullgame_setup_reports" };
-			Config                                   config;
-			std::vector< fullgame::chapter_setup_t > given;
-			fullgame_rig_t                           rig;
+			const TempFolder folder{ "fullgame_setup_reports" };
+			fullgame_rig_t   rig;
+			Config&          config = rig.m_config;
 
-			fullgame::fullgame_sources_t sources{ &rig.m_events, nullptr, &config, &fixed_clock };
-			sources.m_give_setup   = &take_setup;
-			sources.m_give_context = &given;
-
-			if( !config.load( folder.path( ) ) || !rig.m_timer.install( sources ) )
+			if( !config.load( folder.path( ) ) || !rig.install( ) )
 				return false;
 
 			const setting_id_t category    = config.find( fullgame::category_setting );
@@ -1111,7 +1075,6 @@ namespace p2sr::tests {
 			const setting_id_t fly         = config.find( fullgame::fly_setting );
 
 			// chapter 3, before the spawn and after it.
-			rig.m_timer.set_enabled( true );
 			config.set_text( category, "sp_ch3" );
 			begin_chapter( rig, "sp_a2_sphere_peek", false );
 			const bool requested = setups_say( rig, "requested chosen=on", "off chosen=off" );
@@ -1145,21 +1108,17 @@ namespace p2sr::tests {
 			rig.load( "sp_a4_finale1", 300 );
 			const bool new_game = setups_say( rig, "not_given chosen=on", "not_given chosen=on" );
 
-			// the same choices, and the game refuses them or can't be asked.
-			sources.m_give_setup = &refuse_setup;
-			rig.m_timer.install( sources );
+			// the same choices, and the game refuses them: both, then the one that is left.
+			rig.m_game.m_takes_chapter_setups = false;
 			begin_chapter( rig, "sp_a4_finale1", true );
 			const bool refused = setups_say( rig, "failed chosen=on", "failed chosen=on" );
 
-			sources.m_give_setup = nullptr;
-			rig.m_timer.install( sources );
 			config.set_toggle( betsrighter, false );
 			begin_chapter( rig, "sp_a4_finale1", true );
-			const bool missing = setups_say( rig, "off chosen=off", "failed chosen=on" );
+			const bool one_refused = setups_say( rig, "off chosen=off", "failed chosen=on" );
 
-			rig.m_timer.remove( );
-
-			return requested && applied && kept && cleared && neither && alone && both && new_game && refused && missing;
+			return requested && applied && kept && cleared && neither && alone && both && new_game &&
+			       refused && one_refused;
 		}
 
 		constexpr test_t tests[]{

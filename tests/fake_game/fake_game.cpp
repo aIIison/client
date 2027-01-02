@@ -474,7 +474,8 @@ namespace p2sr {
 	}
 
 	const char* EngineBridge::level_began( ) const noexcept {
-		return "unknown";
+		const FakeGame* const game = FakeGame::of( *this );
+		return game ? game->m_level_began : "unknown";
 	}
 
 	bool EngineBridge::level_from_save( ) const noexcept {
@@ -553,9 +554,15 @@ namespace p2sr {
 		return false;
 	}
 
-	bool EngineBridge::give_chapter_setup( bool, bool, const char*& why ) {
-		why = "no player on this game's server";
-		return false;
+	bool EngineBridge::give_chapter_setup( bool betsrighter, bool fly, const char*& why ) {
+		FakeGame* const game = FakeGame::of( *this );
+		if( !game || !game->m_takes_chapter_setups ) {
+			why = "no player on this game's server";
+			return false;
+		}
+
+		game->m_chapter_setups.push_back( { betsrighter, fly } );
+		return true;
 	}
 
 	bool EngineBridge::set_server_global( const char*, std::int32_t ) {

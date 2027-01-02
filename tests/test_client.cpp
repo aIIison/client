@@ -1117,7 +1117,7 @@ namespace p2sr::tests {
 
 		// what Play on the Full game screen starts.
 		struct play_t {
-			bool ( fullgame::FullgameScreen::*m_start )( const char* target, bool practice );
+			bool ( fullgame::FullgameScreen::*m_start )( const char* target );
 			const char* m_target;
 		};
 
@@ -1140,7 +1140,7 @@ namespace p2sr::tests {
 			bool  every  = true;
 
 			for( const play_t& play : plays ) {
-				const bool held = ( screen.*play.m_start )( play.m_target, false ) && check.holding( );
+				const bool held = ( screen.*play.m_start )( play.m_target ) && check.holding( );
 				check.close( );
 				every = every && held && run_waits( timer );
 			}
@@ -1156,7 +1156,7 @@ namespace p2sr::tests {
 
 			for( const play_t& play : plays ) {
 				// the check holds the first one only: the others have the problems the player accepted then.
-				const bool held   = ( screen.*play.m_start )( play.m_target, false );
+				const bool held   = ( screen.*play.m_start )( play.m_target );
 				const bool failed = !held || !check.play( );
 				every             = every && failed && run_waits( timer );
 			}

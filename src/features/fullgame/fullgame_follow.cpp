@@ -9,7 +9,7 @@
 namespace p2sr::fullgame {
 	bool Timer::follow_start( const char* category, std::int32_t tick, const run_id_t& id ) {
 		const category_t* host_category = find_category( category, true );
-		if( !host_category || !installed( ) || !enabled( ) )
+		if( !host_category || !works( ) || !enabled( ) )
 			return false;
 
 		// a new run of the host's resets the one going, followed or not.

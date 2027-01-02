@@ -2,7 +2,6 @@
 
 #include "coop/coop_lobby_screen.h"
 #include "events.h"
-#include "fake_game/run_mode_test_support.h"
 #include "fullgame/fullgame.h"
 #include "fullgame_test_support.h"
 #include "game_maps.h"
@@ -511,20 +510,17 @@ namespace p2sr::tests {
 		// a chapter's start rule is its first map's load, which a save's is too. the run says which it was, and keeps it
 		// whatever its later loads are.
 		bool test_fullgame_began( ) {
-			const char*    level{ "new_level" };
 			fullgame_rig_t rig;
+			const char*&   level = rig.m_game.m_level_began;
 
-			fullgame::fullgame_sources_t sources{ &rig.m_events, nullptr, nullptr, &fixed_clock };
-			sources.m_level_began   = []( void* context ) { return *static_cast< const char** >( context ); };
-			sources.m_level_context = &level;
-
-			if( !rig.m_timer.install( sources ) || !rig.m_timer.set_category( "sp_ch3", false ) )
+			if( !rig.install( ) || !rig.m_timer.set_category( "sp_ch3", false ) )
 				return false;
 
 			checks_t expect;
 			expect( run_began( rig, "none" ) );
 
 			// a fresh start, and a death that loads a save.
+			level = "new_level";
 			rig.load( "sp_a2_sphere_peek", 100 );
 			expect( run_began( rig, "new_level" ) );
 			rig.level_end( 200 );
@@ -543,8 +539,8 @@ namespace p2sr::tests {
 			expect( run_began( rig, "save" ) );
 
 			// nobody can ask the level.
-			sources.m_level_began = nullptr;
-			expect( rig.m_timer.install( sources ) && rig.m_timer.set_category( "sp_ch3", false ) );
+			rig.m_timer.reset_run( );
+			level = "unknown";
 			rig.load( "sp_a2_sphere_peek", 100 );
 			expect( run_began( rig, "unknown" ) );
 
@@ -705,7 +701,7 @@ namespace p2sr::tests {
 			const bool        said   = status.find( "waiting for one of its maps" ) != std::string::npos;
 
 			// what marks a run still does on a map that isn't its own, as the run badge has it.
-			rig.m_not_legal = 1;
+			rig.set_cheats( true );
 			rig.load( "workshop/123/some_map", 0 );
 			const bool marked = !rig.m_timer.counts( );
 
@@ -719,7 +715,7 @@ namespace p2sr::tests {
 			const TempFolder folder{ "fullgame_maps" };
 			fullgame_rig_t   rig;
 
-			if( !rig.install( folder.path( ) ) || !rig.m_test_client.start< run_mode::RunMode >( ) )
+			if( !rig.install( folder.path( ) ) )
 				return false;
 
 			const bool open = at_the_end_of_all( rig );
@@ -971,26 +967,38 @@ namespace p2sr::tests {
 			return coop_finish( "coop_all", true, "" ) && coop_finish( "coop_all", true, "mp_coop_separation_1" );
 		}
 
+		constexpr std::uint32_t rules_bit       = run_mode::reason_bit( run_mode::reason_t::rules );
+		constexpr std::uint32_t development_bit = run_mode::reason_bit( run_mode::reason_t::development );
+
 		// the setup can change just for a start or finish input between frames.
 		bool test_fullgame_boundary_checks( ) {
 			fullgame_rig_t rig;
+			rig.m_game.m_variables[ "developer" ] = "0";
+
 			if( !rig.install( nullptr ) )
 				return false;
 
+			// a setting outside the rules, for the start only.
 			rig.load( "sp_a1_intro1", 0 );
-			rig.m_not_legal = 1;
+			rig.m_game.set_variable( "developer", "2" );
 			rig.m_timer.start( 10 );
-			rig.m_not_legal = 0;
+			const bool start = rig.m_timer.not_legal( ) == rules_bit;
+			rig.m_game.set_variable( "developer", "0" );
 			rig.frame( 20 );
-			const bool start      = rig.m_timer.not_legal( ) == 1;
+
+			// cheats while it loads don't count.
 			rig.m_state.m_loading = true;
-			rig.m_not_legal       = 2;
+			rig.set_cheats( true );
 			rig.frame( 30 );
+			rig.set_cheats( false );
+			rig.frame( 30 );
+
+			// and a development command right before the end.
 			rig.m_state.m_loading = false;
-			rig.m_not_legal       = 4;
+			rig.m_client.get< run_mode::RunMode >( ).may_develop( "p2sr_debug" );
 			rig.m_timer.end_rule( 0, 40 );
 
-			return start && rig.m_timer.not_legal( ) == 5 && !rig.m_timer.counts( );
+			return start && rig.m_timer.not_legal( ) == ( rules_bit | development_bit ) && !rig.m_timer.counts( );
 		}
 
 		// an online run of 150 ticks: the Calibration Course to its end, then 50 ticks of a chamber that ends without its

@@ -1,6 +1,9 @@
 #include "fullgame_screen.h"
 
 #include "screen_input.h"
+#include "store.h"
+
+#include <cstddef>
 
 // the Full game screen's list of the player's own finished runs, and the question before one is deleted.
 namespace p2sr::fullgame {
@@ -54,7 +57,7 @@ namespace p2sr::fullgame {
 
 		const std::int32_t selected = m_run_selected;
 		const std::int64_t id       = selected_id( );
-		show_runs( *m_sources.m_store, map, category, m_run_rows );
+		show_runs( store( ), map, category, m_run_rows );
 
 		// the selected run keeps the selection, in whatever row it is now. a deleted one leaves it to the run below, else
 		// to the one above.
@@ -101,11 +104,11 @@ namespace p2sr::fullgame {
 	}
 
 	void FullgameScreen::delete_asked( ) {
-		if( !m_run_asks || !m_sources.m_store )
+		if( !m_run_asks )
 			return;
 
 		// the row folds away once the store wrote it (on_frame).
-		m_sources.m_store->forget_run( selected_id( ) );
+		store( ).forget_run( selected_id( ) );
 		keep_asked( );
 	}
 
