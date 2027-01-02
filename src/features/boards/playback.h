@@ -227,7 +227,7 @@ namespace p2sr::boards {
 		bool command( const char* control, const char* value );
 
 	private:
-		// playback_client.cpp: what it asks of the client.
+		// the full-game run that plays (playback_demo.cpp).
 		std::size_t fullgame_run_demos( list_demo_t* list, std::size_t capacity, std::size_t& current ) const;
 		bool        play_file( const char* path );
 

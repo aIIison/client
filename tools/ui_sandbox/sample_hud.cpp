@@ -3,6 +3,7 @@
 #include "../../tests/private_member.h"
 #include "callback.h"
 #include "challenge_mode/cm_model.h"
+#include "fullgame/fullgame_screen.h"
 #include "hud/hud_connection.h"
 #include "hud/hud_performance.h"
 #include "hud/hud_position.h"
@@ -58,30 +59,34 @@ namespace p2sr::sandbox {
 		demos::DemoValues boards::PlaybackControls::* g_demo_values{ };
 		std::vector< demos::demo_moment_t > demos::DemoValues::* g_moments{ };
 
-		// a single player run's first maps, Portal Gun in three demos (two reloads), its second playing.
-		std::size_t list_run( void*, boards::list_demo_t* demos, std::size_t capacity, std::size_t& current ) {
-			static constexpr boards::list_demo_t run[]{
-			    { "Container Ride", 1404, 21090 },
-			    { "Portal Carousel", 1578, 22668 },
-			    { "Portal Gun", 812, no_time },
-			    { "Portal Gun", 240, no_time },
-			    { "Portal Gun", 1131, 24851 },
-			    { "Smooth Jazz", 1820, 26671 },
-			    { "Cube Momentum", 1702, 28373 },
-			    { "Future Starter", 2190, no_time },
-			    { "Future Starter", 1514, 32077 },
-			    { "Secret Panel", 1650, 33727 },
-			    { "Wakeup", 3801, 37528 },
-			    { "Incinerator", 2433, 39961 },
-			};
+		// a demo of the sample's full-game run: its map and its length.
+		struct run_demo_t {
+			const char*  m_map;
+			std::int32_t m_ticks;
+		};
 
-			// as many as fit, the second Portal Gun demo playing.
-			const std::size_t count = std::min( capacity, sizeof( run ) / sizeof( run[ 0 ] ) );
-			std::copy( run, run + count, demos );
-			current = 3;
+		// a single player run's first maps after the Container's start, Portal Gun in three demos (two reloads).
+		constexpr run_demo_t run_demos[]{
+		    { "sp_a1_intro1", 1404 },
+		    { "sp_a1_intro2", 1578 },
+		    { "sp_a1_intro3", 812 },
+		    { "sp_a1_intro3", 240 },
+		    { "sp_a1_intro3", 1131 },
+		    { "sp_a1_intro4", 1820 },
+		    { "sp_a1_intro5", 1702 },
+		    { "sp_a1_intro6", 2190 },
+		    { "sp_a1_intro6", 1514 },
+		    { "sp_a1_intro7", 1650 },
+		    { "sp_a1_wakeup", 3801 },
+		    { "sp_a2_intro", 2433 },
+		};
 
-			// the second demo of Portal Gun is the fourth here.
-			return count;
+		// the one that plays: Portal Gun's second.
+		constexpr std::size_t run_demo_playing = 3;
+
+		bool follow_run( void*, fullgame::watched_t& run ) {
+			run = { run_demo_playing, 0 };
+			return true;
 		}
 
 		// a zone rule of the sample trigger set, anywhere: the sample splits by name.
@@ -573,24 +578,18 @@ namespace p2sr::sandbox {
 
 	// the run as a demo playing back, with the playback bar.
 	bool SampleHud::play_demo( ) {
-		// the bar over the sample demo.
-		boards::PlaybackControls::sources_t playback{ };
-		playback.m_ui      = &m_ui;
-		playback.m_events  = &m_events;
-		playback.m_hud     = &m_hud.registry( );
-		playback.m_command = []( void*, const char* ) { return true; };
-
-		if( m_maps ) {
-			playback.m_list      = &list_run;
-			playback.m_list_play = []( void*, std::size_t ) { return true; };
-		}
+		if( m_maps && !play_run( ) )
+			return false;
 
 		// named as the demo the bar says is playing.
 		m_playback.set_demo( "sample.dem", m_maps ? "Run 4/12" : "Portal Carousel" );
 		m_state.m_demo_playback  = true;
 		m_state.m_demo_recording = false;
 
-		if( !m_playback.install( playback ) )
+		// the menus that it needs aren't in this client, so it goes in by itself.
+		m_playback.install( );
+
+		if( !m_playback.problem( ).empty( ) )
 			return false;
 
 		// the demo loads, and the HUD makes room for the bar once it shows.
@@ -599,6 +598,42 @@ namespace p2sr::sandbox {
 		m_state.m_loading = false;
 
 		return true;
+	}
+
+	// --hud maps: the demo is one of a full-game run's.
+	bool SampleHud::play_run( ) {
+		// the run's demos, each from where the one before ended.
+		fullgame::watch_bounds_t   bounds;
+		std::vector< std::string > paths;
+		std::int32_t               ticks = 0;
+
+		bounds.m_start_ticks = 19686;
+
+		for( const run_demo_t& demo : run_demos ) {
+			bounds.m_times.push_back( { ticks, 0, demo.m_ticks, demo.m_map } );
+			paths.push_back( std::to_string( paths.size( ) ) );
+			ticks += demo.m_ticks;
+		}
+
+		bounds.m_end_demo = static_cast< std::int32_t >( std::size( run_demos ) ) - 1;
+		bounds.m_end_tick = run_demos[ bounds.m_end_demo ].m_ticks;
+
+		// the full-game timer follows them.
+		if( !m_fullgame.watch( follow_run, nullptr, bounds ) )
+			return false;
+
+		// a list starts with its first demo that plays.
+		boards::DemoWatch::sources_t sources{ };
+		sources.m_events = &m_events;
+		sources.m_back   = []( void* ) {};
+		sources.m_play   = []( void*, const char* path, const char* ) {
+            return path == std::to_string( run_demo_playing );
+		};
+
+		boards::DemoWatch& watch = m_client.get< fullgame::FullgameScreen >( ).watch( );
+		watch.install( sources );
+
+		return watch.play_list( paths, "Run" );
 	}
 
 	void SampleHud::tick( ) {

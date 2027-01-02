@@ -2,6 +2,7 @@
 #include "boards/boards.h"
 #include "boards/demo_watch.h"
 #include "boards/playback.h"
+#include "demos/demo_start.h"
 #include "demos/demos.h"
 #include "menus/menu_screen.h"
 #include "events.h"
@@ -16,6 +17,10 @@
 #include "triggers/triggers.h"
 #include "ui.h"
 #include "boards_test_support.h"
+#include "fake_game/fake_demo_player.h"
+#include "fake_game/test_client.h"
+#include "hud/hud.h"
+#include "private_member.h"
 
 #include <chrono>
 #include <cstddef>
@@ -567,171 +572,167 @@ namespace p2sr::tests {
 			return path;
 		}
 
-		// what the controls ask of the game in the test of paired ticks.
-		struct aligned_game_t {
-			std::string  m_commands;
-			std::int32_t m_parity{ 0 };
-			std::int32_t m_demo_tick{ 0 };
-			std::int32_t m_jumped{ -1 };
+		// what the controls had the game's demo player do, one line after another.
+		class DemoCommands {
+		public:
+			explicit DemoCommands( FakeGame& game ) : m_game{ game } {
+			}
+
+			bool operator==( const char* expected ) const {
+				return text( ) == expected;
+			}
+
+			std::string text( ) const {
+				std::string lines;
+
+				for( const std::string& line : m_game.m_commands )
+					if( line.compare( 0, 5, "demo_" ) == 0 || line == "stopdemo" )
+						lines += line + ";";
+
+				return lines;
+			}
+
+			bool empty( ) const {
+				return text( ).empty( );
+			}
+
+			void clear( ) {
+				m_game.m_commands.clear( );
+			}
+
+		private:
+			FakeGame& m_game;
 		};
 
-		bool note_aligned_command( void* context, const char* command ) {
-			static_cast< aligned_game_t* >( context )->m_commands += std::string( command ) + ";";
-			return true;
-		}
+		// the playback controls over a demo that the fake game plays.
+		struct playback_rig_t {
+			TestClient                m_client;
+			FakeGame&                 m_game{ m_client.game( ) };
+			FakeDemoPlayer            m_player{ m_game };
+			DemoCommands              m_commands{ m_game };
+			boards::PlaybackControls& m_controls{ m_client.get< boards::PlaybackControls >( ) };
+			hud::HudRegistry&         m_registry{ m_client.get< hud::Hud >( ).registry( ) };
+			game_state_t&             m_state{ m_game.m_state };
 
-		std::int32_t aligned_parity( void* context ) {
-			return static_cast< aligned_game_t* >( context )->m_parity;
-		}
+			bool start( ) {
+				// they show with the client's menus.
+				return m_client.start< menu::MenuScreen, hud::Hud, boards::PlaybackControls >( );
+			}
 
-		std::int32_t aligned_demo_tick( void* context ) {
-			return static_cast< aligned_game_t* >( context )->m_demo_tick;
-		}
+			// one frame, with the demo at this tick of its own.
+			void frame_at( std::int32_t tick ) {
+				FakeDemoPlayer::m_tick = tick;
+				m_state.m_tick         = 1000 + tick;
+				m_client.frame( );
+			}
 
-		void note_jump( void* context, std::int32_t tick ) {
-			static_cast< aligned_game_t* >( context )->m_jumped = tick;
-		}
+			void frame( ) {
+				m_client.frame( );
+			}
+		};
+
+		demos::start_fix_t demos::DemoStart::* g_start_fix{ };
 
 		// in a demo that plays its ticks in pairs every jump (skip, seek bar, go to tick, restart, frame step)
 		// seeks to the parity DemoStart gives, and the position shows where it lands.
 		bool test_playback_aligned_jumps( ) {
-			aligned_game_t                      context;
-			Ui                                  ui;
-			Events                              events;
-			boards::PlaybackControls            controls;
-			boards::PlaybackControls::sources_t sources{ };
-			sources.m_ui          = &ui;
-			sources.m_events      = &events;
-			sources.m_context     = &context;
-			sources.m_command     = note_aligned_command;
-			sources.m_seek_parity = aligned_parity;
-			sources.m_demo_tick   = aligned_demo_tick;
-			sources.m_jumping     = note_jump;
+			playback_rig_t rig;
 
-			if( !controls.install( sources ) )
+			if( !rig.start( ) )
 				return false;
+
+			auto& [ client, game, player, commands, controls, registry, state ] = rig;
+
+			// DemoStart aligned it: its ticks play in pairs, from tick 0 on.
+			demos::start_fix_t& fix = client.get< demos::DemoStart >( ).*g_start_fix;
+			fix.m_phase             = demos::start_phase_t::playing;
 
 			// a demo 601 ticks long, at its tick 121.
 			TempFolder        folder{ "playback_aligned" };
 			const std::string path = write_demo_header( folder, "run.dem", 601 );
 			controls.set_demo( path.c_str( ), "Portal Gun" );
-			game_state_t state{ };
 			copy_text( state.m_map, "sp_a1_intro3" );
 			state.m_demo_playback = true;
-			state.m_tick          = 1121;
-			context.m_demo_tick   = 121;
-			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			rig.frame_at( 121 );
 			const bool shown = controls.showing( ) && controls.position( ) == 121;
 
 			// Right from 121 is 421 forward: 422. Left from there 122 back: 122.
-			context.m_commands.clear( );
+			commands.clear( );
 			controls.key( ui_key::right );
-			const bool ahead = context.m_commands == "demo_gototick 422 0 0;" && controls.position( ) == 422 &&
-			                   context.m_jumped == 422;
+			const bool ahead = commands == "demo_gototick 422 0 0;" && controls.position( ) == 422 &&
+			                   fix.m_target == 422;
 			controls.key( ui_key::left );
-			const bool back = context.m_commands == "demo_gototick 422 0 0;demo_gototick 122 0 0;" &&
+			const bool back = commands == "demo_gototick 422 0 0;demo_gototick 122 0 0;" &&
 			                  controls.position( ) == 122;
 
 			// the seek bar's step 21 (315) forward: 316; go to 301 back from there: 300;
 			// back to the start: 0; past the end: 600.
-			context.m_commands.clear( );
+			commands.clear( );
 			const bool bar =
 			    controls.seek_segment( 21 ) && controls.position( ) == 316 && controls.seek_to( 301 ) &&
 			    controls.position( ) == 300 && controls.restart( ) && controls.position( ) == 0 &&
 			    controls.seek_to( 900 ) && controls.position( ) == 600 &&
-			    context.m_commands ==
+			    commands ==
 			        "demo_gototick 316 0 0;demo_gototick 300 0 0;demo_gototick 0 0 0;demo_gototick 600 0 0;";
 
 			// odd ticks: back to the start is 1; a frame step from 1 is 3, paused.
-			context.m_parity = 1;
-			context.m_commands.clear( );
+			fix = { demos::start_phase_t::playing, 1 };
+			commands.clear( );
 			const bool odd = controls.restart( ) && controls.position( ) == 1 && controls.step( ) &&
-			                 controls.paused( ) && context.m_commands == "demo_gototick 1 0 0;demo_gototick 3 0 1;";
+			                 controls.paused( ) && commands == "demo_gototick 1 0 0;demo_gototick 3 0 1;";
 
 			// the pause took effect after the frame that read 5: the demo played to 8, so the step goes to 9.
-			state.m_tick        = 1005;
-			context.m_demo_tick = 5;
-			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
-			context.m_demo_tick = 8;
-			context.m_commands.clear( );
+			rig.frame_at( 5 );
+			FakeDemoPlayer::m_tick = 8;
+			commands.clear( );
 			const bool late = controls.position( ) == 5 && controls.step( ) && controls.position( ) == 9 &&
-			                  context.m_commands == "demo_gototick 9 0 1;";
+			                  commands == "demo_gototick 9 0 1;";
 
 			// a demo without pairs: the steps stay relative, the frame step one tick.
-			context.m_parity = -1;
-			context.m_commands.clear( );
+			fix = { };
+			commands.clear( );
 			const bool pairless = controls.seek( 300 ) && controls.step( ) && controls.seek_to( 301 ) &&
-			                      context.m_commands ==
+			                      commands ==
 			                          "demo_gototick 300 1 1;demo_gototick 1 1 1;demo_gototick 301 0 1;";
-			controls.remove( );
 
 			if( !( shown && ahead && back && bar && odd && late && pairless ) )
 				std::printf( "  shown=%d ahead=%d back=%d bar=%d odd=%d late=%d pairless=%d commands=%s\n", shown,
-				             ahead, back, bar, odd, late, pairless, context.m_commands.c_str( ) );
+				             ahead, back, bar, odd, late, pairless, commands.text( ).c_str( ) );
 
 			return shown && ahead && back && bar && odd && late && pairless;
 		}
 
-		// a demo player that says where it is and how many stop frames it read.
-		struct ending_game_t {
-			std::int32_t  m_demo_tick{ };
-			std::uint32_t m_ends{ };
-		};
-
-		std::int32_t ending_demo_tick( void* context ) {
-			return static_cast< ending_game_t* >( context )->m_demo_tick;
-		}
-
-		std::uint32_t ending_demo_ends( void* context ) {
-			return static_cast< ending_game_t* >( context )->m_ends;
-		}
-
 		// plays the demo to its end or leaves it before, and returns where the bar stands then.
-		std::int32_t play_to( Events& events, boards::PlaybackControls& controls, ending_game_t& game,
-		                      const std::string& path, std::int32_t ticks, bool to_end ) {
-			game_state_t state{ };
-			controls.set_demo( path.c_str( ), "Run" );
-			copy_text( state.m_map, "mp_coop_start" );
-			state.m_demo_playback = true;
+		std::int32_t play_to( playback_rig_t& rig, const std::string& path, std::int32_t ticks, bool to_end ) {
+			rig.m_controls.set_demo( path.c_str( ), "Run" );
+			copy_text( rig.m_state.m_map, "mp_coop_start" );
+			rig.m_state.m_demo_playback = true;
 
-			for( game.m_demo_tick = 0; game.m_demo_tick < ticks; game.m_demo_tick += 33 ) {
-				state.m_tick = 1000 + game.m_demo_tick;
-				events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-			}
+			for( std::int32_t tick = 0; tick < ticks; tick += 33 )
+				rig.frame_at( tick );
 
-			game.m_ends += to_end ? 1 : 0;
-			state.m_demo_playback = false;
-			state.m_map[ 0 ]      = '\0';
-			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			rig.m_game.m_demo_ends += to_end ? 1 : 0;
+			rig.m_state.m_demo_playback = false;
+			rig.m_state.m_map[ 0 ]      = '\0';
+			rig.frame( );
 
-			return controls.position( );
+			return rig.m_controls.position( );
 		}
 
 		// the demo's last tick is never seen playing; one that ran to
 		// its stop frame fills the bar, one the player left stays where it was.
 		bool test_playback_full_at_end( ) {
-			ending_game_t                       context;
-			Ui                                  ui;
-			Events                              events;
-			boards::PlaybackControls            controls;
-			boards::PlaybackControls::sources_t sources{ };
-			sources.m_ui        = &ui;
-			sources.m_events    = &events;
-			sources.m_context   = &context;
-			sources.m_command   = accept_command;
-			sources.m_demo_tick = ending_demo_tick;
-			sources.m_demo_ends = ending_demo_ends;
+			playback_rig_t rig;
 
-			if( !controls.install( sources ) )
+			if( !rig.start( ) )
 				return false;
 
 			// a demo 600 ticks long, played to its end, then left before it.
 			TempFolder         folder{ "playback_end" };
 			const std::int32_t ticks = 600;
 			const std::string  path  = write_demo_header( folder, "run.dem", ticks );
-			const std::int32_t ended = play_to( events, controls, context, path, ticks, true );
-			const std::int32_t left  = play_to( events, controls, context, path, ticks, false );
-			controls.remove( );
+			const std::int32_t ended = play_to( rig, path, ticks, true );
+			const std::int32_t left  = play_to( rig, path, ticks, false );
 
 			if( ended != ticks || left != 594 )
 				std::printf( "  ended at %d, left at %d\n", ended, left );
@@ -739,40 +740,9 @@ namespace p2sr::tests {
 			return ended == ticks && left == 594;
 		}
 
-		bool append_command( void* context, const char* command ) {
-			*static_cast< std::string* >( context ) += std::string( command ) + ";";
-			return true;
-		}
-
-		// the playback controls over a fake game whose commands are logged.
-		struct playback_rig_t {
-			Ui                       m_ui;
-			Events                   m_events;
-			std::string              m_commands;
-			boards::PlaybackControls m_controls;
-			hud::HudRegistry         m_registry;
-			game_state_t             m_state{ };
-
-			bool install( ) {
-				boards::PlaybackControls::sources_t sources{ };
-				m_registry.install( m_ui, nullptr );
-				sources.m_ui      = &m_ui;
-				sources.m_events  = &m_events;
-				sources.m_hud     = &m_registry;
-				sources.m_context = &m_commands;
-				sources.m_command = append_command;
-
-				return m_controls.install( sources );
-			}
-
-			void frame( ) {
-				m_events.dispatch( frame_event_t{ 0, 0.0f, &m_state } );
-			}
-		};
-
 		// nothing shows until a demo plays; then the position follows its ticks and the keys drive it.
 		bool controls_follow_the_demo( playback_rig_t& rig, const TempFolder& folder ) {
-			auto& [ ui, events, commands, controls, registry, state ] = rig;
+			auto& [ client, game, player, commands, controls, registry, state ] = rig;
 
 			// a demo with a header: 600 ticks long.
 			const std::string path = write_demo_header( folder, "run.dem", 600 );
@@ -786,13 +756,11 @@ namespace p2sr::tests {
 
 			// a demo plays: the controls show, at its length.
 			state.m_demo_playback = true;
-			state.m_tick          = 1000;
-			rig.frame( );
-			const bool shown = controls.showing( ) && ui.showing( boards::PlaybackControls::screen_id ) &&
+			rig.frame_at( 0 );
+			const bool shown = controls.showing( ) && client.ui( ).showing( boards::PlaybackControls::screen_id ) &&
 			                   controls.length( ) == 600 && commands == "demo_timescale 1;";
 
-			state.m_tick = 1120;
-			rig.frame( );
+			rig.frame_at( 120 );
 			const bool moved = controls.position( ) == 120;
 
 			// each key runs its command.
@@ -810,11 +778,9 @@ namespace p2sr::tests {
 			// the seek bar jumps to its step's share; the position follows once the tick moves.
 			commands.clear( );
 			const bool segment = controls.seek_segment( 20 ) && commands == "demo_gototick 300 0 1;";
-			state.m_tick       = 5000;
-			rig.frame( );
+			rig.frame_at( 300 );
 			const bool rebased = controls.position( ) == 300;
-			state.m_tick       = 5900;
-			rig.frame( );
+			rig.frame_at( 1200 );
 			const bool capped = controls.position( ) == 600;
 
 			return idle && shown && moved && keys && segment && rebased && capped;
@@ -822,7 +788,7 @@ namespace p2sr::tests {
 
 		// a seek back reloads the demo's map, and the run's other side takes over, with the controls staying up.
 		bool controls_outlast_reloads( playback_rig_t& rig, const TempFolder& folder ) {
-			auto& [ ui, events, commands, controls, registry, state ] = rig;
+			auto& [ client, game, player, commands, controls, registry, state ] = rig;
 
 			// a seek back: the game stops the demo
 			// and skips to the tick, its own. the controls stay up through
@@ -835,11 +801,10 @@ namespace p2sr::tests {
 			state.m_loading       = true;
 			state.m_demo_playback = true;
 			rig.frame( );
-			const bool kept = controls.showing( ) && ui.showing( boards::PlaybackControls::screen_id ) &&
+			const bool kept = controls.showing( ) && client.ui( ).showing( boards::PlaybackControls::screen_id ) &&
 			                  controls.length( ) == 600 && controls.length_known( ) && controls.position( ) == 300;
 			state.m_loading = false;
-			state.m_tick    = 5010;
-			rig.frame( );
+			rig.frame_at( 310 );
 			const bool rewound = controls.showing( ) && controls.length( ) == 600 && controls.position( ) == 310;
 
 			// the run's other demo plays on from the moment it is told.
@@ -851,8 +816,7 @@ namespace p2sr::tests {
 			state.m_demo_playback = false;
 			rig.frame( );
 			state.m_demo_playback = true;
-			state.m_tick          = 5011;
-			rig.frame( );
+			rig.frame_at( 40 );
 
 			if( !switched )
 				return false;
@@ -873,14 +837,14 @@ namespace p2sr::tests {
 
 		// H hides the whole demo UI and C only the bar; both come back.
 		bool controls_hide_and_show( playback_rig_t& rig ) {
-			auto& [ ui, events, commands, controls, registry, state ] = rig;
+			auto& [ client, game, player, commands, controls, registry, state ] = rig;
 
 			// H fades the whole demo UI
 			// it is back once playback ends.
 			commands.clear( );
 			controls.key( ui_key::h );
 			const bool clean = controls.clean( ) && controls.showing( ) &&
-			                   ui.showing( boards::PlaybackControls::screen_id ) && commands.empty( );
+			                   client.ui( ).showing( boards::PlaybackControls::screen_id ) && commands.empty( );
 			controls.key( ui_key::space );
 
 			const bool still = commands == "demo_togglepause;" && controls.command( "hide", "" ) &&
@@ -895,7 +859,7 @@ namespace p2sr::tests {
 			commands.clear( );
 			controls.key( ui_key::c );
 			const bool bar = controls.bar_hidden( ) && !controls.clean( ) &&
-			                 ui.showing( boards::PlaybackControls::screen_id ) && commands.empty( );
+			                 client.ui( ).showing( boards::PlaybackControls::screen_id ) && commands.empty( );
 			const bool nothing = controls.bar_out_of_sight( ) && !registry.lifted( );
 			controls.key( ui_key::c );
 
@@ -923,7 +887,7 @@ namespace p2sr::tests {
 			state.m_map[ 0 ]      = '\0';
 			rig.frame( );
 			const bool hidden = !controls.clean( ) && !controls.bar_hidden( ) && !controls.showing( ) &&
-			                    !ui.showing( boards::PlaybackControls::screen_id ) && !registry.lifted( );
+			                    !client.ui( ).showing( boards::PlaybackControls::screen_id ) && !registry.lifted( );
 
 			return hidden;
 		}
@@ -949,30 +913,27 @@ namespace p2sr::tests {
 			playback_rig_t rig;
 			TempFolder     folder{ "playback" };
 
-			if( !rig.install( ) )
+			if( !rig.start( ) )
 				return false;
 
 			const bool checked = controls_follow_the_demo( rig, folder ) && controls_outlast_reloads( rig, folder ) &&
 			                     controls_hide_and_show( rig ) && playback_page_is_only_the_bar( );
-			rig.m_controls.remove( );
-			rig.m_registry.remove( );
+			rig.m_client.stop( );
 
-			return checked && rig.m_events.listener_count( event_t::frame ) == 0;
+			return checked && rig.m_client.events( ).listener_count( event_t::frame ) == 0;
 		}
 
 		// Escape asks and pauses, Escape again plays on, Enter leaves.
 		bool leave_is_asked_and_answered( playback_rig_t& rig ) {
-			auto& [ ui, events, commands, controls, registry, state ] = rig;
+			auto& [ client, game, player, commands, controls, registry, state ] = rig;
 
 			// no demo: nothing to ask.
 			const bool idle = !controls.ask_leave( ) && !controls.asking( );
 
 			// a demo at its tick 120.
 			state.m_demo_playback = true;
-			state.m_tick          = 1000;
-			rig.frame( );
-			state.m_tick = 1120;
-			rig.frame( );
+			rig.frame_at( 0 );
+			rig.frame_at( 120 );
 
 			// Escape asks and pauses the playing demo; the position holds.
 			commands.clear( );
@@ -1028,7 +989,7 @@ namespace p2sr::tests {
 
 		// the question closes with the demo, and the page asks it as a dialog.
 		bool leave_question_closes_with_the_demo( playback_rig_t& rig ) {
-			auto& [ ui, events, commands, controls, registry, state ] = rig;
+			auto& [ client, game, player, commands, controls, registry, state ] = rig;
 
 			// the question closes with the demo.
 			state.m_demo_playback = false;
@@ -1057,12 +1018,7 @@ namespace p2sr::tests {
 		bool test_playback_leave( ) {
 			playback_rig_t rig;
 
-			if( !rig.install( ) || !leave_is_asked_and_answered( rig ) || !leave_question_closes_with_the_demo( rig ) )
-				return false;
-
-			rig.m_controls.remove( );
-
-			return true;
+			return rig.start( ) && leave_is_asked_and_answered( rig ) && leave_question_closes_with_the_demo( rig );
 		}
 
 		constexpr test_t tests[]{
@@ -1080,6 +1036,8 @@ namespace p2sr::tests {
 		    { "boards playback leave question", test_playback_leave },
 		};
 	}
+
+	template struct private_member_t< g_start_fix, &demos::DemoStart::m_fix >;
 
 	const add_tests_t add{ tests };
 }

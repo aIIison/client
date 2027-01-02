@@ -401,7 +401,8 @@ namespace p2sr {
 	}
 
 	std::uint32_t EngineBridge::demo_ends( ) noexcept {
-		return 0;
+		const FakeGame* const game = FakeGame::of( *this );
+		return game ? game->m_demo_ends : 0;
 	}
 
 	const char* EngineBridge::demo_problem( ) const noexcept {
