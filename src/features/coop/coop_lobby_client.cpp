@@ -4,6 +4,7 @@
 #include "client.h"
 #include "client_callbacks.h"
 #include "community_coop_hold.h"
+#include "coop/lost_partner.h"
 #include "coop_link.h"
 #include "fullgame/fullgame.h"
 #include "game_display.h"
@@ -186,17 +187,21 @@ namespace p2sr::coop_lobby {
 		return { timer.last_map( ), category.m_first_map, category.m_name };
 	}
 
-	// the loading screen hides a host swap, and nothing else may show then.
 	void CoopLobbyScreen::session_changed( ) {
+		const lobby_state_t* const session = game_session( );
+		get< LostPartner >( ).session_changed( session && session->m_partner );
+
+		// the loading screen hides a host swap, and nothing else may show then.
 		if( !get< coop::HostSwap >( ).hidden( ) )
 			changed( );
 	}
 
 	// takes the player back to the lobby, unless a host swap moves both players itself.
 	void CoopLobbyScreen::partner_gone( disconnect_reason_t reason, const lobby_state_t& before ) {
-		const bool swapping = get< coop::HostSwap >( ).phase( ) != coop::swap_phase_t::idle;
+		const bool         swapping = get< coop::HostSwap >( ).phase( ) != coop::swap_phase_t::idle;
+		const TestSession& test     = get< TestSession >( );
 
-		disconnected( reason, before, swapping );
+		disconnected( reason, test.on( ) ? test.state( ) : before, swapping );
 	}
 
 	void CoopLobbyScreen::session_failed( const char* why ) {

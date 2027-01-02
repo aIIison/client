@@ -95,6 +95,9 @@ function New-Side([string]$Name, [string]$Script, [string[]]$Extra, [string[]]$S
         Game    = $null
         Result  = $null
         Crashed = $false
+        # how many of its script's lines for this script are done, and until when its game is held still.
+        Done    = 0
+        Until   = $null
     }
 }
 
@@ -112,6 +115,7 @@ function Start-Side($Side) {
     } finally {
         foreach ($name in $variables.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
     }
+    $Side | Add-Member -Force Process (Get-Process -Id $Side.Game.Root)
     Write-Host "started the $($Side.Name) (pid $($Side.Game.Root)), hidden and muted"
 }
 
@@ -132,6 +136,33 @@ function Update-Side($Side) {
         $last = if (Test-Path -LiteralPath $Side.Log) { Get-Content -LiteralPath $Side.Log | Select-Object -Last 1 }
         $Side.Crashed = $true
         $Side.Result = "the $($Side.Name)'s game ended before its script did, after: $last"
+    }
+}
+
+# what a side's script asks of this one with an echo: "p2sr_coop_cut <seconds>", the line between the two is dead for
+# that long, and "p2sr_coop_hold <seconds>", its own game stands still, as in a slow load or a hitch.
+function Invoke-SideWishes($Side) {
+    if (-not $Side.Game -or $Side.Result) { return }
+
+    if ($Side.Until -and (Get-Date) -ge $Side.Until) {
+        $null = [CoopTest.Hold]::NtResumeProcess($Side.Process.Handle)
+        $Side.Until = $null
+    }
+
+    $wishes = @(Select-String -LiteralPath $Side.Log -Pattern 'echo p2sr_coop_(cut|hold) ([\d.]+)' -ErrorAction SilentlyContinue)
+
+    foreach ($wish in $wishes | Select-Object -Skip $Side.Done) {
+        $what, $seconds = $wish.Matches[0].Groups[1].Value, [double]$wish.Matches[0].Groups[2].Value
+        ++$Side.Done
+
+        if ($what -eq 'cut') {
+            $badLine.Cut($seconds)
+        } else {
+            $null = [CoopTest.Hold]::NtSuspendProcess($Side.Process.Handle)
+            $Side.Until = (Get-Date).AddSeconds($seconds)
+        }
+
+        Write-Host "$(Get-Date -Format HH:mm:ss.fff) $($Side.Name): $what $seconds s"
     }
 }
 
@@ -159,12 +190,19 @@ function Invoke-CoopRun($Sides) {
         # start the guest and wait for both results.
         Start-Side $guestSide
         $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+        $look = Get-Date
         while ((Get-Date) -lt $deadline) {
+            foreach ($side in $Sides) { Invoke-SideWishes $side }
+            if ((Get-Date) -lt $look) {
+                Start-Sleep -Milliseconds 50
+                continue
+            }
+
+            $look = (Get-Date).AddMilliseconds(500)
             foreach ($side in $Sides) { Update-Side $side }
             if ($hostSide.Result -and $guestSide.Result) { break }
             # one side failing ends the run.
             if (@($Sides | Where-Object { $_.Result -and $_.Result -notmatch 'test PASS' }).Count) { break }
-            Start-Sleep -Milliseconds 500
         }
 
         # say why each side that didn't pass failed.
@@ -221,10 +259,16 @@ try {
 $env:SteamAppId = '620'
 $env:SteamGameId = '620'
 
+Add-Type -Namespace CoopTest -Name Hold -MemberDefinition @'
+[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr process);
+[DllImport("ntdll.dll")] public static extern int NtResumeProcess(IntPtr process);
+'@
+
 # the guest's packets go to the bad line then, and the host is behind it.
 $badLine = $null
 $hostPort = $Port
-if ($Lag -or $Loss) {
+$cuts = [bool](Select-String -LiteralPath $HostScript, $GuestScript -SimpleMatch 'p2sr_coop_cut' -Quiet)
+if ($Lag -or $Loss -or $cuts) {
     Add-Type -Path (Join-Path $PSScriptRoot 'lib/bad_line.cs')
     $hostPort = $Port + 1
     $badLine = New-Object BadLine $Port, $hostPort, $Lag, $Loss

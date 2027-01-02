@@ -5,6 +5,7 @@
 #include "coop/guest_settings.h"
 #include "coop/hide_coop_score.h"
 #include "coop/hide_sar_chat.h"
+#include "coop/lost_partner.h"
 #include "coop/taunt_accepts.h"
 #include "engine/client_state.h"
 #include "engine/game_client.h"
@@ -319,6 +320,74 @@ namespace p2sr::tests {
 
 			// without its place in the engine the fix stays off.
 			return os::linux_build ? counts_settings_on_linux( ) : counts_settings_on_windows( );
+		}
+
+		// ---- leave_without_partner --------------------------------------------
+
+		// what the guest's connection was told.
+		struct fake_connection_t {
+			static inline float m_timeout{ };
+			static inline bool  m_exactly{ };
+
+			static void __fastcall set_timeout( void*, __edx, float seconds, bool exactly ) {
+				m_timeout = seconds;
+				m_exactly = exactly;
+			}
+		};
+
+		// a host goes once its guest is gone. the guest who left the session has the shortest time the engine gives, and
+		// one who didn't keeps its own.
+		bool test_lost_partner( ) {
+			using guest_t = fake_guest_t;
+
+			std::vector< void* > server_table( 256 );
+			void**               server_object = server_table.data( );
+			auto&                server        = reinterpret_cast< sdk::IVEngineServer& >( server_object );
+			std::vector< void* > channel_table( 64 );
+			void**               channel_object = channel_table.data( );
+			auto* const          channel        = reinterpret_cast< sdk::INetChannelInfo* >( &channel_object );
+
+			*( &server.GetPlayerNetInfo ).m_slot = reinterpret_cast< void* >( &guest_t::connection_of );
+			*( &channel->SetTimeout ).m_slot     = reinterpret_cast< void* >( &fake_connection_t::set_timeout );
+
+			game_state_t host{ };
+			host.m_coop_role             = coop_role_t::host;
+			guest_t::m_connection        = nullptr;
+			fake_connection_t::m_timeout = 0.0f;
+
+			// alone from the start, and then with a guest whose line may break off.
+			LostPartner lost;
+			lost.session_changed( true );
+			const bool starts_alone = !lost.left_alone( host, server );
+			guest_t::m_connection   = channel;
+			const bool stays        = !lost.left_alone( host, server ) && fake_connection_t::m_timeout == 0.0f;
+
+			// it leaves while the next level loads, which the server hears after it.
+			lost.session_changed( false );
+			game_state_t loading  = host;
+			loading.m_loading     = true;
+			const bool waits      = !lost.left_alone( loading, server ) && fake_connection_t::m_timeout == 0.0f;
+			const bool is_dropped = !lost.left_alone( host, server ) && fake_connection_t::m_timeout == 4.0f &&
+			                        !fake_connection_t::m_exactly;
+
+			// another level begins before that time is over, and gives the connection its own.
+			fake_connection_t::m_timeout = 300.0f;
+			const bool drops_again       = !lost.left_alone( host, server ) && fake_connection_t::m_timeout == 4.0f;
+
+			// and then it is gone, once.
+			guest_t::m_connection = nullptr;
+			const bool leaves     = lost.left_alone( host, server ) && !lost.left_alone( host, server );
+
+			// the next guest has its own time again, and then the host leaves by itself.
+			guest_t::m_connection        = channel;
+			fake_connection_t::m_timeout = 65.0f;
+			lost.left_alone( host, server );
+			const bool   keeps_next = fake_connection_t::m_timeout == 65.0f;
+			game_state_t menu       = host;
+			menu.m_coop_role        = coop_role_t::none;
+
+			return starts_alone && stays && waits && is_dropped && drops_again && leaves && keeps_next &&
+			       !lost.left_alone( menu, server );
 		}
 
 		// ---- coop_spawn_fix ---------------------------------------------------
@@ -721,6 +790,7 @@ namespace p2sr::tests {
 		    { "fixes_coop_hud", test_coop_hud },
 		    { "fixes_coop_taunt_accepts", test_taunt_accepts },
 		    { "fixes_coop_guest_settings", test_guest_settings },
+		    { "fixes_coop_lost_partner", test_lost_partner },
 		    { "fixes_coop_spawn_respawn", test_coop_spawn_respawn },
 		    { "fixes_coop_spawn_simulate", test_coop_spawn_simulate },
 		    { "fixes_coop_spawn_drop", test_coop_spawn_drop },

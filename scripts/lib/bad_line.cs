@@ -31,6 +31,9 @@ public sealed class BadLine : IDisposable
     volatile EndPoint guest;
     volatile bool over;
 
+    // nothing gets through until then, in the stopwatch's ticks.
+    long cutUntil;
+
     // the guest connects to port, and the host listens on hostPort. lag is what each way takes, in milliseconds, and
     // loss how many of a hundred packets are lost.
     public BadLine(int port, int hostPort, int lag, double loss)
@@ -46,6 +49,12 @@ public sealed class BadLine : IDisposable
         Run(() => Receive(hostSide, toGuest, 2));
         Run(() => Send(toHost, hostSide, () => host));
         Run(() => Send(toGuest, guestSide, () => guest));
+    }
+
+    // the line is dead for that long, as when a player's internet drops out.
+    public void Cut(double seconds)
+    {
+        Interlocked.Exchange(ref cutUntil, Stopwatch.GetTimestamp() + (long)(seconds * Stopwatch.Frequency));
     }
 
     public void Dispose()
@@ -92,7 +101,10 @@ public sealed class BadLine : IDisposable
                 if (socket == guestSide)
                     guest = from;
 
-                if (random.NextDouble() < loss)
+                bool lost = random.NextDouble() < loss;
+                bool cut = Stopwatch.GetTimestamp() < Interlocked.Read(ref cutUntil);
+
+                if (lost || cut)
                     continue;
 
                 Packet packet = new Packet();

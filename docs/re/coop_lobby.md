@@ -192,7 +192,8 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
 - **And the server:** `CPortalMPGameRules` (`server.dll`, string `disconnect "Partner
   disconnected"` at `0x1066c8e4`, referenced from `0x10350e55` and `0x1035b029`, the function at
   `0x10350a70` noted in [coop.md](coop.md) for #800) sends the remaining player that command when
-  its partner drops, so the host's event reads `Partner disconnected`.
+  its partner drops, so the host's event reads `Partner disconnected`. The engine refuses that command from a server, so the
+  client's `leave_without_partner` types it ([coop.md](coop.md), "A partner who is gone").
 - **Used by:** `src/frontend/match_lobby.cpp: MatchLobby::on_event` and
   `MatchLobby::disconnect_reason` (prefix match without case), then
   `src/features/coop/partner_return.cpp: route_after_disconnect`.
