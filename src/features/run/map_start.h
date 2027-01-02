@@ -2,7 +2,10 @@
 
 #include "component.h"
 #include "events.h"
+#include "menu_start.h"
 #include "store.h"
+
+#include <string>
 
 // starting a map for the player: the menus' Play and Continue, a run's first map, a restart of one. challenge mode comes
 // on with its level, and goes with the next map.
@@ -32,11 +35,16 @@ namespace p2sr::map_start {
 	private:
 		void on_map_loaded( const map_loaded_event_t& event );
 		void on_level_start( const level_start_event_t& event );
+		void on_frame( const frame_event_t& event );
+
+		// out of what runs now, into the map that this console line loads.
+		bool leave_for( const std::string& load );
 
 		bool start_chamber( const char* map, const char* );
 		void forget_start_map( );
 
-		char m_map[ max_store_map ]{ };  // the one on its way, until another loads; "" for none
-		bool m_challenge{ };             // and whether it is in challenge mode
+		char      m_map[ max_store_map ]{ };  // the one on its way, until another loads; "" for none
+		bool      m_challenge{ };             // and whether it is in challenge mode
+		MenuStart m_after_online;             // the line that loads it, while an online level is left for it
 	};
 }
