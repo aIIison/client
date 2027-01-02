@@ -1,10 +1,8 @@
 #pragma once
 
-#include "config.h"
-#include "events.h"
-#include "ui.h"
+#include "../../tests/fake_game/fake_game.h"
+#include "client.h"
 #include "viewsnaps/viewsnaps.h"
-#include "settings/settings_screen.h"
 #include "viewsnaps/viewsnaps_page.h"
 #include "viewsnaps/viewsnaps_panel.h"
 
@@ -15,7 +13,7 @@
 namespace p2sr::sandbox {
 	class SampleViewsnaps {
 	public:
-		SampleViewsnaps( Ui& ui, Config& config, settings::SettingsScreen& settings );
+		SampleViewsnaps( Client& client, tests::FakeGame& game );
 		~SampleViewsnaps( );
 		SampleViewsnaps( const SampleViewsnaps& )            = delete;
 		SampleViewsnaps& operator=( const SampleViewsnaps& ) = delete;
@@ -35,32 +33,20 @@ namespace p2sr::sandbox {
 
 	private:
 		// start's steps.
+		bool make_folder( );
 		void write_own_routes( );
 		void write_broken_routes( );
-		bool install_viewsnaps( );
+		void load_level( const std::string& state );
 		bool show_page( const std::string& state );
 		bool show_panel( const std::string& state );
 		void record_snap( );
 		void preview_import( );
-		bool open_named( const char* name );
 
-		// the made-up game's answers to the viewsnaps.
-		void toast( const char* text, bool warning );
-		void where( settings::here_t& here, bool& challenge, std::string& category ) const;
-		bool view( float& pitch, float& yaw ) const;
-
-		Ui&                       m_ui;
-		Config&                   m_config;
-		settings::SettingsScreen& m_settings;
-		std::string               m_user_folder;
-		Events                    m_events;
-		std::string               m_base_folder;
-		std::string               m_map{ "sp_a3_crazy_box" };
-		float                     m_pitch{ -89.0f };
-		float                     m_yaw{ 90.0f };
-		settings::HeldValues      m_held;  // holds nothing: no game
-		viewsnaps::Viewsnaps      m_viewsnaps;
-		viewsnaps::ViewsnapsPanel m_page;
-		viewsnaps::ViewsnapsPage  m_settings_page;
+		Client&                    m_client;
+		tests::FakeGame&           m_game;
+		viewsnaps::Viewsnaps&      m_viewsnaps;
+		viewsnaps::ViewsnapsPanel& m_panel;
+		viewsnaps::ViewsnapsPage&  m_page;
+		std::string                m_folder;  // the user data, while this runs
 	};
 }

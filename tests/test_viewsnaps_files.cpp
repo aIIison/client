@@ -53,8 +53,11 @@ namespace p2sr::tests {
 		}
 
 		// the last thing the player was told.
-		bool told( const recorder_rig_t& rig, const char* text ) {
-			return !rig.m_toasts.empty( ) && rig.m_toasts.back( ) == text;
+		bool told( const snaps_rig_t& rig, const std::string& text ) {
+			const std::string& toasts = rig.m_client.toasts( );
+			const std::size_t  last   = toasts.rfind( text + "\n" );
+
+			return last != std::string::npos && last + text.size( ) + 1 == toasts.size( );
 		}
 
 		// Reset to community, whose first press only asks.
@@ -117,12 +120,12 @@ namespace p2sr::tests {
 		bool names_broken( panel_rig_t& rig ) {
 			rig.m_page.refresh( );
 			const std::vector< broken_file_t >& broken = rig.m_snaps.broken_files( );
-			if( broken.size( ) != std::size( broken_cases ) || rig.m_page.broken_count( ) != broken.size( ) )
+			if( broken.size( ) != std::size( broken_cases ) || rig.m_page.*g_page_broken_count != broken.size( ) )
 				return false;
 
 			for( std::size_t index = 0; index < broken.size( ); ++index ) {
 				const broken_case_t& expected = broken_cases[ index ];
-				const broken_row_t&  shown    = rig.m_page.broken( )[ index ];
+				const broken_row_t&  shown    = ( rig.m_page.*g_page_broken )[ index ];
 				const std::string    title    = settings::map_label( expected.m_map );
 
 				if( !( text_is( broken_text( broken[ index ] ).c_str( ), expected.m_said ) &&
@@ -156,7 +159,7 @@ namespace p2sr::tests {
 				return false;
 
 			rig.m_page.refresh( );
-			return rig.m_page.broken_count( ) == std::size( broken_cases ) - 1;
+			return rig.m_page.*g_page_broken_count == std::size( broken_cases ) - 1;
 		}
 
 		// New route, Record snap and the edits of a route change nothing and say why.
@@ -168,7 +171,7 @@ namespace p2sr::tests {
 			if( !rig.m_panel.record( ) || rig.m_panel.record( ) || !rig.m_snaps.recording( ) || !told( rig, unread_text ) )
 				return false;
 
-			if( rig.m_panel.row_count( ) == 0 )
+			if( rig.m_panel.*g_editor_row_count == 0 )
 				return true;
 
 			return rig.open_row( 0 ) && !rig.m_panel.rename( "Mine" ) && !rig.delete_route( 0 );
@@ -181,7 +184,7 @@ namespace p2sr::tests {
 
 			// the page's first row is the community's route for the map, where it has one.
 			rig.m_page.refresh( );
-			if( rig.m_panel.row_count( ) > 0 && rig.m_page.make_yours( 0 ) )
+			if( rig.m_panel.*g_editor_row_count > 0 && rig.m_page.make_yours( 0 ) )
 				return false;
 
 			std::string error;
@@ -211,12 +214,12 @@ namespace p2sr::tests {
 		bool test_unread_origin( ) {
 			panel_rig_t rig;
 			if( !put_broken( rig, broken_cases[ 0 ] ) || !rig.start( broken_cases[ 0 ].m_map ) ||
-			    !text_is( rig.m_panel.origin( ), "Your file for this map can't be read, so edits aren't kept. "
-			                                     "Settings > Viewsnaps says why." ) )
+			    !text_is( rig.m_panel.*g_editor_origin, "Your file for this map can't be read, so edits aren't kept. "
+			                                            "Settings > Viewsnaps says why." ) )
 				return false;
 
 			rig.load( community_map );
-			return text_is( rig.m_panel.origin( ), "The community routes: an edit makes them your own" );
+			return text_is( rig.m_panel.*g_editor_origin, "The community routes: an edit makes them your own" );
 		}
 
 		// -- a file that changes while the client runs --
@@ -310,13 +313,12 @@ namespace p2sr::tests {
 		bool test_unsaved_set( ) {
 			// a file stands where their folder goes.
 			panel_rig_t       rig;
-			const std::string in_the_way = rig.m_folder.file( "viewsnaps" );
-			if( !write_file( in_the_way, "" ) || !rig.start( empty_map ) || !rig.new_route( 90.0f ) ||
+			const std::string in_the_way = rig.m_user;
+			if( !put_file( in_the_way, "" ) || !rig.start( empty_map ) || !rig.new_route( 90.0f ) ||
 			    !told( rig, "Snap 1 added to My route." ) )
 				return false;
 
-			const std::string unsaved = "Your viewsnap routes couldn't be saved.";
-			if( std::find( rig.m_toasts.begin( ), rig.m_toasts.end( ), unsaved ) == rig.m_toasts.end( ) )
+			if( rig.m_client.toasts( ).find( "Your viewsnap routes couldn't be saved.\n" ) == std::string::npos )
 				return false;
 
 			rig.m_page.refresh( );
@@ -434,7 +436,7 @@ namespace p2sr::tests {
 
 			// the list has the file's again.
 			return rig.own_text( newer.m_map ) == mine && rig.names( ) == names_t{ "Mine" } &&
-			       rig.m_panel.row_count( ) == 1 && text_is( rig.m_panel.rows( )[ 0 ].m_name, "Mine" );
+			       rig.m_panel.*g_editor_row_count == 1 && text_is( ( rig.m_panel.*g_editor_rows )[ 0 ].m_name, "Mine" );
 		}
 
 		// it does no more than it said, also when the page has read the file again in between.
@@ -449,7 +451,7 @@ namespace p2sr::tests {
 				return false;
 
 			rig.load( empty_map );
-			if( rig.m_panel.share_panel( ).act( "keep" ) || rig.m_panel.row_count( ) != 0 ||
+			if( rig.m_panel.share_panel( ).act( "keep" ) || rig.m_panel.*g_editor_row_count != 0 ||
 			    !route_maps( rig.m_user ).empty( ) )
 				return false;
 
@@ -537,7 +539,7 @@ namespace p2sr::tests {
 				return false;
 
 			if( !rig.m_snaps.pick_map( empty_map, slow ) || rig.m_panel.rename( "Slow" ) ||
-			    !text_is( rig.m_panel.note( ), "Another route has that name." ) || rig.names( ) != names_t{ "Slow", "Fast" } )
+			    !text_is( rig.m_panel.*g_editor_note, "Another route has that name." ) || rig.names( ) != names_t{ "Slow", "Fast" } )
 				return false;
 
 			// with its own route picked the name is free.

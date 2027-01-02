@@ -29,7 +29,7 @@ namespace p2sr::viewsnaps {
 
 		m_note[ 0 ] = '\0';
 
-		if( !m_sources.m_viewsnaps->save_set( std::move( routes ) ) )
+		if( !get< Viewsnaps >( ).save_set( std::move( routes ) ) )
 			return refuse( m_in_map ? "That change couldn't be kept." : "Load a map to edit its routes." );
 
 		return true;
@@ -51,7 +51,7 @@ namespace p2sr::viewsnaps {
 		const auto index = static_cast< std::int32_t >( row );
 		if( m_confirm != index ) {
 			m_confirm = index;
-			m_sources.m_ui->dirty( m_model, "confirm" );
+			ui( ).dirty( m_model, "confirm" );
 
 			return false;
 		}
@@ -59,7 +59,7 @@ namespace p2sr::viewsnaps {
 		m_confirm = -1;
 
 		// which route is open, and is this the one picked for the map?
-		Viewsnaps&         snaps  = *m_sources.m_viewsnaps;
+		Viewsnaps&         snaps  = get< Viewsnaps >( );
 		const std::int32_t open   = m_open_index;
 		const bool         picked = snaps.picked_route( ) == snaps.map_set( )[ row ];
 
@@ -86,7 +86,7 @@ namespace p2sr::viewsnaps {
 		m_confirm_reset = false;
 
 		if( m_model != invalid_model )
-			m_sources.m_ui->dirty_all( m_model );
+			ui( ).dirty_all( m_model );
 	}
 
 	bool ViewsnapsPanel::ask_reset( ) {
@@ -96,14 +96,14 @@ namespace p2sr::viewsnaps {
 		// the first press asks.
 		if( !m_confirm_reset ) {
 			m_confirm_reset = true;
-			m_sources.m_ui->dirty( m_model, "confirm_reset" );
+			ui( ).dirty( m_model, "confirm_reset" );
 
 			return false;
 		}
 
 		m_confirm_reset = false;
 		set_open( -1 );
-		const bool done = m_sources.m_viewsnaps->reset_to_base( );
+		const bool done = get< Viewsnaps >( ).reset_to_base( );
 		refresh( );
 
 		return done;
@@ -120,7 +120,7 @@ namespace p2sr::viewsnaps {
 		// a new route without snaps, open at the end of the list.
 		snap_route_t route;
 		route.m_name = free_route_name( routes );
-		route.m_places.m_maps.push_back( m_sources.m_viewsnaps->here( ).m_map );
+		route.m_places.m_maps.push_back( get< Viewsnaps >( ).here( ).m_map );
 		routes.push_back( std::move( route ) );
 
 		const auto last = static_cast< std::int32_t >( routes.size( ) - 1 );
@@ -162,7 +162,7 @@ namespace p2sr::viewsnaps {
 			return refuse( "A route needs a name." );
 
 		// the map's pick goes by a name: the new one may not be another picked route's, wherever that one is for.
-		Viewsnaps&                snaps       = *m_sources.m_viewsnaps;
+		Viewsnaps&                snaps       = get< Viewsnaps >( );
 		const snap_route_t* const picked      = snaps.picked_route( );
 		const std::string         pick        = picked ? pick_key( *picked ) : std::string{ };
 		const bool                gets_picked = pick_matches( route, pick ) && !pick_matches( *open, pick );
@@ -288,7 +288,7 @@ namespace p2sr::viewsnaps {
 		m_note[ 0 ] = '\0';
 
 		// the step goes to the route Record picks, which refresh then opens.
-		const bool done = m_sources.m_viewsnaps->record( );
+		const bool done = get< Viewsnaps >( ).record( );
 		refresh( );
 
 		return done;
@@ -296,7 +296,7 @@ namespace p2sr::viewsnaps {
 
 	bool ViewsnapsPanel::try_snap( std::size_t step ) {
 		const snap_route_t* open = open_route_of( );
-		if( !open || step >= open->m_steps.size( ) || !m_sources.m_viewsnaps->try_step( *open, step ) ) {
+		if( !open || step >= open->m_steps.size( ) || !get< Viewsnaps >( ).try_step( *open, step ) ) {
 			refresh( );
 			return false;
 		}
@@ -308,7 +308,7 @@ namespace p2sr::viewsnaps {
 	// -- the Share panel --
 
 	void ViewsnapsPanel::share_name( std::string& name ) {
-		name = settings::map_label( m_sources.m_viewsnaps->here( ).m_map ) + " viewsnaps";
+		name = settings::map_label( get< Viewsnaps >( ).here( ).m_map ) + " viewsnaps";
 	}
 
 	bool ViewsnapsPanel::share_export( const std::string&, std::string& payload, std::string& error ) {
@@ -324,7 +324,7 @@ namespace p2sr::viewsnaps {
 
 	bool ViewsnapsPanel::share_preview( const std::string& payload, std::string&, std::string& summary,
 	                                    std::string& error ) {
-		const std::string map = m_sources.m_viewsnaps->here( ).m_map;
+		const std::string map = get< Viewsnaps >( ).here( ).m_map;
 		if( map.empty( ) ) {
 			error = "Load the map these routes are for to import them.";
 			return false;
@@ -353,7 +353,7 @@ namespace p2sr::viewsnaps {
 		}
 
 		// what they are, and what they replace: their file as it is now.
-		m_sources.m_viewsnaps->read_again( );
+		get< Viewsnaps >( ).read_again( );
 		m_preview_said = import_says( );
 
 		summary = display::count_text( routes.size( ), "route", "routes" ) + ", " + snaps_text( snaps ) + " for " + label +
@@ -369,7 +369,7 @@ namespace p2sr::viewsnaps {
 	}
 
 	const char* ViewsnapsPanel::import_says( ) const {
-		const Viewsnaps& snaps = *m_sources.m_viewsnaps;
+		const Viewsnaps& snaps = get< Viewsnaps >( );
 		if( snaps.origin( ) == Viewsnaps::set_origin_t::unread )
 			return "Import replaces your file for this map, which can't be read.";
 
@@ -381,7 +381,7 @@ namespace p2sr::viewsnaps {
 
 	bool ViewsnapsPanel::share_keep( const std::string&, std::string& error ) {
 		// it may do only what the player read.
-		Viewsnaps& snaps       = *m_sources.m_viewsnaps;
+		Viewsnaps& snaps       = get< Viewsnaps >( );
 		const bool as_said     = m_preview_said == import_says( );
 		const bool over_unread = snaps.origin( ) == Viewsnaps::set_origin_t::unread;
 

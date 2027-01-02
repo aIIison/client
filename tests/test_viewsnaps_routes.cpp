@@ -106,8 +106,8 @@ namespace p2sr::tests {
 
 		// Run mode records too: it only reads the view. on the base set the snap starts a route of the player's,
 		// and the whole set, base routes and theirs, becomes their own file.
-		bool records_first_snap( recorder_rig_t& rig, std::size_t base_count ) {
-			// Run mode records too: it only reads the view (the rig starts in Run mode).
+		bool records_first_snap( snaps_rig_t& rig, std::size_t base_count ) {
+			// Run mode records too: it only reads the view (the client starts in Run mode).
 			// on the base set the snap starts a route of the player's, and the
 			// whole set becomes their own file: base routes and theirs.
 			if( !( base_count > 0 && rig.m_snaps.may_record( ) && rig.m_snaps.action( "record" ) &&
@@ -115,8 +115,7 @@ namespace p2sr::tests {
 				return false;
 
 			// the second press adds the step to a file of the player's.
-			rig.m_pitch = -20.0f;
-			rig.m_yaw   = 200.0f;
+			rig.look( -20.0f, 200.0f );
 			if( !( rig.m_snaps.record( ) && !rig.m_snaps.recording( ) &&
 			       rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::user &&
 			       rig.m_snaps.map_set( ).size( ) == base_count + 1 ) )
@@ -135,38 +134,42 @@ namespace p2sr::tests {
 		}
 
 		// a second snap joins the route; an emptied set is still theirs, and Reset to community brings the base set back.
-		bool keeps_recorded_set( recorder_rig_t& rig, const std::string& user, std::size_t base_count ) {
+		bool keeps_recorded_set( snaps_rig_t& rig, std::size_t base_count ) {
+			const auto file = std::filesystem::u8path( rig.m_user + "/sp_a2_bts3.viewsnaps.json" );
+
 			// a second snap goes to the same route, marked for the panel; the map's file keeps the set.
 			if( !( rig.m_snaps.recorded_index( ) == 0 && rig.m_snaps.record( ) && rig.m_snaps.record( ) &&
 			       rig.m_snaps.map_set( ).back( )->m_steps.size( ) == 2 && rig.m_snaps.recorded_index( ) == 1 ) )
 				return false;
 
-			const std::vector< snap_route_t > saved = read_route_folder( user, false );
+			const std::vector< snap_route_t > saved = read_route_folder( rig.m_user, false );
 			if( !( saved.size( ) == base_count + 1 && saved.back( ).m_steps.size( ) == 2 &&
-			       std::filesystem::exists( std::filesystem::u8path( user + "/sp_a2_bts3.viewsnaps.json" ) ) ) )
+			       std::filesystem::exists( file ) ) )
 				return false;
 
 			// the player's set replaces the base set as a whole: an empty one is still theirs.
 			if( !( rig.m_snaps.save_set( { } ) && rig.m_snaps.map_set( ).empty( ) && !rig.m_snaps.route( ) &&
 			       rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::user &&
-			       std::filesystem::exists( std::filesystem::u8path( user + "/sp_a2_bts3.viewsnaps.json" ) ) ) )
+			       std::filesystem::exists( file ) ) )
 				return false;
 
 			// Reset to community deletes their file only: the base set is back.
 			if( !( rig.m_snaps.reset_to_base( ) && rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::base &&
 			       rig.m_snaps.map_set( ).size( ) == base_count && rig.m_snaps.route( ) &&
 			       rig.m_snaps.route( )->m_builtin &&
-			       !std::filesystem::exists( std::filesystem::u8path( user + "/sp_a2_bts3.viewsnaps.json" ) ) &&
+			       !std::filesystem::exists( file ) &&
 			       !rig.m_snaps.reset_to_base( ) ) )
 				return false;
 
-			rig.m_snaps.remove( );
+			rig.m_client.stop( );
 
 			return true;
 		}
 
 		// a file from before sets: the base routes it didn't replace join it once, after its own, and it is rewritten.
-		bool adopts_old_file( recorder_rig_t& rig, viewsnaps::sources_t& sources, const std::string& user ) {
+		bool adopts_old_file( snaps_rig_t& rig ) {
+			const std::string file = rig.m_user + "/sp_a3_crazy_box.viewsnaps.json";
+
 			// a file from before sets sat beside the base routes: the base routes
 			// it didn't replace join it once, after its own, and it is rewritten.
 			std::vector< snap_route_t > old{ *find_route( srconfigs_routes( ), "sp_a3_crazy_box", "hard" ) };
@@ -178,10 +181,10 @@ namespace p2sr::tests {
 			old.push_back( extra );
 			std::string text = route_file_text( old, { } );
 			text.replace( text.find( "\"version\": " + std::to_string( file_version ) ), 12, "\"version\": 1" );
-			if( !( write_file( user + "/sp_a3_crazy_box.viewsnaps.json", text ) && rig.m_snaps.install( sources ) ) )
+			if( !write_file( file, text ) || !rig.install( ) )
 				return false;
 
-			rig.m_map        = "sp_a3_crazy_box";
+			rig.enter( "sp_a3_crazy_box" );
 			const auto crazy = rig.m_snaps.map_set( );
 			if( !( rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::user && crazy.size( ) == 4 &&
 			       crazy[ 0 ]->m_variant == "hard" && crazy[ 0 ]->m_steps.size( ) == 1 &&
@@ -189,75 +192,71 @@ namespace p2sr::tests {
 				return false;
 
 			std::string again;
-			if( !( read_file( user + "/sp_a3_crazy_box.viewsnaps.json", again ) &&
+			if( !( read_file( file, again ) &&
 			       again.find( "\"version\": 3" ) != std::string::npos ) )
 				return false;
 
-			rig.m_snaps.remove( );
-			if( !( rig.m_snaps.install( sources ) && rig.m_snaps.map_set( ).size( ) == 4 ) )
+			rig.m_client.stop( );
+			if( !rig.install( ) || rig.m_snaps.map_set( ).size( ) != 4 )
 				return false;
 
-			rig.m_snaps.remove( );
+			rig.m_client.stop( );
 
 			return true;
 		}
 
 		// a version 2 file keeps its routes and is written again: its yaw_only snap as a pitch-locked one.
-		bool rewrites_version_2( recorder_rig_t& rig, viewsnaps::sources_t& sources, const std::string& user ) {
-			std::string again;
+		bool rewrites_version_2( snaps_rig_t& rig ) {
+			const std::string file = rig.m_user + "/sp_a3_crazy_box.viewsnaps.json";
+			std::string       again;
 
 			// a version 2 file keeps its routes and is written again: its
 			// yaw_only snap as a pitch-locked snap, its own divider gone.
 			if( !( write_file(
-			           user + "/sp_a3_crazy_box.viewsnaps.json",
+			           file,
 			           "{ \"version\": 2, \"routes\": [ { \"name\": \"Two\", \"maps\": [ \"sp_a3_crazy_box\" ], "
 			           "\"steps\": [ { \"kind\": \"yaw_only\", \"to_yaw\": 90, \"divider\": 750 } ] } ] }" ) &&
-			       rig.m_snaps.install( sources ) ) )
+			       rig.install( ) ) )
 				return false;
 
-			rig.m_map = "sp_a3_crazy_box";
+			rig.enter( "sp_a3_crazy_box" );
 
 			if( !( rig.m_snaps.map_set( ).size( ) == 1 &&
 			       rig.m_snaps.map_set( )[ 0 ]->m_steps[ 0 ].m_lock == axis_lock_t::yaw_only &&
-			       read_file( user + "/sp_a3_crazy_box.viewsnaps.json", again ) &&
+			       read_file( file, again ) &&
 			       again.find( "\"version\": 3" ) != std::string::npos &&
 			       again.find( "\"lock\": \"yaw\"" ) != std::string::npos &&
 			       again.find( "divider" ) == std::string::npos ) )
 				return false;
 
-			rig.m_snaps.remove( );
-			rig.m_map = "sp_a2_bts3";
+			rig.m_client.stop( );
+			rig.enter( "sp_a2_bts3" );
 
 			return true;
 		}
 
 		// routes an older version kept in the config move into the files, each map's joining its set.
-		bool moves_config_routes( recorder_rig_t& rig, viewsnaps::sources_t& sources, const std::string& user ) {
+		bool moves_config_routes( snaps_rig_t& rig ) {
 			// routes an older version kept in the config move into the files
 			// at the next start, each map's joining its set, and the setting empties.
 			std::vector< snap_route_t > old = srconfigs_routes( );
 			old.resize( 2 );
 			const setting_id_t setting = rig.m_config.find( routes_setting );
 			if( !( setting != invalid_setting && rig.m_config.set_text( setting, routes_text( old ).c_str( ) ) &&
-			       rig.m_snaps.install( sources ) ) )
+			       rig.install( ) ) )
 				return false;
 
-			if( !( std::string{ rig.m_config.text( setting ) } == "[]" &&
-			       std::filesystem::exists(
-			           std::filesystem::u8path( user + "/" + old[ 0 ].m_places.m_maps[ 0 ] + ".viewsnaps.json" ) ) ) )
-				return false;
-
-			rig.m_snaps.remove( );
-
-			return true;
+			const std::string file = rig.m_user + "/" + old[ 0 ].m_places.m_maps[ 0 ] + ".viewsnaps.json";
+			return text_is( rig.m_config.text( setting ), "[]" ) &&
+			       std::filesystem::exists( std::filesystem::u8path( file ) );
 		}
 
 		// Make it yours copies the community's routes, but never over a file of the player's that couldn't be read.
-		bool makes_yours( recorder_rig_t& rig, viewsnaps::sources_t& sources, const std::string& user ) {
-			const std::string file = user + "/sp_a2_bts3.viewsnaps.json";
+		bool makes_yours( snaps_rig_t& rig ) {
+			const std::string file = rig.m_user + "/sp_a2_bts3.viewsnaps.json";
 			const std::string typo = "{ \"version\": 3, \"routes\": [ {";
 
-			if( !write_file( file, typo ) || !rig.m_snaps.install( sources ) )
+			if( !write_file( file, typo ) || !rig.install( ) )
 				return false;
 
 			// the file stays as it is, and the player hears why.
@@ -271,7 +270,7 @@ namespace p2sr::tests {
 			                  rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::user &&
 			                  !rig.m_snaps.make_yours( "sp_a2_bts3", error );
 
-			rig.m_snaps.remove( );
+			rig.m_client.stop( );
 
 			return refused && made;
 		}
@@ -279,20 +278,17 @@ namespace p2sr::tests {
 		// Record snap from this view: two presses add a step from the first view to the second to the player's route
 		// for the map, which then arms before srconfigs' own.
 		bool test_recorder( ) {
-			// a rig with a user folder of its own and a view to record.
-			recorder_rig_t       rig;
-			TempFolder           data{ "viewsnaps_recorder" };
-			const std::string    base    = base_folder( );
-			const std::string    user    = data.file( "viewsnaps/user" );
-			viewsnaps::sources_t sources = rig_sources( rig );
-			sources.m_base_folder        = base.c_str( );
-			sources.m_user_folder        = user.c_str( );
+			snaps_rig_t rig;
+			if( !rig.install( ) )
+				return false;
 
-			if( !( rig.m_snaps.install( sources ) ) )
+			// at the menu there is no view to record.
+			if( rig.m_snaps.record( ) || rig.m_snaps.recording( ) ||
+			    rig.m_client.toasts( ) != "Load a map to record a snap.\n" )
 				return false;
 
 			// the map starts on the base set's built-in route.
-			rig.m_events.dispatch( level_start_event_t{ "sp_a2_bts3", 1 } );
+			rig.load( "sp_a2_bts3" );
 			const snap_route_t* builtin = rig.m_snaps.route( );
 			if( !( builtin && builtin->m_builtin ) )
 				return false;
@@ -302,38 +298,31 @@ namespace p2sr::tests {
 
 			const std::size_t base_count = rig.m_snaps.map_set( ).size( );
 
-			return records_first_snap( rig, base_count ) && keeps_recorded_set( rig, user, base_count ) &&
-			       adopts_old_file( rig, sources, user ) && rewrites_version_2( rig, sources, user ) &&
-			       makes_yours( rig, sources, user ) && moves_config_routes( rig, sources, user );
+			return records_first_snap( rig, base_count ) && keeps_recorded_set( rig, base_count ) &&
+			       adopts_old_file( rig ) && rewrites_version_2( rig ) && makes_yours( rig ) && moves_config_routes( rig );
 		}
 
 		// the first press says where the view is: with at most two decimals in Run mode, in full in Practice. the snap
 		// keeps the full angles in both.
-		bool says_and_keeps_start( bool run_mode, const std::string& shown ) {
-			recorder_rig_t rig;
-			rig.m_run_mode = run_mode;
-			rig.m_pitch    = 12.34567f;
-			rig.m_yaw      = -98.76543f;
-
-			TempFolder           data{ "viewsnaps_readout" };
-			const std::string    user    = data.file( "viewsnaps/user" );
-			viewsnaps::sources_t sources = rig_sources( rig );
-			sources.m_user_folder        = user.c_str( );
-			sources.m_run_mode           = rig_in_run_mode;
-
-			// Viewsnaps is off, as it is until the player turns it on.
-			if( !rig.m_snaps.install( sources ) )
+		bool says_and_keeps_start( run_mode_t mode, const std::string& shown ) {
+			snaps_rig_t rig;
+			rig.m_client.client( ).apply_mode( mode );
+			if( !rig.install( ) )
 				return false;
 
-			rig.m_events.dispatch( level_start_event_t{ "sp_a2_bts3", 1 } );
+			// Viewsnaps is off: recording only reads the view.
+			rig.m_client.frame( );
+			rig.load( "sp_a2_bts3" );
+			rig.look( 12.34567f, -98.76543f );
 
 			// the notification and the recorder panel say the same angles.
-			const bool said = rig.m_snaps.record( ) && rig.m_toasts.size( ) == 1 &&
-			                  rig.m_toasts[ 0 ].find( "kept at " + shown + "." ) != std::string::npos &&
-			                  rig.m_snaps.recorded_from_text( ) == shown;
+			const std::string said = "Snap start kept at " + shown +
+			                         ". Turn to where it lands and press Record snap again.\n";
+			if( !rig.m_snaps.record( ) || rig.m_client.toasts( ) != said || rig.m_snaps.recorded_from_text( ) != shown )
+				return false;
 
-			rig.m_pitch = -20.0f;
-			if( !said || !rig.m_snaps.record( ) || rig.m_snaps.map_set( ).empty( ) )
+			rig.look( -20.0f, -98.76543f );
+			if( !rig.m_snaps.record( ) || rig.m_snaps.map_set( ).empty( ) )
 				return false;
 
 			const snap_route_t& mine = *rig.m_snaps.map_set( ).back( );
@@ -341,9 +330,23 @@ namespace p2sr::tests {
 			       mine.m_steps[ 0 ].m_from_yaw == -98.76543f;
 		}
 
+		// Record snap's own key, pressed with the editor open: the editor shows the kept start, then marks the new snap.
+		bool test_record_key( ) {
+			panel_rig_t rig;
+			if( !rig.start( "sp_a1_intro1" ) || !rig.m_panel.add( ) )
+				return false;
+
+			if( !rig.m_snaps.action( "record" ) || !( rig.m_panel.*g_editor_recording ) )
+				return false;
+
+			rig.look( 0.0f, 90.0f );
+			return rig.m_snaps.action( "record" ) && !( rig.m_panel.*g_editor_recording ) &&
+			       ( rig.m_panel.*g_editor_steps )[ 0 ].m_fresh;
+		}
+
 		bool test_recorder_readout( ) {
-			return says_and_keeps_start( true, "12.35\xC2\xB0, -98.77\xC2\xB0" ) &&
-			       says_and_keeps_start( false, "12.34567\xC2\xB0, -98.76543\xC2\xB0" );
+			return says_and_keeps_start( run_mode_t::run, "12.35\xC2\xB0, -98.77\xC2\xB0" ) &&
+			       says_and_keeps_start( run_mode_t::practice, "12.34567\xC2\xB0, -98.76543\xC2\xB0" );
 		}
 
 		// what a row says after its map and name.
@@ -568,7 +571,7 @@ namespace p2sr::tests {
 
 		// srconfigs' choice picks first (Easy); picking Hard arms it, is kept across a load and follows the map's
 		// settings row. Try snap with viewsnaps off says so.
-		bool picks_from_choice( recorder_rig_t& rig ) {
+		bool picks_from_choice( snaps_rig_t& rig ) {
 			// srconfigs' choice picks first: Easy, one snap.
 			const snap_route_t* easy = rig.m_snaps.route( );
 			const snap_route_t* hard = find_route( rig.m_snaps.routes( ), "sp_a3_crazy_box", "hard" );
@@ -579,7 +582,7 @@ namespace p2sr::tests {
 			if( !( rig.m_snaps.pick( *hard ) && rig.m_snaps.route( ) == hard ) )
 				return false;
 
-			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
+			rig.load( "sp_a3_crazy_box" );
 			if( !( rig.m_snaps.route( ) == hard &&
 			       picks_get( rig.m_config.text( rig.m_config.find( picks_setting ) ), "sp_a3_crazy_box" ) ==
 			           "srconfigs:viewsnap_crazy_box=hard" ) )
@@ -599,16 +602,14 @@ namespace p2sr::tests {
 			       rig.m_snaps.pick( *hard ) && std::string{ rig.m_config.text( row ) } == "viewsnap_crazy_box=hard" ) )
 				return false;
 
-			// Try snap with viewsnaps off says so and arms nothing.
-			const std::size_t toasts = rig.m_toasts.size( );
-			if( !( !rig.m_snaps.try_step( *easy, 0 ) && rig.m_toasts.size( ) == toasts + 1 && !rig.m_snaps.armed( ) &&
-			       rig.m_snaps.route( ) == hard ) )
+			// Try snap with viewsnaps off arms nothing and names the switch's group, as the keys do.
+			const std::string off    = "Viewsnaps are off: turn them on in Session settings, under Viewsnaps.\n";
+			const std::string before = rig.m_client.toasts( );
+			if( rig.m_snaps.try_step( *easy, 0 ) || rig.m_client.toasts( ) != before + off || rig.m_snaps.armed( ) ||
+			    rig.m_snaps.route( ) != hard )
 				return false;
 
-			// it names the switch's group, as the keys do.
-			constexpr const char* off{ "Viewsnaps are off: turn them on in Session settings, under Viewsnaps." };
-			if( !( text_is( rig.m_toasts.back( ).c_str( ), off ) && rig.m_snaps.action( "next" ) &&
-			       text_is( rig.m_toasts.back( ).c_str( ), off ) ) )
+			if( !rig.m_snaps.action( "next" ) || rig.m_client.toasts( ) != before + off + off )
 				return false;
 
 			// a route for another map isn't picked.
@@ -616,36 +617,31 @@ namespace p2sr::tests {
 			if( !( other && !rig.m_snaps.pick( *other ) && rig.m_snaps.route( ) == hard ) )
 				return false;
 
-			rig.m_snaps.remove( );
+			rig.m_client.stop( );
 
 			return true;
 		}
 
 		// a value the retired choice settings kept becomes the map's pick once, unless it has one.
-		bool moves_retired_choice( recorder_rig_t& rig, viewsnaps::sources_t& sources ) {
+		bool moves_retired_choice( snaps_rig_t& rig ) {
 			// a value the retired choice settings kept becomes the map's pick
 			// once, unless it has one, and the setting empties.
 			const setting_id_t picks   = rig.m_config.find( picks_setting );
 			const setting_id_t retired = rig.m_config.find( "viewsnap_crazy_box" );
 			if( !( retired != invalid_setting && rig.m_config.set_text( picks, "" ) &&
-			       rig.m_config.set_text( retired, "CM" ) && rig.m_snaps.install( sources ) ) )
+			       rig.m_config.set_text( retired, "CM" ) && rig.install( ) ) )
 				return false;
 
-			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
+			rig.load( "sp_a3_crazy_box" );
 			if( !( rig.m_snaps.route( ) && rig.m_snaps.route( )->m_variant == "cm" &&
 			       std::string{ rig.m_config.text( retired ) }.empty( ) &&
 			       picks_get( rig.m_config.text( picks ), "sp_a3_crazy_box" ) == "srconfigs:viewsnap_crazy_box=cm" ) )
 				return false;
 
-			rig.m_snaps.remove( );
-			if( !( rig.m_config.set_text( picks, "sp_a3_crazy_box yours:Mine\n" ) &&
-			       rig.m_config.set_text( retired, "hard" ) && rig.m_snaps.install( sources ) &&
-			       picks_get( rig.m_config.text( picks ), "sp_a3_crazy_box" ) == "yours:Mine" ) )
-				return false;
-
-			rig.m_snaps.remove( );
-
-			return true;
+			rig.m_client.stop( );
+			return rig.m_config.set_text( picks, "sp_a3_crazy_box yours:Mine\n" ) &&
+			       rig.m_config.set_text( retired, "hard" ) && rig.install( ) &&
+			       picks_get( rig.m_config.text( picks ), "sp_a3_crazy_box" ) == "yours:Mine";
 		}
 
 		// the route a map arms is picked per map and kept (viewsnaps.picks); Try snap picks the route and arms, and
@@ -659,18 +655,15 @@ namespace p2sr::tests {
 				return false;
 
 			// a rig on Crazy Box.
-			recorder_rig_t       rig;
-			const std::string    routes  = base_folder( );
-			viewsnaps::sources_t sources = rig_sources( rig );
-			rig.m_map                    = "sp_a3_crazy_box";
-			sources.m_base_folder        = routes.c_str( );
-
-			if( !( rig.m_snaps.install( sources ) ) )
+			snaps_rig_t rig;
+			if( !rig.install( ) )
 				return false;
 
-			rig.m_events.dispatch( level_start_event_t{ "sp_a3_crazy_box", 1 } );
+			// its first frame finds no mouse read, so Viewsnaps stays off.
+			rig.m_client.frame( );
+			rig.load( "sp_a3_crazy_box" );
 
-			return picks_from_choice( rig ) && moves_retired_choice( rig, sources );
+			return picks_from_choice( rig ) && moves_retired_choice( rig );
 		}
 
 		// -- the route editor and the Viewsnaps page --
@@ -775,7 +768,7 @@ namespace p2sr::tests {
 				return false;
 
 			// a name that is taken, with a space too many: the note says so and nothing changes.
-			if( rig.m_panel.rename( "Faster " ) || !text_is( rig.m_panel.note( ), "Another route has that name." ) )
+			if( rig.m_panel.rename( "Faster " ) || !text_is( rig.m_panel.*g_editor_note, "Another route has that name." ) )
 				return false;
 
 			if( rig.names( ) != names_t{ "Safer", "Faster" } || !rig.in_use( 1 ) )
@@ -817,6 +810,20 @@ namespace p2sr::tests {
 			const setting_id_t row = waffle.m_config.find( "viewsnap_route_sp_a1_intro7" );
 			return waffle.m_config.set_text( row, "viewsnap_secret_panel=waffle" ) && waffle.delete_route( 2 ) &&
 			       waffle.in_use( 2 );
+		}
+
+		// another map loads under the open page: that map's route comes first now.
+		bool test_page_follows( ) {
+			panel_rig_t rig;
+			if( !rig.start( "sp_a2_bts3" ) || !rig.m_page.open( ) )
+				return false;
+
+			rig.m_page.refresh( );
+			const std::string before = ( rig.m_page.*g_page_rows )[ 0 ].m_map;
+
+			rig.load( "sp_a3_crazy_box" );
+			const page_row_t& first = ( rig.m_page.*g_page_rows )[ 0 ];
+			return first.m_current && first.m_map != before;
 		}
 
 		// an import says whether it replaces routes of the player's own, and needs no name.
@@ -966,6 +973,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "viewsnaps player routes in the config", test_player_routes_text },
 		    { "viewsnaps record snap from this view", test_recorder },
+		    { "viewsnaps record snap's key with the editor open", test_record_key },
 		    { "viewsnaps recorder shows two decimals in run mode", test_recorder_readout },
 		    { "viewsnaps route picked per map", test_picks },
 		    { "viewsnaps route names", test_route_names },
@@ -979,6 +987,7 @@ namespace p2sr::tests {
 		    { "viewsnaps page rows", test_page_rows },
 		    { "viewsnaps page route choices", test_page_choices },
 		    { "viewsnaps page marks what arms here", test_page_loaded },
+		    { "viewsnaps the open page follows the map", test_page_follows },
 		    { "viewsnaps base set matches srconfigs", test_base_set },
 		};
 	}

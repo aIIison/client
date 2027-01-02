@@ -103,7 +103,7 @@ $quit = @('p2sr_wait 30', 'echo p2sr_config restarted', 'sensitivity', 'snd_musi
     'echo p2sr_config held_twice',
     'sensitivity',
     'snd_musicvolume',
-    'p2sr_snap status',
+    'p2sr_test_snap status',
     'cl_forwardspeed',
     'mat_ambient_light_r',
     'quit',

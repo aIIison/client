@@ -272,7 +272,7 @@ struct snap_route_t {
   the panel and a bind. First press
   stores the current view as "from", second as "to", and the step is added to the route being
   edited. Angles come from the engine's game state (`engine/game_state.h` already has `m_angles`).
-- `p2sr_snap` commands exist only for the game test.
+- `p2sr_test_snap` (`tests/in_game/`) says how the mouse is set, for the game tests only.
 - The wiki gets a "Viewsnaps" page and the Controls, Settings and Moving-from-SAR pages change.
 
 ## Tests

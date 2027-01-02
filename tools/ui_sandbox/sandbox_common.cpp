@@ -35,15 +35,16 @@ namespace p2sr::sandbox {
 	}
 
 	Sandbox::Sandbox( const options_t& options )
-	    : m_options( options ), m_hud( m_ui ), m_settings( m_config, m_ui ), m_player( m_ui, m_config ),
+	    : m_options( options ), m_hud( m_ui ), m_player( m_ui, m_config ),
 	      m_menu( m_ui, m_config, m_settings ), m_modpacks( m_ui, m_config ),
 	      m_mods( m_ui, m_config, m_settings, m_modpacks.page( ) ), m_cm( m_ui ),
 	      m_fullgame_menu( m_ui ), m_practice( m_ui ), m_partner( m_ui ), m_demos( m_ui ), m_workshop( m_ui ),
 	      m_game_options( m_ui, m_config, m_settings, m_menu_sounds ),
-	      m_custom_actions( m_ui, m_config, m_game_options ), m_viewsnaps( m_ui, m_config, m_settings ),
+	      m_custom_actions( m_ui, m_config, m_game_options ), m_viewsnaps( m_client, m_game ),
 	      m_sar_import( m_ui, m_config, m_game_options ), m_triggers( m_ui, m_settings ), m_pause( m_ui ),
 	      m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ), m_chat( m_ui ), m_cm_finish( m_ui ),
 	      m_workshop_finish( m_ui ) {
+		m_client.features( ) = default_features( );
 		std::printf( "ui_sandbox %s: %s\n", version( ), options.m_document.c_str( ) );
 	}
 

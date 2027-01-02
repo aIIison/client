@@ -66,6 +66,20 @@ namespace p2sr::tests {
 		if( m_variable_listener )
 			m_variable_listener( m_variable_context, found );
 	}
+
+	void FakeGame::run_commands( ) {
+		// what hears of a variable may send new lines: they wait for the next time.
+		for( const std::string& line : std::exchange( m_commands, { } ) ) {
+			const std::size_t space = line.find( ' ' );
+			const std::string name  = line.substr( 0, space );
+			if( space == std::string::npos || m_variables.count( name ) == 0 )
+				continue;
+
+			std::string value = line.substr( space + 1 );
+			value.erase( std::remove( value.begin( ), value.end( ), '"' ), value.end( ) );
+			set_variable( name.c_str( ), value.c_str( ) );
+		}
+	}
 }
 
 namespace p2sr {
@@ -155,8 +169,13 @@ namespace p2sr {
 		return game && game->m_server_plugins;
 	}
 
-	const char* EngineBridge::key_binding( std::int32_t ) const noexcept {
-		return nullptr;
+	const char* EngineBridge::key_binding( std::int32_t code ) const noexcept {
+		const FakeGame* const game = FakeGame::of( *this );
+		if( !game )
+			return nullptr;
+
+		const auto key = game->m_keys.find( code );
+		return key == game->m_keys.end( ) ? nullptr : key->second.c_str( );
 	}
 
 	const char* EngineBridge::alias_value( std::string_view ) const noexcept {

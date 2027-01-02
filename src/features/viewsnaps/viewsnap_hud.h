@@ -13,11 +13,6 @@ namespace p2sr::viewsnaps {
 		// Viewsnaps' hint changed.
 		void show( const hint_view_t& view );
 
-		// the label of the card's first row, for the tests.
-		const char* label_text( ) const noexcept {
-			return m_label;
-		}
-
 	private:
 		// with nothing to show the card fades out with the texts it has.
 		bool held( const hud::hud_frame_t& ) const override {

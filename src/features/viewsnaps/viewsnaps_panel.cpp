@@ -1,12 +1,16 @@
 #include "viewsnaps_panel.h"
 
+#include "bridge/engine_bridge.h"
 #include "callback.h"
+#include "client.h"
 #include "display_format.h"
+#include "menus/game_menu.h"
 #include "screen_input.h"
 #include "settings/keyboard.h"
 #include "settings/open_settings.h"
-#include "settings/settings_keys.h"
 #include "settings/row_places.h"
+#include "settings/session_panel.h"
+#include "settings/settings_keys.h"
 #include "text.h"
 
 #include <algorithm>
@@ -159,36 +163,18 @@ namespace p2sr::viewsnaps {
 		needs< settings::OpenSettings >( );
 	}
 
-	ViewsnapsPanel::~ViewsnapsPanel( ) {
-		remove( );
-	}
-
-	bool ViewsnapsPanel::install( const panel_sources_t& sources ) {
-		if( m_model != invalid_model )
-			return true;
-
-		if( !sources.m_ui || !sources.m_viewsnaps )
-			return false;
-
+	void ViewsnapsPanel::install( ) {
 		// the tables the UI points into.
-		m_sources = sources;
 		m_rows.assign( max_rows, route_row_t{ } );
 		m_steps.assign( max_steps, step_row_t{ } );
 		list_choices( );
 
-		Ui& ui  = *sources.m_ui;
-		m_model = ui.create_model( model_name );
-		if( m_model == invalid_model )
-			return false;
+		m_model = ui( ).create_model( model_name );
 
-		// the panel follows the routes and the recorder.
-		const bool bound = bind_model( );
-		sources.m_viewsnaps->set_changed( member_callback< &ViewsnapsPanel::refresh >, this );
+		if( m_model == invalid_model || !bind_model( ) || !ui( ).add_screen( screen_id, document ) )
+			fail( "the UI refused its document or data" );
 
-		const bool installed = bound && ui.add_screen( screen_id, document );
 		refresh( );
-
-		return installed;
 	}
 
 	// the choices of a snap's kind and of its locked axis, made once.
@@ -216,7 +202,7 @@ namespace p2sr::viewsnaps {
 	}
 
 	bool ViewsnapsPanel::bind_model( ) {
-		model_binder_t bind{ *m_sources.m_ui, m_model, this };
+		model_binder_t bind{ ui( ), m_model, this };
 
 		// the routes, and the open one's steps with their choices.
 		bind.list( "routes", route_fields, m_rows.data( ), m_count );
@@ -281,11 +267,11 @@ namespace p2sr::viewsnaps {
 
 	bool ViewsnapsPanel::bind_share( ) {
 		share::SharePanel::sources_t sources{ };
-		sources.m_ui        = m_sources.m_ui;
+		sources.m_ui        = &ui( );
 		sources.m_model     = m_model;
 		sources.m_kind      = share::kind_t::viewsnap_routes;
 		sources.m_version   = file_version;
-		sources.m_user_data = m_sources.m_user_data;
+		sources.m_user_data = client( ).user_data( ).c_str( );
 		sources.m_unnamed   = true;
 
 		share::panel_actions_t& actions = sources.m_actions;
@@ -302,15 +288,13 @@ namespace p2sr::viewsnaps {
 	void ViewsnapsPanel::remove( ) {
 		if( m_model != invalid_model ) {
 			m_share.unbind( );
-			m_sources.m_viewsnaps->set_changed( nullptr, nullptr );
-			m_sources.m_ui->close( screen_id );
-			m_sources.m_ui->destroy_model( m_model );
+			ui( ).close( screen_id );
+			ui( ).destroy_model( m_model );
 		}
 
 		m_model      = invalid_model;
 		m_count      = 0;
 		m_open_index = -1;
-		m_showing    = false;
 	}
 
 	// -- what the buttons and fields send --
@@ -365,7 +349,7 @@ namespace p2sr::viewsnaps {
 
 		std::vector< snap_route_t > routes;
 
-		for( const snap_route_t* route : m_sources.m_viewsnaps->map_set( ) )
+		for( const snap_route_t* route : get< Viewsnaps >( ).map_set( ) )
 			routes.push_back( *route );
 
 		return routes;
@@ -380,7 +364,7 @@ namespace p2sr::viewsnaps {
 		if( m_previewing )
 			return index < m_preview.size( ) ? &m_preview[ index ] : nullptr;
 
-		const std::vector< const snap_route_t* > routes = m_sources.m_viewsnaps->map_set( );
+		const std::vector< const snap_route_t* > routes = get< Viewsnaps >( ).map_set( );
 		return index < routes.size( ) ? routes[ index ] : nullptr;
 	}
 
@@ -388,7 +372,7 @@ namespace p2sr::viewsnaps {
 		if( m_model == invalid_model )
 			return;
 
-		const Viewsnaps&  snaps = *m_sources.m_viewsnaps;
+		const Viewsnaps&  snaps = get< Viewsnaps >( );
 		const std::string map   = snaps.here( ).m_map;
 
 		if( map != m_shown_map )
@@ -416,7 +400,7 @@ namespace p2sr::viewsnaps {
 		if( route )
 			list_steps( *route );
 
-		m_sources.m_ui->dirty_all( m_model );
+		ui( ).dirty_all( m_model );
 	}
 
 	// another map's set shows from now on: what was open, asked or previewed was the last one's.
@@ -432,7 +416,7 @@ namespace p2sr::viewsnaps {
 
 	// the set's routes in its order: the player's file, else the base set (or an import's preview).
 	void ViewsnapsPanel::list_routes( ) {
-		const snap_route_t*                arms = m_sources.m_viewsnaps->route( );
+		const snap_route_t*                arms = get< Viewsnaps >( ).route( );
 		std::vector< const snap_route_t* > routes;
 
 		if( m_previewing ) {
@@ -440,7 +424,7 @@ namespace p2sr::viewsnaps {
 				routes.push_back( &route );
 		}
 		else
-			routes = m_sources.m_viewsnaps->map_set( );
+			routes = get< Viewsnaps >( ).map_set( );
 
 		m_count = 0;
 		for( std::size_t index = 0; index < routes.size( ) && m_count < max_rows; ++index ) {
@@ -471,7 +455,7 @@ namespace p2sr::viewsnaps {
 	void ViewsnapsPanel::describe_set( ) {
 		using set_origin_t = Viewsnaps::set_origin_t;
 
-		const Viewsnaps&   snaps  = *m_sources.m_viewsnaps;
+		const Viewsnaps&   snaps  = get< Viewsnaps >( );
 		const std::string  map    = snaps.here( ).m_map;
 		const set_origin_t origin = snaps.origin( );
 
@@ -507,7 +491,7 @@ namespace p2sr::viewsnaps {
 
 	// what Record snap from this view does next.
 	void ViewsnapsPanel::describe_record( ) {
-		const Viewsnaps& snaps = *m_sources.m_viewsnaps;
+		const Viewsnaps& snaps = get< Viewsnaps >( );
 
 		m_may_record = snaps.may_record( ) && !m_previewing;
 		m_recording  = snaps.recording( );
@@ -524,7 +508,7 @@ namespace p2sr::viewsnaps {
 
 	void ViewsnapsPanel::list_steps( const snap_route_t& route ) {
 		// the step Record just added, when it went to this route.
-		const Viewsnaps&   snaps = *m_sources.m_viewsnaps;
+		const Viewsnaps&   snaps = get< Viewsnaps >( );
 		const bool         ours  = !m_previewing && m_open_index == snaps.editing( );
 		const std::int32_t fresh = ours ? snaps.recorded_index( ) : -1;
 
@@ -570,7 +554,7 @@ namespace p2sr::viewsnaps {
 
 	void ViewsnapsPanel::set_open( std::int32_t index ) {
 		m_open_index = index;
-		m_sources.m_viewsnaps->set_editing( m_previewing ? -1 : index );
+		get< Viewsnaps >( ).set_editing( m_previewing ? -1 : index );
 	}
 
 	// -- the panel itself --
@@ -581,33 +565,43 @@ namespace p2sr::viewsnaps {
 
 		m_collapsed = false;
 		refresh( );
-		m_showing = m_sources.m_ui->open( screen_id );
 
-		return m_showing;
+		return ui( ).open( screen_id );
+	}
+
+	bool ViewsnapsPanel::open_in_level( ) {
+		if( !open( ) )
+			return false;
+
+		// what covers the game goes.
+		get< settings::SessionPanel >( ).close( );
+		get< menu::GameMenu >( ).close_menus( );
+		get< menu::GameMenu >( ).resume_game( );
+
+		return true;
 	}
 
 	void ViewsnapsPanel::close( ) {
 		m_share.close( );
 		m_confirm       = -1;
 		m_confirm_reset = false;
-		m_showing       = false;
 
 		if( m_model != invalid_model )
-			m_sources.m_ui->close( screen_id );
+			ui( ).close( screen_id );
 	}
 
 	void ViewsnapsPanel::set_panel_left( bool left ) {
 		m_panel_left = left;
 
 		if( m_model != invalid_model )
-			m_sources.m_ui->dirty( m_model, "panel_left" );
+			ui( ).dirty( m_model, "panel_left" );
 	}
 
 	void ViewsnapsPanel::set_collapsed( bool collapsed ) {
 		m_collapsed = collapsed;
 
 		if( m_model != invalid_model )
-			m_sources.m_ui->dirty( m_model, "collapsed" );
+			ui( ).dirty( m_model, "collapsed" );
 	}
 
 	void ViewsnapsPanel::key( std::int32_t key ) {
@@ -631,10 +625,7 @@ namespace p2sr::viewsnaps {
 
 		// what did the player bind the key to?
 		const std::int32_t code    = settings::typed_key( settings::key_from_ui( key ) );
-		const char*        binding = nullptr;
-
-		if( m_sources.m_binding && code != sdk::KEY_NONE )
-			binding = m_sources.m_binding( m_sources.m_context, code );
+		const char* const  binding = code != sdk::KEY_NONE ? game( ).key_binding( code ) : nullptr;
 
 		if( settings::bind_has( binding, "p2sr_snap edit" ) )
 			close( );

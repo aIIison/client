@@ -2,12 +2,17 @@
 
 #include "config.h"
 #include "events.h"
+#include "fake_game/test_client.h"
 #include "hud/share_code.h"
+#include "latency/mouse_reads.h"
+#include "private_member.h"
+#include "settings/held_values.h"
+#include "settings/settings_keys.h"
 #include "settings_test_support.h"
 #include "test_support.h"
 #include "text.h"
-#include "ui.h"
 #include "viewsnaps/viewsnaps.h"
+#include "viewsnaps/viewsnaps_base.h"
 #include "viewsnaps/viewsnaps_page.h"
 #include "viewsnaps/viewsnaps_panel.h"
 #include "viewsnaps_test_support.h"
@@ -18,72 +23,130 @@
 #include <string>
 #include <vector>
 
-// viewsnaps with a view to record, the route editor and the Viewsnaps page, for the tests of the routes and of the
+// viewsnaps in a client, with the route editor and the Viewsnaps page, for the tests of arming, of the routes and of the
 // player's own files.
 namespace p2sr::tests {
+	namespace {
+		// what the card, the editor and the page show.
+		hint_view_t Viewsnaps::*   g_hint{ };
+		std::vector< route_row_t > ViewsnapsPanel::* g_editor_rows{ };
+		std::size_t ViewsnapsPanel::* g_editor_row_count{ };
+		std::vector< step_row_t > ViewsnapsPanel::* g_editor_steps{ };
+		bool ViewsnapsPanel::* g_editor_recording{ };
+		char ( ViewsnapsPanel::*g_editor_note )[ 160 ]{ };
+		char ( ViewsnapsPanel::*g_editor_origin )[ 96 ]{ };
+		std::vector< page_row_t > ViewsnapsPage::* g_page_rows{ };
+		std::vector< broken_row_t > ViewsnapsPage::* g_page_broken{ };
+		std::size_t ViewsnapsPage::* g_page_broken_count{ };
+	}
+
+	template struct private_member_t< g_hint, &Viewsnaps::m_view >;
+	template struct private_member_t< g_editor_rows, &ViewsnapsPanel::m_rows >;
+	template struct private_member_t< g_editor_row_count, &ViewsnapsPanel::m_count >;
+	template struct private_member_t< g_editor_steps, &ViewsnapsPanel::m_steps >;
+	template struct private_member_t< g_editor_recording, &ViewsnapsPanel::m_recording >;
+	template struct private_member_t< g_editor_note, &ViewsnapsPanel::m_note >;
+	template struct private_member_t< g_editor_origin, &ViewsnapsPanel::m_origin >;
+	template struct private_member_t< g_page_rows, &ViewsnapsPage::m_rows >;
+	template struct private_member_t< g_page_broken, &ViewsnapsPage::m_broken >;
+	template struct private_member_t< g_page_broken_count, &ViewsnapsPage::m_broken_count >;
+
 	// -- viewsnaps in a level --
 
-	struct recorder_rig_t {
-		Events                     m_events;
-		Config                     m_config;
-		settings::HeldValues       m_held;
-		viewsnaps::Viewsnaps       m_snaps;
-		float                      m_pitch{ 89.0f };
-		float                      m_yaw{ 45.0f };
-		bool                       m_run_mode{ true };
-		bool                       m_challenge{ true };  // the level is played in challenge mode
-		std::string                m_map{ "sp_a2_bts3" };
-		std::vector< std::string > m_toasts;
+	// as if the game's mouse read were there, which viewsnaps need to be on.
+	inline void add_mouse_read( Client& client ) {
+		client.available( )[ static_cast< std::size_t >( Viewsnaps::which( ) ) ] = true;
+		client.apply_enabled_state( );
+	}
+
+	// a client with the base set's routes, a folder for the player's own, and a key for Arm next snap.
+	struct snaps_rig_t {
+		TempFolder      m_folder{ "viewsnaps" };
+		std::string     m_user{ m_folder.file( "viewsnaps/user" ) };  // the player's own files
+		TestClient      m_client;
+		FakeGame&       m_game{ m_client.game( ) };
+		game_state_t&   m_state{ m_game.m_state };
+		Events&         m_events{ m_client.events( ) };
+		Config&         m_config{ m_client.config( ) };
+		Viewsnaps&      m_snaps{ m_client.get< Viewsnaps >( ) };
+		ViewsnapsPanel& m_panel{ m_client.get< ViewsnapsPanel >( ) };
+		ViewsnapsPage&  m_page{ m_client.get< ViewsnapsPage >( ) };
+		bool            m_challenge{ true };  // levels load in challenge mode
+		bool            m_demo{ };            // they are a demo's
+
+		snaps_rig_t( ) {
+			m_client.set_user_data( m_folder.path( ) );
+			m_game.m_keys[ sdk::KEY_F ] = "p2sr_snap next";
+
+			m_game.m_variables = {
+			    { "sensitivity", "3" },
+			    { "m_yaw", "0.022" },
+			    { "m_pitch", "0.022" },
+			    { "m_customaccel", "0" },
+			    { "m_rawinput", "1" },
+			};
+		}
+
+		// before the first frame.
+		bool install( ) {
+			upstream::install_t base;
+			return install_base( base_folder( ).c_str( ), m_folder.path( ), base ) && m_client.start_settings( ) &&
+			       m_client.start< settings::HeldValues, Viewsnaps, ViewsnapsPanel, ViewsnapsPage >( );
+		}
+
+		// the first frame came, and Viewsnaps is on.
+		bool start_client( ) {
+			if( !install( ) )
+				return false;
+
+			m_client.frame( );
+			add_mouse_read( m_client.client( ) );
+
+			return true;
+		}
+
+		// the switch in Session settings.
+		void turn( bool on ) {
+			m_client.client( ).set_feature( Viewsnaps::which( ), on );
+		}
+
+		void look( float pitch, float yaw ) {
+			m_state.m_player.m_angles = { pitch, yaw, 0.0f };
+			m_state.m_player.m_known  = true;
+		}
+
+		// in that map, before the client hears of it.
+		void enter( const char* map ) {
+			m_game.enter( map );
+			m_state.m_challenge_mode = m_challenge;
+			m_state.m_demo_playback  = m_demo;
+			look( 89.0f, 45.0f );
+		}
+
+		void load( const char* map ) {
+			enter( map );
+			m_events.dispatch( map_loaded_event_t{ m_state.m_map } );
+			m_events.dispatch( level_start_event_t{ m_state.m_map, 1 } );
+		}
+
+		const hint_view_t& hint( ) const {
+			return m_snaps.*g_hint;
+		}
+
+		// what the mouse's counts are divided by; 1 and 1 while no snap is armed.
+		const CountDivider& divider( ) const {
+			return m_client.get< MouseReads >( ).mouse( ).count_divider( );
+		}
+
+		bool divides( ) const {
+			return divider( ).divider_x( ) != 1 || divider( ).divider_y( ) != 1;
+		}
 	};
-
-	// nothing to read from the console, toasts kept.
-	inline bool no_cvar( void*, const char*, float& ) {
-		return false;
-	}
-
-	inline void keep_toast( void* context, const char* text, bool ) {
-		static_cast< recorder_rig_t* >( context )->m_toasts.emplace_back( text );
-	}
-
-	inline void recorder_where( void* context, settings::here_t& here, bool& challenge, std::string& category ) {
-		const auto& rig = *static_cast< const recorder_rig_t* >( context );
-
-		challenge = rig.m_challenge;
-		here      = { single_player | ( challenge ? challenge_mode : only_in::fullgame ), rig.m_map };
-		category  = srconfigs_category( challenge, false, false );
-	}
-
-	inline bool read_view( void* context, float& pitch, float& yaw ) {
-		pitch = static_cast< recorder_rig_t* >( context )->m_pitch;
-		yaw   = static_cast< recorder_rig_t* >( context )->m_yaw;
-
-		return true;
-	}
-
-	inline bool rig_in_run_mode( void* context ) {
-		return static_cast< recorder_rig_t* >( context )->m_run_mode;
-	}
-
-	// the rig's sources, without a folder of routes.
-	inline viewsnaps::sources_t rig_sources( recorder_rig_t& rig ) {
-		viewsnaps::sources_t sources{ };
-		sources.m_events  = &rig.m_events;
-		sources.m_config  = &rig.m_config;
-		sources.m_held    = &rig.m_held;
-		sources.m_context = &rig;
-		sources.m_run     = accept_command;
-		sources.m_cvar    = no_cvar;
-		sources.m_toast   = keep_toast;
-		sources.m_where   = recorder_where;
-		sources.m_view    = read_view;
-
-		return sources;
-	}
 
 	using names_t = std::vector< std::string >;
 
 	// what the route row of the map loaded offers, by name. its list ends at the first null id.
-	inline names_t offered( const recorder_rig_t& rig ) {
+	inline names_t offered( const snaps_rig_t& rig ) {
 		const std::string     name = route_row_prefix + rig.m_snaps.map( );
 		const setting_info_t* info = rig.m_config.info( rig.m_config.find( name.c_str( ) ) );
 		names_t               names;
@@ -125,82 +188,31 @@ namespace p2sr::tests {
 
 	// -- the route editor and the Viewsnaps page --
 
-	// the rig with both, and a folder for the player's files.
-	struct panel_rig_t : recorder_rig_t {
-		TempFolder     m_folder{ "viewsnaps_panel" };
-		std::string    m_base{ base_folder( ) };
-		std::string    m_user{ m_folder.file( "viewsnaps/user" ) };
-		Ui             m_ui;
-		ViewsnapsPanel m_panel;
-		ViewsnapsPage  m_page;
-
-		static void set_divider( void*, std::uint32_t, std::uint32_t ) {
-		}
-
-		bool install( ) {
-			viewsnaps::sources_t sources = rig_sources( *this );
-			sources.m_base_folder        = m_base.c_str( );
-			sources.m_user_folder        = m_user.c_str( );
-			sources.m_set_divider        = set_divider;
-
-			panel_sources_t panel{ };
-			panel.m_ui        = &m_ui;
-			panel.m_viewsnaps = &m_snaps;
-
-			page_sources_t page{ };
-			page.m_ui        = &m_ui;
-			page.m_config    = &m_config;
-			page.m_viewsnaps = &m_snaps;
-			page.m_events    = &m_events;
-
-			return m_snaps.install( sources ) && m_panel.install( panel ) && m_page.install( page );
-		}
-
+	struct panel_rig_t : snaps_rig_t {
 		// Viewsnaps on, in a map's challenge mode.
 		bool start( const char* map ) {
-			using values_t             = rig_values_t< accept_command, no_cvar >;
-			recorder_rig_t* const self = this;
-			if( !m_held.install( m_config, { self, values_t::read, values_t::send } ) )
+			if( !start_client( ) )
 				return false;
 
-			m_map = map;
-			return start_client( );
+			load( map );
+			return true;
 		}
 
 		// the client starts again, on the same map.
 		bool start_again( ) {
-			m_page.remove( );
-			m_panel.remove( );
-			m_snaps.remove( );
+			const std::string map = m_state.m_map;
+			m_client.stop( );
 
-			return start_client( );
-		}
-
-		bool start_client( ) {
-			if( !install( ) )
-				return false;
-
-			m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
-			m_snaps.set_enabled( true );
-			load( m_map );
-
-			return true;
-		}
-
-		void load( const std::string& map ) {
-			m_map = map;
-			m_events.dispatch( map_loaded_event_t{ m_map.c_str( ) } );
-			m_events.dispatch( level_start_event_t{ m_map.c_str( ), 1 } );
+			return start( map.c_str( ) );
 		}
 
 		// New route, then Record snap twice: from straight ahead to this yaw.
 		bool new_route( float yaw ) {
-			m_pitch = 0.0f;
-			m_yaw   = 0.0f;
+			look( 0.0f, 0.0f );
 			if( !m_panel.add( ) || !m_panel.record( ) )
 				return false;
 
-			m_yaw = yaw;
+			look( 0.0f, yaw );
 			return m_panel.record( );
 		}
 
@@ -210,7 +222,7 @@ namespace p2sr::tests {
 		}
 
 		bool open_row( std::size_t row ) {
-			return m_panel.rows( )[ row ].m_open || m_panel.open_route( row );
+			return ( m_panel.*g_editor_rows )[ row ].m_open || m_panel.open_route( row );
 		}
 
 		// Try snap on a row's first snap arms it, and the card says which way it turns.
@@ -218,7 +230,7 @@ namespace p2sr::tests {
 			if( !open_row( row ) || !m_panel.try_snap( 0 ) || !m_snaps.armed( ) )
 				return false;
 
-			return m_snaps.hint( ).m_move.find( way ) != std::string::npos;
+			return hint( ).m_move.find( way ) != std::string::npos;
 		}
 
 		// the map arms this row's route: the editor and the page say so on that row alone, and the page has a Use on the
@@ -228,9 +240,10 @@ namespace p2sr::tests {
 			const std::vector< const snap_route_t* > set = m_snaps.map_set( );
 
 			for( std::size_t index = 0; index < set.size( ); ++index ) {
-				const page_row_t& shown     = m_page.rows( )[ index ];
-				const bool        arms      = index == row;
-				const bool        arms_here = std::strstr( m_panel.rows( )[ index ].m_summary, "Arms here" ) != nullptr;
+				const page_row_t&  shown     = ( m_page.*g_page_rows )[ index ];
+				const route_row_t& edited    = ( m_panel.*g_editor_rows )[ index ];
+				const bool         arms      = index == row;
+				const bool         arms_here = std::strstr( edited.m_summary, "Arms here" ) != nullptr;
 				if( arms_here != arms || shown.m_in_use != arms )
 					return false;
 
