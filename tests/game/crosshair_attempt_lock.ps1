@@ -46,7 +46,7 @@ Test-Reading 'Wakeup''s size doesn''t hold in the attempt' (
     $wakeup -match 'by place: crosshair_size is 6, .*: 18; here: its own value'
 ) $wakeup
 Test-Reading 'nor its portal indicator' (
-    $wakeup -match 'here: its own value' -and $wakeup -match '\bcustom_quickhud\s+1\b'
+    $wakeup -match 'here: its own value' -and $wakeup -match '\bportal_indicator\s+1\b'
 ) $wakeup
 $after = Get-Between $log 'MARK after the attempt' 'MARK end'
 Test-Reading 'the rows are free after the attempt' (

@@ -2,9 +2,12 @@
 
 #include "button_row.h"
 #include "callback.h"
+#include "client.h"
 #include "find_or_add.h"
+#include "open_settings.h"
 #include "shell.h"
 #include "text.h"
+#include "version.h"
 
 #include <cstdio>
 
@@ -20,21 +23,26 @@ namespace p2sr::settings {
 	AboutRows::AboutRows( ) : SelfAdding{ "about", stage_t::menus } {
 	}
 
-	AboutRows::~AboutRows( ) {
-		remove( );
-	}
+	void AboutRows::install( ) {
+		if( !get< OpenSettings >( ).works( ) )
+			return;
 
-	bool AboutRows::install( Config& config, SettingsScreen& settings, const char* version, const char* folder ) {
-		std::snprintf( m_version, sizeof( m_version ), "P2SR Client %s", version ? version : "" );
-		copy_text( m_folder, folder ? folder : "" );
+		// what the rows say.
+		std::snprintf( m_version, sizeof( m_version ), "P2SR Client %s", p2sr::version( ) );
+		copy_text( m_folder, client( ).user_data( ) );
 		std::snprintf( m_files, sizeof( m_files ), "Settings, demos, mods and logs, in %s", m_folder );
 
-		if( !add_rows( config ) )
-			return false;
+		if( !add_rows( ) || !add_buttons( ) ) {
+			fail( "their rows couldn't be added" );
+			return;
+		}
 
-		m_settings = &settings;
-		settings.set_version( version );
-		// each opens what it is about.
+		// every page's header has the version too.
+		get< OpenSettings >( ).screen( ).set_version( p2sr::version( ) );
+	}
+
+	// each opens what it is about.
+	bool AboutRows::add_buttons( ) {
 		row_tool_t release{ };
 		release.m_setting     = client_row;
 		release.m_labels[ 0 ] = "Release page";
@@ -54,11 +62,13 @@ namespace p2sr::settings {
 		licence.m_act         = member_callback< &AboutRows::open_licence >;
 		licence.m_context     = this;
 
+		SettingsScreen& settings = get< OpenSettings >( ).screen( );
+
 		return settings.set_row_tool( release ) && settings.set_row_tool( shown_folder ) &&
 		       settings.set_row_tool( licence );
 	}
 
-	bool AboutRows::add_rows( Config& config ) const {
+	bool AboutRows::add_rows( ) const {
 		const setting_info_t rows[]{
 		    button_row( client_row, section, m_version, "" ),
 		    button_row( folder_row, section, "Your files", m_files ),
@@ -67,7 +77,7 @@ namespace p2sr::settings {
 		};
 
 		for( const setting_info_t& row : rows ) {
-			if( find_or_add( config, row ) == invalid_setting )
+			if( find_or_add( config( ), row ) == invalid_setting )
 				return false;
 		}
 
@@ -75,17 +85,17 @@ namespace p2sr::settings {
 	}
 
 	void AboutRows::remove( ) {
-		if( !m_settings )
+		OpenSettings& settings = get< OpenSettings >( );
+
+		if( !settings.works( ) )
 			return;
 
 		// a tool without anything is a plain row.
 		for( const char* row : { client_row, folder_row, licence_row } ) {
 			row_tool_t none{ };
 			none.m_setting = row;
-			m_settings->set_row_tool( none );
+			settings.screen( ).set_row_tool( none );
 		}
-
-		m_settings = nullptr;
 	}
 
 	void AboutRows::set_update( const char* line, const char* page ) {

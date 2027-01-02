@@ -15,6 +15,7 @@
 #include "server/entities.h"
 #include "settings/feature_settings.h"
 #include "settings/settings_model.h"
+#include "settings_test_support.h"
 #include "signature_patch.h"
 #include "tests.h"
 #include "visuals/angle_decay.h"
@@ -369,22 +370,6 @@ namespace p2sr::tests {
 			return os::linux_build ? view_model_on_linux( ) : view_model_on_windows( );
 		}
 
-		// what the two viewmodel rows told the client.
-		struct viewmodel_client_t {
-			int m_sway{ -1 };
-			int m_shadow{ -1 };
-		};
-
-		// keeps the viewmodel rows' values.
-		void apply_viewmodel( void* context, feature_t which, int value, bool ) {
-			auto& self = *static_cast< viewmodel_client_t* >( context );
-
-			if( which == ViewmodelSway::which( ) )
-				self.m_sway = value;
-			else if( which == ViewmodelShadow::which( ) )
-				self.m_shadow = value;
-		}
-
 		// what the entry patch refuses, and the one byte it swaps.
 		bool entry_patch_edges( ) {
 			const std::vector< std::uint8_t > short_return{ x86::ret };
@@ -439,7 +424,9 @@ namespace p2sr::tests {
 		}
 
 		// off at first, each switch reaches the client, and neither says it isn't approved for runs.
-		bool viewmodel_switches( Config& config, settings::FeatureSettings& rows, const viewmodel_client_t& client ) {
+		bool viewmodel_switches( RowsClient& client ) {
+			Config& config = client.config( );
+
 			// the rows as they appear.
 			const setting_id_t    sway   = config.find( "feature_no_weapon_sway" );
 			const setting_id_t    shadow = config.find( "feature_no_viewmodel_shadow" );
@@ -449,41 +436,34 @@ namespace p2sr::tests {
 			       std::strcmp( first->m_label, "No weapon sway" ) == 0 &&
 			       std::strcmp( second->m_section, "Portal gun" ) == 0 &&
 			       std::strcmp( second->m_label, "No shadows on the portal gun" ) == 0 && !config.toggle( sway ) &&
-			       !config.toggle( shadow ) && client.m_sway == 0 && client.m_shadow == 0 &&
+			       !config.toggle( shadow ) && client.value( ViewmodelSway::which( ) ) == 0 &&
+			       client.value( ViewmodelShadow::which( ) ) == 0 &&
 			       config.find( "feature_fix_viewmodel" ) == invalid_setting ) )
 				return false;
 
 			// no note under either row.
 			char sway_note[ 128 ]{ };
 			char shadow_note[ 128 ]{ };
-			if( !( !rows.row_state( sway, sway_note, sizeof( sway_note ) ) &&
+			if( !( !client.m_rows.row_state( sway, sway_note, sizeof( sway_note ) ) &&
 			       sway_note[ 0 ] == 0 &&
-			       !rows.row_state( shadow, shadow_note, sizeof( shadow_note ) ) &&
+			       !client.m_rows.row_state( shadow, shadow_note, sizeof( shadow_note ) ) &&
 			       shadow_note[ 0 ] == 0 ) )
 				return false;
 
 			// the switches.
 			settings::SettingsModel model( config );
-			model.set_row_state( member_callback< &settings::FeatureSettings::row_state >, &rows );
+			model.set_row_state( member_callback< &settings::FeatureSettings::row_state >, &client.m_rows );
 
-			return model.toggle( sway ) && client.m_sway == 1 && model.toggle( shadow ) && client.m_shadow == 1 &&
-			       model.toggle( sway ) && client.m_sway == 0;
+			return model.toggle( sway ) && client.value( ViewmodelSway::which( ) ) == 1 &&
+			       model.toggle( shadow ) && client.value( ViewmodelShadow::which( ) ) == 1 &&
+			       model.toggle( sway ) && client.value( ViewmodelSway::which( ) ) == 0;
 		}
 
 		// the settings rows, against a client of their own.
 		bool viewmodel_settings_switch( ) {
-			viewmodel_client_t client;
+			RowsClient client;
 
-			settings::FeatureSettings::sources_t sources = row_sources( &client, &apply_viewmodel );
-			sources.m_mode                               = &in_a_run;
-
-			Config                    config;
-			settings::FeatureSettings rows;
-
-			const bool held = rows.install( config, sources ) && viewmodel_switches( config, rows, client );
-
-			rows.remove( );
-			return held;
+			return client.start_rows( ) && viewmodel_switches( client );
 		}
 
 		// the entry patch's edges, the shadow and restore decisions, and the rows: the two options off by default in

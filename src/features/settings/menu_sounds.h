@@ -16,18 +16,12 @@ namespace p2sr::settings {
 		static constexpr const char* volume_command  = "p2sr_menu_sounds_volume";
 
 		MenuSounds( );
-		~MenuSounds( ) override;
 
 		// the UI asks for them as it is used, and the game thread plays them through the engine.
 		void        install( ) override;
+		void        remove( ) override;
 		void        first_frame( ) override;
 		std::string status( ) const override;
-
-		// adds the two settings, gives sounds their saved values and follows
-		// every change. false when the config refused a setting or the
-		// listener. game thread.
-		bool install( Config& config, UiSounds& sounds );
-		void remove( ) override;
 
 		// a row's value by its command name; false for any other name.
 		bool value( const char* name, float& value ) const;
@@ -43,9 +37,7 @@ namespace p2sr::settings {
 		void on_change( setting_id_t setting );
 		void apply( );
 
-		Config*      m_config{ };
-		UiSounds*    m_sounds{ };
-		setting_id_t m_enabled{ invalid_setting };
+		setting_id_t m_enabled{ invalid_setting };  // none while it isn't in
 		setting_id_t m_volume{ invalid_setting };
 	};
 }

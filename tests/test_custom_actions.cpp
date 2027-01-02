@@ -16,6 +16,7 @@
 #include "settings/row_steps.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
+#include "settings_shown.h"
 #include "test_support.h"
 #include "tests.h"
 
@@ -922,8 +923,8 @@ namespace p2sr::tests {
 
 			// the labels of the ticked entries.
 			std::string ticked;
-			for( std::size_t index = 0; index < menu.count( ); ++index ) {
-				const settings::row_menu_item_t& item = menu.items( )[ index ];
+			for( std::size_t index = 0; index < menu.*g_menu_count; ++index ) {
+				const settings::row_menu_item_t& item = ( menu.*g_menu_items )[ index ];
 				if( item.m_checked )
 					ticked += std::string{ item.m_label } + ";";
 			}

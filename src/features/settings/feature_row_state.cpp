@@ -1,8 +1,12 @@
 #include "feature_settings.h"
+
+#include "board_submit/board_submit.h"
+#include "client.h"
 #include "fullgame/fullgame.h"
 #include "game_options/cvar_rows.h"
 #include "game_options/portal_funnel.h"
 #include "loading/load_delay.h"
+#include "recorded_partner/recorded_partner.h"
 #include "row_groups.h"
 #include "run/timer.h"
 #include "settings_layout.h"
@@ -145,7 +149,7 @@ namespace p2sr::settings {
 		if( !m_installed || !m_locked_section || setting == invalid_setting )
 			return nullptr;
 
-		const setting_info_t* info = m_config->info( setting );
+		const setting_info_t* info = config( ).info( setting );
 		if( !info || !info->m_section || std::strcmp( info->m_section, m_locked_section ) != 0 )
 			return nullptr;
 
@@ -185,11 +189,11 @@ namespace p2sr::settings {
 	}
 
 	bool FeatureSettings::run_mode( ) const {
-		return !m_sources.m_mode || m_sources.m_mode( m_sources.m_context ) == run_mode_t::run;
+		return client( ).mode( ) == run_mode_t::run;
 	}
 
 	bool FeatureSettings::practice_locked( setting_id_t setting ) const {
-		const setting_info_t* info  = m_installed ? m_config->info( setting ) : nullptr;
+		const setting_info_t* info  = m_installed ? config( ).info( setting ) : nullptr;
 		const feature_t       owner = info ? owner_of( info->m_name ) : no_feature;
 		if( owner == no_feature )
 			return false;
@@ -226,7 +230,7 @@ namespace p2sr::settings {
 			return 0;
 
 		// any other row, by its type.
-		const setting_type_t type = m_config->info( setting )->m_type;
+		const setting_type_t type = config( ).info( setting )->m_type;
 		if( type == setting_type_t::toggle )
 			return row_offer::places | switch_binds;
 
@@ -239,7 +243,7 @@ namespace p2sr::settings {
 
 		std::string shown;
 		if( !exceptions.empty( ) )
-			shown = places_tag( exceptions, *m_config->info( setting ) );
+			shown = places_tag( exceptions, *config( ).info( setting ) );
 		copy_text( tag, size, shown );
 
 		return offers( setting );
@@ -265,7 +269,7 @@ namespace p2sr::settings {
 	bool FeatureSettings::performance_state( char* note, std::size_t size ) const {
 		for( std::size_t index = 0; index < feature_count( ); ++index ) {
 			const auto which = static_cast< feature_t >( index );
-			if( performance_row( which ) && m_ids[ index ] != invalid_setting && available( which ) )
+			if( performance_row( which ) && m_ids[ index ] != invalid_setting && client( ).feature_available( which ) )
 				return false;
 		}
 
@@ -279,7 +283,7 @@ namespace p2sr::settings {
 		bool                           pending{ };
 
 		for( const feature_t member : members ) {
-			works   = works || available( member );
+			works   = works || client( ).feature_available( member );
 			pending = pending || feature_info( member ).m_run_status == run_status_t::pending_approval;
 		}
 
@@ -299,13 +303,12 @@ namespace p2sr::settings {
 		if( section_lock( setting ) || practice_locked( setting ) )
 			return true;
 
-		const setting_info_t* info = m_config->info( setting );
+		const setting_info_t* info = config( ).info( setting );
 		if( !info )
 			return false;
 
 		// a tool that can't be used where the player is, or needs something first.
-		const char* lock = m_sources.m_locked ? m_sources.m_locked( m_sources.m_context, info->m_name ) : nullptr;
-		if( lock ) {
+		if( const char* lock = row_lock( info->m_name ) ) {
 			copy_text( note, size, lock );
 			return true;
 		}
@@ -315,11 +318,11 @@ namespace p2sr::settings {
 
 		// a row that follows another says so while that one is off.
 		for( const dependent_t& dependent : dependents ) {
-			const setting_id_t parent = m_config->find( dependent.m_parent );
+			const setting_id_t parent = config( ).find( dependent.m_parent );
 			if( std::strcmp( info->m_name, dependent.m_setting ) != 0 || parent == invalid_setting )
 				continue;
 
-			if( !m_config->toggle( parent ) ) {
+			if( !config( ).toggle( parent ) ) {
 				copy_text( note, size, dependent.m_note );
 				return true;
 			}
@@ -330,15 +333,13 @@ namespace p2sr::settings {
 	}
 
 	bool FeatureSettings::feature_state( feature_t which, setting_id_t setting, char* note, std::size_t size ) const {
-		if( !available( which ) )
+		if( !client( ).feature_available( which ) )
 			return note_unavailable( which, note, size );
 
 		// does the mode allow it?
-		const run_status_t status      = feature_info( which ).m_run_status;
-		const run_mode_t   mode        = m_sources.m_mode ? m_sources.m_mode( m_sources.m_context ) : run_mode_t::run;
-		const bool         run_allowed = m_sources.m_run_allowed && m_sources.m_run_allowed( m_sources.m_context, which );
+		const run_status_t status = feature_info( which ).m_run_status;
 
-		if( status == run_status_t::practice_only && mode == run_mode_t::run && !run_allowed ) {
+		if( status == run_status_t::practice_only && run_mode( ) && !run_allowed( which ) ) {
 			// locked; the Session settings panel says why once. the funnel is a run option, so its row says it
 			// itself.
 			if( which == game_options::PortalFunnel::which( ) )
@@ -362,7 +363,7 @@ namespace p2sr::settings {
 		// a rate the rules allow only from a minimum on: below it the row is off in Run mode, and the note
 		// says so there.
 		const int minimum = feature_info( which ).m_run_minimum;
-		if( minimum > 0 && mode == run_mode_t::run ) {
+		if( minimum > 0 && run_mode( ) ) {
 			std::snprintf( note, size, "Runs allow 0 or %d and up: in Run mode 1 to %d count as off", minimum,
 			               minimum - 1 );
 			return false;
@@ -374,12 +375,26 @@ namespace p2sr::settings {
 		return false;
 	}
 
-	bool FeatureSettings::available( feature_t which ) const {
-		return !m_sources.m_available || m_sources.m_available( m_sources.m_context, which );
+	// submitting runs waits for the boards, and the recorded partner plays in challenge mode only.
+	const char* FeatureSettings::row_lock( const char* setting ) const {
+		if( const char* why = get< board_submit::BoardSubmit >( ).row_lock( setting ) )
+			return why;
+
+		if( client( ).game_state( ).m_challenge_mode || std::strcmp( setting, recorded_partner::row_setting ) != 0 )
+			return nullptr;
+
+		return recorded_partner::needs_challenge_mode;
+	}
+
+	// the one practice only row that some runs may switch.
+	bool FeatureSettings::run_allowed( feature_t which ) const {
+		using game_options::PortalFunnel;
+
+		return which == PortalFunnel::which( ) && get< PortalFunnel >( ).run_allowed( );
 	}
 
 	bool FeatureSettings::note_unavailable( feature_t which, char* note, std::size_t size ) const {
-		const char* reason = m_sources.m_reason ? m_sources.m_reason( m_sources.m_context, which ) : nullptr;
+		const char* reason = feature_reason( which, client( ).errors( ) );
 		if( !reason || !reason[ 0 ] )
 			reason = "it couldn't start in this game session";
 
@@ -390,7 +405,7 @@ namespace p2sr::settings {
 	// where an exception holds, the row says what it is there.
 	bool FeatureSettings::note_elsewhere( setting_id_t setting, char* note, std::size_t size ) const {
 		const exception_t*    place = holding_here( setting );
-		const setting_info_t* info  = m_config->info( setting );
+		const setting_info_t* info  = config( ).info( setting );
 		if( !place || !info )
 			return false;
 
@@ -400,12 +415,14 @@ namespace p2sr::settings {
 		return true;
 	}
 
-	// what a feature that works still needs.
+	// what a feature that works still needs, as it says itself (savestates in a start without Instant savestates).
 	bool FeatureSettings::note_need( feature_t owner, char* note, std::size_t size ) const {
-		if( owner == no_feature || !m_sources.m_need )
+		if( owner == no_feature )
 			return false;
 
-		const char* need = m_sources.m_need( m_sources.m_context, owner );
+		const FeatureBase* const feature = client( ).components( ).feature( owner );
+		const char* const        need    = feature ? feature->waits_for( ) : nullptr;
+
 		if( !need || !need[ 0 ] )
 			return false;
 

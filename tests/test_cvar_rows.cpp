@@ -17,6 +17,7 @@
 #include "settings/row_conditions.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
+#include "settings_test_support.h"
 #include "test_support.h"
 #include "tests.h"
 
@@ -278,7 +279,7 @@ namespace p2sr::tests {
 		// only while they differ from the default, and the player's own values come
 		// back when a row goes off and when the game quits.
 		struct cvar_bench_t {
-			TestClient m_client;
+			RowsClient m_client;
 			FakeGame&  m_game{ m_client.game( ) };
 			Config&    m_config{ m_client.config( ) };
 			CvarRows&  m_cvars{ m_client.get< CvarRows >( ) };
@@ -494,10 +495,6 @@ namespace p2sr::tests {
 			return passed;
 		}
 
-		run_mode_t mode_of( void* context ) {
-			return *static_cast< run_mode_t* >( context );
-		}
-
 		// where the player is: gameplay_conditions_free decides what follows.
 		void move_player( settings::FeatureSettings& rows, bool coop, bool challenge_mode, bool practice ) {
 			const settings::play_t play{ true, coop, true, false, challenge_mode, practice };
@@ -572,20 +569,16 @@ namespace p2sr::tests {
 		}
 
 		// the funnel stays on in a fullgame run, and its row is locked there.
-		bool funnel_stays_on_in_runs( settings::FeatureSettings& rows, cvar_bench_t& game, run_mode_t& mode ) {
+		bool funnel_stays_on_in_runs( const settings::FeatureSettings& rows, cvar_bench_t& game ) {
 			CvarRows& cvars = game.m_cvars;
-			int       funnel{ 1 };
 
 			// the funnel is never off in a fullgame run: a place that turns the row off
 			// still leaves the game's own, and Practice mode switches it off.
-			funnel = 0;
-			cvars.set_funnel( game_options::funnel_now( funnel, mode, false ) );
+			cvars.set_funnel( game_options::funnel_now( 0, run_mode_t::run, false ) );
 			const bool funnel_kept = game.value( "sv_player_funnel_into_portals" ) == 1.0f;
-			mode                   = run_mode_t::practice;
-			cvars.set_funnel( game_options::funnel_now( funnel, mode, false ) );
+			cvars.set_funnel( game_options::funnel_now( 0, run_mode_t::practice, false ) );
 			const bool funnel_practice = game.value( "sv_player_funnel_into_portals" ) == 0.0f;
-			mode                       = run_mode_t::run;
-			cvars.set_funnel( game_options::funnel_now( funnel, mode, false ) );
+			cvars.set_funnel( game_options::funnel_now( 0, run_mode_t::run, false ) );
 			const bool funnel_run = game.value( "sv_player_funnel_into_portals" ) == 1.0f;
 
 			// the funnel row is practice only in the feature table: locked in a run
@@ -622,22 +615,13 @@ namespace p2sr::tests {
 		// at a map load, except in challenge mode before the attempt; a key press
 		// always works. The funnel stays on in a run, whatever a place says.
 		bool test_cvar_rows_conditions_in_runs( ) {
-			TempFolder   folder{ "cvar_rows_conditions" };
-			cvar_bench_t game;
-			Config&      config = game.m_config;
-			run_mode_t   mode   = run_mode_t::run;
-
-			// rows in a given mode.
-			settings::FeatureSettings::sources_t sources{ };
-			sources.m_context   = &mode;
-			sources.m_apply     = apply_nothing;
-			sources.m_available = always_available;
-			sources.m_mode      = mode_of;
-			settings::FeatureSettings rows;
+			TempFolder                 folder{ "cvar_rows_conditions" };
+			cvar_bench_t               game;
+			Config&                    config = game.m_config;
+			settings::FeatureSettings& rows   = game.m_client.m_rows;
 
 			// install both.
-			if( !config.load( folder.path( ) ) || !game.m_client.start< CvarRows >( ) ||
-			    !rows.install( config, sources ) )
+			if( !config.load( folder.path( ) ) || !game.m_client.start< CvarRows >( ) || !game.m_client.start_rows( ) )
 				return false;
 
 			const setting_id_t slow = config.find( CvarRows::slow_walk_setting );
@@ -645,10 +629,8 @@ namespace p2sr::tests {
 			// each subject in turn.
 			const bool places = places_act_on_free_loads( rows, game );
 			const bool holds  = holds_and_practice_act( rows, game, slow );
-			const bool funnel = funnel_stays_on_in_runs( rows, game, mode );
+			const bool funnel = funnel_stays_on_in_runs( rows, game );
 			const bool held   = slow_walk_is_a_held_key( config, rows );
-
-			rows.remove( );
 
 			// say which part failed.
 			if( !( places && holds && funnel && held ) )
@@ -657,35 +639,25 @@ namespace p2sr::tests {
 			return places && holds && funnel && held;
 		}
 
-		// where a run is: its mode, and whether it is challenge mode.
-		struct run_place_t {
-			run_mode_t m_mode;
-			bool       m_challenge_mode;
-		};
-
-		run_mode_t place_mode( void* context ) {
-			return static_cast< run_place_t* >( context )->m_mode;
-		}
-
-		bool funnel_allowed_there( void* context, feature_t which ) {
-			return which == game_options::PortalFunnel::which( ) &&
-			       game_options::funnel_run_allowed( static_cast< run_place_t* >( context )->m_challenge_mode );
-		}
-
 		// the row is free in a challenge mode run only, and no other practice_only row is.
-		bool funnel_row_unlocks( Config& config, settings::FeatureSettings& rows, run_place_t& place ) {
+		bool funnel_row_unlocks( RowsClient& client ) {
+			const Config&                    config         = client.config( );
+			const settings::FeatureSettings& rows           = client.m_rows;
+			bool&                            challenge_mode = client.game( ).m_state.m_challenge_mode;
+
 			// the funnel row.
 			const setting_id_t funnel = config.find( "feature_funnel_into_portals" );
 
 			// the row: free in a challenge mode run, locked with a note in a fullgame one.
-			char       note[ 160 ]{ };
+			char note[ 160 ]{ };
+			challenge_mode             = true;
 			const bool cm_free         = !rows.row_state( funnel, note, sizeof( note ) );
-			place.m_challenge_mode     = false;
+			challenge_mode             = false;
 			const bool fullgame_locked = rows.row_state( funnel, note, sizeof( note ) ) &&
 			                             std::strstr( note, "full game run keeps the funnel on" );
 
 			// no other practice_only row gets the exception.
-			place.m_challenge_mode   = true;
+			challenge_mode           = true;
 			const bool others_locked = rows.row_state( config.find( "feature_trigger_view" ), note, sizeof( note ) );
 
 			if( !( cm_free && fullgame_locked && others_locked ) )
@@ -733,29 +705,13 @@ namespace p2sr::tests {
 		// keeps it on. The row unlocks only where Run mode allows it, the badge
 		// stays legal, and the demo records the row as allowed there.
 		bool test_funnel_in_challenge_mode_runs( ) {
-			TempFolder  folder{ "funnel_cm_runs" };
-			Config      config;
-			run_place_t place{ run_mode_t::run, true };
-
-			// rows by place.
-			settings::FeatureSettings::sources_t sources{ };
-			sources.m_context     = &place;
-			sources.m_apply       = apply_nothing;
-			sources.m_available   = always_available;
-			sources.m_mode        = place_mode;
-			sources.m_run_allowed = funnel_allowed_there;
-
-			// the rows.
-			settings::FeatureSettings rows;
-
-			// load and install.
-			if( !config.load( folder.path( ) ) || !rows.install( config, sources ) )
+			RowsClient client;
+			if( !client.start_rows( ) )
 				return false;
 
-			const bool row   = funnel_row_unlocks( config, rows, place );
+			const bool row   = funnel_row_unlocks( client );
 			const bool legal = funnel_off_badge_legal( );
 			const bool stamp = funnel_demo_stamped( );
-			rows.remove( );
 
 			// say which part failed.
 			if( !( row && legal && stamp ) )

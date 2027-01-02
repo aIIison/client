@@ -1,9 +1,11 @@
 #include "feature_settings.h"
 
 #include "callback.h"
+#include "client.h"
 #include "find_or_add.h"
 #include "game_options/cvar_rows.h"
 #include "game_options/remembered_cvar.h"
+#include "performance_switch.h"
 #include "row_groups.h"
 #include "settings_layout.h"
 #include "settings_model.h"
@@ -58,28 +60,7 @@ namespace p2sr::settings {
 		return value;
 	}
 
-	// -- installing --
-
-	void FeatureSettings::use_session( SessionRows* session ) noexcept {
-		m_session = session;
-		if( m_session )
-			m_session->set_arbiter( member_callback< &FeatureSettings::apply_session >, this );
-	}
-
-	// a session row's value changed: a plain row's stand-in is worked out with its hold and its
-	// exceptions, a feature's row is read as it is.
-	void FeatureSettings::apply_session( setting_id_t setting ) {
-		if( m_installed && plain_row( setting ) )
-			apply_plain( setting );
-		else
-			m_session->restore( setting );
-	}
-
 	FeatureSettings::FeatureSettings( ) : SelfAdding{ "feature_settings", stage_t::start } {
-	}
-
-	FeatureSettings::~FeatureSettings( ) {
-		remove( );
 	}
 
 	// -- which rows there are --
@@ -125,14 +106,18 @@ namespace p2sr::settings {
 		return max_groups;
 	}
 
-	bool FeatureSettings::install( Config& config, const sources_t& sources ) {
-		if( m_installed )
-			return true;
+	// -- installing --
+
+	// before anything reads the rows' values.
+	void FeatureSettings::install( ) {
+		// the Session settings panel's rows keep their values there. Settings' list holds on to it.
+		if( !m_session )
+			m_session.emplace( config( ) );
+
+		m_session->set_arbiter( member_callback< &FeatureSettings::apply_session >, this );
 
 		// starts over: nothing of an earlier install counts.
-		m_config  = &config;
-		m_sources = sources;
-		config.set_file_order( &file_place, nullptr );
+		config( ).set_file_order( &file_place, nullptr );
 		m_ids.fill( invalid_setting );
 		m_holds.fill( hold_t::none );
 		m_plain_holds.clear( );
@@ -155,7 +140,7 @@ namespace p2sr::settings {
 		}
 
 		// the other rows' exceptions, then an older file's left to move.
-		for( setting_id_t setting = 0; setting < config.count( ); ++setting )
+		for( setting_id_t setting = 0; setting < config( ).count( ); ++setting )
 			read_places( setting );
 
 		// always registered: what a mod that isn't loaded had there waits, across starts, until the mod is
@@ -163,7 +148,7 @@ namespace p2sr::settings {
 		m_old_places     = add_old_values( places_setting, "By place" );
 		m_old_conditions = add_old_values( conditions_setting, "Only in" );
 
-		added       = config.add_listener( member_callback< &FeatureSettings::on_change >, this ) && added;
+		added       = config( ).add_listener( member_callback< &FeatureSettings::on_change >, this ) && added;
 		m_installed = true;
 
 		// the switches over several rows say what those have.
@@ -172,7 +157,8 @@ namespace p2sr::settings {
 
 		migrate_places( );
 
-		return added;
+		client( ).require( added, "feature settings: the config refused a feature row's setting" );
+		listen< &FeatureSettings::on_frame >( );
 	}
 
 	// the switches over several rows that come before one of them. false when the config refused one.
@@ -181,7 +167,7 @@ namespace p2sr::settings {
 
 		// the switch for every performance row leads their section.
 		const bool first = m_performance == invalid_setting;
-		if( performance_row( which ) && first && m_sources.m_set_performance ) {
+		if( performance_row( which ) && first ) {
 			m_performance = add_switch_row( performance_setting, "Frame rate & latency", "All performance fixes",
 			                                "Turns them all off, or back on, to compare, with the two in Video, Frame rate & latency. "
 			                                "They are safe in runs." );
@@ -218,15 +204,14 @@ namespace p2sr::settings {
 		info.m_maximum     = toggle ? 0.0 : row.m_maximum;
 
 		// a client started again finds its settings still there.
-		m_ids[ index ] = find_or_add( *m_config, info );
+		m_ids[ index ] = find_or_add( config( ), info );
 		if( m_ids[ index ] == invalid_setting )
 			return false;
 
 		read_places( m_ids[ index ] );
 
 		// a session row starts at its default, whatever an older file saved.
-		if( m_session )
-			m_session->start( );
+		m_session->start( );
 
 		apply( index, true );
 		return true;
@@ -244,7 +229,7 @@ namespace p2sr::settings {
 		info.m_type        = setting_type_t::toggle;
 		info.m_default     = 1.0;
 
-		return find_or_add( *m_config, info );
+		return find_or_add( config( ), info );
 	}
 
 	// an older file's text setting.
@@ -258,19 +243,40 @@ namespace p2sr::settings {
 		info.m_type        = setting_type_t::text;
 		info.m_store       = setting_store_t::state;
 
-		return find_or_add( *m_config, info );
+		return find_or_add( config( ), info );
 	}
 
 	void FeatureSettings::remove( ) {
 		if( !m_installed )
 			return;
 
-		m_config->remove_listener( member_callback< &FeatureSettings::on_change >, this );
-		m_config->set_file_order( nullptr, nullptr );
-		if( m_session )
-			m_session->set_arbiter( nullptr, nullptr );
+		config( ).remove_listener( member_callback< &FeatureSettings::on_change >, this );
+		config( ).set_file_order( nullptr, nullptr );
+		m_session->set_arbiter( nullptr, nullptr );
 
 		m_installed = false;
+	}
+
+	// -- while the client runs --
+
+	// the Coop rows go back to their defaults when a coop session starts or ends. on a split-screen restart the role
+	// briefly goes away, but both players are still connected.
+	void FeatureSettings::on_frame( const frame_event_t& event ) {
+		const game_state_t& state = *event.m_state;
+		m_session->coop( state.m_coop_role != coop_role_t::none || state.m_splitscreen );
+	}
+
+	// a session row's value changed: a plain row's stand-in is worked out with its hold and its
+	// exceptions, a feature's row is read as it is.
+	void FeatureSettings::apply_session( setting_id_t setting ) {
+		if( m_installed && plain_row( setting ) )
+			apply_plain( setting );
+		else
+			m_session->restore( setting );
+	}
+
+	void FeatureSettings::report( Report& report ) const {
+		m_ready_binds.report( game( ), report );
 	}
 
 	// -- values --
@@ -285,9 +291,9 @@ namespace p2sr::settings {
 
 	int FeatureSettings::value( std::size_t index ) const noexcept {
 		if( feature_rows( )[ index ].m_maximum <= 1 )
-			return m_config->toggle( m_ids[ index ] ) ? 1 : 0;
+			return config( ).toggle( m_ids[ index ] ) ? 1 : 0;
 
-		return m_config->integer( m_ids[ index ] );
+		return config( ).integer( m_ids[ index ] );
 	}
 
 	int FeatureSettings::effective( std::size_t index ) const noexcept {
@@ -297,10 +303,19 @@ namespace p2sr::settings {
 		return effective_value( which, value( index ), place, m_holds[ index ] );
 	}
 
+	// the effective value to the client, whether or not the row is available, so it takes effect once it is. chosen: the
+	// player's own value changed (or was loaded), not only where it counts.
 	void FeatureSettings::apply( std::size_t index, bool chosen ) {
-		m_applied[ index ] = effective( index );
-		if( m_sources.m_apply )
-			m_sources.m_apply( m_sources.m_context, static_cast< feature_t >( index ), m_applied[ index ], chosen );
+		m_applied[ index ]             = effective( index );
+		client( ).features( )[ index ] = m_applied[ index ];
+
+		// a performance row set by hand ends what switching them all off remembered.
+		if( chosen && performance_row( static_cast< feature_t >( index ) ) )
+			get< PerformanceSwitch >( ).forget( );
+
+		// the start applies them all at its end, and the shutdown none any more.
+		if( client( ).started( ) )
+			client( ).apply_enabled_state( );
 	}
 
 	void FeatureSettings::reapply( std::size_t index ) {
@@ -310,7 +325,7 @@ namespace p2sr::settings {
 
 	// what a row's value is where the player is.
 	double FeatureSettings::acting( setting_id_t setting ) const {
-		const setting_info_t* info = m_installed ? m_config->info( setting ) : nullptr;
+		const setting_info_t* info = m_installed ? config( ).info( setting ) : nullptr;
 		if( !info )
 			return 0.0;
 
@@ -320,13 +335,13 @@ namespace p2sr::settings {
 
 		switch( info->m_type ) {
 		case setting_type_t::toggle:
-			return m_config->toggle( setting ) ? 1.0 : 0.0;
+			return config( ).toggle( setting ) ? 1.0 : 0.0;
 
 		case setting_type_t::integer:
-			return m_config->integer( setting );
+			return config( ).integer( setting );
 
 		case setting_type_t::decimal:
-			return m_config->decimal( setting );
+			return config( ).decimal( setting );
 
 		default:
 			return 0.0;
@@ -415,11 +430,11 @@ namespace p2sr::settings {
 
 	// a switch follows its rows; the own listener stays out. true when it changed.
 	bool FeatureSettings::write_switch( setting_id_t setting, bool on ) {
-		if( m_config->toggle( setting ) == on )
+		if( config( ).toggle( setting ) == on )
 			return false;
 
 		m_writing          = true;
-		const bool written = m_config->set_toggle( setting, on );
+		const bool written = config( ).set_toggle( setting, on );
 		m_writing          = false;
 
 		return written;
@@ -437,7 +452,6 @@ namespace p2sr::settings {
 		const bool stored = store( index, std::max( value, feature_info( which ).m_minimum ) );
 		m_writing         = false;
 		follow_performance( );
-
 		follow_groups( );
 
 		// the client took the value as it is; where the row's exception or a hold says otherwise, it gets
@@ -451,13 +465,13 @@ namespace p2sr::settings {
 	// a session row is this session's, never saved (session_rows.h).
 	bool FeatureSettings::store( std::size_t index, int value ) {
 		const setting_id_t setting = m_ids[ index ];
-		if( m_session && m_session->session( setting ) )
+		if( m_session->session( setting ) )
 			return m_session->set( setting, value );
 
 		if( feature_rows( )[ index ].m_maximum <= 1 )
-			return m_config->set_toggle( setting, value != 0 );
+			return config( ).set_toggle( setting, value != 0 );
 
-		return m_config->set_integer( setting, value );
+		return config( ).set_integer( setting, value );
 	}
 
 	// the player's edit, or the file's.
@@ -468,9 +482,12 @@ namespace p2sr::settings {
 		// the switch for all of them does what p2sr_performance does: each row comes back through set( ).
 		// when nothing could change, the switch goes back to what the rows say.
 		if( setting == m_performance ) {
-			m_sources.m_set_performance( m_sources.m_context, m_config->toggle( setting ) );
-			follow_performance( );
+			PerformanceSwitch& performance = get< PerformanceSwitch >( );
 
+			if( performance.works( ) )
+				performance.set( config( ).toggle( setting ) );
+
+			follow_performance( );
 			return;
 		}
 
@@ -493,14 +510,14 @@ namespace p2sr::settings {
 
 	// a group's row switches every member, as the player's edit of each would.
 	void FeatureSettings::switch_group( std::size_t slot ) {
-		const bool on = m_config->toggle( m_groups[ slot ] );
+		const bool on = config( ).toggle( m_groups[ slot ] );
 		for( const feature_t member : members_of( slot ) ) {
 			const auto index = static_cast< std::size_t >( member );
 			if( m_ids[ index ] == invalid_setting )
 				continue;
 
 			m_writing = true;
-			m_config->set_toggle( m_ids[ index ], on );
+			config( ).set_toggle( m_ids[ index ], on );
 			m_writing = false;
 			apply( index, true );
 		}
@@ -508,5 +525,4 @@ namespace p2sr::settings {
 		follow_performance( );
 		follow_groups( );
 	}
-
 }

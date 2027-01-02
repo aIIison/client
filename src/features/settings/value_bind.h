@@ -55,14 +55,6 @@ namespace p2sr::settings {
 			return m_shown;
 		}
 
-		const char* note( ) const noexcept {
-			return m_note;
-		}
-
-		bind_kind_t kind( ) const noexcept {
-			return m_kind;
-		}
-
 	private:
 		void publish( );
 

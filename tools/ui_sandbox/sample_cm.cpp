@@ -136,9 +136,7 @@ namespace p2sr::sandbox {
 		run_mode::badge_t run_mode::RunMode::* g_badge{ };
 	}
 
-	SampleChambers::SampleChambers( Ui& ui )
-	    : m_ui( ui ), m_game( m_client->game( ), const_cast< game_state_t& >( m_client->game_state( ) ) ) {
-		m_client->available( ).fill( true );
+	SampleChambers::SampleChambers( Client& client, tests::FakeGame& game ) : m_client( client ), m_game( game ) {
 	}
 
 	SampleChambers::~SampleChambers( ) {
@@ -152,6 +150,8 @@ namespace p2sr::sandbox {
 	}
 
 	bool SampleChambers::start( bool imported, bool long_times ) {
+		m_client.available( ).fill( true );
+
 		// long times: five thousand seconds more on every one.
 		if( long_times )
 			m_longer = 5000.0;
@@ -257,7 +257,7 @@ namespace p2sr::sandbox {
 	// the timer and the boards over the store; own_times also gives the boards the player's times.
 	bool SampleChambers::install_parts( bool own_times ) {
 		// the timer, then the features the screen shows as on.
-		m_client->components( ).install( m_timer );
+		m_client.components( ).install( m_timer );
 
 		if( !m_timer.works( ) )
 			return false;
@@ -300,17 +300,17 @@ namespace p2sr::sandbox {
 	}
 
 	void SampleChambers::keep_on( FeatureBase& feature, feature_t which ) {
-		feature.*g_works                                             = true;
-		m_client->features( )[ static_cast< std::size_t >( which ) ] = 1;
+		feature.*g_works                                            = true;
+		m_client.features( )[ static_cast< std::size_t >( which ) ] = 1;
 		feature.switch_to( true );
 	}
 
 	// not with its own install( ), which asks the game's display whether anything can show.
 	bool SampleChambers::install_check( ) {
-		services_t services = services_of( *m_client );
+		services_t services = services_of( m_client );
 		services.m_ui       = &m_ui;
 
-		auto& check = m_client->get< preflight::PreflightScreen >( );
+		auto& check = m_client.get< preflight::PreflightScreen >( );
 		check.use( services );
 		check.ScreenBase::install( );
 		m_checks = check.installed( );
@@ -319,12 +319,12 @@ namespace p2sr::sandbox {
 	}
 
 	bool SampleChambers::set_badge( const run_mode::badge_t& badge ) {
-		run_mode::badge_t& shown = m_client->get< run_mode::RunMode >( ).*g_badge;
+		run_mode::badge_t& shown = m_client.get< run_mode::RunMode >( ).*g_badge;
 		if( same_badge( shown, badge ) )
 			return false;
 
 		shown = badge;
-		m_client->get< preflight::PreflightScreen >( ).refresh( );
+		m_client.get< preflight::PreflightScreen >( ).refresh( );
 
 		return true;
 	}
@@ -341,7 +341,7 @@ namespace p2sr::sandbox {
 		return cheats_off;
 	}
 
-	SampleCm::SampleCm( Ui& ui ) : m_ui( ui ), m_chambers( ui ) {
+	SampleCm::SampleCm( Client& client, tests::FakeGame& game ) : m_ui( client.ui( ) ), m_chambers( client, game ) {
 	}
 
 	SampleCm::~SampleCm( ) {
@@ -419,7 +419,7 @@ namespace p2sr::sandbox {
 		if( !m_checks )
 			return start_chamber( map, nullptr );
 
-		auto& check = m_client->get< preflight::PreflightScreen >( );
+		auto& check = m_client.get< preflight::PreflightScreen >( );
 		return check.start( { member_callback< &SampleChambers::start_chamber >, this, map, nullptr } );
 	}
 

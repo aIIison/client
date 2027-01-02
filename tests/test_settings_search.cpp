@@ -3,6 +3,7 @@
 #include "settings/settings_screen.h"
 #include "elements/dropdown.h"
 #include "screen_input.h"
+#include "settings_shown.h"
 
 #include "ui_test_support.h"
 #include "tests.h"
@@ -39,7 +40,7 @@ namespace p2sr::tests {
 		bool search_matches_words( settings::SettingsSearch& search, const settings::search_page_t* pages ) {
 			// a word of a description, in any case.
 			const bool description = run_search( search, pages, "SCALES" ) == "0:Client|1:HUD|2:HUD scale|" &&
-			                         search.searching( ) && search.matches( ) == 1;
+			                         search.searching( );
 
 			// a mod's rows sit under its name.
 			const bool owner     = run_search( search, pages, "zeta" ) == "0:Mods|1:zeta|2:Show zeta|2:Restart|";
@@ -62,7 +63,7 @@ namespace p2sr::tests {
 
 			// nothing matches: still searching, no results.
 			const bool none = run_search( search, pages, "nothing like this" ).empty( ) && search.searching( ) &&
-			                  search.matches( ) == 0 && !search.first_match( );
+			                  !search.first_match( );
 
 			return description && owner && pages_too && words && page && every && none;
 		}
@@ -119,8 +120,7 @@ namespace p2sr::tests {
 			endless.m_entries = &endless_entries;
 			const settings::search_page_t many[]{ { "Endless", 2, endless } };
 			search.run( "same", many, 1 );
-			const bool truncated = search.truncated( ) && search.matches( ) == 400 &&
-			                       *search.result_count( ) == settings::SettingsSearch::max_results;
+			const bool truncated = search.truncated( ) && *search.result_count( ) == settings::SettingsSearch::max_results;
 
 			return matched && found && truncated;
 		}
@@ -274,13 +274,13 @@ namespace p2sr::tests {
 			const bool searching = screen.search( ).searching( ) &&
 			                       search_outline( screen.search( ) ) == "0:HUD & crosshair|1:HUD|2:HUD scale|";
 			const bool opened = !screen.open_result( 0 ) && screen.open_result( 2 ) && !screen.search( ).searching( ) &&
-			                    screen.highlight( ) == scale &&
+			                    screen.*g_highlighted_row == scale &&
 			                    settings_outline( screen.model( ) ) == "0:HUD|2:HUD scale|" &&
 			                    screen.model( ).page( ) == 1 && screen.model( ).jump_row( ) == 1;
 
 			// a page's match: its source shows it.
 			screen.set_query( "brightness" );
-			const bool typed = screen.highlight( ) == -1;
+			const bool typed = screen.*g_highlighted_row == -1;
 			video.press( ui_key::down );
 			const bool waited = screen.search( ).searching( ) && shown.m_item == -2;
 			video.press( ui_key::enter );
@@ -296,7 +296,7 @@ namespace p2sr::tests {
 			// opening the list again starts without a search or a highlight.
 			screen.set_query( "hud" );
 			screen.open( );
-			const bool fresh = !screen.search( ).searching( ) && screen.highlight( ) == -1;
+			const bool fresh = !screen.search( ).searching( ) && screen.*g_highlighted_row == -1;
 
 			return searching && opened && typed && waited && paged && cleared && left && fresh;
 		}

@@ -1,6 +1,8 @@
 #include "config.h"
 #include "config_file.h"
 #include "demos/demos.h"
+#include "fake_game/test_client.h"
+#include "fixes.h"
 #include "menus/menu_screen.h"
 #include "run/ghost.h"
 #include "settings/about_rows.h"
@@ -8,9 +10,11 @@
 #include "hud/crosshair.h"
 #include "hud/hud.h"
 #include "settings/menu_sounds.h"
+#include "settings/open_settings.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
 #include "settings/settings_screen.h"
+#include "settings_shown.h"
 #include "elements/commit_field.h"
 #include "elements/keep_in_view.h"
 #include "elements/scroll_spy.h"
@@ -20,6 +24,9 @@
 #include "fps/partner_view.h"
 #include "fps/projected_shadow_cache.h"
 #include "fps/queued_frames.h"
+#include "performance_switch.h"
+#include "settings_test_support.h"
+#include "ui_backend.h"
 #include "ui_test_support.h"
 #include "test_support.h"
 #include "tests.h"
@@ -38,6 +45,24 @@
 #include <vector>
 
 namespace p2sr::tests {
+	namespace {
+		// where a page's list last scrolled.
+		settings::page_jump_t ( *g_page_jump )( settings::SettingsScreen& screen, ui_model_t model ){ };
+	}
+
+	// the jump is in a type of the screen's own, which no test can name: a function reads it. otherwise as
+	// private_member_t.
+	template < auto slot_of >
+	struct page_jump_reader_t {
+		static settings::page_jump_t read( settings::SettingsScreen& screen, ui_model_t model ) {
+			return ( screen.*slot_of )( model )->m_jump;
+		}
+
+		static inline const bool filled_in = ( g_page_jump = &read, true );
+	};
+
+	template struct page_jump_reader_t< &settings::SettingsScreen::slot_of >;
+
 	namespace {
 		// the list's pages as "id:label".
 		std::string pages_outline( const settings::SettingsModel& model ) {
@@ -309,57 +334,27 @@ namespace p2sr::tests {
 			       !settings::feature_reason( no_feature, errors );
 		}
 
-		// the client behind the feature rows: its values, its mode and what it was told to apply.
-		struct feature_client_t {
-			feature_values_t          m_values{ default_features( ) };
-			run_mode_t                m_mode{ run_mode_t::run };
-			int                       m_applied{ };
-			settings::FeatureSettings m_rows;
+		// a client with the switch for every performance row, whose auto demos couldn't start.
+		struct feature_client_t : RowsClient {
+			std::size_t m_applied{ };  // how many rows gave the client their value at the start
 
-			static void apply( void* context, feature_t which, int value, bool ) {
-				feature_client_t& self = *static_cast< feature_client_t* >( context );
+			bool install( ) {
+				feature_values_t&      values  = client( ).features( );
+				const feature_values_t unasked = values;
+				values.fill( -1 );
 
-				self.m_values[ static_cast< std::size_t >( which ) ] = value;
-				++self.m_applied;
-			}
-
-			// auto demos is the one row that couldn't start.
-			static bool available( void*, feature_t which ) {
-				return which != demos::Demos::which( );
-			}
-
-			static const char* reason( void*, feature_t which ) {
-				return which == demos::Demos::which( ) ? "the demo hook wasn't found" : nullptr;
-			}
-
-			static run_mode_t mode( void* context ) {
-				return static_cast< feature_client_t* >( context )->m_mode;
-			}
-
-			// what Fixes::set_performance does through the client: every
-			// performance row to 0, or back to its default.
-			static void set_performance( void* context, bool on ) {
-				feature_client_t& self = *static_cast< feature_client_t* >( context );
+				if( !start_rows( ) || !start< Fixes, PerformanceSwitch >( ) )
+					return false;
 
 				for( std::size_t index = 0; index < feature_count( ); ++index ) {
-					if( feature_rows( )[ index ].m_group != feature_group_t::performance )
-						continue;
-
-					self.m_values[ index ] = on ? feature_rows( )[ index ].m_default : 0;
-					self.m_rows.set( static_cast< feature_t >( index ), self.m_values[ index ] );
+					if( values[ index ] != -1 )
+						++m_applied;
+					else
+						values[ index ] = unasked[ index ];
 				}
-			}
 
-			bool install( Config& config ) {
-				settings::FeatureSettings::sources_t sources{ };
-				sources.m_context         = this;
-				sources.m_apply           = apply;
-				sources.m_available       = available;
-				sources.m_reason          = reason;
-				sources.m_mode            = mode;
-				sources.m_set_performance = set_performance;
-
-				return m_rows.install( config, sources );
+				client( ).feature_failed( demos::Demos::which( ), "the demo hook wasn't found" );
+				return true;
 			}
 		};
 
@@ -379,7 +374,7 @@ namespace p2sr::tests {
 			bool passed = ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting &&
 			              config.find( "feature_settings_screen" ) == invalid_setting &&
 			              config.find( "feature_pause_menu" ) == invalid_setting &&
-			              client.m_applied == static_cast< int >( listed ) && listed == feature_count( ) - 34;
+			              client.m_applied == listed && listed == feature_count( ) - 34;
 			const setting_info_t* rate_info = config.info( rate );
 
 			passed = passed && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 &&
@@ -433,13 +428,14 @@ namespace p2sr::tests {
 			// the player's edit, through the settings list.
 			model.reveal( ghost );
 			if( !( model.toggle( ghost ) &&
-			       client.m_values[ static_cast< std::size_t >( ghost::Ghost::which( ) ) ] == 1 ) )
+			       client.value( ghost::Ghost::which( ) ) == 1 ) )
 				return false;
 
 			// p2sr_feature: the setting follows, nothing is applied again.
-			const int applied = client.m_applied;
+			bool       stored{ };
+			const auto set_by_command = [ & ]( ) { stored = rows.set( ghost::Ghost::which( ), 0 ); };
 
-			if( !( rows.set( ghost::Ghost::which( ), 0 ) && !config.toggle( ghost ) && client.m_applied == applied &&
+			if( !( client.applies_nothing( set_by_command ) && stored && !config.toggle( ghost ) &&
 			       !rows.set( menu::MenuScreen::which( ), 0 ) ) )
 				return false;
 
@@ -459,7 +455,7 @@ namespace p2sr::tests {
 			if( !( funnel && funnel->m_locked ) )
 				return false;
 
-			client.m_mode = run_mode_t::practice;
+			client.play_in( run_mode_t::practice );
 			session.rebuild( );
 			funnel = settings_row( session, "Funnel into portals" );
 			if( !( funnel && !funnel->m_locked && !funnel->m_note[ 0 ] &&
@@ -497,14 +493,14 @@ namespace p2sr::tests {
 			       model.toggle( faster ) && !config.toggle( faster ) &&
 			       !config.toggle( config.find( "feature_shadow_cache" ) ) &&
 			       !config.toggle( config.find( "feature_shadow_depth_reuse" ) ) &&
-			       client.m_values[ static_cast< std::size_t >( Multicore::which( ) ) ] == 0 &&
+			       client.value( Multicore::which( ) ) == 0 &&
 			       config.toggle( loads ) && config.toggle( config.find( "feature_load_uncap" ) ) ) )
 				return false;
 
 			if( !( rows.set( Multicore::which( ), 1 ) && config.toggle( faster ) &&
 			       rows.set( Multicore::which( ), 0 ) && !config.toggle( faster ) && model.toggle( faster ) &&
 			       config.toggle( faster ) &&
-			       client.m_values[ static_cast< std::size_t >( OcclusionSkip::which( ) ) ] == 1 ) )
+			       client.value( OcclusionSkip::which( ) ) == 1 ) )
 				return false;
 
 			// a locked row can't be reset either.
@@ -513,20 +509,20 @@ namespace p2sr::tests {
 
 			// the switch for all performance rows: off switches every one
 			// off, and it follows the rows (one row on is on again).
-			const setting_id_t all     = config.find( settings::FeatureSettings::performance_setting );
-			const auto         rate_at = static_cast< std::size_t >( PartnerView::which( ) );
+			const setting_id_t all = config.find( settings::FeatureSettings::performance_setting );
 			model.reveal( all );
 			const settings::row_t* all_row = settings_row( model, "All performance fixes" );
 
 			if( !( all != invalid_setting && all_row && !all_row->m_locked && !all_row->m_note[ 0 ] &&
 			       config.toggle( all ) && model.toggle( all ) && !config.toggle( all ) &&
-			       client.m_values[ rate_at ] == 0 && config.integer( rate ) == 0 &&
+			       client.value( PartnerView::which( ) ) == 0 && config.integer( rate ) == 0 &&
 			       !config.toggle( config.find( "feature_shadow_cache" ) ) ) )
 				return false;
 
 			if( !( rows.set( ProjectedShadowCache::which( ), 1 ) && config.toggle( all ) &&
 			       rows.set( ProjectedShadowCache::which( ), 0 ) && !config.toggle( all ) && model.toggle( all ) &&
-			       config.toggle( all ) && client.m_values[ rate_at ] == 120 && config.integer( rate ) == 120 ) )
+			       config.toggle( all ) && client.value( PartnerView::which( ) ) == 120 &&
+			       config.integer( rate ) == 120 ) )
 				return false;
 
 			// a rate up to 1000 walks the frame rates and takes a typed value.
@@ -535,7 +531,7 @@ namespace p2sr::tests {
 
 			if( !( rate_row && model.step( rate, 1 ) && config.integer( rate ) == 144 &&
 			       model.set_value( rate, "130" ) && config.integer( rate ) == 130 && model.step( rate, -1 ) &&
-			       config.integer( rate ) == 120 && client.m_values[ rate_at ] == 120 ) )
+			       config.integer( rate ) == 120 && client.value( PartnerView::which( ) ) == 120 ) )
 				return false;
 
 			return true;
@@ -583,98 +579,55 @@ namespace p2sr::tests {
 
 		// a setting per feature row, what the player and p2sr_feature change, and the locks.
 		bool test_feature_settings( ) {
-			Config           config;
 			feature_client_t client;
+			Config&          config = client.config( );
 
-			if( !client.install( config ) || !feature_rows_listed( config, client ) )
+			if( !client.install( ) || !feature_rows_listed( config, client ) )
 				return false;
 
 			// one list on the client's row state, as the screen has it.
 			settings::SettingsModel model( config );
 			model.set_row_state( member_callback< &settings::FeatureSettings::row_state >, &client.m_rows );
 
-			const bool all = feature_rows_edit( config, client, model ) && feature_rows_approved( config, model ) &&
-			                 feature_group_rows( config, client, model ) &&
-			                 feature_section_lock( config, client, model );
-			client.m_rows.remove( );
-
-			return all;
+			return feature_rows_edit( config, client, model ) && feature_rows_approved( config, model ) &&
+			       feature_group_rows( config, client, model ) && feature_section_lock( config, client, model );
 		}
-
-		// a client with every row available, in practice mode. its switch for the performance rows only tells the
-		// rows, so m_values holds what was applied.
-		struct queue_client_t {
-			feature_values_t          m_values{ default_features( ) };
-			settings::FeatureSettings m_rows;
-
-			static void apply( void* context, feature_t which, int value, bool ) {
-				static_cast< queue_client_t* >( context )->m_values[ static_cast< std::size_t >( which ) ] = value;
-			}
-
-			static bool available( void*, feature_t ) {
-				return true;
-			}
-
-			static run_mode_t mode( void* ) {
-				return run_mode_t::practice;
-			}
-
-			static void set_performance( void* context, bool on ) {
-				queue_client_t& self = *static_cast< queue_client_t* >( context );
-
-				for( std::size_t index = 0; index < feature_count( ); ++index ) {
-					if( feature_rows( )[ index ].m_group == feature_group_t::performance )
-						self.m_rows.set( static_cast< feature_t >( index ), on ? feature_rows( )[ index ].m_default : 0 );
-				}
-			}
-
-			bool install( Config& config ) {
-				settings::FeatureSettings::sources_t sources{ };
-				sources.m_context         = this;
-				sources.m_apply           = apply;
-				sources.m_available       = available;
-				sources.m_mode            = mode;
-				sources.m_set_performance = set_performance;
-
-				return m_rows.install( config, sources );
-			}
-		};
 
 		// the row offers 1 to 2 (1 is the game's own depth): 0 is made 1, and at 1 it counts as off for the
 		// switch for every performance row.
 		bool test_render_queue_minimum( ) {
-			queue_client_t client;
-
 			// a config that saved 0.
 			TempFolder folder{ "render_queue_minimum" };
 			write_file( folder.file( config_file_name ), "version = 2\nfeature_frame_queue_depth = 0\n" );
-			Config                     config;
+			RowsClient                 client;
+			Config&                    config = client.config( );
 			settings::FeatureSettings& rows   = client.m_rows;
-			bool                       passed = config.load( folder.path( ) ) && client.install( config );
+			client.play_in( run_mode_t::practice );
+			bool passed = config.load( folder.path( ) ) && client.start_rows( ) &&
+			              client.start< Fixes, PerformanceSwitch >( );
 
 			// the row runs from 1 to 2, and the 0 loaded as 1.
-			const auto            at   = static_cast< std::size_t >( QueuedFrames::which( ) );
 			const setting_id_t    row  = config.find( "feature_frame_queue_depth" );
 			const setting_id_t    all  = config.find( settings::FeatureSettings::performance_setting );
 			const setting_info_t* info = config.info( row );
 
 			passed = passed && info && info->m_minimum == 1.0 && info->m_maximum == 2.0 && config.integer( row ) == 1 &&
-			         client.m_values[ at ] == 1;
+			         client.value( QueuedFrames::which( ) ) == 1;
 
 			// p2sr_feature and the switch for every performance row: 0 is 1,
 			// and the switch reads off with the row at 1.
 			passed = passed && rows.set( QueuedFrames::which( ), 2 ) && config.integer( row ) == 2 &&
 			         rows.set( QueuedFrames::which( ), 0 ) && config.integer( row ) == 1 &&
-			         client.m_values[ at ] == 1 && !config.set_integer( row, 0 ) && config.integer( row ) == 1;
+			         client.value( QueuedFrames::which( ) ) == 1 && !config.set_integer( row, 0 ) &&
+			         config.integer( row ) == 1;
 			passed = passed && rows.set( QueuedFrames::which( ), 2 ) && config.toggle( all ) &&
 			         config.set_toggle( all, false ) && !config.toggle( all ) && config.integer( row ) == 1 &&
-			         client.m_values[ at ] == 1 && config.set_toggle( all, true ) && config.toggle( all ) &&
-			         config.integer( row ) == 1;
+			         client.value( QueuedFrames::which( ) ) == 1 && config.set_toggle( all, true ) &&
+			         config.toggle( all ) && config.integer( row ) == 1;
 
 			// Reset goes back to the default, 1.
 			passed = passed && rows.set( QueuedFrames::which( ), 2 ) && config.reset( row ) &&
-			         config.integer( row ) == 1 && client.m_values[ at ] == 1;
-			rows.remove( );
+			         config.integer( row ) == 1 && client.value( QueuedFrames::which( ) ) == 1;
 
 			return passed;
 		}
@@ -947,13 +900,13 @@ namespace p2sr::tests {
 		// Settings > Audio's two rows are client settings the Settings
 		// list leaves to the Audio page, served and set by their command names.
 		bool test_menu_sound_settings( ) {
-			Config               config;
-			UiSounds             sounds;
-			settings::MenuSounds menu_sounds;
+			TestClient            client;
+			Config&               config      = client.config( );
+			UiSounds&             sounds      = UiBackend::instance( ).sounds( );
+			settings::MenuSounds& menu_sounds = client.get< settings::MenuSounds >( );
 
 			// installed, both rows start at their defaults.
-
-			if( !menu_sounds.install( config, sounds ) )
+			if( !client.start< settings::MenuSounds >( ) )
 				return false;
 
 			float      value{ };
@@ -973,8 +926,11 @@ namespace p2sr::tests {
 			// the Settings list leaves the row to the Audio page, and it goes with removal.
 			const setting_info_t* info     = config.info( config.find( menu_sounds_setting ) );
 			const bool            unlisted = info && !settings::SettingsModel::listed( *info );
-			menu_sounds.remove( );
+			client.stop( );
 			const bool removed = !menu_sounds.value( settings::MenuSounds::enabled_command, value );
+
+			// the UI's sounds outlive this client.
+			sounds.set_player( nullptr, nullptr );
 
 			return defaults && off && volume && refused && unlisted && removed;
 		}
@@ -982,28 +938,28 @@ namespace p2sr::tests {
 		// General's About shows the client's version and the folder with the player's files as rows, added once even when
 		// installed again.
 		bool test_settings_about( ) {
-			Ui                       ui;
-			Config                   config;
-			settings::SettingsScreen screen( config, ui );
-			settings::AboutRows      about;
-
-			const char* folder = "C:/Data/P2SR Client";
-			if( !screen.install( ) || !about.install( config, screen, version( ), folder ) )
+			TestClient client;
+			client.set_user_data( "C:/Data/P2SR Client" );
+			if( !client.start_settings( ) || !client.start< settings::AboutRows >( ) )
 				return false;
 
-			// both are kept, and the rows are General's, the page after the empty Favourites.
-			const bool shown = std::string( about.version( ) ) == std::string{ "P2SR Client " } + version( ) &&
-			                   std::strcmp( about.folder( ), folder ) == 0;
+			const Config&             config = client.config( );
+			const std::string         name   = config.info( config.find( settings::AboutRows::client_row ) )->m_label;
+			const std::string         files  = config.info( config.find( settings::AboutRows::folder_row ) )->m_description;
+			settings::SettingsScreen& screen = client.get< settings::OpenSettings >( ).screen( );
+
+			// the rows are General's, the page after the empty Favourites.
+			const bool shown = name == std::string{ "P2SR Client " } + version( ) &&
+			                   files == "Settings, demos, mods and logs, in C:/Data/P2SR Client";
 			screen.show_list_page( 1 );
 			const bool page = screen.model( ).page_count( ) == 2 &&
 			                  settings_outline( screen.model( ) ).find( "0:About|2:P2SR Client " ) != std::string::npos;
 
 			const std::size_t rows  = *screen.model( ).row_count( );
-			const bool        again = about.install( config, screen, version( ), "" ) && *screen.model( ).row_count( ) == rows;
-			about.remove( );
+			const bool        again = client.start< settings::AboutRows >( ) && *screen.model( ).row_count( ) == rows;
 
 			if( !( shown && page && again ) )
-				std::printf( "\n  shown=%d page=%d again=%d (%s, %s)\n", shown, page, again, about.version( ),
+				std::printf( "\n  shown=%d page=%d again=%d (%s, %s)\n", shown, page, again, name.c_str( ),
 				             settings_outline( screen.model( ) ).c_str( ) );
 
 			return shown && page && again;
@@ -1020,11 +976,11 @@ namespace p2sr::tests {
 			if( !screen.install( ) || !screen.open( ) )
 				return false;
 
-			const bool game = screen.over_game( );
+			const bool game = screen.*g_over_game;
 			screen.close( );
 			in_map = false;
 
-			return screen.open( ) && game && !screen.over_game( );
+			return screen.open( ) && game && !( screen.*g_over_game );
 		}
 
 		// the list always has a picked row: its first, then the one the mouse is over or the keys move to.
@@ -1041,19 +997,19 @@ namespace p2sr::tests {
 
 			const settings::SettingsModel& model  = screen.model( );
 			const settings::row_t*         first  = model.focused_row( );
-			const bool                     starts = first && first->m_id == screen.picked( ) && !model.showing_focus( ) &&
-			                    std::strcmp( screen.about_text( ), first->m_description ) == 0;
+			const bool                     starts = first && first->m_id == screen.*g_picked_row && !model.showing_focus( ) &&
+			                    std::strcmp( screen.*g_about_text, first->m_description ) == 0;
 
 			// its own row on another page.
-			const auto before = screen.picked( );
-			const bool turned = screen.show_list_page( 2 ) && screen.picked( ) != before && screen.picked( ) >= 0;
+			const auto before = screen.*g_picked_row;
+			const bool turned = screen.show_list_page( 2 ) && screen.*g_picked_row != before && screen.*g_picked_row >= 0;
 
 			// the mouse, and a key from there.
-			const auto last = static_cast< setting_id_t >( screen.picked( ) );
+			const auto last = static_cast< setting_id_t >( screen.*g_picked_row );
 			screen.key( ui_key::end );
-			const auto end = screen.picked( );
+			const auto end = screen.*g_picked_row;
 			screen.hover_row( last );
-			const bool hovered = screen.picked( ) == static_cast< std::int32_t >( last ) && !model.showing_focus( );
+			const bool hovered = screen.*g_picked_row == static_cast< std::int32_t >( last ) && !model.showing_focus( );
 
 			if( !( starts && turned && end >= 0 && hovered ) )
 				std::printf( "\n  starts=%d turned=%d end=%d hovered=%d\n", starts, turned, end, hovered );
@@ -1075,19 +1031,19 @@ namespace p2sr::tests {
 				return false;
 
 			// its own page, once there is a picture.
-			const bool without = screen.select_section( "Portal indicator" ) && !screen.preview_shown( );
+			const bool without = screen.select_section( "Portal indicator" ) && !( screen.*g_preview_shown );
 			screen.set_preview( "?p2sr/image/preview", 22 );
-			const bool home = screen.preview_shown( );
+			const bool home = screen.*g_preview_shown;
 
 			// Favourites with one of them, until it is of no use.
-			const bool none = screen.show_list_page( 0 ) && !screen.preview_shown( );
+			const bool none = screen.show_list_page( 0 ) && !( screen.*g_preview_shown );
 			screen.turn_favourite( config.find( "quickhud_blue" ) );
-			const bool favourite = screen.preview_shown( );
+			const bool favourite = screen.*g_preview_shown;
 			config.set_text( style, "portal2" );
-			const bool unused = !screen.preview_shown( );
+			const bool unused = !( screen.*g_preview_shown );
 			config.set_text( style, "bars" );
 
-			const bool other = screen.select_section( "Full game timer" ) && !screen.preview_shown( );
+			const bool other = screen.select_section( "Full game timer" ) && !( screen.*g_preview_shown );
 
 			if( !( without && home && none && favourite && unused && other ) )
 				std::printf( "\n  without=%d home=%d none=%d favourite=%d unused=%d other=%d\n", without, home, none, favourite,
@@ -1103,7 +1059,7 @@ namespace p2sr::tests {
 					continue;
 
 				screen.hover_row( setting );
-				return screen.about_does( );
+				return screen.*g_about_does;
 			}
 
 			return "";
@@ -1124,9 +1080,9 @@ namespace p2sr::tests {
 			const bool texts   = row_hint( screen, config.find( "demo_name" ) ).empty( );
 
 			screen.set_by_place( true );
-			const bool listed = screen.by_place( );
+			const bool listed = screen.search( ).by_place( );
 			screen.set_query( "timer" );
-			const bool searches = !screen.by_place( );
+			const bool searches = !screen.search( ).by_place( );
 
 			if( !( toggles && numbers && texts && listed && searches ) )
 				std::printf( "\n  toggles=%d numbers=%d texts=%d listed=%d searches=%d\n", toggles, numbers, texts, listed,
@@ -1139,14 +1095,14 @@ namespace p2sr::tests {
 		bool subsection_jumps_and_turns( Ui& ui, settings::SettingsScreen& screen, ui_model_t video, ui_model_t mods ) {
 			// each page is one scrolling list: picking a sub-section jumps there smoothly, a row kept in view; the
 			// scroll's own sub-section moves only the highlight; a page that opens is there at once.
-			const settings::page_jump_t start = screen.page_jump( video );
+			const settings::page_jump_t start = g_page_jump( screen, video );
 			screen.set_subsection( video, 1, 7 );
-			const settings::page_jump_t to = screen.page_jump( video );
+			const settings::page_jump_t to = g_page_jump( screen, video );
 
 			const bool jumps = start.m_instant && to.m_serial == start.m_serial + 1 && to.m_section == 1 &&
 			                   to.m_row == 7 && !to.m_instant && screen.subsection( video ) == 1;
 			screen.spy_subsection( video, 2 );
-			const bool spied = screen.subsection( video ) == 2 && screen.page_jump( video ).m_serial == to.m_serial;
+			const bool spied = screen.subsection( video ) == 2 && g_page_jump( screen, video ).m_serial == to.m_serial;
 
 			// Page Up and Page Down past a page's ends: the page before at
 			// its last sub-section (the empty favourites before the first
@@ -1154,7 +1110,7 @@ namespace p2sr::tests {
 			const bool counted = screen.set_page_sections( "video", 3 ) && !screen.set_page_sections( "none", 1 );
 			const bool back    = screen.turn_from( "audio", -1 ) && ui.showing( "sample_video" ) &&
 			                  !ui.showing( "sample_mods" ) && screen.subsection( video ) == 2 &&
-			                  screen.page_jump( video ).m_section == 2 && screen.page_jump( video ).m_instant;
+			                  g_page_jump( screen, video ).m_section == 2 && g_page_jump( screen, video ).m_instant;
 			const bool on = screen.turn_from( "video", 1 ) && ui.showing( "sample_mods" ) &&
 			                screen.subsection( mods ) == 0 && !screen.turn_from( "none", 1 );
 			const bool top = screen.turn_from( "video", -1 ) && screen.model( ).page( ) == 0 &&

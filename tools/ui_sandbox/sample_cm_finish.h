@@ -14,7 +14,7 @@
 namespace p2sr::sandbox {
 	class SampleCmFinish {
 	public:
-		explicit SampleCmFinish( Ui& ui );
+		SampleCmFinish( Client& client, tests::FakeGame& game );
 		~SampleCmFinish( );
 		SampleCmFinish( const SampleCmFinish& )            = delete;
 		SampleCmFinish& operator=( const SampleCmFinish& ) = delete;

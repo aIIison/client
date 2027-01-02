@@ -2,11 +2,9 @@
 
 #include "address.h"
 #include "display_hooks.h"
-#include "feature_table.h"
 #include "json.h"
 #include "pattern.h"
 #include "signature.h"
-#include "settings/feature_settings.h"
 
 #include <algorithm>
 #include <array>
@@ -86,27 +84,4 @@ namespace p2sr::tests {
 
 		std::array< listener_t, 2 > m_listeners{ };
 	};
-
-	// -- settings rows --
-
-	// every feature is there.
-	inline bool every_feature( void*, feature_t ) {
-		return true;
-	}
-
-	// the client is in a run.
-	inline run_mode_t in_a_run( void* ) {
-		return run_mode_t::run;
-	}
-
-	// the settings rows' way to a test's client.
-	inline settings::FeatureSettings::sources_t row_sources(
-	    void* context, decltype( settings::FeatureSettings::sources_t::m_apply ) apply ) {
-		settings::FeatureSettings::sources_t sources{ };
-		sources.m_context   = context;
-		sources.m_apply     = apply;
-		sources.m_available = &every_feature;
-
-		return sources;
-	}
 }

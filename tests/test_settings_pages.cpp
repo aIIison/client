@@ -125,18 +125,13 @@ namespace p2sr::tests {
 
 		// settings as the client has them, with every row it could show; and the game's options.
 		struct all_rows_t {
-			fake_client_t     m_client;
 			options_bench_t   m_bench;
 			Config&           m_config{ m_bench.m_client.config( ) };
-			FeatureSettings   m_features;
 			LatencyRows       m_latency;
 			GameOptionsModel& m_options{ m_bench.m_model };
 
 			bool install( ) {
-				FeatureSettings::sources_t sources = m_client.sources( );
-				sources.m_set_performance          = []( void*, bool ) {};
-
-				bool added = m_features.install( m_config, sources ) && m_latency.add( m_config );
+				bool added = m_bench.m_client.start_rows( ) && m_latency.add( m_config );
 				for( const char* name : client_rows )
 					added = added && m_config.add( { name, "client", unplaced, name, "", setting_type_t::toggle, 0.0,
 					                                 0.0, 0.0, nullptr } ) != invalid_setting;
@@ -154,10 +149,6 @@ namespace p2sr::tests {
 				m_options.refresh( );
 
 				return added;
-			}
-
-			~all_rows_t( ) {
-				m_features.remove( );
 			}
 		};
 

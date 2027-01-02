@@ -165,7 +165,8 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	SampleCmFinish::SampleCmFinish( Ui& ui ) : m_ui( ui ), m_chambers( ui ) {
+	SampleCmFinish::SampleCmFinish( Client& client, tests::FakeGame& game )
+	    : m_ui( client.ui( ) ), m_chambers( client, game ) {
 	}
 
 	SampleCmFinish::~SampleCmFinish( ) {

@@ -96,8 +96,6 @@ namespace p2sr::settings {
 		if( !found( entry ) )
 			return;
 
-		++m_matches;
-
 		// a match keeps its headings with it: room for both, or none of them.
 		const bool  in_section  = entry.m_section && entry.m_section[ 0 ];
 		const bool  new_section = in_section && std::strcmp( entry.m_section, m_section ) != 0;
@@ -177,7 +175,6 @@ namespace p2sr::settings {
 
 	void SettingsSearch::reset( ) noexcept {
 		m_count      = 0;
-		m_matches    = 0;
 		m_chosen     = -1;
 		m_truncated  = false;
 		m_changed    = false;

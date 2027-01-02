@@ -286,11 +286,6 @@ namespace p2sr::settings {
 		m_ui.dirty( slot.m_model, "jump_serial" );
 	}
 
-	page_jump_t SettingsScreen::page_jump( ui_model_t model ) noexcept {
-		const navigation_t* slot = slot_of( model );
-		return slot ? slot->m_jump : page_jump_t{ };
-	}
-
 	bool SettingsScreen::set_page_sections( const char* id, std::int32_t count ) {
 		page_t* page = added_page( id );
 		if( !page )

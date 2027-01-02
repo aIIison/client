@@ -7,11 +7,13 @@
 #include "game_options_test_support.h"
 #include "screen_input.h"
 #include "settings/feature_settings.h"
+#include "settings/open_settings.h"
 #include "settings/row_conditions.h"
 #include "settings/setting_binds.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
 #include "settings/settings_screen.h"
+#include "settings_shown.h"
 #include "settings_test_support.h"
 #include "test_support.h"
 #include "tests.h"
@@ -50,7 +52,7 @@ namespace p2sr::tests {
 			// opening the result highlights it.
 			const bool opened = match && settings.open_result( static_cast< std::size_t >( match->m_index ) ) &&
 			                    ui.showing( settings::SettingsScreen::screen_id ) &&
-			                    settings.highlight( ) ==
+			                    settings.*g_highlighted_row ==
 			                        static_cast< std::int32_t >( option_row( screen, "mat_antialias" ) );
 
 			return found && opened;
@@ -164,7 +166,7 @@ namespace p2sr::tests {
 
 			const bool opened = open_match( settings, "fps_max" );
 			settings.key( ui_key::down );
-			const bool next = model.focused( ) == option_row( screen, "cl_fov" ) && settings.highlight( ) == -1;
+			const bool next = model.focused( ) == option_row( screen, "cl_fov" ) && settings.*g_highlighted_row == -1;
 			settings.key( ui_key::up );
 			const bool back = model.focused( ) == option_row( screen, "fps_max" );
 
@@ -193,7 +195,7 @@ namespace p2sr::tests {
 
 			const bool own = open_match( settings, "m_rawinput" );
 			screen.key( ui_key::down, false, false );
-			const bool own_next = rows.focused( ) == option_row( screen, "m_pitch" ) && settings.highlight( ) == -1;
+			const bool own_next = rows.focused( ) == option_row( screen, "m_pitch" ) && settings.*g_highlighted_row == -1;
 			screen.key( ui_key::up, false, false );
 			const bool own_back = rows.focused( ) == option_row( screen, "m_rawinput" );
 
@@ -468,31 +470,29 @@ namespace p2sr::tests {
 
 		// a row menu's entry by its label; max_items for none.
 		std::size_t menu_item( const settings::RowMenu& menu, const char* label ) {
-			for( std::size_t index = 0; index < menu.count( ); ++index ) {
-				if( !menu.items( )[ index ].m_heading && std::strcmp( menu.items( )[ index ].m_label, label ) == 0 )
+			for( std::size_t index = 0; index < menu.*g_menu_count; ++index ) {
+				const settings::row_menu_item_t& item = ( menu.*g_menu_items )[ index ];
+
+				if( !item.m_heading && std::strcmp( item.m_label, label ) == 0 )
 					return index;
 			}
 
 			return settings::RowMenu::max_items;
 		}
 
-		run_mode_t practice_mode( void* ) {
-			return run_mode_t::practice;
-		}
-
 		// the client's rows beside the game's, and what the row menu last bound.
 		struct client_page_t {
-			options_bench_t           m_bench;
-			Ui&                       m_ui{ m_bench.m_client.ui( ) };
-			Config&                   m_config{ m_bench.m_client.config( ) };
-			settings::FeatureSettings m_rows;
-			settings::SettingsScreen& m_settings{ m_bench.m_settings };
-			GameOptionsScreen&        m_screen{ m_bench.m_screen };
-			setting_id_t              m_amount{ invalid_setting };
-			setting_id_t              m_sway{ invalid_setting };
-			setting_id_t              m_shadow{ invalid_setting };
-			setting_id_t              m_bound{ invalid_setting };
-			settings::bind_kind_t     m_kind{ };
+			options_bench_t            m_bench;
+			Ui&                        m_ui{ m_bench.m_client.ui( ) };
+			Config&                    m_config{ m_bench.m_client.config( ) };
+			settings::FeatureSettings& m_rows{ m_bench.m_client.m_rows };
+			settings::SettingsScreen&  m_settings{ m_bench.m_settings };
+			GameOptionsScreen&         m_screen{ m_bench.m_screen };
+			setting_id_t               m_amount{ invalid_setting };
+			setting_id_t               m_sway{ invalid_setting };
+			setting_id_t               m_shadow{ invalid_setting };
+			setting_id_t               m_bound{ invalid_setting };
+			settings::bind_kind_t      m_kind{ };
 		};
 
 		std::uint32_t client_offers( void* context, setting_id_t setting ) {
@@ -539,13 +539,9 @@ namespace p2sr::tests {
 			            "version = 2\nfeature_no_weapon_sway = 1\nsettings.only_in = "
 			            "\"feature_no_viewmodel_shadow=coop\"\nfeature_no_viewmodel_shadow = 1\n" );
 
-			settings::FeatureSettings::sources_t sources{ };
-			sources.m_apply     = apply_nothing;
-			sources.m_available = always_available;
-			sources.m_mode      = practice_mode;
-
 			// load and install.
-			if( !config.load( folder.path( ) ) || !rows.install( config, sources ) )
+			page.m_bench.m_client.play_in( run_mode_t::practice );
+			if( !config.load( folder.path( ) ) || !page.m_bench.m_client.start_rows( ) )
 				return false;
 
 			page.m_amount = config.add( { "test_sway_amount", "client", "View", "Sway amount", "How far it sways.",
@@ -656,7 +652,7 @@ namespace p2sr::tests {
 			// once it names somewhere; Escape closes it. Bind hands over to the page that takes the key.
 			settings.key( ui_key::enter, true );
 			settings::RowMenu& row_menu = settings.menu( );
-			const bool         opened   = row_menu.showing( ) && row_menu.owner( ) == static_cast< std::int32_t >( sway );
+			const bool         opened   = row_menu.showing( ) && row_menu.*g_menu_row == static_cast< std::int32_t >( sway );
 			row_menu.pick( menu_item( row_menu, "Add a place\xE2\x80\xA6" ) );
 			settings.places( ).flip( 1 );
 			const bool limited = settings.places( ).showing( ) && rows.places( sway ).size( ) == 1 &&
@@ -683,7 +679,7 @@ namespace p2sr::tests {
 			settings.press_row( number, 0 );
 			const bool left = settings.model( ).focused( ) == number && !row_menu.showing( );
 			settings.press_row( number, 1 );
-			const bool right = row_menu.owner( ) == static_cast< std::int32_t >( number );
+			const bool right = row_menu.*g_menu_row == static_cast< std::int32_t >( number );
 
 			row_menu.pick( menu_item( row_menu, settings::bind_kind_label( settings::bind_kind_t::values ) ) );
 			const bool values = page.m_bound == number && settings.values( ).showing( );
@@ -705,7 +701,7 @@ namespace p2sr::tests {
 			const settings::search_result_t* match = settings.search( ).first_match( );
 			const bool                       found = match && std::strcmp( match->m_label, "No weapon sway" ) == 0 &&
 			                   settings.open_result( static_cast< std::size_t >( match->m_index ) ) &&
-			                   settings.highlight( ) == static_cast< std::int32_t >( sway );
+			                   settings.*g_highlighted_row == static_cast< std::int32_t >( sway );
 
 			return found;
 		}
@@ -726,10 +722,6 @@ namespace p2sr::tests {
 			const bool values = right_press_binds_values( page, page.m_amount );
 			const bool option = right_press_binds_values( page, option_row( page.m_screen, "cl_viewmodelfov" ) );
 			const bool found  = search_finds_client_row( page );
-
-			// remove everything.
-			page.m_bench.m_client.stop( );
-			page.m_rows.remove( );
 
 			return shown && keys && menu && values && option && found;
 		}

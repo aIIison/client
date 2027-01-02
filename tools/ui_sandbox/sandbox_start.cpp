@@ -1,6 +1,8 @@
 // what ui_sandbox opens at the start: the screen the options ask for, over the sample data, and its callbacks.
 #include "sandbox_common.h"
 
+#include "../../tests/private_member.h"
+#include "components.h"
 #include "config_file.h"
 #include "hud/crosshair.h"
 #include "os.h"
@@ -9,12 +11,22 @@
 #include "ui_backend.h"
 #include "ui_bind.h"
 #include "update_check/update_check.h"
-#include "version.h"
 
 #include <cstdio>
 #include <filesystem>
 #include <iterator>
 #include <system_error>
+
+namespace p2sr::tests {
+	namespace {
+		// what only a start of the client fills in.
+		std::string Client::* g_user_data{ };
+		bool Component::* g_works{ };
+	}
+
+	template struct private_member_t< g_user_data, &Client::m_user_data >;
+	template struct private_member_t< g_works, &Component::m_works >;
+}
 
 namespace p2sr::sandbox {
 	namespace {
@@ -101,7 +113,9 @@ namespace p2sr::sandbox {
 		}
 
 		// the menus' sounds go to the log: what plays, from which file, how loud.
-		if( !m_menu_sounds.install( m_config, backend.sounds( ) ) ) {
+		m_client.components( ).install( m_menu_sounds );
+
+		if( !m_menu_sounds.works( ) ) {
 			std::printf( "the menu sounds' settings couldn't be added\n" );
 			return false;
 		}
@@ -311,14 +325,10 @@ namespace p2sr::sandbox {
 
 	// over the feature rows and the sample settings, with the row menus the client gives them.
 	void Sandbox::start_session( ) {
-		m_feature_settings.use_session( &m_session_rows );
-		m_settings.set_session( &m_session_rows );
-
 		// --badge no-instant or instant-practice: a game started without instant savestates.
 		const bool no_savestates = m_options.m_badge == "no-instant" || m_options.m_badge == "instant-practice";
-		const bool in_chamber    = m_options.m_session_place != "fullgame" && m_options.m_session_place != "story";
-		add_sample_feature_settings( m_config, m_feature_settings, m_options.m_session_practice,
-		                             m_options.m_all_available, no_savestates, in_chamber );
+
+		add_sample_feature_settings( m_client, m_options.m_all_available, !no_savestates );
 		add_sample_settings( m_config );
 
 		// --session viewsnaps: Viewsnaps on, its rows under it.
@@ -327,68 +337,70 @@ namespace p2sr::sandbox {
 
 		use_feature_rows( );
 
-		// the panel's buttons and where the player is, from the sandbox.
-		settings::SessionPanel::sources_t panel{ };
-		panel.m_ui             = &m_ui;
-		panel.m_events         = &m_pause.events( );
-		panel.m_settings       = &m_settings;
-		panel.m_context        = this;
-		panel.m_edit_triggers  = member_callback< &Sandbox::open_trigger_editor >;
-		panel.m_edit_viewsnaps = member_callback< &Sandbox::open_viewsnap_editor >;
-		panel.m_run_mode       = member_callback< &Sandbox::session_run_mode >;
-		panel.m_practice       = member_callback< &Sandbox::switch_session_practice >;
-		panel.m_where          = member_callback< &Sandbox::session_place >;
-
 		// the menu under it.
 		m_pause.use_panel( m_session );
 
 		if( !m_pause.start( m_options.m_badge, false, false ) )
 			std::printf( "the pause menu couldn't start\n" );
 
+		if( m_options.m_session_practice )
+			m_pause.set_mode( run_mode_t::practice );
+
+		enter_session_place( );
+
+		// over the sample's menu, which isn't the client's own install.
+		if( install_settings( ) )
+			m_session.install( );
+
+		// the tools' pretend states, over the client's.
 		add_sample_tool_rows( m_settings );
 
-		if( !m_settings.install( ) || !m_session.install( panel ) || !m_session.open( ) )
+		if( m_session.open( ) )
+			show_session_place( );
+		else
 			std::printf( "the Session settings panel couldn't start\n" );
 	}
 
-	bool Sandbox::open_trigger_editor( ) {
-		m_ui.toast( "The trigger editor would open for this map", toast_t::success );
-		return true;
-	}
-
-	bool Sandbox::open_viewsnap_editor( ) {
-		m_ui.toast( "The viewsnap editor would open for this map", toast_t::success );
-		return true;
-	}
-
-	bool Sandbox::session_run_mode( ) const {
-		return !m_options.m_session_practice && !m_session_switched;
-	}
-
-	// Switch to Practice: the mode changes at once, the panel stays.
-	void Sandbox::switch_session_practice( ) {
-		m_session_switched = true;
-		set_sample_practice( true );
-	}
-
-	// --session ... partner: a coop chamber; story: one out of challenge mode; host: one hosted online.
-	void Sandbox::session_place( settings::session_where_t& where ) const {
+	// partner: a coop chamber; story: one out of challenge mode; host: one hosted online; fullgame: no chamber.
+	void Sandbox::enter_session_place( ) {
 		const std::string& place = m_options.m_session_place;
-		where.m_coop             = place == "partner" || place == "story" || place == "host";
-		where.m_coop_chamber     = where.m_coop;
-		where.m_hosting          = place == "host";
-		where.m_takeover         = place == "takeover";
+		game_state_t&      state = m_game.m_state;
 
-		if( place == "viewsnaps" )
+		if( place == "partner" || place == "story" || place == "host" )
+			copy_text( state.m_map, "mp_coop_doors" );
+
+		if( place == "story" || place == "fullgame" )
+			state.m_challenge_mode = false;
+
+		if( place == "host" )
+			state.m_coop_role = coop_role_t::host;
+	}
+
+	// a viewsnap map's route row, and a takeover's section: nothing here runs that would show them.
+	void Sandbox::show_session_place( ) {
+		settings::session_where_t where{ };
+		where.m_practice = m_options.m_session_practice;
+		where.m_takeover = m_options.m_session_place == "takeover";
+
+		if( m_options.m_session_place == "viewsnaps" )
 			copy_text( where.m_map, "sp_a3_crazy_box" );
+
+		if( !where.m_takeover && !where.m_map[ 0 ] )
+			return;
+
+		m_settings.set_session_where( where );
+		m_settings.show_page_rows( settings::session_page_id );
 	}
 
 	// -- the settings screen --
 
 	// every page the game adds to the navigation; the list shows.
 	void Sandbox::start_settings( ) {
+		// over a challenge mode chamber.
+		m_game.m_state.m_challenge_mode = true;
+
 		// the feature rows first, as the client adds them, so each switch leads its section.
-		add_sample_feature_settings( m_config, m_feature_settings, false, m_options.m_all_available );
+		add_sample_feature_settings( m_client, m_options.m_all_available );
 		add_sample_settings( m_config );
 		add_sample_latency_rows( m_config, m_options.m_gpu, m_options.m_gpu_value );
 
@@ -424,6 +436,7 @@ namespace p2sr::sandbox {
 
 	void Sandbox::use_feature_rows( ) {
 		m_feature_settings.rows_added( );
+		m_settings.set_session( m_feature_settings.session( ) );
 		m_settings.set_row_state( member_callback< &settings::FeatureSettings::row_state >, &m_feature_settings );
 		m_settings.set_heading_state( member_callback< &settings::FeatureSettings::heading_state >, &m_feature_settings );
 		use_row_menu( );
@@ -570,9 +583,7 @@ namespace p2sr::sandbox {
 
 	// false at the first page that couldn't start.
 	bool Sandbox::add_settings_pages( ) {
-		const std::string folder = folder_of( os::executable_path( ) );
-
-		if( !m_settings.install( ) || !m_custom_actions.prepare( ) || !m_game_options.start( ) )
+		if( !install_settings( ) || !m_custom_actions.prepare( ) || !m_game_options.start( ) )
 			return false;
 
 		m_config.set_text( m_config.find( settings::SettingsScreen::favourites_setting ),
@@ -581,8 +592,20 @@ namespace p2sr::sandbox {
 		if( !m_custom_actions.start( "list" ) || !m_modpacks.start( ) || !m_mods.start( ) )
 			return false;
 
-		return m_viewsnaps.start( "page" ) && m_triggers.start( "page" ) &&
-		       m_about.install( m_config, m_settings, version( ), folder.c_str( ) ) && m_settings.show( -1 );
+		if( !m_viewsnaps.start( "page" ) || !m_triggers.start( "page" ) )
+			return false;
+
+		// the About rows, for a client in this folder.
+		settings::AboutRows& about   = m_client.get< settings::AboutRows >( );
+		m_client.*tests::g_user_data = folder_of( os::executable_path( ) );
+		m_client.components( ).install( about );
+
+		return about.works( ) && m_settings.show( -1 );
+	}
+
+	// Settings, as the client has it once it works: the panel and the About rows ask.
+	bool Sandbox::install_settings( ) {
+		return m_client.get< settings::OpenSettings >( ).*tests::g_works = m_settings.install( );
 	}
 
 	// every page the client adds, in its order.

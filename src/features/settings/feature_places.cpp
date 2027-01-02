@@ -22,14 +22,14 @@ namespace p2sr::settings {
 
 	// what the config has saved for a row by place.
 	void FeatureSettings::read_places( setting_id_t setting ) {
-		const setting_info_t* info = m_config->info( setting );
+		const setting_info_t* info = config( ).info( setting );
 		if( !info )
 			return;
 
 		// a row that can't have them drops any an older file kept.
 		const feature_t which = feature_of( setting );
 		if( which != no_feature && !conditional_row( which ) ) {
-			m_config->set_variants( setting, nullptr, 0 );
+			config( ).set_variants( setting, nullptr, 0 );
 			return;
 		}
 
@@ -38,7 +38,7 @@ namespace p2sr::settings {
 		std::vector< exception_t > exceptions;
 		setting_variant_t          variant{ };
 
-		for( std::size_t index = 0; by_place && m_config->variant( setting, index, variant ); ++index ) {
+		for( std::size_t index = 0; by_place && config( ).variant( setting, index, variant ); ++index ) {
 			exception_t exception{ parse_place( variant.m_place ), variant.m_value };
 			if( !exception.m_place.empty( ) && exceptions.size( ) < max_exceptions )
 				exceptions.push_back( std::move( exception ) );
@@ -56,29 +56,29 @@ namespace p2sr::settings {
 
 	// true when the text changed.
 	bool FeatureSettings::migrate_old_places( ) {
-		if( m_old_places == invalid_setting || !m_config->text( m_old_places )[ 0 ] )
+		if( m_old_places == invalid_setting || !config( ).text( m_old_places )[ 0 ] )
 			return false;
 
 		// a row that has exceptions already keeps them.
 		std::vector< row_places_t > left;
-		for( const row_places_t& row : parse_places( m_config->text( m_old_places ) ) ) {
-			const setting_id_t setting = m_config->find( row.m_setting.c_str( ) );
+		for( const row_places_t& row : parse_places( config( ).text( m_old_places ) ) ) {
+			const setting_id_t setting = config( ).find( row.m_setting.c_str( ) );
 			if( setting == invalid_setting )
 				left.push_back( row );
 			else if( places( setting ).empty( ) )
 				set_places( setting, row.m_exceptions );
 		}
 
-		return m_config->set_text( m_old_places, places_text( left ).c_str( ) );
+		return config( ).set_text( m_old_places, places_text( left ).c_str( ) );
 	}
 
 	void FeatureSettings::migrate_old_conditions( bool changed ) {
 		if( m_old_conditions == invalid_setting )
 			return;
 
-		std::string left = m_config->text( m_old_conditions );
-		for( setting_id_t setting = 0; !left.empty( ) && setting < m_config->count( ); ++setting ) {
-			const setting_info_t* info      = m_config->info( setting );
+		std::string left = config( ).text( m_old_conditions );
+		for( setting_id_t setting = 0; !left.empty( ) && setting < config( ).count( ); ++setting ) {
+			const setting_info_t* info      = config( ).info( setting );
 			const condition_t     condition = info ? find_condition( left.c_str( ), info->m_name ) : only_in::anywhere;
 			if( condition == only_in::anywhere || !placeable( setting ) )
 				continue;
@@ -89,13 +89,13 @@ namespace p2sr::settings {
 		}
 
 		if( changed )
-			m_config->set_text( m_old_conditions, left.c_str( ) );
+			config( ).set_text( m_old_conditions, left.c_str( ) );
 	}
 
 	// -- the rows that aren't a feature's --
 
 	bool FeatureSettings::plain_row( setting_id_t setting ) const {
-		const setting_info_t* info = m_config->info( setting );
+		const setting_info_t* info = config( ).info( setting );
 		if( !info )
 			return false;
 
@@ -136,7 +136,7 @@ namespace p2sr::settings {
 	// were.
 	const here_t& FeatureSettings::here_of( const char* setting ) const noexcept {
 		if( m_section_held && m_locked_section ) {
-			const setting_info_t* info = m_config->info( m_config->find( setting ) );
+			const setting_info_t* info = config( ).info( config( ).find( setting ) );
 			if( info && info->m_section && std::strcmp( info->m_section, m_locked_section ) == 0 )
 				return m_section_here;
 		}
@@ -154,29 +154,29 @@ namespace p2sr::settings {
 		if( !plain_row( setting ) )
 			return;
 
-		const setting_info_t& info = *m_config->info( setting );
+		const setting_info_t& info = *config( ).info( setting );
 		const hold_t          hold = plain_hold( setting );
 		if( hold != hold_t::none )
-			m_config->set_override( setting, hold == hold_t::on ? 1.0 : 0.0 );
+			config( ).set_override( setting, hold == hold_t::on ? 1.0 : 0.0 );
 		else if( const exception_t* place = holding_of( info.m_name ) )
-			m_config->set_override( setting, place->m_value );
-		else if( !m_session || !m_session->restore( setting ) )
-			m_config->clear_override( setting );
+			config( ).set_override( setting, place->m_value );
+		else if( !m_session->restore( setting ) )
+			config( ).clear_override( setting );
 	}
 
 	void FeatureSettings::apply_plain_rows( ) {
-		for( std::size_t index = 0; index < m_config->count( ); ++index )
+		for( std::size_t index = 0; index < config( ).count( ); ++index )
 			apply_plain( static_cast< setting_id_t >( index ) );
 	}
 
 	void FeatureSettings::rows_added( ) {
-		if( m_session )
-			m_session->start( );
 		if( !m_installed )
 			return;
 
+		m_session->start( );
+
 		// their saved values by place, then an older file's.
-		for( setting_id_t setting = 0; setting < m_config->count( ); ++setting )
+		for( setting_id_t setting = 0; setting < config( ).count( ); ++setting )
 			read_places( setting );
 
 		apply_plain_rows( );
@@ -190,7 +190,7 @@ namespace p2sr::settings {
 		// pointers stay valid.
 		std::vector< place_change_t > places;
 		for( const row_places_t& row : m_places ) {
-			const setting_id_t setting = m_config->find( row.m_setting.c_str( ) );
+			const setting_id_t setting = config( ).find( row.m_setting.c_str( ) );
 			if( placeable( setting ) )
 				places.push_back( { setting, holding_here( setting ) } );
 		}
@@ -281,7 +281,7 @@ namespace p2sr::settings {
 	}
 
 	std::vector< exception_t > FeatureSettings::places( setting_id_t setting ) const {
-		const setting_info_t* info = placeable( setting ) ? m_config->info( setting ) : nullptr;
+		const setting_info_t* info = placeable( setting ) ? config( ).info( setting ) : nullptr;
 		const row_places_t*   row  = info ? find_places( m_places, info->m_name ) : nullptr;
 
 		return row ? row->m_exceptions : std::vector< exception_t >{ };
@@ -314,7 +314,7 @@ namespace p2sr::settings {
 			return false;
 
 		// as the setting's values by place.
-		const setting_info_t&            info = *m_config->info( setting );
+		const setting_info_t&            info = *config( ).info( setting );
 		const std::vector< exception_t > kept = kept_values( info, exceptions );
 		std::vector< std::string >       texts;
 		std::vector< setting_variant_t > variants;
@@ -329,7 +329,7 @@ namespace p2sr::settings {
 		// own listener stays out.
 		m_places          = with_places( m_places, info.m_name, kept );
 		m_writing         = true;
-		const bool stored = m_config->set_variants( setting, variants.data( ), variants.size( ) );
+		const bool stored = config( ).set_variants( setting, variants.data( ), variants.size( ) );
 		m_writing         = false;
 
 		if( !stored ) {
@@ -353,8 +353,8 @@ namespace p2sr::settings {
 			return false;
 
 		// a value that is already the row's off adds nothing: the row is off everywhere either way.
-		const setting_info_t& info = *m_config->info( setting );
-		const double          now  = m_config->saved( setting );
+		const setting_info_t& info = *config( ).info( setting );
+		const double          now  = config( ).saved( setting );
 		const double          off  = info.m_type == setting_type_t::toggle ? 0.0 : info.m_default;
 		condition &= only_in::every;
 
@@ -373,18 +373,18 @@ namespace p2sr::settings {
 
 	// a row's own value to its off.
 	bool FeatureSettings::set_off( setting_id_t setting ) {
-		const setting_info_t& info = *m_config->info( setting );
+		const setting_info_t& info = *config( ).info( setting );
 		if( info.m_type == setting_type_t::toggle )
-			return m_config->set_toggle( setting, false );
+			return config( ).set_toggle( setting, false );
 
 		if( info.m_type == setting_type_t::integer )
-			return m_config->set_integer( setting, static_cast< std::int32_t >( std::lround( info.m_default ) ) );
+			return config( ).set_integer( setting, static_cast< std::int32_t >( std::lround( info.m_default ) ) );
 
-		return m_config->set_decimal( setting, static_cast< float >( info.m_default ) );
+		return config( ).set_decimal( setting, static_cast< float >( info.m_default ) );
 	}
 
 	const exception_t* FeatureSettings::holding_here( setting_id_t setting ) const {
-		const setting_info_t* info = placeable( setting ) ? m_config->info( setting ) : nullptr;
+		const setting_info_t* info = placeable( setting ) ? config( ).info( setting ) : nullptr;
 		return info ? holding_of( info->m_name ) : nullptr;
 	}
 }

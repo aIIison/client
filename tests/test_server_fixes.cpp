@@ -12,6 +12,7 @@
 #include "server/edict.h"
 #include "server/network_property.h"
 #include "settings/feature_settings.h"
+#include "settings_test_support.h"
 #include "stability/entity_serials.h"
 #include "stability/funnel_beams.h"
 #include "stability/plugin_block.h"
@@ -359,21 +360,14 @@ namespace p2sr::tests {
 			    { FunnelBeams::which( ), 1, run_status_t::allowed, feature_group_t::client, nullptr, nullptr },
 			};
 
-			settings::FeatureSettings::sources_t sources{ };
-			sources.m_apply     = []( void*, feature_t, int, bool ) {};
-			sources.m_available = []( void*, feature_t ) { return true; };
-
-			sources.m_mode = []( void* ) { return run_mode_t::practice; };
-
-			Config                    config;
-			settings::FeatureSettings settings;
-			bool                      held = settings.install( config, sources );
+			RowsClient client;
+			client.play_in( run_mode_t::practice );
+			bool held = client.start_rows( );
 
 			// each row as expected.
 			for( const fix_row_t& expected : rows )
-				held = held && fix_row_holds( config, expected );
+				held = held && fix_row_holds( client.config( ), expected );
 
-			settings.remove( );
 			return held;
 		}
 

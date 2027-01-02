@@ -94,22 +94,6 @@ namespace p2sr::settings {
 			return m_owner != no_owner;
 		}
 
-		std::int32_t owner( ) const noexcept {
-			return m_owner;
-		}
-
-		const row_menu_item_t* items( ) const noexcept {
-			return m_items.data( );
-		}
-
-		std::size_t count( ) const noexcept {
-			return m_count;
-		}
-
-		std::size_t highlighted( ) const noexcept {
-			return m_highlighted;
-		}
-
 	private:
 		// what an entry does.
 		enum class action_t : std::uint8_t {

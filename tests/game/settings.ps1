@@ -26,9 +26,9 @@ Test-Check 'every probed page and field was open' ($missing.Count -eq 0) ($missi
 # Each probe lists the open pages from the top down.
 $pages = @($probes -match 'shown: (game_options_controls|settings|main_menu|pause)$') -replace '^.*shown: ', ''
 $shown = $pages -join ' '
-foreach ($menu in 'main_menu', 'pause') {
-    Test-Check "Keys to Video over $menu" ($shown -match "game_options_controls $menu settings $menu") $shown
-}
+# The main menu stays behind them, the pause menu fades out under them.
+Test-Check 'Keys to Video over main_menu' ($shown -match 'game_options_controls main_menu settings main_menu') $shown
+Test-Check 'Keys to Video over pause' ($shown -match ' pause game_options_controls settings$') $shown
 
 # The next probe after each edit reports the text the field kept.
 $values = @()

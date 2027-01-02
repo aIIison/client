@@ -1,6 +1,7 @@
 #include "config.h"
 #include "feature_table.h"
 #include "practice/practice_rows.h"
+#include "recorded_partner/recorded_partner.h"
 #include "run/ghost.h"
 #include "screen_input.h"
 #include "settings/feature_settings.h"
@@ -12,6 +13,7 @@
 #include "settings/value_bind.h"
 #include "settings/settings_model.h"
 #include "settings/settings_screen.h"
+#include "settings_shown.h"
 #include "settings_test_support.h"
 #include "test_support.h"
 #include "tests.h"
@@ -28,6 +30,13 @@ namespace p2sr::tests {
 	namespace {
 		using namespace settings;
 
+		// what the value bar's key does.
+		bind_kind_t ValueBind::* g_bind_kind{ };
+	}
+
+	template struct private_member_t< g_bind_kind, &ValueBind::m_kind >;
+
+	namespace {
 		// a tool a row switches, or runs buttons of.
 		struct fake_tool_t {
 			bool                        m_on{ };
@@ -45,11 +54,6 @@ namespace p2sr::tests {
 
 		void tool_run( void* context, std::int32_t action ) {
 			static_cast< fake_tool_t* >( context )->m_actions.push_back( action );
-		}
-
-		// savestates that miss something.
-		const char* savestates_need( void*, feature_t which ) {
-			return which == practice::Savestates::which( ) ? "Needs something" : nullptr;
 		}
 
 		// an undo there is only sometimes, with a note.
@@ -243,13 +247,11 @@ namespace p2sr::tests {
 
 		// a row whose feature misses something says what, and isn't locked for it.
 		bool test_row_need( ) {
-			fake_client_t   client;
-			Config          config;
-			FeatureSettings rows;
+			RowsClient       client;
+			Config&          config = client.config( );
+			FeatureSettings& rows   = client.m_rows;
 
-			FeatureSettings::sources_t sources = client.sources( );
-			sources.m_need                     = savestates_need;
-			if( !rows.install( config, sources ) )
+			if( !client.start_rows( ) )
 				return false;
 
 			const auto slot = config.add( { "savestate_slot", "client", savestates_section, "Slot", "",
@@ -259,10 +261,9 @@ namespace p2sr::tests {
 			char       note[ 160 ]{ };
 			const bool locked = rows.row_state( slot, note, sizeof( note ) );
 
-			client.m_mode   = run_mode_t::practice;
+			client.play_in( run_mode_t::practice );
 			const bool open = !rows.row_state( slot, note, sizeof( note ) );
-			const bool asks = text_is( note, "Needs something" );
-			rows.remove( );
+			const bool asks = text_is( note, client.get< practice::Savestates >( ).waits_for( ) );
 
 			return locked && open && asks;
 		}
@@ -270,18 +271,20 @@ namespace p2sr::tests {
 		// a practice-only feature's tool row and tuning lock in Run
 		// mode with their values kept, and Practice unlocks them.
 		bool test_practice_only_rows( ) {
-			fake_client_t   client;
-			Config          config;
-			FeatureSettings rows;
-			bool            passed    = rows.install( config, client.sources( ) );
-			const auto      timescale = config.add( { "practice_timescale", "client", "Practice", "Practice timescale", "",
-			                                          setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } );
-			const auto      noclip    = config.add(
+			RowsClient       client;
+			Config&          config    = client.config( );
+			FeatureSettings& rows      = client.m_rows;
+			bool             passed    = client.start_rows( );
+			const auto       timescale = config.add( { "practice_timescale", "client", "Practice", "Practice timescale", "",
+			                                           setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } );
+			const auto       noclip    = config.add(
                 { "tool_noclip", "client", "Practice", "Noclip", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-			const auto wait  = config.add( { "recorded_partner_timing", "client", "Practice", "Partner timing", "",
-			                                 setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-			const auto plain = config.add( { "plain_number", "client", "Interface", "A number", "",
-			                                 setting_type_t::integer, 1.0, 0.0, 9.0, nullptr } );
+			const auto partner = config.add( { recorded_partner::row_setting, "client", "Practice", "Recorded partner", "",
+			                                   setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+			const auto wait    = config.add( { "recorded_partner_timing", "client", "Practice", "Partner timing", "",
+			                                   setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+			const auto plain   = config.add( { "plain_number", "client", "Interface", "A number", "",
+			                                   setting_type_t::integer, 1.0, 0.0, 9.0, nullptr } );
 			rows.rows_added( );
 			SettingsModel model( config );
 			model.set_row_state( member_callback< &FeatureSettings::row_state >, &rows );
@@ -296,7 +299,7 @@ namespace p2sr::tests {
 			         model.step( plain, 1.0 );
 
 			// in Practice mode the rows open up.
-			client.m_mode = run_mode_t::practice;
+			client.play_in( run_mode_t::practice );
 			model.rebuild( );
 			passed = passed && !model.locked( timescale ) && !model.locked( wait ) && model.step( timescale, 1.0 ) &&
 			         config.decimal( timescale ) > 0.5;
@@ -304,12 +307,11 @@ namespace p2sr::tests {
 			// a tool that can't be used where the player is (the recorded
 			// partner out of challenge mode): its row alone is locked and says why.
 			char note[ 160 ]{ };
-			client.m_locked = "tool_noclip";
-			passed          = passed && rows.row_state( noclip, note, sizeof( note ) ) &&
-			         text_is( note, "Not here" ) && !model.toggle( noclip ) && !model.locked( wait );
-			client.m_locked = "";
-			passed          = passed && !model.locked( noclip );
-			rows.remove( );
+			passed = passed && rows.row_state( partner, note, sizeof( note ) ) &&
+			         text_is( note, recorded_partner::needs_challenge_mode ) && !model.toggle( partner ) &&
+			         !model.locked( noclip ) && !model.locked( wait );
+			client.game( ).m_state.m_challenge_mode = true;
+			passed                                  = passed && !model.locked( partner );
 
 			return passed;
 		}
@@ -330,11 +332,11 @@ namespace p2sr::tests {
 		// a toggle bind switches the row as a click does, and is refused
 		// where a click is (a practice-only row in Run mode).
 		bool test_toggle_bind( ) {
-			fake_client_t   client;
-			Config          config;
-			FeatureSettings rows;
-			bool            passed = rows.install( config, client.sources( ) );
-			SettingsModel   model( config );
+			RowsClient       client;
+			Config&          config = client.config( );
+			FeatureSettings& rows   = client.m_rows;
+			bool             passed = client.start_rows( );
+			SettingsModel    model( config );
 			model.set_row_state( member_callback< &FeatureSettings::row_state >, &rows );
 			model.set_row_menu( member_callback< &FeatureSettings::row_menu >, &rows );
 			const auto ghost  = config.find( "feature_pb_ghost" );
@@ -364,7 +366,6 @@ namespace p2sr::tests {
 			                                  exception_t{ { only_in::practice, {} }, 20.0 } } ) &&
 			         text_is( row_tag( model, rate ).c_str( ), "CM: 60 \xC2\xB7 +2" ) && rows.set_places( rate, { } ) &&
 			         text_is( row_tag( model, rate ).c_str( ), "" );
-			rows.remove( );
 
 			return passed;
 		}
@@ -372,11 +373,11 @@ namespace p2sr::tests {
 		// a row that isn't a feature's: its exceptions and holds change
 		// what the config returns, never the saved value the screen shows.
 		bool test_plain_rows( ) {
-			fake_client_t   client;
-			Config          config;
-			FeatureSettings rows;
-			bool            passed = rows.install( config, client.sources( ) );
-			SettingsModel   model( config );
+			RowsClient       client;
+			Config&          config = client.config( );
+			FeatureSettings& rows   = client.m_rows;
+			bool             passed = client.start_rows( );
+			SettingsModel    model( config );
 			model.set_row_state( member_callback< &FeatureSettings::row_state >, &rows );
 			model.set_row_menu( member_callback< &FeatureSettings::row_menu >, &rows );
 			rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" );
@@ -418,7 +419,6 @@ namespace p2sr::tests {
 
 			// the number of demos kept never reads as another: it would delete demos.
 			passed = passed && model.offers( keep ) == 0 && !rows.set_places( keep, one_place( only_in::coop, 5.0 ) );
-			rows.remove( );
 
 			return passed;
 		}
@@ -426,11 +426,11 @@ namespace p2sr::tests {
 		// a locked section's rows keep their place while held: no map's value comes or goes there,
 		// the other rows follow, and letting go applies where the player is then and reports what changed.
 		bool test_section_places_held( ) {
-			fake_client_t   client;
-			Config          config;
-			FeatureSettings rows;
-			bool            passed = rows.install( config, client.sources( ) );
-			const auto      size   = config.add(
+			RowsClient       client;
+			Config&          config = client.config( );
+			FeatureSettings& rows   = client.m_rows;
+			bool             passed = client.start_rows( );
+			const auto       size   = config.add(
                 { "test_size", "client", "Crosshair", "Size", "", setting_type_t::integer, 6.0, 0.0, 64.0, nullptr } );
 			const auto scale = config.find( "feature_crosshair_pixels" );
 			const auto ghost = config.find( "feature_pb_ghost" );
@@ -462,7 +462,6 @@ namespace p2sr::tests {
 			passed = passed && !rows.section_places_held( ) && released.size( ) == 2 && config.integer( size ) == 18 &&
 			         client.value( CrosshairScale::which( ) ) == 21 && rows.release_section_places( ).empty( );
 			rows.set_locked_section( nullptr, nullptr );
-			rows.remove( );
 
 			return passed;
 		}
@@ -471,41 +470,40 @@ namespace p2sr::tests {
 		bool test_places_saved( ) {
 			TempFolder folder{ "row_places" };
 			{
-				fake_client_t   client;
-				Config          config;
-				FeatureSettings rows;
+				RowsClient       client;
+				Config&          config = client.config( );
+				FeatureSettings& rows   = client.m_rows;
 
-				if( !config.load( folder.path( ) ) || !rows.install( config, client.sources( ) ) ||
+				if( !config.load( folder.path( ) ) || !client.start_rows( ) ||
 				    !rows.set_places(
 				        config.find( "feature_pb_ghost" ),
 				        one_place( only_in::challenge_mode | only_in::practice, 1.0, { "sp_a1_intro3" } ) ) )
 					return false;
 
-				rows.remove( );
+				client.stop( );
 
 				// the Client's save, at its next save point.
 				config.save( );
 			}
 
 			// the next start: at the menu no map is loaded, so the row is its own.
-			fake_client_t   client;
-			Config          config;
-			FeatureSettings rows;
-			bool            passed = config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
-			const auto      ghost  = config.find( "feature_pb_ghost" );
-			passed                 = passed && rows.places( ghost ).size( ) == 1 &&
+			RowsClient       client;
+			Config&          config = client.config( );
+			FeatureSettings& rows   = client.m_rows;
+			bool             passed = config.load( folder.path( ) ) && client.start_rows( );
+			const auto       ghost  = config.find( "feature_pb_ghost" );
+			passed                  = passed && rows.places( ghost ).size( ) == 1 &&
 			         rows.places( ghost )[ 0 ].m_place.m_maps == std::vector< std::string >{ "sp_a1_intro3" } &&
 			         client.value( ghost::Ghost::which( ) ) == 0;
 			rows.set_context( in_level( false, false, false, false, true ), "sp_a1_intro3" );
 			passed = passed && client.value( ghost::Ghost::which( ) ) == 1;
-			rows.remove( );
 
 			return passed;
 		}
 
 		// is the menu's entry at index labelled so?
 		bool menu_label_is( const RowMenu& menu, std::size_t index, const char* label ) {
-			return index < menu.count( ) && text_is( menu.items( )[ index ].m_label, label );
+			return index < menu.*g_menu_count && text_is( ( menu.*g_menu_items )[ index ].m_label, label );
 		}
 
 		// what row 7 has: its offers, condition and binds, as the menu sets them.
@@ -579,6 +577,8 @@ namespace p2sr::tests {
 
 		// a right press opens the menu, and conditions tick on and off in it.
 		bool menu_conditions( RowMenu& menu, menu_row_t& row ) {
+			const auto& items = menu.*g_menu_items;
+
 			// a left press opens nothing; a right press opens: two headings,
 			// Anywhere, seven places and three binds; Anywhere ticked and first.
 			menu.press( 7, 0 );
@@ -586,20 +586,20 @@ namespace p2sr::tests {
 				return false;
 
 			menu.press( 7, 1 );
-			if( !( menu.showing( ) && menu.owner( ) == 7 && menu.count( ) == 13 &&
-			       menu_label_is( menu, 0, "Only in" ) && menu.items( )[ 0 ].m_heading &&
-			       menu_label_is( menu, 1, "Anywhere" ) && menu.items( )[ 1 ].m_checked && menu.highlighted( ) == 1 &&
+			if( !( menu.showing( ) && menu.*g_menu_row == 7 && menu.*g_menu_count == 13 &&
+			       menu_label_is( menu, 0, "Only in" ) && items[ 0 ].m_heading &&
+			       menu_label_is( menu, 1, "Anywhere" ) && items[ 1 ].m_checked && menu.*g_menu_at == 1 &&
 			       menu_label_is( menu, 3, "Coop" ) && menu_label_is( menu, 9, "Bind" ) &&
 			       menu_label_is( menu, 10, "Toggle" ) && menu_label_is( menu, 12, "Off while held" ) &&
-			       menu.items( )[ 1 ].m_highlighted ) )
+			       items[ 1 ].m_highlighted ) )
 				return false;
 
 			// Coop then Orange: both ticked, Anywhere not, the menu stays.
 			menu.pick( 3 );
 			menu.pick( 5 );
 			if( !( menu.showing( ) && row.m_condition == ( only_in::coop | only_in::orange ) &&
-			       menu.items( )[ 3 ].m_checked && menu.items( )[ 5 ].m_checked && !menu.items( )[ 1 ].m_checked &&
-			       menu.highlighted( ) == 5 ) )
+			       items[ 3 ].m_checked && items[ 5 ].m_checked && !items[ 1 ].m_checked &&
+			       menu.*g_menu_at == 5 ) )
 				return false;
 
 			menu.pick( 3 );
@@ -607,7 +607,7 @@ namespace p2sr::tests {
 				return false;
 
 			menu.pick( 1 );
-			if( !( row.m_condition == only_in::anywhere && menu.items( )[ 1 ].m_checked ) )
+			if( !( row.m_condition == only_in::anywhere && items[ 1 ].m_checked ) )
 				return false;
 
 			return true;
@@ -619,21 +619,21 @@ namespace p2sr::tests {
 			// End goes to the last; a heading can't be hovered or picked.
 			menu.captured( ui_key::home, -1, 0 );
 			menu.captured( ui_key::up, -1, 0 );
-			if( menu.highlighted( ) != 1 )
+			if( menu.*g_menu_at != 1 )
 				return false;
 
 			menu.hover( 8 );
 			menu.captured( ui_key::down, -1, 0 );
-			if( menu.highlighted( ) != 10 )
+			if( menu.*g_menu_at != 10 )
 				return false;
 
 			menu.hover( 9 );
 			menu.pick( 9 );
-			if( !( menu.highlighted( ) == 10 && menu.showing( ) ) )
+			if( !( menu.*g_menu_at == 10 && menu.showing( ) ) )
 				return false;
 
 			menu.captured( ui_key::end, -1, 0 );
-			if( menu.highlighted( ) != 12 )
+			if( menu.*g_menu_at != 12 )
 				return false;
 
 			// Enter picks the bind: the menu closes and the bind's page opens.
@@ -649,23 +649,23 @@ namespace p2sr::tests {
 		bool menu_removes( RowMenu& menu, menu_row_t& row ) {
 			// the bound row offers to remove it in place: the key is named,
 			// the menu stays open and the entry goes once it is removed.
-			if( !( menu.open( 7 ) && menu.count( ) == 14 && menu_label_is( menu, 12, "Off while held (F5)" ) &&
+			if( !( menu.open( 7 ) && menu.*g_menu_count == 14 && menu_label_is( menu, 12, "Off while held (F5)" ) &&
 			       menu_label_is( menu, 13, "Remove: Off while held on F5" ) ) )
 				return false;
 
 			menu.pick( 13 );
-			if( !( menu.showing( ) && menu.count( ) == 13 && row.m_bound_kinds == 0 && menu.highlighted( ) == 1 ) )
+			if( !( menu.showing( ) && menu.*g_menu_count == 13 && row.m_bound_kinds == 0 && menu.*g_menu_at == 1 ) )
 				return false;
 
 			// two binds: one can go, or both at once.
 			row.m_bound_setting = 7;
 			row.m_bound_kinds   = ( 1u << static_cast< std::uint32_t >( bind_kind_t::toggle ) ) |
 			                    ( 1u << static_cast< std::uint32_t >( bind_kind_t::hold_on ) );
-			if( !( menu.open( 7 ) && menu.count( ) == 16 && menu_label_is( menu, 15, "Remove all binds" ) ) )
+			if( !( menu.open( 7 ) && menu.*g_menu_count == 16 && menu_label_is( menu, 15, "Remove all binds" ) ) )
 				return false;
 
 			menu.pick( 15 );
-			if( !( menu.showing( ) && menu.count( ) == 13 && row.m_bound_kinds == 0 ) )
+			if( !( menu.showing( ) && menu.*g_menu_count == 13 && row.m_bound_kinds == 0 ) )
 				return false;
 
 			return true;
@@ -690,8 +690,8 @@ namespace p2sr::tests {
 				return false;
 
 			// a plain row has only its toggle bind; a row without offers no menu.
-			if( !( menu.open( 8 ) && menu.count( ) == 2 && menu_label_is( menu, 0, "Bind" ) &&
-			       menu_label_is( menu, 1, "Toggle" ) && menu.highlighted( ) == 1 ) )
+			if( !( menu.open( 8 ) && menu.*g_menu_count == 2 && menu_label_is( menu, 0, "Bind" ) &&
+			       menu_label_is( menu, 1, "Toggle" ) && menu.*g_menu_at == 1 ) )
 				return false;
 
 			menu.captured( ui_key::space, -1, 0 );
@@ -714,11 +714,11 @@ namespace p2sr::tests {
 			menu.press( 7, 1 );
 			menu.press( 8, 1, 40.0f );
 			menu.captured( 0, 1, 0 );
-			check( !menu.showing( ) && menu.count( ) == 13 );
+			check( !menu.showing( ) && menu.*g_menu_count == 13 );
 			menu.faded( "opacity" );
 			check( !menu.showing( ) );
 			menu.faded( "display" );
-			check( menu.owner( ) == 8 && menu.count( ) == 2 );
+			check( menu.*g_menu_row == 8 && menu.*g_menu_count == 2 );
 
 			// the row whose menu is open, a row without one and a place without a row only close it.
 			menu.press( 8, 1 );
@@ -756,7 +756,7 @@ namespace p2sr::tests {
 			// nor does the page put a line of its own over the entries.
 			const std::string page = read_text( fixture_path( "../src/ui/screens/settings/settings_row.rml" ) );
 
-			return menu.open( 7 ) && menu.count( ) == 1 && !menu.items( )[ 0 ].m_heading &&
+			return menu.open( 7 ) && menu.*g_menu_count == 1 && !( menu.*g_menu_items )[ 0 ].m_heading &&
 			       menu_label_is( menu, 0, "Add to favourites" ) && !page.empty( ) &&
 			       page.find( "row-menu-about" ) == std::string::npos;
 		}
@@ -860,12 +860,11 @@ namespace p2sr::tests {
 		// a Settings number row's keys: a toggle and both holds, down
 		// and up, change the row as typing it does; a switch row takes none.
 		bool test_number_row_keys( ) {
-			fake_client_t   client;
-			Config          config;
-			Ui              ui;
-			FeatureSettings rows;
-			bool            passed = rows.install( config, client.sources( ) );
-			SettingsScreen  screen( config, ui );
+			RowsClient       client;
+			Config&          config = client.config( );
+			FeatureSettings& rows   = client.m_rows;
+			bool             passed = client.start_rows( );
+			SettingsScreen   screen( config, client.ui( ) );
 			screen.set_row_menu( member_callback< &FeatureSettings::row_menu >, &rows, { } );
 			const auto height = config.add( { "console_height", "client", "Console", "Console height", "",
 			                                  setting_type_t::integer, 45.0, 20.0, 90.0, nullptr } );
@@ -879,7 +878,6 @@ namespace p2sr::tests {
 			         key_gives( screen, config, height, bind_kind_t::hold_first, false, 60.0 );
 			passed = passed && !screen.press_value( bind_kind_t::hold_second, { "feature_pb_ghost", 0.0, 1.0 }, true ) &&
 			         !screen.press_value( bind_kind_t::values, { "no_such_row", 0.0, 1.0 }, true );
-			rows.remove( );
 
 			return passed;
 		}
@@ -912,7 +910,7 @@ namespace p2sr::tests {
 		bool menu_lists_places( RowMenu& menu, place_menu_row_t& row, setting_id_t rate ) {
 			// open it from the row.
 			menu.press( static_cast< std::int32_t >( rate ), 1 );
-			if( !( menu.showing( ) && menu_label_is( menu, 0, "By place" ) && menu.items( )[ 0 ].m_heading &&
+			if( !( menu.showing( ) && menu_label_is( menu, 0, "By place" ) && ( menu.*g_menu_items )[ 0 ].m_heading &&
 			       menu_label_is( menu, 1, "Challenge mode: 60" ) && menu_label_is( menu, 2, "Portal Gun: 30" ) &&
 			       menu_label_is( menu, 3, "Add a place\xE2\x80\xA6" ) && menu_label_is( menu, 4, "Bind" ) ) )
 				return false;
@@ -946,11 +944,11 @@ namespace p2sr::tests {
 		// a row's menu lists its places by name and value, then Add a place;
 		// either opens the place editor.
 		bool test_place_menu( ) {
-			fake_client_t   client;
-			Config          config;
-			FeatureSettings rows;
-			bool            passed = rows.install( config, client.sources( ) );
-			const auto      rate   = config.find( "feature_partner_view_fps" );
+			RowsClient       client;
+			Config&          config = client.config( );
+			FeatureSettings& rows   = client.m_rows;
+			bool             passed = client.start_rows( );
+			const auto       rate   = config.find( "feature_partner_view_fps" );
 
 			// a rate with its own value by place.
 			passed = passed && rows.set_places( rate, { exception_t{ { only_in::challenge_mode, {} }, 60.0 },
@@ -969,23 +967,25 @@ namespace p2sr::tests {
 			// its entries, then a full list.
 			passed = passed && menu_lists_places( menu, row, rate ) && menu_full_list( menu, rows, rate );
 			menu.close( );
-			rows.remove( );
 
 			return passed;
 		}
 
 		// a switch's place: where it holds, its value and its maps.
 		bool editor_switch_place( PlaceEditor& editor, FeatureSettings& rows, setting_id_t ghost ) {
+			const auto&      lines = editor.*g_lines;
+			const MapSearch& maps  = editor.*g_found_maps;
+
 			// a new place for a switch starts on (the row is off), picked, and
 			// is added once it names somewhere.
-			bool passed = editor.open( ghost, -1 ) && editor.showing( ) && editor.line_count( ) == 1 &&
-			              editor.picked( ) == 0 && editor.lines( )[ 0 ].m_draft && editor.lines( )[ 0 ].m_on &&
+			bool passed = editor.open( ghost, -1 ) && editor.showing( ) && editor.*g_line_count == 1 &&
+			              editor.*g_picked_line == 0 && lines[ 0 ].m_draft && lines[ 0 ].m_on &&
 			              rows.places( ghost ).empty( );
 			editor.flip( 4 );
 			editor.flip( 1 );
 			passed = passed && rows.places( ghost ).size( ) == 1 &&
 			         rows.places( ghost )[ 0 ].m_place.m_where == ( only_in::coop | only_in::challenge_mode ) &&
-			         !editor.lines( )[ 0 ].m_draft;
+			         !lines[ 0 ].m_draft;
 			editor.toggle_value( 0 );
 			passed = passed && rows.places( ghost )[ 0 ].m_value == 0.0;
 
@@ -994,30 +994,32 @@ namespace p2sr::tests {
 			editor.search_maps( "portal gun" );
 
 			// the search finds the one map; tick it.
-			passed = passed && editor.map_count( ) == 1 && text_is( editor.maps( )[ 0 ].m_name, "Portal Gun" );
+			passed = passed && maps.count( ) == 1 && text_is( maps.rows( )[ 0 ].m_name, "Portal Gun" );
 			if( passed )
-				editor.toggle_map( static_cast< std::size_t >( editor.maps( )[ 0 ].m_index ) );
+				editor.toggle_map( static_cast< std::size_t >( maps.rows( )[ 0 ].m_index ) );
 
 			// the place holds the map, and its box is ticked.
 			passed = passed && rows.places( ghost )[ 0 ].m_place.m_maps == std::vector< std::string >{ "sp_a1_intro3" } &&
-			         editor.maps( )[ 0 ].m_checked;
+			         maps.rows( )[ 0 ].m_checked;
 			editor.any_map( );
 			passed = passed && rows.places( ghost )[ 0 ].m_place.m_maps.empty( );
 
 			// a line that names nothing stays in the editor but not in the row's list.
 			editor.flip( 1 );
 			editor.flip( 4 );
-			passed = passed && rows.places( ghost ).empty( ) && editor.line_count( ) == 1 && editor.lines( )[ 0 ].m_draft;
+			passed = passed && rows.places( ghost ).empty( ) && editor.*g_line_count == 1 && lines[ 0 ].m_draft;
 			editor.close( );
-			passed = passed && !editor.showing( ) && editor.line_count( ) == 0;
+			passed = passed && !editor.showing( ) && editor.*g_line_count == 0;
 
 			return passed;
 		}
 
 		// a number's places: typed, stepped, reordered and picked.
 		bool editor_number_places( PlaceEditor& editor, FeatureSettings& rows, setting_id_t rate ) {
+			const auto& lines = editor.*g_lines;
+
 			// a number starts at the row's value; typed and stepped as the row is.
-			if( !( editor.open( rate, -1 ) && editor.lines( )[ 0 ].m_draft ) )
+			if( !( editor.open( rate, -1 ) && lines[ 0 ].m_draft ) )
 				return false;
 
 			editor.flip( 5 );
@@ -1033,22 +1035,22 @@ namespace p2sr::tests {
 			// the whole list shows: a second place added, then moved up before
 			// the first; picking a line opens its place, again folds it.
 			editor.add( );
-			if( !( editor.line_count( ) == 2 && editor.picked( ) == 1 ) )
+			if( !( editor.*g_line_count == 2 && editor.*g_picked_line == 1 ) )
 				return false;
 
 			editor.flip( 6 );
 			editor.move( 1, -1 );
-			if( !( editor.picked( ) == 0 && rows.places( rate ).size( ) == 2 &&
-			       rows.places( rate )[ 0 ].m_place.m_where == only_in::practice && editor.lines( )[ 0 ].m_first &&
-			       editor.lines( )[ 1 ].m_last && text_is( editor.lines( )[ 1 ].m_place, "Full game" ) ) )
+			if( !( editor.*g_picked_line == 0 && rows.places( rate ).size( ) == 2 &&
+			       rows.places( rate )[ 0 ].m_place.m_where == only_in::practice && lines[ 0 ].m_first &&
+			       lines[ 1 ].m_last && text_is( lines[ 1 ].m_place, "Full game" ) ) )
 				return false;
 
 			editor.pick( 1 );
-			if( editor.picked( ) != 1 )
+			if( editor.*g_picked_line != 1 )
 				return false;
 
 			editor.pick( 1 );
-			if( editor.picked( ) != -1 )
+			if( editor.*g_picked_line != -1 )
 				return false;
 
 			return true;
@@ -1057,11 +1059,11 @@ namespace p2sr::tests {
 		// opening on one place, removing it, and what opens nothing.
 		bool editor_open_and_remove( PlaceEditor& editor, FeatureSettings& rows, setting_id_t rate ) {
 			// opened from the menu on one place: the whole list, that one picked.
-			bool passed = editor.open( rate, 1 ) && editor.line_count( ) == 2 && editor.picked( ) == 1;
+			bool passed = editor.open( rate, 1 ) && editor.*g_line_count == 2 && editor.*g_picked_line == 1;
 
 			// Remove takes a line out; the editor stays open.
 			editor.remove( 0 );
-			passed = passed && editor.showing( ) && editor.line_count( ) == 1 && editor.picked( ) == 0 &&
+			passed = passed && editor.showing( ) && editor.*g_line_count == 1 && editor.*g_picked_line == 0 &&
 			         rows.places( rate ).size( ) == 1 && rows.places( rate )[ 0 ].m_place.m_where == only_in::fullgame;
 
 			// an index past the list, or a row with no value to set, opens nothing.
@@ -1073,13 +1075,13 @@ namespace p2sr::tests {
 		// the place editor: the row's whole list, each line's where, maps and
 		// value going into the row's list as they change.
 		bool test_place_editor( ) {
-			fake_client_t   client;
-			Config          config;
-			FeatureSettings rows;
-			bool            passed = rows.install( config, client.sources( ) );
-			const auto      ghost  = config.find( "feature_pb_ghost" );
-			const auto      rate   = config.find( "feature_partner_view_fps" );
-			passed                 = passed && config.set_integer( rate, 500 );
+			RowsClient       client;
+			Config&          config = client.config( );
+			FeatureSettings& rows   = client.m_rows;
+			bool             passed = client.start_rows( );
+			const auto       ghost  = config.find( "feature_pb_ghost" );
+			const auto       rate   = config.find( "feature_partner_view_fps" );
+			passed                  = passed && config.set_integer( rate, 500 );
 			PlaceEditor           editor( config );
 			PlaceEditor::source_t source{ };
 			source.m_context = &rows;
@@ -1098,7 +1100,6 @@ namespace p2sr::tests {
 			// each kind of line in turn.
 			passed = passed && editor_switch_place( editor, rows, ghost ) && editor_number_places( editor, rows, rate ) &&
 			         editor_open_and_remove( editor, rows, rate );
-			rows.remove( );
 
 			return passed;
 		}
@@ -1106,12 +1107,11 @@ namespace p2sr::tests {
 		// Key & conditions has no button: a right press on a row opens
 		// its menu, a left one doesn't, and a row without one gets none.
 		bool test_row_right_click( ) {
-			fake_client_t     client;
-			Config            config;
-			Ui                ui;
-			FeatureSettings   rows;
-			bool              passed = rows.install( config, client.sources( ) );
-			SettingsScreen    screen( config, ui );
+			RowsClient        client;
+			Config&           config = client.config( );
+			FeatureSettings&  rows   = client.m_rows;
+			bool              passed = client.start_rows( );
+			SettingsScreen    screen( config, client.ui( ) );
 			RowMenu::source_t source{ };
 			source.m_offers = []( void* context, setting_id_t setting ) {
 				return static_cast< FeatureSettings* >( context )->offers( setting );
@@ -1129,9 +1129,8 @@ namespace p2sr::tests {
 			screen.press_row( plain, 1 );
 			passed = passed && !screen.menu( ).showing( );
 			screen.press_row( ghost, 1 );
-			passed = passed && screen.menu( ).showing( ) && screen.menu( ).owner( ) == static_cast< std::int32_t >( ghost ) &&
-			         screen.menu( ).count( ) > 0;
-			rows.remove( );
+			passed = passed && screen.menu( ).showing( ) && screen.menu( ).*g_menu_row == static_cast< std::int32_t >( ghost ) &&
+			         screen.menu( ).*g_menu_count > 0;
 
 			return passed;
 		}
@@ -1195,7 +1194,7 @@ namespace p2sr::tests {
 			bar.choose_key( );
 			passed = passed && taken == "+p2sr_setting_first cl_fov 90 110";
 			bar.open( { "cl_fov", "Field of view", 45.0, 140.0, 90.0, true }, bind_kind_t::hold_on );
-			passed = passed && bar.kind( ) == bind_kind_t::values;
+			passed = passed && bar.*g_bind_kind == bind_kind_t::values;
 			bar.close( );
 
 			// closed, it takes nothing.
