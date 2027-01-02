@@ -1,0 +1,563 @@
+#include "fake_game.h"
+
+#include "bridge/engine_bridge.h"
+#include "text.h"
+
+#include <algorithm>
+#include <utility>
+
+// every function of EngineBridge that talks to the game, for a program that links this file in place of the real ones
+// (p2sr_game_lib). an answer comes from the test's FakeGame; the ones no test has asked for yet say that no game is there.
+// the blocks are the real bridge's files.
+namespace p2sr::tests {
+	namespace {
+		std::vector< FakeGame* > games;
+	}
+
+	FakeGame::~FakeGame( ) {
+		games.erase( std::remove( games.begin( ), games.end( ), this ), games.end( ) );
+	}
+
+	FakeGame::FakeGame( EngineBridge& bridge, game_state_t& state ) : m_state{ state }, m_bridge{ bridge } {
+		games.push_back( this );
+	}
+
+	FakeGame* FakeGame::of( const EngineBridge& bridge ) noexcept {
+		for( FakeGame* const game : games ) {
+			if( &game->m_bridge == &bridge )
+				return game;
+		}
+
+		return nullptr;
+	}
+
+	void FakeGame::enter( const char* map ) {
+		leave( );
+		copy_text( m_state.m_map, map );
+	}
+
+	void FakeGame::leave( ) {
+		m_state = { };
+	}
+}
+
+namespace p2sr {
+	using tests::FakeGame;
+
+	// -- its start and end: engine_bridge.cpp, bridge_install.cpp, bridge_report.cpp --
+
+	EngineBridge* EngineBridge::m_instance{ };
+
+	EngineBridge::~EngineBridge( ) {
+		remove( );
+	}
+
+	// one at a time, as the real one: the development commands act on it. no game comes, so nothing of it is ever heard;
+	// a mode change is the client's own.
+	bool EngineBridge::install( Events& events, game_state_t& state, status_fn_t, void* ) {
+		if( m_instance )
+			return m_instance == this;
+
+		m_instance   = this;
+		m_events     = &events;
+		m_game_state = &state;
+
+		for( std::size_t index = 0; index < event_count; ++index ) {
+			if( static_cast< event_t >( index ) != event_t::mode_changed )
+				events.set_available( static_cast< event_t >( index ), false );
+		}
+
+		return true;
+	}
+
+	void EngineBridge::remove( ) {
+		if( m_instance == this )
+			m_instance = nullptr;
+	}
+
+	void EngineBridge::print_status( print_fn_t, void* ) const {
+	}
+
+	void EngineBridge::report( Report& ) const {
+	}
+
+	void EngineBridge::set_frame_trace( FrameMetrics*, trace_fn_t, void* ) noexcept {
+	}
+
+	void EngineBridge::set_frame_recorded( void ( * )( ) ) noexcept {
+	}
+
+	std::int32_t EngineBridge::current_tick( ) const noexcept {
+		return 0;
+	}
+
+	float EngineBridge::seconds_taken( ) const noexcept {
+		return 0.0f;
+	}
+
+	sdk::CBasePlayer* EngineBridge::player_entity( std::int32_t ) const noexcept {
+		return nullptr;
+	}
+
+	std::uint64_t EngineBridge::steam_account_id( ) const noexcept {
+		return 0;
+	}
+
+	std::uint64_t EngineBridge::local_steam_id( ) const noexcept {
+		return 0;
+	}
+
+	bool EngineBridge::start_challenge_mode( const char* ) {
+		return false;
+	}
+
+	bool EngineBridge::play_ui_sound( const char*, float ) {
+		return false;
+	}
+
+	std::size_t EngineBridge::release_buttons( ) {
+		return 0;
+	}
+
+	bool EngineBridge::server_plugin( std::uintptr_t ) noexcept {
+		return false;
+	}
+
+	bool EngineBridge::server_plugins_loaded( ) const {
+		return false;
+	}
+
+	const char* EngineBridge::key_binding( std::int32_t ) const noexcept {
+		return nullptr;
+	}
+
+	const char* EngineBridge::alias_value( std::string_view ) const noexcept {
+		return nullptr;
+	}
+
+	bool EngineBridge::video_mode( std::int32_t&, std::int32_t&, bool&, bool& ) const noexcept {
+		return false;
+	}
+
+	bool EngineBridge::console_visible( ) const noexcept {
+		return false;
+	}
+
+	// -- the console: bridge_console.cpp --
+
+	sdk::ICvar* EngineBridge::cvar( ) const noexcept {
+		const FakeGame* const game = FakeGame::of( *this );
+		return game ? game->m_cvar : nullptr;
+	}
+
+	bool EngineBridge::run_command( const char* command ) {
+		FakeGame* const game = FakeGame::of( *this );
+		if( !game || !game->m_takes_commands )
+			return false;
+
+		game->m_commands.emplace_back( command );
+		return true;
+	}
+
+	bool EngineBridge::add_command( const char*, const char*, ConsoleCommandRegistry::callback_fn_t,
+	                                ConsoleCommandRegistry::completion_fn_t, int ) {
+		return false;
+	}
+
+	bool EngineBridge::add_word_command( const char*, const char*, const char*, ConsoleCommandRegistry::callback_fn_t ) {
+		return false;
+	}
+
+	bool EngineBridge::add_old_command( const char*, const char*, ConsoleCommandRegistry::callback_fn_t ) {
+		return false;
+	}
+
+	const sdk::ConVar* EngineBridge::find_variable( const char* ) const {
+		return nullptr;
+	}
+
+	const char* EngineBridge::console_variable( const char* ) const {
+		return nullptr;
+	}
+
+	bool EngineBridge::keep_from_detail_levels( const char* ) {
+		return false;
+	}
+
+	void EngineBridge::set_variable_listener( variable_fn_t, void* ) {
+	}
+
+	bool EngineBridge::clear_cheats_flagged( ) {
+		return false;
+	}
+
+	ConsoleLog* EngineBridge::console_log( ) noexcept {
+		return nullptr;
+	}
+
+	void EngineBridge::set_console_filter( std::vector< console_rule_t > ) {
+	}
+
+	bool EngineBridge::visit_console_commands( console_command_visit_fn_t, void* ) const {
+		return false;
+	}
+
+	bool EngineBridge::visit_command_arguments( const char*, console_argument_visit_fn_t, void* ) const {
+		return false;
+	}
+
+	// -- demos, files and savestates: bridge_demos.cpp --
+
+	bool EngineBridge::start_recording( const char* ) {
+		return false;
+	}
+
+	void EngineBridge::stop_recording( ) {
+	}
+
+	bool EngineBridge::recording( ) const noexcept {
+		return false;
+	}
+
+	bool EngineBridge::play_demo( const char* ) {
+		return false;
+	}
+
+	DemoPlayer* EngineBridge::demo_player( ) noexcept {
+		return nullptr;
+	}
+
+	std::uint32_t EngineBridge::demo_ends( ) noexcept {
+		return 0;
+	}
+
+	DemoRecorderData* EngineBridge::demo_recorder_data( ) noexcept {
+		return nullptr;
+	}
+
+	void EngineBridge::set_demo_file_listener( const DemoRecorderData::file_listener_t& ) noexcept {
+	}
+
+	bool EngineBridge::allow_writes_to( const char* ) {
+		return false;
+	}
+
+	bool EngineBridge::redirect_saves( const char* ) {
+		return false;
+	}
+
+	AssetMounts* EngineBridge::asset_mounts( ) {
+		return nullptr;
+	}
+
+	bool EngineBridge::request_savestate( savestate_op_t, std::size_t, savestate_done_fn_t, void* ) {
+		return false;
+	}
+
+	void EngineBridge::drop_savestate( const char* ) {
+	}
+
+	bool EngineBridge::request_restart( std::size_t, savestate_done_fn_t, void* ) {
+		return false;
+	}
+
+	bool EngineBridge::savestate_saved( std::size_t ) const noexcept {
+		return false;
+	}
+
+	const char* EngineBridge::instant_savestates_problem( ) const noexcept {
+		return m_savestates.problem( );
+	}
+
+	// -- its parts, which are the real ones: bridge_parts.cpp --
+
+	SearchPaths& EngineBridge::search_paths( ) {
+		return m_search_paths;
+	}
+
+	StartHold& EngineBridge::start_hold( ) noexcept {
+		return m_start_hold;
+	}
+
+	DebugCommands& EngineBridge::debug( ) noexcept {
+		return m_debug;
+	}
+
+	Rush& EngineBridge::rush( ) noexcept {
+		return m_rush;
+	}
+
+	KeyReleases& EngineBridge::key_releases( ) noexcept {
+		return m_key_releases;
+	}
+
+	Captions& EngineBridge::captions( ) noexcept {
+		return m_captions;
+	}
+
+	ScriptCompiler& EngineBridge::script_compiler( ) noexcept {
+		return m_script_compiler;
+	}
+
+	GameplayWatch& EngineBridge::gameplay( ) noexcept {
+		return m_gameplay;
+	}
+
+	CommandWatch& EngineBridge::command_watch( ) noexcept {
+		return m_command_watch;
+	}
+
+	GameConfig& EngineBridge::game_config( ) noexcept {
+		return m_game_config;
+	}
+
+	WorldDraw& EngineBridge::world_draw( ) noexcept {
+		return m_world_draw;
+	}
+
+	mods::ModConsole& EngineBridge::mod_console( ) noexcept {
+		return m_mod_console;
+	}
+
+	// -- what the client gives it, for the drawing and the game's config: bridge_parts.cpp --
+
+	void EngineBridge::set_screen_lines( ScreenLines* ) noexcept {
+	}
+
+	void EngineBridge::set_scene_draw( SceneDepth::draw_fn_t, void* ) noexcept {
+	}
+
+	void EngineBridge::set_scene_backdrop( ModelBackdrop* ) noexcept {
+	}
+
+	void EngineBridge::set_kept_variables( std::vector< const char* > ) {
+	}
+
+	void EngineBridge::keep_config_out_of_cloud( ) noexcept {
+	}
+
+	// -- the level and its run: bridge_server.cpp, bridge_entities.cpp --
+
+	std::uint32_t EngineBridge::idle_ticks( ) const noexcept {
+		return 0;
+	}
+
+	const char* EngineBridge::level_began( ) const noexcept {
+		return "unknown";
+	}
+
+	bool EngineBridge::level_from_save( ) const noexcept {
+		return true;
+	}
+
+	bool EngineBridge::fresh_level( ) const noexcept {
+		return false;
+	}
+
+	void EngineBridge::set_run_start( std::int32_t ) noexcept {
+	}
+
+	std::int32_t EngineBridge::run_start( ) const noexcept {
+		return m_run_start.wanted( );
+	}
+
+	bool EngineBridge::run_start_waits( ) const noexcept {
+		return false;
+	}
+
+	void EngineBridge::challenge_at_level_init( const char*, bool ) noexcept {
+	}
+
+	void EngineBridge::set_community_coop( bool ) noexcept {
+	}
+
+	bool EngineBridge::set_finished_courses( std::int32_t ) {
+		return false;
+	}
+
+	std::int32_t EngineBridge::finished_courses( ) const noexcept {
+		return FinishedCourses::off;
+	}
+
+	// -- the server's players and entities: bridge_server.cpp, bridge_entities.cpp --
+
+	player_state_t EngineBridge::server_player( std::int32_t ) const noexcept {
+		return { };
+	}
+
+	bool EngineBridge::teleport( std::int32_t, const vector_t*, const vector_t*, const vector_t* ) {
+		return false;
+	}
+
+	bool EngineBridge::place_player( std::int32_t, const vector_t&, const vector_t& ) {
+		return false;
+	}
+
+	bool EngineBridge::player_held( std::int32_t ) const noexcept {
+		return false;
+	}
+
+	bool EngineBridge::players_collide( ) const noexcept {
+		return true;
+	}
+
+	bool EngineBridge::set_command_source( std::int32_t, command_source_fn_t, void* ) noexcept {
+		return false;
+	}
+
+	bool EngineBridge::set_player_damage( std::int32_t, std::uint8_t ) {
+		return false;
+	}
+
+	bool EngineBridge::set_player_jumped( std::int32_t ) {
+		return false;
+	}
+
+	bool EngineBridge::end_player_crouch( std::int32_t ) {
+		return false;
+	}
+
+	bool EngineBridge::set_player_crouch_time( std::int32_t, std::int32_t ) {
+		return false;
+	}
+
+	bool EngineBridge::give_chapter_setup( bool, bool, const char*& why ) {
+		why = "no player on this game's server";
+		return false;
+	}
+
+	bool EngineBridge::set_server_global( const char*, std::int32_t ) {
+		return false;
+	}
+
+	bool EngineBridge::server_entity( std::int32_t, server_entity_t& ) const noexcept {
+		return false;
+	}
+
+	bool EngineBridge::server_has( const char* ) const noexcept {
+		return false;
+	}
+
+	bool EngineBridge::server_entity_field( std::int32_t, const char*, std::int64_t& ) const noexcept {
+		return false;
+	}
+
+	bool EngineBridge::move_entity( std::int32_t, const vector_t*, const vector_t*, const vector_t* ) {
+		return false;
+	}
+
+	bool EngineBridge::map_entities( map_entities_t&, const char*& reason ) const {
+		reason = "no map runs on the server";
+		return false;
+	}
+
+	bool EngineBridge::floor_button( std::int32_t, floor_button_t& ) {
+		return false;
+	}
+
+	bool EngineBridge::tap_floor_button( std::int32_t, std::int32_t ) {
+		return false;
+	}
+
+	bool EngineBridge::paint_at( const vector_t&, std::int32_t& ) const noexcept {
+		return false;
+	}
+
+	bool EngineBridge::sweep( const vector_t&, const vector_t&, const vector_t&, const vector_t&, const std::int32_t*,
+	                          std::size_t, std::int32_t, sweep_t& ) const noexcept {
+		return false;
+	}
+
+	bool EngineBridge::sweep_past( const vector_t&, const vector_t&, const vector_t&, const vector_t&,
+	                               const std::int32_t*, std::size_t, sweep_t& ) const noexcept {
+		return false;
+	}
+
+	// -- each player's view: bridge_views.cpp --
+
+	bool EngineBridge::view( view_matrix_t&, float&, float& ) const noexcept {
+		return false;
+	}
+
+	bool EngineBridge::set_view_angles( std::int32_t, const vector_t& ) noexcept {
+		return false;
+	}
+
+	bool EngineBridge::client_view( std::int32_t, vector_t& ) noexcept {
+		return false;
+	}
+
+	bool EngineBridge::sent_eye_angles( std::int32_t, vector_t& ) noexcept {
+		return false;
+	}
+
+	bool EngineBridge::drawn_view( std::int32_t, vector_t&, vector_t& ) const noexcept {
+		return false;
+	}
+
+	bool EngineBridge::player_view_offset( vector_t& ) noexcept {
+		return false;
+	}
+
+	bool EngineBridge::crosshair_drawn( std::int32_t, bool& ) const noexcept {
+		return false;
+	}
+
+	bool EngineBridge::split_view_centre( std::int32_t, std::int32_t&, std::int32_t& ) const noexcept {
+		return false;
+	}
+
+	// -- coop: coop_bridge.cpp --
+
+	robot_t EngineBridge::robot( ) const noexcept {
+		return robot_t::none;
+	}
+
+	std::int32_t EngineBridge::controlled_slot( ) const noexcept {
+		return 0;
+	}
+
+	bool EngineBridge::portal_gun( std::int32_t, portal_gun_t& out ) const noexcept {
+		out = { };
+		return false;
+	}
+
+	bool EngineBridge::set_player_fade( std::int32_t, bool ) noexcept {
+		return false;
+	}
+
+	bool EngineBridge::show_ghost_model( const player_pose_t* ) {
+		return false;
+	}
+
+	bool EngineBridge::name_second_player( const char* ) {
+		return false;
+	}
+
+	void EngineBridge::add_held_name( player_cvars_t& ) const {
+	}
+
+	coop_connection_t EngineBridge::coop_connection( ) const {
+		return { };
+	}
+
+	bool EngineBridge::connection_warning( ) const {
+		return false;
+	}
+
+	bool EngineBridge::send_coop_sync( const char* ) {
+		return false;
+	}
+
+	bool EngineBridge::send_coop_ask( const char* ) {
+		return false;
+	}
+
+	bool EngineBridge::set_coop_setting( const char*, const char* ) {
+		return false;
+	}
+
+	const char* EngineBridge::coop_partner_setting( const char* ) const {
+		return "";
+	}
+}

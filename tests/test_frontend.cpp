@@ -3,6 +3,8 @@
 #include "engine/engine_vgui.h"
 #include "events.h"
 #include "fake_command.h"
+#include "fake_cvars.h"
+#include "fake_game/test_client.h"
 #include "fake_object.h"
 #include "game_state.h"
 #include "hide_cm_popup.h"
@@ -409,78 +411,80 @@ namespace p2sr::tests {
 			return forwarded && through && plain && map.m_fnCommandCallback == &map_cvar_t::map;
 		}
 
-		// the engine's playdemo command as ICvar finds it, with a callback that counts.
-		struct playdemo_cvar_t {
-			void** m_vmt;
-
+		// the engine's playdemo command, which counts its calls.
+		struct playdemo_t {
 			static inline int m_calls{ };
 
-			static void playdemo( const sdk::CCommand& ) {
+			static void run( const sdk::CCommand& ) {
 				++m_calls;
 			}
 
-			static inline sdk::ConCommand m_command{ "playdemo", "", &playdemo };
-
-			static void* __fastcall Find( void*, __edx, const char* name ) {
-				return std::strcmp( name, "playdemo" ) == 0 ? &m_command : nullptr;
-			}
+			static inline sdk::ConCommand m_command{ "playdemo", "", &run };
 		};
 
 		// a demo on a map leaves the map and plays once the game is at its menu; from the menu, over another demo or
 		// without a name playdemo runs as it was.
 		bool test_demo_from_map( ) {
-			// the engine's playdemo command, on a level.
-			void* table[ 14 ]{ };
-			table[ 13 ] = reinterpret_cast< void* >( &playdemo_cvar_t::Find );
-			playdemo_cvar_t cvar{ table };
-			playdemo_cvar_t::m_calls = 0;
+			// on a level of a game that has the command.
+			TestClient client;
+			FakeGame&  game = client.game( );
 
-			engine_t engine;
-			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
+			game.enter( "sp_a1_intro3" );
+			game.m_cvar = fake_cvar_t::start( );
+			fake_cvar_t::m_registered.push_back( &playdemo_t::m_command );
+			playdemo_t::m_calls = 0;
 
-			// wrap it.
-			Events                 events;
-			DemoFromMap            wrap;
-			DemoFromMap::sources_t sources{ };
-			sources.m_events  = &events;
-			sources.m_state   = &engine.m_state;
-			sources.m_context = &engine;
-			sources.m_cvar    = []( void* ) -> sdk::ICvar* { return nullptr; };
-			sources.m_run     = &record_command;
-
-			if( !wrap.install( sources ) || !wrap.hook( reinterpret_cast< sdk::ICvar* >( &cvar ) ) )
+			if( !client.start< DemoFromMap >( ) )
 				return false;
 
+			// the first frame wraps it.
+			client.frame( );
+
 			// the map is left, and nothing more while it is there.
-			sdk::ConCommand&    playdemo = playdemo_cvar_t::m_command;
-			const frame_event_t frame{ 0, 0.0f, &engine.m_state };
+			const sdk::ConCommand&     playdemo = playdemo_t::m_command;
+			std::vector< std::string > asked{ "disconnect" };
 			playdemo.m_fnCommandCallback( fake_command_t{ "playdemo", "my runs/a.dem" }.command( ) );
-			events.dispatch( frame );
-			const bool left = playdemo_cvar_t::m_calls == 0 && engine.m_commands.size( ) == 1 &&
-			                  engine.m_commands[ 0 ] == "disconnect";
+			client.frame( );
+			const bool left = playdemo_t::m_calls == 0 && game.m_commands == asked;
 
 			// at the menu the demo plays, once.
-			engine.m_state = { };
-			for( int index = 0; index < 4; ++index )
-				events.dispatch( frame );
+			game.leave( );
+			asked.emplace_back( "playdemo \"my runs/a.dem\"" );
 
-			const bool plays = engine.m_commands.size( ) == 2 && engine.m_commands[ 1 ] == "playdemo \"my runs/a.dem\"";
+			for( int index = 0; index < 4; ++index )
+				client.frame( );
+
+			const bool plays = game.m_commands == asked;
 
 			// from the menu it goes through, and over another demo.
 			playdemo.m_fnCommandCallback( fake_command_t{ "playdemo", "a" }.command( ) );
-			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
-			engine.m_state.m_demo_playback = true;
+			game.enter( "sp_a1_intro3" );
+			game.m_state.m_demo_playback = true;
 			playdemo.m_fnCommandCallback( fake_command_t{ "playdemo", "b" }.command( ) );
-			const bool through = playdemo_cvar_t::m_calls == 2;
+			const bool through = playdemo_t::m_calls == 2;
 
 			// on a map without a name, or with one that would end the line early, too.
-			engine.m_state.m_demo_playback = false;
+			game.m_state.m_demo_playback = false;
 			playdemo.m_fnCommandCallback( fake_command_t{ "playdemo" }.command( ) );
 			playdemo.m_fnCommandCallback( fake_command_t{ "playdemo", "a;quit" }.command( ) );
-			const bool refused = playdemo_cvar_t::m_calls == 4 && engine.m_commands.size( ) == 2;
 
-			wrap.remove( );
-			return left && plays && through && refused && playdemo.m_fnCommandCallback == &playdemo_cvar_t::playdemo;
+			// and when the map can't be left.
+			game.m_takes_commands = false;
+			playdemo.m_fnCommandCallback( fake_command_t{ "playdemo", "a" }.command( ) );
+			const bool refused = playdemo_t::m_calls == 5 && game.m_commands == asked;
+
+			client.stop( );
+			return left && plays && through && refused && playdemo.m_fnCommandCallback == &playdemo_t::run;
+		}
+
+		// a game without the command: p2sr_status says what that means.
+		bool test_demo_from_map_unwrapped( ) {
+			TestClient client;
+			client.start< DemoFromMap >( );
+			client.frame( );
+
+			const std::vector< std::string >& errors = client.client( ).errors( );
+			return errors.size( ) == 1 && errors[ 0 ].find( "playdemo couldn't be wrapped" ) != std::string::npos;
 		}
 
 		// the engine's noclip command as ICvar finds it, with a callback that counts.
@@ -732,6 +736,7 @@ namespace p2sr::tests {
 		    { "map from challenge lines", test_map_from_challenge_lines },
 		    { "map from challenge wrap", test_map_from_challenge_wrap },
 		    { "demo from map", test_demo_from_map },
+		    { "demo from map without its command", test_demo_from_map_unwrapped },
 		    { "noclip guard", test_noclip_guard },
 		    { "steam callback slots", test_steam_callback_slots },
 		    { "startup picture names", test_startup_picture_names },

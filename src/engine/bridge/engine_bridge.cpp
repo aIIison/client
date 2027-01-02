@@ -27,23 +27,6 @@ namespace p2sr {
 		}
 	}
 
-	const char* bridge_state_text( bridge_state_t state ) noexcept {
-		switch( state ) {
-		case bridge_state_t::off:
-			return "off";
-		case bridge_state_t::waiting:
-			return "waiting for the game to load";
-		case bridge_state_t::hooked:
-			return "waiting for the first frame";
-		case bridge_state_t::running:
-			return "running";
-		case bridge_state_t::failed:
-			return "off: the client module couldn't be hooked";
-		default:
-			return "unknown";
-		}
-	}
-
 	EngineBridge::~EngineBridge( ) {
 		remove( );
 	}

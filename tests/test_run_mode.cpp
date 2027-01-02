@@ -1,5 +1,4 @@
 #include "bridge/debug_commands.h"
-#include "bridge/engine_bridge.h"
 #include "client.h"
 #include "console.h"
 #include "console/test_commands.h"
@@ -1275,18 +1274,6 @@ namespace p2sr::tests {
 			       console::TestCommands::probe_action( nullptr, true )[ 0 ] == '\0';
 		}
 
-		// before the engine is up the bridge has no console to give, and this process loads no server plugin.
-		bool test_bridge_offline( ) {
-			EngineBridge bridge;
-			const auto   command = []( const sdk::CCommand& ) {};
-
-			// a level whose start nobody can read counts as one from a save, which is never kept.
-			const bool level = bridge.level_from_save( ) && !bridge.server_has( "info_coop_spawn" );
-
-			return !bridge.add_command( "p2sr_test_command", "", command ) && !bridge.find_variable( "sv_cheats" ) &&
-			       !bridge.server_plugins_loaded( ) && level;
-		}
-
 		// only the attempt that stayed in run mode, before the game's settings were looked for, is stored.
 		bool store_has_one_run( const char* folder, const char* map ) {
 			Store           store;
@@ -1433,7 +1420,6 @@ namespace p2sr::tests {
 		    { "run_mode_readouts", &test_readouts },
 		    { "run_mode_readouts_in_tests", &test_readouts_in_tests },
 		    { "run_mode_probe_action", &test_probe_action },
-		    { "run_mode_bridge_offline", &test_bridge_offline },
 		    { "run_mode_client", &test_client_modes },
 		    { "run_mode_client_mods", &test_client_mods },
 		};

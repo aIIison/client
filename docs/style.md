@@ -229,10 +229,14 @@ void ButtonStick::install( ) {
   what it does, where its row's value and state don't already say it. It is asked once a tick while a demo records, so it
   only reads members, and it names the same states whatever happens. It never names a key as text, a path, an address, a
   Steam ID or a text of the player's.
-- It reaches the rest of the client with `events( )`, `config( )`, `store( )`, `ui( )`, `game( )` and `get< X >( )`.
+- It reaches the rest of the client with `events( )`, `config( )`, `store( )`, `ui( )`, `game( )` and `get< X >( )`, and
+  calls the real functions: `game( ).run_command( line )`. Nothing is handed to it for a test's sake: a test puts the class
+  in a `TestClient`, whose game is a fake one ("Tests" below). `src/frontend/demo_from_map.cpp` is the example.
 - What it says in `p2sr_status` is its `status( )`. A problem that leaves it working goes to `client( ).require( )`.
-- A class with a testable core has a second `install( const sources_t& )` that takes what it uses, and the `install( )` in
-  its `x_client.cpp` fills that. `listen< >( )` comes after it.
+- **The old way:** many classes still have a second `install( const sources_t& )` that takes what they use as pointers, and
+  an `x_client.cpp` whose `install( )` fills them (`listen< >( )` comes after it). No new class gets one, and
+  [#2496](https://github.com/aIIison/client/issues/2496) changes the others over, folder by folder. Until then,
+  match the class you are in.
 - **A HUD element's document** reads the element's values by the names its constructor gives them, and its options as
   `option_<id>`.
 - The bases are `Feature` (`src/core/feature.h`), `HudElement` (`src/features/hud/hud_element.h`) and `Screen`
@@ -242,7 +246,9 @@ void ButtonStick::install( ) {
 - `remove( )` can be called twice, and the destructor calls it where something would stay behind.
 
 ### Callbacks
-- A callback is a plain function pointer with a `void*` context, which is the `Client`. A sources table binds one in a line:
+- A callback is for what calls back: a listener, a command, a worker that is done. To ask the game or another class
+  something, call it.
+- It is a plain function pointer with a `void*` context, which is the `Client`. A sources table binds one in a line:
   `component_callback< &X::method >`, `engine_callback< &EngineBridge::method >` or `member_callback< &Client::method >`
   (`client_callbacks.h`). One with logic of its own is a member function too.
 
@@ -469,7 +475,30 @@ module can be loaded at. Longer ones are only for code whose bytes also show tha
   `const add_tests_t add{ tests };`, which adds its table to the run. A file that nears 1000 lines is split
   by subject; what the parts share goes into `<area>_test_support.h`.
 - A test that writes files does it in a `TempFolder` (`tests/test_support.h`), so two runs never share one.
-- Tests link the `p2sr_core` static library and never need the game.
+- Tests link the client's static library and never need the game: `tests/fake_game/fake_game.cpp` has every function of
+  `EngineBridge`, in place of the real ones.
+- **To test a class, put it in a client** (`tests/fake_game/test_client.h`):
+  ```cpp
+  TestClient client;
+  FakeGame&  game = client.game( );
+  game.enter( "sp_a1_intro3" );
+  game.m_cvar = fake_cvar_t::start( );  // fake_cvars.h
+
+  if( !client.start< DemoFromMap >( ) )
+  	return false;
+
+  client.frame( );  // the first one is also its first_frame( )
+  playdemo.m_fnCommandCallback( fake_command_t{ "playdemo", "a" }.command( ) );
+
+  return game.m_commands == std::vector< std::string >{ "disconnect" };
+  ```
+  What else the class asks for with `get< X >( )` is the real one: bring it into its state with its own functions, the
+  store, the config or an event.
+- **The fake game answers only what a test has needed.** For one more answer, give `FakeGame` a field in the block of its
+  area and let the function in `fake_game.cpp` read it. Without a field it says that no game is there.
+- **Nothing in `src/` is there only for a test:** no getter, no stand-in, no switch. It goes to `tests/`. Only the workers
+  keep their `set_transport( )` and `set_clock( )`, as the real server and the real clock are no part of a test.
+- What needs the real bridge, in a process without the game, is in `tests/bridge/` (`p2sr_bridge_tests`).
 - Cover patch primitives, pattern shapes, ABI `sizeof` contracts, and every pure algorithm a
   feature exports (timer math, split deltas, store queries, demo header parsing).
 

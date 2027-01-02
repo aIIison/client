@@ -30,6 +30,24 @@ code is done.
 **Means:** a merge builds main once in CI, without the tests, so that the next PRs start from its compiler cache
 (docs/releasing.md, "CI builds and the compiler cache"). CI runs for nothing else that can't tell anything new.
 
+### 2027-01-01 · maintainer · Features call the game's real functions, and only the unit tests have a fake game
+**Decision:** a class calls the functions it needs directly. The tables of pointers that were handed to it so that a test
+could fill them go, and the unit tests swap in one fake game for all of them.
+**Means:** [#2496](https://github.com/aIIison/client/issues/2496) has the plan and changes the folders over one
+by one. Its first step splits the bridge off the client's library (`p2sr_game_lib`), adds `tests/fake_game/` with `FakeGame`
+and `TestClient`, and changes `DemoFromMap` as the example. New code is written this way from now on
+([style.md](style.md), "What adds itself" and "Tests"). It replaces the `sources_t` rule there.
+
+### 2027-01-01 · maintainer · Code that only tests use lives in tests/
+**Decision:** nothing in `src/` is there only for a test, neither a function nor a whole file. It belongs in `tests/`.
+**Means:** [#2496](https://github.com/aIIison/client/issues/2496) lists what is there today and moves it with
+each folder. What the client itself calls stays, also when a test was the reason to write it as a function of its own.
+
+### 2027-01-01 · maintainer · The in-game test mode is never in a release
+**Decision:** the code behind `-p2sr_test` is built in only with a build option, and a build for players never has it.
+**Means:** the second step of [#2496](https://github.com/aIIison/client/issues/2496) adds the option and says
+how a test still covers what players get. Until then every build has the test mode, as before.
+
 ### 2027-01-01 · maintainer · The crosshair and portal indicator are on, in the game's own look, and off hides them
 **Decision:** both switches are on from the start, and the first entry of each *Style* list, the default, is the game's own
 look, which the game draws itself. Switched off, nothing shows, neither the game's nor the client's. Only the settings that do

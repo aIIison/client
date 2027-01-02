@@ -1,6 +1,10 @@
 #include "demo_from_map.h"
 
+#include "bridge/engine_bridge.h"
+#include "callback.h"
+#include "client.h"
 #include "console.h"
+#include "game_state.h"
 
 #include <cstring>
 #include <string>
@@ -9,50 +13,22 @@ namespace p2sr {
 
 	DemoFromMap* DemoFromMap::m_instance{ };
 
-	DemoFromMap::~DemoFromMap( ) {
-		remove( );
+	DemoFromMap::DemoFromMap( ) : SelfAdding{ "demo_from_map", stage_t::loading } {
 	}
 
-	bool DemoFromMap::install( const sources_t& sources ) {
-		remove( );
-
-		m_sources  = sources;
+	void DemoFromMap::first_frame( ) {
 		m_instance = this;
 
-		return m_sources.m_events->add_listener< frame_event_t >( member_callback< &DemoFromMap::on_frame >, this );
+		if( !m_playdemo.install( game( ).cvar( ), "playdemo", &playdemo ) )
+			client( ).require( false, "the game's playdemo couldn't be wrapped; run while a map plays, it can end the game" );
 	}
 
 	void DemoFromMap::remove( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
-
 		m_playdemo.remove( );
 		m_start.clear( );
 
 		if( m_instance == this )
 			m_instance = nullptr;
-
-		m_sources = { };
-	}
-
-	bool DemoFromMap::hook( sdk::ICvar* cvar ) {
-		if( m_playdemo.install( cvar, "playdemo", &playdemo ) )
-			return true;
-
-		m_sources.m_failed( m_sources.m_context,
-		                    "the game's playdemo couldn't be wrapped; run while a map plays, it can end the game" );
-
-		return false;
-	}
-
-	void DemoFromMap::on_frame( const frame_event_t& ) {
-		sdk::ICvar* cvar = m_sources.m_cvar( m_sources.m_context );
-		if( !cvar )
-			return;
-
-		// the console is there: wrap the command, and stop looking.
-		m_sources.m_events->remove_listener< frame_event_t >( member_callback< &DemoFromMap::on_frame >, this );
-		hook( cvar );
 	}
 
 	void DemoFromMap::playdemo( const sdk::CCommand& command ) {
@@ -63,7 +39,7 @@ namespace p2sr {
 
 	bool DemoFromMap::leave_for( const sdk::CCommand& command ) {
 		// from the menu and over another demo the game plays it well.
-		const game_state_t& state = *m_sources.m_state;
+		const game_state_t& state = client( ).game_state( );
 		if( !state.m_map[ 0 ] || state.m_demo_playback )
 			return false;
 
@@ -77,13 +53,13 @@ namespace p2sr {
 		if( !m_start.queue( name ) )
 			return false;
 
-		if( !m_sources.m_run( m_sources.m_context, "disconnect" ) ) {
+		if( !game( ).run_command( "disconnect" ) ) {
 			m_start.clear( );
 			return false;
 		}
 
 		if( !waits )
-			m_sources.m_events->add_listener< frame_event_t >( member_callback< &DemoFromMap::on_leaving >, this );
+			events( ).add_listener< frame_event_t >( member_callback< &DemoFromMap::on_leaving >, this );
 
 		console_detail( "[p2sr] playdemo: leaving the map first\n" );
 		return true;
@@ -95,7 +71,7 @@ namespace p2sr {
 		if( m_start.pending( ) )
 			return;
 
-		m_sources.m_events->remove_listener< frame_event_t >( member_callback< &DemoFromMap::on_leaving >, this );
+		events( ).remove_listener< frame_event_t >( member_callback< &DemoFromMap::on_leaving >, this );
 
 		if( step == menu_step_t::expired ) {
 			console_print( "[p2sr] playdemo: the game didn't reach its menu; %s doesn't play\n", m_start.name( ) );
@@ -103,7 +79,7 @@ namespace p2sr {
 		}
 
 		// the map is gone, so this one goes through.
-		m_sources.m_run( m_sources.m_context, ( std::string{ "playdemo \"" } + m_start.name( ) + "\"" ).c_str( ) );
+		game( ).run_command( ( std::string{ "playdemo \"" } + m_start.name( ) + "\"" ).c_str( ) );
 	}
 
 }

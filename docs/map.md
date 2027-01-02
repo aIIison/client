@@ -19,9 +19,10 @@ in [style.md](style.md); the headers you may not change without asking are in
 - Screens and HUD elements are RML and RCSS files, close to HTML and CSS, drawn by RmlUi. The C++
   side gives them values under a name, the **data model**.
 
-Two words you will meet everywhere: many classes get a `sources_t`, a struct with the objects and callbacks they may use,
-so that a test can give them others. A callback is a plain function pointer with a `void*` context, which is nearly always
-the `Client`.
+A class calls the game and the other classes directly, and the unit tests put a fake game behind it (`tests/fake_game/`).
+Many classes still have the older form, a `sources_t`: a struct with the objects and callbacks they may use, so that a test
+can give them others. [#2496](https://github.com/aIIison/client/issues/2496) replaces them one by one. A callback
+is a plain function pointer with a `void*` context, which is nearly always the `Client`.
 
 ## The folders
 
@@ -94,7 +95,8 @@ src/
     memory/            pattern scans, hooks and detours, and the types the declarations in source_sdk/ are made of
 ```
 
-Outside `src/`: `tests/` has the unit tests and `tests/game/` the scripts that run in the real game;
+Outside `src/`: `tests/` has the unit tests, `tests/fake_game/` the game they run against and the client they put a class in,
+`tests/bridge/` the tests of the real bridge, and `tests/game/` the scripts that run in the real game;
 `tools/ui_sandbox/` shows screens without the game; `sdk/` is the header for mods; `docs/re/` says
 how each address in the game was found.
 
@@ -147,8 +149,8 @@ What adds itself lies in the folder of its feature:
 - the HUD, its elements and its layout editor (`src/features/hud/`);
 - the worker that asks the boards (`src/leaderboard/leaderboard.h`), for the boards, submitting runs and the update check.
 
-What such a class asks of the rest of the client is in its `x_client.cpp`, and its console commands are there too, or in
-an `x_commands.cpp` when there are many.
+What a class with a `sources_t` asks of the rest of the client is in its `x_client.cpp`. A class's console commands are
+there too, or in an `x_commands.cpp` when there are many.
 
 ## How it runs
 
@@ -471,7 +473,8 @@ in `%LOCALAPPDATA%\CrashDumps` if its local dumps are switched on (they are off 
 - `tests/test_<subject>.cpp` are unit tests without the game, run by `scripts/build.ps1`. A big area has
   several, named after it: `tests/test_timer.cpp` and `tests/test_timer_watch.cpp`. What they share is
   in `<area>_test_support.h`, and what all tests share in `tests/test_support.h`. The client as a whole
-  is in `tests/test_client.cpp`, the bridge and signatures in `tests/test_bridge.cpp`.
+  is in `tests/test_client.cpp`, the bridge's parts and signatures in `tests/test_bridge.cpp`. Two programs run them:
+  `p2sr_tests`, with the fake game, and `p2sr_bridge_tests`, with the real bridge.
 - `python scripts/check_jumps.py` finds what moves in a single frame on any screen or on the HUD.
 - `ui_sandbox` shows a screen with sample data. `ui_sandbox --help` lists what it can open. Use it for
   anything about looks, and when a document has an error: it prints RmlUi's warnings, which the game

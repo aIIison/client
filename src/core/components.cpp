@@ -98,10 +98,6 @@ namespace p2sr {
 
 	// -- a component --
 
-	Component& Component::other( const component_entry_t& entry ) const {
-		return client( ).components( ).at( entry );
-	}
-
 	bool Component::needed_are_on( ) const {
 		for( const component_entry_t* const entry : m_needs ) {
 			const FeatureBase* const feature = other( *entry ).as_feature( );
@@ -162,14 +158,16 @@ namespace p2sr {
 	// -- all of them --
 
 	services_t services_of( Client& client ) noexcept {
-		return { &client.events( ), &client.config( ), &client.store( ), &client.ui( ), &client.game( ), &client };
+		return client.components( ).services( );
+	}
+
+	services_t Components::services( ) const noexcept {
+		return { &m_client.events( ), &m_client.config( ), &m_client.store( ), &m_client.ui( ), &m_client.game( ), &m_client, m_all.data( ) };
 	}
 
 	Components::Components( Client& client ) : m_client( client ), m_all( make_components( ) ) {
-		const services_t services = services_of( client );
-
 		for( std::size_t place = 0; place < m_all.size( ); ++place ) {
-			m_all[ place ]->use( services );
+			m_all[ place ]->use( services( ) );
 
 			if( FeatureBase* const feature = m_all[ place ]->as_feature( ) )
 				feature->m_which = known( ).m_row_of[ place ];
