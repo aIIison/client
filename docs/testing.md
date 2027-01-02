@@ -15,6 +15,12 @@ For real online coop between two games (a host and a guest) see [testing-coop.md
 | 0 | the script passed |
 | 1 | the script failed, or gave no result within `-TimeoutSeconds` (default 300) |
 | 2 | the run couldn't start: no build, no game found, (Linux) no headless display, or another Portal 2 still running after 15 minutes |
+| 3 | the build has no test mode (below): a script that runs a series of tests stops at this one |
+
+**Which builds have the test mode.** Its code is in `tests/in_game/`, not in `src/`, and goes into the core only with
+CMake's `P2SR_IN_GAME_TESTS`. `scripts/build.ps1` always switches that on, and with `-Player` always off: that is the build
+players get. It has none of the commands below, and ends before the game starts when it is given `-p2sr_test`.
+`scripts/smoke_player.ps1` tries such a build in the game ([releasing.md](releasing.md#the-build-players-get)).
 
 Before each game start the scripts make sure Steam is running and signed in, starting it minimised
 (`-silent`) when it isn't and waiting up to 3 minutes for it; Steam goes down now and then while

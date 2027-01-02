@@ -20,7 +20,7 @@ client interface. Format: [README](README.md).
   command runs at the engine's own point in the frame.
 - **Used by:** `src/engine/bridge/engine_bridge.cpp: EngineBridge::run_command`
   (`IVEngineClient::ClientCmd_Unrestricted`, `src/source_sdk/engine/engine_client.h`). `TestMode`
-  (#26) reaches it through `Client::run_command` (`src/core/core_start.cpp`), on both OSes.
+  (#26) reaches it through `Client::run_command` (`tests/in_game/scripted_test.cpp`), on both OSes.
 - **Signature (Windows):** n/a, vtable slot 108 (`+0x1b0`) of the interface returned for
   `VEngineClient015`.
 - **Signature (Linux):** n/a, slot 108 there too, from `client.so`'s own call (#61):

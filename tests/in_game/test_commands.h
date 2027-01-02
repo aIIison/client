@@ -3,7 +3,7 @@
 #include "component.h"
 
 // the console commands of the game tests and of development, which play the game and its screens without a player.
-namespace p2sr::console {
+namespace p2sr {
 	class TestCommands : public SelfAdding< TestCommands, Component > {
 	public:
 		TestCommands( );

@@ -1,6 +1,8 @@
 param(
     [ValidateSet('Release','Debug')][string]$Configuration = 'Release',
-    [switch]$SkipTests
+    [switch]$SkipTests,
+    # the core as players get it, without the in-game test mode (docs/testing.md). Any other build has it.
+    [switch]$Player
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
@@ -40,7 +42,8 @@ if ((Test-Path -LiteralPath $cache) -and (Select-String -LiteralPath $cache -Pat
 # configure, build, then test.
 Push-Location $repo
 try {
-    & cmake --preset $configure
+    # said each time, or CMake would keep the last build's answer.
+    & cmake --preset $configure "-DP2SR_IN_GAME_TESTS=$(if ($Player) { 'OFF' } else { 'ON' })"
     if ($LASTEXITCODE -ne 0) { throw 'CMake configure failed' }
     # Ninja stops at the first failed file unless told to keep going; a CI run should list every
     # error at once.

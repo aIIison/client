@@ -136,7 +136,7 @@ namespace p2sr::tests {
 			          "version = 3\ntriggers_base_updates = 0\nviewsnaps_base_updates = 0\n" );
 
 			Client client;
-			if( !client.startup( { folder.path( ), false, false } ) )
+			if( !client.startup( { folder.path( ), false } ) )
 				return false;
 
 			Config&    config = client.config( );

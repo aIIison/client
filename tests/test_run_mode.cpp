@@ -1,7 +1,6 @@
 #include "bridge/debug_commands.h"
 #include "client.h"
 #include "console.h"
-#include "console/test_commands.h"
 #include "console_commands.h"
 #include "coop/coop_spawn.h"
 #include "events.h"
@@ -9,6 +8,7 @@
 #include "feature_table.h"
 #include "hud/hud_status.h"
 #include "hud_test_support.h"
+#include "in_game/test_commands.h"
 #include "latency/frame_limiter.h"
 #include "menus/screen_shared.h"
 #include "modpacks/modpacks.h"
@@ -1052,7 +1052,7 @@ namespace p2sr::tests {
 			const TempFolder temp{ "run_mode_instant" };
 			Client           client;
 
-			if( !client.startup( { temp.path( ), false, false } ) )
+			if( !client.startup( { temp.path( ), false } ) )
 				return false;
 
 			std::string status;
@@ -1189,7 +1189,7 @@ namespace p2sr::tests {
 			const TempFolder temp{ "run_mode_overrides" };
 			Client           client;
 
-			if( !client.startup( { temp.path( ), false, false } ) )
+			if( !client.startup( { temp.path( ), false } ) )
 				return false;
 
 			CoopSpawn&    spawn   = client.get< CoopSpawn >( );
@@ -1225,7 +1225,7 @@ namespace p2sr::tests {
 			const TempFolder temp{ "run_mode_readouts" };
 			Client           client;
 
-			if( !client.startup( { temp.path( ), false, false } ) )
+			if( !client.startup( { temp.path( ), false } ) )
 				return false;
 
 			console_connect( &keep_console );
@@ -1246,7 +1246,7 @@ namespace p2sr::tests {
 			const TempFolder temp{ "run_mode_readouts_tests" };
 			Client           client;
 
-			if( !client.startup( { temp.path( ), false, true } ) )
+			if( !client.startup( { temp.path( ), false, "no/such/script.cfg" } ) )
 				return false;
 
 			console_connect( &keep_console );
@@ -1269,9 +1269,9 @@ namespace p2sr::tests {
 
 		// p2sr_ui_probe clicks and scrolls in a game test only.
 		bool test_probe_action( ) {
-			return std::strcmp( console::TestCommands::probe_action( "play()", true ), "play()" ) == 0 &&
-			       console::TestCommands::probe_action( "play()", false )[ 0 ] == '\0' &&
-			       console::TestCommands::probe_action( nullptr, true )[ 0 ] == '\0';
+			return std::strcmp( TestCommands::probe_action( "play()", true ), "play()" ) == 0 &&
+			       TestCommands::probe_action( "play()", false )[ 0 ] == '\0' &&
+			       TestCommands::probe_action( nullptr, true )[ 0 ] == '\0';
 		}
 
 		// only the attempt that stayed in run mode, before the game's settings were looked for, is stored.
@@ -1328,7 +1328,7 @@ namespace p2sr::tests {
 			Client           client;
 
 			// modpacks are on by default and are allowed, and none is mounted, so they leave the badge alone.
-			if( !client.startup( { temp.path( ), false, false } ) || client.mode( ) != run_mode_t::run ||
+			if( !client.startup( { temp.path( ), false } ) || client.mode( ) != run_mode_t::run ||
 			    !client.get< modpacks::Modpacks >( ).on( ) )
 				return false;
 
@@ -1352,7 +1352,7 @@ namespace p2sr::tests {
 
 			client.set_mode( run_mode_t::practice );
 			client.shutdown( );
-			const bool restarted = client.startup( { temp.path( ), false, false } ) &&
+			const bool restarted = client.startup( { temp.path( ), false } ) &&
 			                       client.mode( ) == run_mode_t::run;
 			client.shutdown( );
 
@@ -1384,7 +1384,7 @@ namespace p2sr::tests {
 			// no modpack is mounted: the mod is the only reason.
 			Client client;
 
-			if( !copied || !client.startup( { temp.path( ), false, false } ) )
+			if( !copied || !client.startup( { temp.path( ), false } ) )
 				return false;
 
 			std::string status;

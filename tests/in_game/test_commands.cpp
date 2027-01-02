@@ -1,8 +1,8 @@
 #include "test_commands.h"
 
-#include "../../engine/console.h"
 #include "bridge/engine_bridge.h"
 #include "client.h"
+#include "console.h"
 #include "demos/demo_start.h"
 #include "os.h"
 #include "triggers/trigger_tools.h"
@@ -19,7 +19,7 @@
 #include <utility>
 #include <vector>
 
-namespace p2sr::console {
+namespace p2sr {
 	namespace {
 		// -- the game tests' commands, only under -p2sr_test, which never reaches the boards --
 

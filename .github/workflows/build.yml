@@ -107,6 +107,12 @@ jobs:
           ccache --zero-stats
           ./scripts/build.ps1 -Configuration Release -SkipTests:('${{ github.event_name }}' -eq 'push')
 
+      # players get the core without the in-game tests: only that one is linked again, so this shows that nothing in src/
+      # needs them.
+      - name: Link the players' core
+        shell: pwsh
+        run: ./scripts/build.ps1 -Configuration Release -Player -SkipTests
+
       # entries this run didn't use for a week go, so a saved cache stays about one build.
       - name: Compiler cache statistics
         if: ${{ !cancelled() }}
@@ -159,6 +165,12 @@ jobs:
         run: |
           ccache --zero-stats
           ./scripts/build.ps1 -Configuration Release -SkipTests:('${{ github.event_name }}' -eq 'push')
+
+      # players get the core without the in-game tests: only that one is linked again, so this shows that nothing in src/
+      # needs them.
+      - name: Link the players' core
+        shell: pwsh
+        run: ./scripts/build.ps1 -Configuration Release -Player -SkipTests
 
       # with nothing but the older system's own libraries around it, p2sr gets to its first
       # message, and the core's and the mod's libraries are all found.

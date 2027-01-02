@@ -629,6 +629,7 @@ p2sr_pass
         if ($Game) { $arguments.Game = $Game }
         Write-Host "== $($run.Name), partner $side$(if ($one.Id) { ", player from $($one.Id)" })"
         & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | Out-Null
+        if ($LASTEXITCODE -eq 3) { throw 'the build has no test mode' }
         $passed = $LASTEXITCODE -eq 0
         $console = Join-Path $data 'logs/console.log'
         $lines = if (Test-Path -LiteralPath $console) {
